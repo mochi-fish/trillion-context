@@ -10,6 +10,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { classifyRow, compileSettings, clearSearchCorpora, ensureCorpus, type Corpus, type RowSource } from "../src/search-cjk/corpus.ts";
 import { markFirst } from "../src/search-cjk/excerpt.ts";
+import { GramIndex } from "../src/search-cjk/gram-index.ts";
 import { foldSameLength, queryUnits } from "../src/search-cjk/tokenize.ts";
 import { resolveSearchV2Settings, searchV2AroundOn, searchV2RawUsable, type SearchV2Raw } from "../src/search-cjk/settings.ts";
 import { executeSearchAround, renderSearch } from "../src/search-v2.ts";
@@ -135,7 +136,7 @@ function buildMain(): World {
     w.desk("明天记得提醒我拿快递，取件码 3527");
     w.herText("好的，明天早上提醒你拿快递，取件码我记下了：3527。");
     w.close("周末和火锅", "兔问了周六那家火锅店；你记下了快递取件码。");
-    w.add("user", "text", { text: "（Claude（帮兔打理插件的那个 AI，不是兔） · ai:desk）\n说个事：芝士蛋糕的做法换了。" });
+    w.add("user", "text", { text: "（Claude（替兔搭 QQ 路由、帮手、回复器这些的那个 AI，不是兔） · claude:desk）\n说个事：芝士蛋糕的做法换了。" });
     w.grpAt("abcdefghijklmnopqrs😀尾巴", "555666", "@大肥鱼 早", n++);
     w.close("abcdefghijklmnopqrstuvwxyz123😀尾巴", "说了芝士蛋糕。");
     return w;
@@ -384,4 +385,69 @@ test("G2 终审 I1: around never shows a retired row no block covers, and its nu
     assert.equal(asked, executeSearchAround({ around: "m99999" }, sess, S, w.source())!.text.replace("m99999", mr(gone)), "same answer as a number that never existed");
     // the covered retired one is a fine centre
     assert.ok(executeSearchAround({ around: mr(folded) }, sess, S, w.source())!.text.includes("羊肉串"));
+});
+
+test("BM25 hardening: empty/symbol-only docs never dilute avgLen or inflate idf, and weak 1-char noise is never inflated", async () => {
+    const baseDocs = [
+        "下周去老码头吃火锅，顺便买点鲜毛肚和虾滑",
+        "周末花了一整天在书房把新的实木书架装好了",
+        "半夜突然发烧到三十八度五，赶紧起来喝水吃药",
+    ];
+    const cleanIx = new GramIndex();
+    for (const d of baseDocs) cleanIx.add(d);
+
+    const paddedIx = new GramIndex();
+    const mappedIds: number[] = [];
+    const noiseEmpty = ["", "   ", "😂😂😂", "......", "?!@#", "a", "z"];
+    for (let i = 0; i < baseDocs.length; i++) {
+        for (let k = 0; k < 10; k++) paddedIx.add(noiseEmpty[(i * 10 + k) % noiseEmpty.length]!);
+        mappedIds.push(paddedIx.add(baseDocs[i]!));
+    }
+    for (let k = 0; k < 20; k++) paddedIx.add("");
+
+    assert.equal(cleanIx.size, 3);
+    assert.equal(cleanIx.nonEmptySize, 3);
+    assert.equal(paddedIx.size, 53, "dense docIds stay aligned with all added slots");
+    assert.equal(paddedIx.nonEmptySize, 3, "only token-bearing docs count toward non-empty denominator");
+    assert.equal(paddedIx.avgLen, cleanIx.avgLen, "empty/symbol-only docs do not dilute avgdl");
+    for (let i = 0; i < baseDocs.length; i++) {
+        assert.equal(paddedIx.tfWeight(1, mappedIds[i]!), cleanIx.tfWeight(1, i), `tfWeight unchanged at doc ${i}`);
+        assert.equal(paddedIx.tfWeight(3, mappedIds[i]!), cleanIx.tfWeight(3, i), `tfWeight(tf=3) unchanged at doc ${i}`);
+    }
+    assert.equal(paddedIx.idf(1), cleanIx.idf(1), "empty docs do not inflate BM25 idf");
+    assert.equal(paddedIx.idf(3), cleanIx.idf(3), "ubiquitous term across non-empty docs keeps low idf despite empty docs");
+
+    // Corpus with many empty/emoji summaries: ubiquitous summary word stays broad, real hit still ranks #1
+    clearSearchCorpora();
+    const w = new World();
+    for (let i = 0; i < 6; i++) {
+        w.owner(`日常记录 ${FILL[i]!}`, i);
+        w.close("固定抬头", "固定抬头");
+    }
+    for (let i = 6; i < 36; i++) {
+        w.add("user", "text", { text: `（QQ 群 20002 · 消息 · ${GRP}）\n😂😂😂` });
+        w.close("", "...");
+    }
+    w.owner("那次在天文馆看流星雨特别清楚", 90);
+    w.close("观星", "去了天文馆看流星雨");
+    const cp = (await ensureCorpus("bm25-empty-docs", w.state, S, { rows: w.source() }))!;
+    assert.ok(cp.index.size > cp.index.nonEmptySize, "emoji-only windows produced empty index docs");
+    assert.ok(cp.summary.index.size > cp.summary.index.nonEmptySize, "empty summaries produced empty summary docs");
+    // "固定抬头" is in 6/7 non-empty summaries — must NOT be inflated into a summary hit by the 30 empty summaries
+    const broadSum = renderSearch("固定抬头", 5, cp, w.state, S);
+    assert.equal(broadSum.summaries, 0, `empty summaries must not inflate common summary term:\n${broadSum.out}`);
+    // Weak 1-char overlap ("馆" or "雨" or "鱼") when querying an absent compound never produces an inflated hit
+    const weakNoise = renderSearch("鲸鱼博物馆", 5, cp, w.state, S);
+    assert.equal(weakNoise.hits, 0, `single-char noise must not pass as a hit:\n${weakNoise.out}`);
+    assert.equal(weakNoise.summaries, 0);
+    // Promise-flip keeps raw unnormalized BM25 (no per-query maxBm=1.0 inflation): full match beats weak flip match
+    w.owner("你答应过带我去海洋馆看企鹅", 91);
+    w.owner("我答应明天早起", 92);
+    w.close("约定", "记下约定");
+    const cp2 = (await ensureCorpus("bm25-flip-raw", w.state, S, { rows: w.source() }))!;
+    const flipRes = renderSearch("我答应你去海洋馆看企鹅", 5, cp2, w.state, { ...S, promiseFlip: true });
+    assert.ok(flipRes.hits >= 1, flipRes.out);
+    const firstHit = items(flipRes.out)[0]!;
+    assert.ok(firstHit.text.includes("海洋馆"), `strong flipped match ranks #1 over weak unflipped partial:\n${flipRes.out}`);
+    clearSearchCorpora();
 });

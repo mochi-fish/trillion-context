@@ -185,9 +185,9 @@ function cjkRuns(q: string): Array<{ lo: number; hi: number }> {
 
 const byLengthDesc = (a: string, b: string): number => b.length - a.length || (a < b ? -1 : a > b ? 1 : 0);
 
-/** Strong evidence: a rare unit by idf, or by share of the windows. */
+/** Strong evidence: a rare unit by idf, or by share of the non-empty windows. */
 function isStrong(index: GramIndex, df: number): boolean {
-    return df > 0 && (index.idf(df) >= STRONG_IDF || df <= Math.max(2, Math.floor(STRONG_DF_SHARE * index.size)));
+    return df > 0 && (index.idf(df) >= STRONG_IDF || df <= Math.max(2, Math.floor(STRONG_DF_SHARE * index.nonEmptySize)));
 }
 
 /** A latin word / number unit (its mass is spread over its letters). */

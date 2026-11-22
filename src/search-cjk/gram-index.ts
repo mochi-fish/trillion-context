@@ -32,13 +32,20 @@ export class GramIndex {
     private readonly postings: number[][] = [];
     private readonly docLen: number[] = [];
     private totalLen = 0;
+    private nonEmptyDocs = 0;
 
     get size(): number {
         return this.docLen.length;
     }
 
+    get nonEmptySize(): number {
+        return this.nonEmptyDocs;
+    }
+
+    /** Mean token length over non-empty documents (len > 0) so empty or
+     *  punctuation/emoji-only documents never dilute avgdl. */
     get avgLen(): number {
-        return this.docLen.length === 0 ? 0 : this.totalLen / this.docLen.length;
+        return this.nonEmptyDocs === 0 ? 0 : this.totalLen / this.nonEmptyDocs;
     }
 
     /** Add one document; returns its id (dense, 0-based). */
@@ -60,7 +67,10 @@ export class GramIndex {
             this.postings[t]!.push(id * 16 + Math.min(n, TF_CAP));
         }
         this.docLen.push(len);
-        this.totalLen += len;
+        if (len > 0) {
+            this.totalLen += len;
+            this.nonEmptyDocs++;
+        }
         return id;
     }
 
@@ -70,9 +80,10 @@ export class GramIndex {
         return t === undefined ? 0 : this.postings[t]!.length;
     }
 
-    /** BM25 idf (always > 0). */
+    /** BM25 idf over non-empty documents (always > 0; empty docs hold no
+     *  tokens and must not inflate idf). */
     idf(df: number): number {
-        const N = this.docLen.length;
+        const N = Math.max(df, this.nonEmptyDocs);
         return Math.log(1 + (N - df + 0.5) / (df + 0.5));
     }
 
