@@ -62,7 +62,7 @@ test("reldate：拷贝的 sha = 记录 = 加载器写死的；共用用例（除
     _resetRelDateForTest();
     const m = await mod();
     assert.equal(relDateLoadState(), "ok");
-    assert.equal(m.RELDATE_VERSION, "2");
+    assert.equal(m.RELDATE_VERSION, "3");
     assert.ok(!/他/.test(m.RELDATE_LEGEND), "图例里没有「他」");
     const cases = JSON.parse(readFileSync(path.join(HERE, "fixtures", "reldate-cases.json"), "utf8")) as Record<string, unknown> & { tzOffsetMin: number; defaultAt: string };
     const tz0 = cases.tzOffsetMin;
@@ -434,6 +434,20 @@ test("around（G2 复核 F6）：有注记时头行说「日期括号另算」�
     assert.match(on.split("\n")[0]!, /最多 1500 字，日期括号另算）：$/);
     const off = await search(fx, "dates-s6", { query: "火锅", around: "m00070" }, undefined);
     assert.match(off.split("\n")[0]!, /最多 1500 字）：$/);
+    setFishDateNotes(undefined);
+});
+
+test("search_context（reldate v3）：过去叙述与「后」连读词不标，真正的「三天后见」照标", async () => {
+    const fx = fixture();
+    fx.rows[159] = row(160, 160, "user", "text", {
+        text: priv("海豚馆上次三天后才开门，真是三天后悔了，不如三天后去海豚馆见吧"),
+    });
+    const on = await search(fx, "dates-v3", { query: "海豚馆 见" }, ON);
+    assert.ok(on.includes("上次三天后才开门"), on);
+    assert.ok(on.includes("三天后悔了"), on);
+    assert.ok(!/上次三天后（=/.test(on), on);
+    assert.ok(!/三天后（=[^）]+）悔了/.test(on), on);
+    assert.ok(/三天后（=2026-11-21[^）]*）去/.test(on), on);
     setFishDateNotes(undefined);
 });
 

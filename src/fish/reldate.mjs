@@ -1,10 +1,10 @@
-// reldate.mjs — 相对日期内联注记（正本，RELDATE_VERSION '2'）
+// reldate.mjs — 相对日期内联注记（正本，RELDATE_VERSION '3'）
 //
 // 做什么：在「翻旧话」的结果里，给「下周三」「大后天」这类说法后面补一个括号，写出按那句话说出的那天算好的日期，
-// 例如「下周三（=2026-11-25）」。设计见 research1119/plan-1119/dates.md（第三到第七节）和 PLAN.md 的 RD 包。
+// 例如「下周三（=2026-11-25）」。
 //
-// 一份源、三处用：这个文件是正本（sessionless/reldate/），桥和 fork 各放一份逐字节相同的拷贝，加载时核 sha256
-// （reldate.sha256），对不上整条不启用；用例 reldate-cases.json 三处都跑。改语法就升 RELDATE_VERSION。
+// 一份源多处共用：桥和代理各自放一份逐字节相同的拷贝，加载时核 sha256（reldate.sha256），对不上整条不启用；
+// 共用用例见 reldate-cases.json。改语法就升 RELDATE_VERSION。
 //
 // 不变量（test-reldate.mjs 都查）：
 //   1. 纯：同样的（正文、锚点、选项）→ 同样的字节。不读 Date.now()、进程时区、语言环境、文件、网络，不用 Intl、
@@ -12,39 +12,47 @@
 //   2. 幂等：标过的再标一次不变（先把本模块的注记剥掉再判，判完认「后面已经跟着注记」的那几处）。
 //   3. 能去掉：stripRelDates(annotateText(x).text) === stripRelDates(x)。stripRelDates 只删本模块写法的「（=…）」。
 //   4. 偏移是 UTF-16 下标；注记只插在匹配的末尾（都是汉字或数字），不会切开代理对。
-//   5. 线性：分句起止、引号、屏蔽区、转述 / 习惯 / 惯用语的位置都一次算好，每个候选只做二分查找；
+//   5. 线性：分句起止、引号、屏蔽区、转述 / 习惯 / 惯用语 / 过去叙述的位置都一次算好，每个候选只做二分查找；
 //      前后最多看 200 字；一次调用最多标 maxHits 处（默认 64）。
 //   6. 只在工具执行时、P2/P4/P5 拼装时调；桥的 llm/stream 钩子、fork 的 render-refs、宿主落盘的消息都不调。
 //
 // 周从周一算（ISO）。半夜（当地 0:00 到 nightEndHour 点前，默认 5 点）里，跟「哪一天」有关的说法不标：
-// 日子类一律不标；周类只在周一凌晨不标；月类只在 1 号凌晨不标；年类只在 1 月 1 日凌晨不标（dates.md 2.3）。
+// 日子类一律不标；周类只在周一凌晨不标；月类只在 1 号凌晨不标；年类只在 1 月 1 日凌晨不标。
 // 当地时间只用固定偏移 tzOffsetMin（东京 540），调用方给。
 //
-// 结构（版本 2，复核 RD2）：一条消息里嵌着别的时刻说的话、别人的名字，不能都按外层那一刻标：
+// 结构：一条消息里嵌着别的时刻说的话、别人的名字，不能都按外层那一刻标：
 //   - 桥拼的 <group_recent> 块（只认第一个 <user_message 之前的那块；块里每行「HH:MM 名字（回X）：正文」）：
 //     「HH:MM 名字（回X）：」整段算屏蔽区；正文按 pinClock(外层锚点, HH, MM) 换成这一行自己的锚点再判，钉不住就不标；
 //   - onebot 信封里的引用：以「[引用]」开头的行有两行以上时，最后一行是正文（onebot 的正文以占位「[引用]」开头），
 //     前面那些行（被引用的原话，连多行的、[引用里的图片:…]）都算屏蔽区；只有一行、后面还有行时，那一行算屏蔽区；
 //   - 合并转发：「[合并转发 id=…]」那一行到信封结尾（没有信封就到全文结尾）都算屏蔽区（节点行是别人在别的时刻说的）；
-//   - 10-30 到 11-04 的旧桥写过的「这个群里大家常这么说（看着用，不用照搬）：」和它下面的「- …」行，算屏蔽区。
-// 媒体、CQ、[[reply:…]] 这几种方括号标签改成线性扫描（复核 RD3：原来的正则在一行很多只开不关的「[图片:」上是平方的）。
+//   - 早期桥写过的「这个群里大家常这么说（看着用，不用照搬）：」和它下面的「- …」行，算屏蔽区。
+// 媒体、CQ、[[reply:…]] 这几种方括号标签用单遍线性扫描（避免大量未闭合标签引起回溯）。
+//
+// 版本 3：修「N 天 / 周 / 月 / 年后」的两类误标（对照 dsh-dot 0.24.2 src/memory/when.js@fd04031）：
+//   - 词边界：左边界多挡「前头每这那最了个过」（「过了三天后」「这三天后」「前三天后」是从叙事里的那一点往后数，不是从说话那天数）；
+//     光写「后」时右边界挡「悔台果勤面者续遗来劲辈生排路门手半期段院宫代世盾患步尘」（「三天后悔了」「等了三天后来」），「以/之后」保留「来」
+//     （「7天以后来」照标）；光写「前」时右边界挡「途提辈往面半期段列沿线景夕端」（「三天前往…」）。
+//   - 过去叙述挡（skip: 'narrative'）：「N…后」所在分句前面有「果然 / 结果 / 后来 / 当时 / 那次 / 上次 / 去年 / 以前 / 之前…」或后面有
+//     「已经 / 算是 / 过去了 / 过来了 / 果然 / 才知道…」时，起点是过去那件事，不按说话那天标。
 //
 // 来源（都是 MIT，原文在 THIRD-PARTY-NOTICES；这里没有拷任何一行代码，语法和锚点模型是自己写的）：
-//   - dsh-dot-life 0.24.0 src/memory/when.js（Copyright (c) 2026 Kevinwu901113，提交 a914665）：
-//     转述 / 假设词表的起点；「天(?![气空])」「一(?![直起下样…])」这类前后看的写法；「后面紧跟具体日期就不标」。
+//   - dsh-dot-life 0.24.2 src/memory/when.js（Copyright (c) 2026 Kevinwu901113，提交 a914665 / fd04031）：
+//     转述 / 假设词表的起点；「天(?![气空])」「一(?![直起下样…])」这类前后看的写法；「后面紧跟具体日期就不标」；
+//     「N 天后」的过去叙述挡与「后」连读词表思路。
 //   - 灵枢 dsh-memory md_cg/reldate.py（Copyright (c) 2026 FuRongJun-1999）：「N 天前 / 后」左边界不让数字粘连、
 //     范围上限、幂等的写法。
 //   - dsh-rofm engine/relative-time.js（Copyright (c) 2026 dsh-rofm contributors）：只借了反例（拆词组、1970、
 //     退回 createdAt、UTC 日期），没有借代码。
 //   不读、不借任何 PolyForm 许可的仓库。
 
-export const RELDATE_VERSION = '2'
+export const RELDATE_VERSION = '3'
 
 /** 图例行（给她看的字；一个结果里至少有一处注记时，调用方在结尾加这一行） */
 export const RELDATE_LEGEND = '（带「=」的括号是工具按那句话说出的那天算出来的日期，不是原话。）'
 
-/** 计数键（dates.md 3.2 的顺序；cut 是 annotateWindow 专有：候选跨了窗口边） */
-export const RELDATE_SKIP_KEYS = Object.freeze(['no-anchor', 'meta', 'quoted', 'reported', 'habit', 'idiom', 'already', 'explicit-date', 'approx', 'invalid-date', 'too-far', 'bad-number', 'bare-late', 'night', 'cap', 'cut'])
+/** 计数键（cut 是 annotateWindow 专有：候选跨了窗口边） */
+export const RELDATE_SKIP_KEYS = Object.freeze(['no-anchor', 'meta', 'quoted', 'reported', 'habit', 'idiom', 'narrative', 'already', 'explicit-date', 'approx', 'invalid-date', 'too-far', 'bad-number', 'bare-late', 'night', 'cap', 'cut'])
 
 /** 认的 12 类 */
 export const RELDATE_CLASSES = Object.freeze(['day', 'weekDay', 'weekend', 'week', 'month', 'monthEdge', 'bareMonthEnd', 'relMonthDay', 'year', 'yearEdge', 'yearMonth', 'nDays'])
@@ -125,7 +133,7 @@ export function resolveAnchor (anchor, tzOffsetMin, nightEndHour = 5) {
 /**
  * 按 HH:MM 把一行钉到 refMs 之前最近的那一刻（容 1 分钟的钟差）；往回超过 maxBackMin 分钟、或参数不对 → null。
  * 例：参考 11-20 00:02，钟点 23:58 → 11-19 23:58。
- * 限度：只有钟点、没有日子，真实时刻比 refMs 早一天以上、又正好落在钟点之后 maxBackMin 以内时会钉错整一天（复核 RD5）。
+ * 限度：只有钟点、没有日子，真实时刻比 refMs 早一天以上、又正好落在钟点之后 maxBackMin 以内时会钉错整一天。
  */
 export function pinClock (refMs, hh, mm, tzOffsetMin, maxBackMin = 360) {
   if (!Number.isFinite(refMs) || !validTz(tzOffsetMin)) return null
@@ -157,7 +165,7 @@ function parseNum (s) {
   return null
 }
 
-// ───────────────────────── 认什么（dates.md 3.1；词边界 3.2 末尾） ─────────────────────────
+// ───────────────────────── 认什么（词类与词边界） ─────────────────────────
 
 const N = '(?:\\d{1,3}|[零一二两三四五六七八九十百]{1,5})'
 // 数字前面紧挨着别的数字时不认（「120天前」不会被认成「20天前」）
@@ -167,13 +175,13 @@ const P_LB = '(?<![上下每以一晚早马路网身加之楼线桌跟赶爱遇�
 // 「约上周末」：约上 = 叫上（只挡周那几类的「上」，「约下周三」照标）
 const P = '(?:(?<!约)上上|下下|这个?|本|下个?|(?<!约)上个?)'
 const WEEK_UNIT = '(?:周|星期|礼拜)'
-// 周几的数字后面跟数量就不是周几：「下周一两天」「上周三四次」「这周五天班」「上周一口气」（复核 RD4）
+// 周几的数字后面跟数量就不是周几：「下周一两天」「上周三四次」「这周五天班」「上周一口气」
 const WD_NUMQ = '\\d零一二两三四五六七八九十百千天次口顿整'
 const WD = `(?:一(?![${WD_NUMQ}直起样些共切定般律旦生半点个]|下子)|二(?![${WD_NUMQ}点个])|三(?![${WD_NUMQ}点个])|四(?![${WD_NUMQ}点个])|五(?![${WD_NUMQ}点个])|六(?![${WD_NUMQ}点个])|日(?![程子常记志报历期出落语本元剧服料文系式漫产区币籍企])|天(?![气空天下冷热晴黑亮凉阴]))`
 // 「明」前面是这些字时是别的词（聪明、光明、证明、文明……）
 const MING_LB = '(?<![的聪光清证表透文发鲜分声黎简英高精神失照开昌申阐查注标载指写挑点摆])'
 const JIN_LB = '(?<![的如至现当而迄古])'
-// 前年、后年：前面是年、节（「年前年后」「节前年货」），或后面是货会终前后（「随后年会」「今后年终」）时是别的词（复核 RD4）
+// 前年、后年：前面是年、节（「年前年后」「节前年货」），或后面是货会终前后（「随后年会」「今后年终」）时是别的词
 const YEAR_WORD = `(?:${JIN_LB}今年|${MING_LB}明年|(?<![过回失除的])去年|(?<![大提之以从目眼面向往当生空事门跟的年节])前年(?![货会终前后])|(?<![大然之以最落午背前的年节])后年(?![货会终前后])|(?<![大的])大前年|(?<![大的])大后年)`
 // 前天、后天前面是「N天 / N周 / N个月 / N年 / N小时 / N分钟」（「三天后天就晴了」「两周后天冷了」）时不认
 const UNIT_LB = '(?<!(?:[\\d零一二两三四五六七八九十百千几半多个](?:天|周|月|年|日|星期|礼拜)|小时|钟头|分钟|秒钟|秒))'
@@ -185,22 +193,25 @@ const DAY_TIAN_LA = '天(?![气空])'
 const YEAR3 = `(?:${JIN_LB}今年|${MING_LB}明年|(?<![过回失除的])去年)`
 const EDGE = '(?:底(?![气线层片部牌细子下])|末(?![日尾期梢端])|初(?![中恋心步级次始稿衷版赛见]))'
 const END_EDGE = '(?:底(?![气线层片部牌细子下])|末(?![日尾期梢端]))'
+// v3：「N 天/周/月/年后」左边界多挡叙事锚字（「过了三天后」「这三天后」「前三天后」）；右边界分「光写后 / 以之后 / 前」挡连读词
+const NUM_ND_LB = '(?<![\\d零一二两三四五六七八九十百千万几多来半数第前头每这那最了个过])'
+const ND_TAIL = `(?:(?:以|之)后(?![后前果面者续期段半]|${DAY_TIAN_LA})|(?<![以之])后(?![后前悔台果勤面者续遗来劲辈生排路门手半期段院宫代世盾患步尘]|${DAY_TIAN_LA})|(?:以|之)?前(?![后前途提辈往面半期段列沿线景夕端]|${DAY_TIAN_LA}))`
 
 const RULES = [
   ['yearMonth', `${YEAR_WORD}的?${N}月份?(?:${N}[日号])?`],
   ['relMonthDay', `${P_LB}(?:这个?|本|下个?|上个?)月${N}[日号]`],
   ['monthEdge', `${P_LB}(?:这个?|本|下个?|上个?)月${EDGE}`],
   ['yearEdge', `${YEAR3}(?:的?年)?${EDGE}`],
-  // 「次月底」「元月底」「几月底」「该月底」「当月底」……不是这个月的月底（复核 RD4）
+  // 「次月底」「元月底」「几月底」「该月底」「当月底」……不是这个月的月底
   ['bareMonthEnd', `(?<![每个本上下这半岁年日正腊冬满次元几该当同隔某那\\d零一二两三四五六七八九十])月${END_EDGE}`],
   ['month', `${P_LB}(?:这个?|本|下个?|上个?)月(?![份初底末中旬\\d零一二两三四五六七八九十亮光饼球票色季嫂薪经子牙台刊])`],
   ['year', `${YEAR_WORD}(?![度级龄纪轻代初底末])`],
   ['weekend', `${P_LB}${P}${WEEK_UNIT}末`],
   ['weekDay', `${P_LB}${P}${WEEK_UNIT}${WD}`],
-  // 「下周目」「上周目」（游戏的几周目）不是周（复核 RD4）
+  // 「下周目」「上周目」（游戏的几周目）不是周
   ['week', `${P_LB}(?:(?<!约)上上|下下|(?<!约)上一|下一|这一|这个?|本|下个?|(?<!约)上个?)${WEEK_UNIT}(?![一二三四五六七日天末期年边围到转折刊报全密岁长目])`],
-  // 「两天前天气很好」：前 / 后后面跟「天气 / 天空」照认（复核 RD4 顺带）
-  ['nDays', `${NUM_LB}${N}(?:个月|个?(?:天|周|星期|礼拜|年))(?:以|之)?[前后](?![后前]|${DAY_TIAN_LA})`],
+  // 「两天前天气很好」：前 / 后后面跟「天气 / 天空」照认；v3 收严左边界与「后 / 前」连读词
+  ['nDays', `${NUM_ND_LB}${N}(?:个月|个?(?:天|周|星期|礼拜|年))${ND_TAIL}`],
   ['day', `(?<![大的])大前天|(?<![大的])大后天|(?<![大昨的面眼跟之以从目提向往当生空事门])${X_BEFORE_LB}${UNIT_LB}前天(?![空色堂使]|${DAY_TIAN_LA})|(?<!先天)(?<![先明大今昨前的然之以最落午背])${X_AFTER_LB}${UNIT_LB}后天(?![性生养形培努因获环条]|${DAY_TIAN_LA})|(?<![今的])昨(?:天|日|儿|晚|夜)|${JIN_LB}今(?:天|日(?!头条)|儿|早|晨|晚|夜)|${MING_LB}明(?:天|日(?!方舟|香|之后)|儿|早|晨|晚)`],
 ]
 const BIG = new RegExp(RULES.map(([, src], i) => `(?<c${i}>${src})`).join('|'), 'g')
@@ -304,7 +315,7 @@ function resolveWord (cls, t, a) {
   return { skip: 'bad-number' }
 }
 
-// ───────────────────────── 不认什么（dates.md 3.2、3.5） ─────────────────────────
+// ───────────────────────── 不认什么（语境跳过与屏蔽区） ─────────────────────────
 
 // 本模块写的注记（只认这几种写法；stripRelDates 只删它们）
 const OWN_NOTE_SRC = '（=\\d{4}(?:-\\d{2}){0,2}(?: 周[一二三四五六日])?(?:~(?:\\d{4}-)?\\d{2}-\\d{2})?(?: (?:月初|月底|年初|年底))?）'
@@ -320,6 +331,9 @@ const RE_REPORTED = /(?<![我再])说(?!实话|真的|起来|不定)|讲|听说|
 const RE_HABIT = /每|通常|一般|总是|老是|经常|往往|平时/g
 // 惯用语（分句里出现就不标）
 const RE_IDIOM = /明天会更好|没有明天|美好的明天|为了明天/g
+// 过去叙述（v3，只管「N…后」：分句前面有叙事起点词，或后面有事后完成词，说明不是从说话那天往后数）
+const RE_NARR_BEFORE = /果然|结果|后来|当时|那次|那回|那会|那天|没想到|谁知|不料|上次|上回|去年|前年|以前|之前|起初|一开始/g
+const RE_NARR_AFTER = /已经|算是|过去了|过来了|果然|居然|竟然|才知道|才发现/g
 // 屏蔽区（里面的字不认）
 const SHIELDS = [
   /^（[^\n]{0,300} · [a-z][a-z0-9]{0,40}:[^\n]{0,300}）[ \t]*$/gm, // 桥的抬头行（MEM_BRIDGE_HEAD 那种；各段限长，免得病态长行回溯）
@@ -375,7 +389,7 @@ const ENV_OPEN = /<user_message[\s>][^<>]*>|<user_message>/g
 const ENV_CLOSE = '</user_message>'
 const QUOTE_HEAD = '[引用]'
 const FWD_HEAD = '[合并转发 id='
-const LEGACY_EXPR = '这个群里大家常这么说（看着用，不用照搬）：' // 10-30 到 11-04 的旧桥（第 17 条，11-04 撤了）
+const LEGACY_EXPR = '这个群里大家常这么说（看着用，不用照搬）：' // 早期桥写过的旧段落头
 
 /** 把 [from, to) 切成行：回 [[行首, 行尾（不含换行）], …] */
 function linesOf (s, from, to) {
@@ -592,6 +606,8 @@ function scan (text, anchor, opts, win) {
   const rep = spansOf(RE_REPORTED, base)
   const hab = spansOf(RE_HABIT, base)
   const idi = spansOf(RE_IDIOM, base)
+  const narrB = spansOf(RE_NARR_BEFORE, base)
+  const narrA = spansOf(RE_NARR_AFTER, base)
   let used = 0
   for (let k = 0; k < cands.length; k += 3) {
     const i = cands[k]
@@ -620,6 +636,7 @@ function scan (text, anchor, opts, win) {
     if (anyWithin(rep.starts, rep.ends, c0, i) || anyWithin(rep.starts, rep.ends, end, c1)) { skip('reported'); continue }
     if (anyWithin(hab.starts, hab.ends, c0, i)) { skip('habit'); continue }
     if (anyWithin(idi.starts, idi.ends, c0, c1)) { skip('idiom'); continue }
+    if (cls === 'nDays' && base[end - 1] === '后' && (anyWithin(narrB.starts, narrB.ends, c0, i) || anyWithin(narrA.starts, narrA.ends, end, c1))) { skip('narrative'); continue }
     const after = base.slice(end, end + 16)
     if ((noteAt && noteAt.has(end)) || ALREADY_AFTER.test(after)) { skip('already'); used++; continue }
     if (EXPLICIT_AFTER.some((re) => re.test(after))) { skip('explicit-date'); continue }
