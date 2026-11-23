@@ -159,6 +159,16 @@
     { "id": "n40", "text": "三天前往外地出差", "want": "三天前往外地出差", "none": true },
     { "id": "n41", "text": "三天后才发工资", "want": "三天后（=2026-11-22 周日）才发工资" },
     { "id": "n42", "text": "三天后就放假了", "want": "三天后（=2026-11-22 周日）就放假了" },
+    { "id": "n43", "text": "我三天后生日", "want": "我三天后（=2026-11-22 周日）生日" },
+    { "id": "n44", "text": "三天后手术，有点怕", "want": "三天后（=2026-11-22 周日）手术，有点怕" },
+    { "id": "n45", "text": "两周后期末考试", "want": "两周后（=2026-12-03 周四）期末考试" },
+    { "id": "n46", "text": "一个月后期中", "want": "一个月后（=2026-12）期中" },
+    { "id": "n47", "text": "三天后面试", "want": "三天后（=2026-11-22 周日）面试" },
+    { "id": "n48", "text": "七天以后面试", "want": "七天以后（=2026-11-26 周四）面试" },
+    { "id": "n49", "text": "三天前面试了一家", "want": "三天前（=2026-11-16 周一）面试了一家" },
+    { "id": "n50", "text": "他是后生", "want": "他是后生", "none": true },
+    { "id": "n51", "text": "三天后面那家店", "want": "三天后面那家店", "none": true },
+    { "id": "n52", "text": "留了三天后手", "want": "留了三天后手", "none": true },
 
     { "id": "c01", "text": "他说明天来", "want": "他说明天来", "skip": "reported" },
     { "id": "c02", "text": "「明天」这个词", "want": "「明天」这个词", "skip": "quoted" },
@@ -362,7 +372,7 @@
     { "id": "kp14", "text": "下周日下午", "want": "下周日（=2026-11-29）下午" },
     { "id": "kp15", "text": "后天晴", "want": "后天（=2026-11-21 周六）晴" },
 
-    { "id": "g01", "text": "（QQ 群 · 某群 · qq:group:20000001）\n群里刚才的几句：\n<group_recent>\n23:50 小王：明天见\n00:20 明天也要加油（回小王）：后天吧\n03:10 小李：明天几点\n</group_recent>\n[05:10 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天几点\n</user_message>", "at": "2026-11-20 05:10", "want": "（QQ 群 · 某群 · qq:group:20000001）\n群里刚才的几句：\n<group_recent>\n23:50 小王：明天（=2026-11-20 周五）见\n00:20 明天也要加油（回小王）：后天吧\n03:10 小李：明天几点\n</group_recent>\n[05:10 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天（=2026-11-21 周六）几点\n</user_message>", "skip": ["meta", "night"], "hits": 2 },
+    { "id": "g01", "text": "（QQ 群 · 某群 · qq:group:20000001）\n<group_recent>\n23:50 小王：明天见\n00:20 明天也要加油（回小王）：后天吧\n03:10 小李：明天几点\n</group_recent>\n[05:10 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天几点\n</user_message>", "at": "2026-11-20 05:10", "want": "（QQ 群 · 某群 · qq:group:20000001）\n<group_recent>\n23:50 小王：明天（=2026-11-20 周五）见\n00:20 明天也要加油（回小王）：后天吧\n03:10 小李：明天几点\n</group_recent>\n[05:10 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天（=2026-11-21 周六）几点\n</user_message>", "skip": ["meta", "night"], "hits": 2 },
     { "id": "g02", "text": "<group_recent>\n14:00 明天也要加油：好的\n</group_recent>", "want": "<group_recent>\n14:00 明天也要加油：好的\n</group_recent>", "skip": "meta", "hits": 0 },
     { "id": "g03", "text": "<group_recent>\n13:50 小王（回明天的人）：好的\n</group_recent>", "want": "<group_recent>\n13:50 小王（回明天的人）：好的\n</group_recent>", "skip": "meta", "hits": 0 },
     { "id": "g04", "text": "<group_recent>\n03:00 小王：明天见\n13:58 小李：后天\n</group_recent>", "want": "<group_recent>\n03:00 小王：明天见\n13:58 小李：后天（=2026-11-21 周六）\n</group_recent>", "skip": "no-anchor", "hits": 1 },
@@ -378,7 +388,7 @@
     { "id": "g14", "text": "<user_message qq=\"10000001\" nickname=\"x\">\n[引用]明天几点\n</user_message>", "want": "<user_message qq=\"10000001\" nickname=\"x\">\n[引用]明天（=2026-11-20 周五）几点\n</user_message>", "hits": 1 },
     { "id": "g15", "text": "<user_message qq=\"10000001\" nickname=\"x\">\n[合并转发 id=10000003]\n小王: 明天见\n小李: 后天吧\n[合并转发]\n</user_message>\n明天", "want": "<user_message qq=\"10000001\" nickname=\"x\">\n[合并转发 id=10000003]\n小王: 明天见\n小李: 后天吧\n[合并转发]\n</user_message>\n明天（=2026-11-20 周五）", "skip": "meta", "hits": 1 },
     { "id": "g16", "text": "[合并转发 id=10000003]\n小王: 明天见\n(已截断，剩余 3 节点，可用 get_forward_msg 自查)", "want": "[合并转发 id=10000003]\n小王: 明天见\n(已截断，剩余 3 节点，可用 get_forward_msg 自查)", "skip": "meta", "hits": 0 },
-    { "id": "g17", "text": "这个群里大家常这么说（看着用，不用照搬）：\n- 约饭：明天再说\n- 告别：明天见\n[14:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天见\n</user_message>", "want": "这个群里大家常这么说（看着用，不用照搬）：\n- 约饭：明天再说\n- 告别：明天见\n[14:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天（=2026-11-20 周五）见\n</user_message>", "skip": "meta", "hits": 1 },
+    { "id": "g17", "text": "<header_block>\n这个群里大家常这么说（看着用，不用照搬）：\n- item_alpha: 明天再说\n- item_beta: 明天见\n[14:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天见\n</user_message>", "want": "<header_block>\n这个群里大家常这么说（看着用，不用照搬）：\n- item_alpha: 明天再说\n- item_beta: 明天见\n[14:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天（=2026-11-20 周五）见\n</user_message>", "skip": "meta", "hits": 1 },
     { "id": "g18", "text": "[[reply:明天]]明天 [CQ:at,qq=明天]明天 [图片：明天.jpg]明天", "want": "[[reply:明天]]明天（=2026-11-20 周五） [CQ:at,qq=明天]明天（=2026-11-20 周五） [图片：明天.jpg]明天（=2026-11-20 周五）", "skip": "meta", "hits": 3 },
     { "id": "g19", "text": "<group_recent>\n23:50 小王：明天见\n</group_recent>\n<user_message qq=\"10000001\" nickname=\"x\">\n[引用]小李: 后天呢\n[引用]明天吧\n</user_message>", "at": "2026-11-20 00:30", "want": "<group_recent>\n23:50 小王：明天（=2026-11-20 周五）见\n</group_recent>\n<user_message qq=\"10000001\" nickname=\"x\">\n[引用]小李: 后天呢\n[引用]明天吧\n</user_message>", "skip": ["meta", "night"], "hits": 1 }
   ],
@@ -415,8 +425,8 @@
     { "id": "r09", "row": { "occurredAt": "not-a-date", "learnedAt": "2026-11-19T05:00:00.000Z" }, "text": "明天见", "wantAt": null, "want": "明天见" },
     { "id": "r10", "row": { "occurredAt": null, "ref": { "rpcId": "im-qq-{ms:2026-11-19 14:00}-1" } }, "text": "明天见", "wantAt": "2026-11-19 14:00", "want": "明天（=2026-11-20 周五）见" },
     { "id": "r11", "row": { "occurredAt": null, "ref": { "rpcId": "im-qq-12345" } }, "text": "明天见", "wantAt": null, "want": "明天见" },
-    { "id": "r12", "row": { "occurredAt": null, "ref": { "rpcId": "sys-im-qq-{ms:2026-11-20 00:03}-1-m" } }, "text": "（QQ 群 · 某群 · qq:group:20000001）\n群里刚才的几句：\n<group_recent>\n23:50 小王：明天见\n23:59 小李：下周三\n</group_recent>\n[00:02 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>", "wantAt": "2026-11-20 00:02", "want": "（QQ 群 · 某群 · qq:group:20000001）\n群里刚才的几句：\n<group_recent>\n23:50 小王：明天（=2026-11-20 周五）见\n23:59 小李：下周三（=2026-11-25）\n</group_recent>\n[00:02 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>" },
-    { "id": "r13", "row": { "type": "user/message", "time": "{ms:2026-11-19 14:00}" }, "text": "<group_recent>\n13:50 小王：好\n</group_recent>\n这个群里大家常这么说（看着用，不用照搬）：\n- 告别：明天见\n[13:58 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>", "wantAt": "2026-11-19 14:00", "want": "<group_recent>\n13:50 小王：好\n</group_recent>\n这个群里大家常这么说（看着用，不用照搬）：\n- 告别：明天见\n[13:58 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天（=2026-11-20 周五）见\n</user_message>" },
+    { "id": "r12", "row": { "occurredAt": null, "ref": { "rpcId": "sys-im-qq-{ms:2026-11-20 00:03}-1-m" } }, "text": "（QQ 群 · 某群 · qq:group:20000001）\n<group_recent>\n23:50 小王：明天见\n23:59 小李：下周三\n</group_recent>\n[00:02 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>", "wantAt": "2026-11-20 00:02", "want": "（QQ 群 · 某群 · qq:group:20000001）\n<group_recent>\n23:50 小王：明天（=2026-11-20 周五）见\n23:59 小李：下周三（=2026-11-25）\n</group_recent>\n[00:02 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>" },
+    { "id": "r13", "row": { "type": "user/message", "time": "{ms:2026-11-19 14:00}" }, "text": "<group_recent>\n13:50 小王：好\n</group_recent>\n<header_block>\n这个群里大家常这么说（看着用，不用照搬）：\n- item_beta: 明天见\n[13:58 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天见\n</user_message>", "wantAt": "2026-11-19 14:00", "want": "<group_recent>\n13:50 小王：好\n</group_recent>\n<header_block>\n这个群里大家常这么说（看着用，不用照搬）：\n- item_beta: 明天见\n[13:58 某甲(10000002)·成员][@我] <user_message qq=\"10000002\" nickname=\"某甲\">\n明天（=2026-11-20 周五）见\n</user_message>" },
     { "id": "r14", "row": { "occurredAt": "2026-11-19T05:00:00.000Z" }, "text": "一\n二\n三\n四\n[13:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天见\n</user_message>", "wantAt": "2026-11-19 14:00", "want": "一\n二\n三\n四\n[13:00] <user_message qq=\"10000001\" nickname=\"x\">\n明天（=2026-11-20 周五）见\n</user_message>" }
   ],
   "localParts": [

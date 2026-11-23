@@ -21,7 +21,7 @@ import type * as RelDate from "./reldate.mjs";
 export type RelDateModule = typeof RelDate;
 
 /** reldate.mjs 正本（RELDATE_VERSION '3'）的 sha256。改正本要同时改这里、src/fish/reldate.sha256 和用例。 */
-export const RELDATE_SHA256 = "4806d761c73bdc492059cee88bb02e92bfd2764a45ea74c6b2307300ad942ee4";
+export const RELDATE_SHA256 = "f375954242e7a788d45b6a4eed73fa60aeca3d9470ad68e50a72afde721fb0a3";
 
 type RelDateLoadState = "idle" | "loading" | "ok" | "missing" | "sha-mismatch" | "import-failed";
 
