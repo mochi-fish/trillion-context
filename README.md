@@ -70,8 +70,8 @@
 
 ### 3. 📅 旧话相对日期内联括号注记（`fish.dateNotes`）
 - 在 `search_context` 与 `decompress` 工具执行返回时，按单条事件真实时间将无歧义中文相对日期换算为内联括号（如 `下周三（=2026-11-25）`）。
-- 严格跳过引号内文字、转述句、「如果」假设句、凌晨 0–5 点的「明天」；**只在工具执行期染色，绝不改落盘原文，也不碰内核请求期消息渲染层（零缓存失效）**。
-- 已知问题：这一版会把「三天后悔了」「结果一周后又坏了」这类过去叙述里的「…后」也标上日子，修法还没合进来。
+- 严格跳过引号内文字、转述句、「如果」假设句、凌晨 0–5 点的「明天」，以及「三天后悔了」「结果一周后又坏了」这类过去叙述（规则 v3）；**只在工具执行期染色，绝不改落盘原文，也不碰内核请求期消息渲染层（零缓存失效）**。
+- 部署里在跑的那版（`c8142155`）还是规则 v2，会把上面这类过去叙述也标上日子；v3 在它之后的提交里，还没上线。
 
 ### 4. 🔄 多模型平滑切换五层护栏
 - **按输入预算独立判窗（`limitMode: "input"` + `modelWindows`）**：按各模型物理窗口与质量上限扣除输出预留，独立计算安全催压水位，物理大窗口只当硬上限不盲目放宽。
@@ -107,7 +107,7 @@
 ## 🌿 分支约定与上游通用文档
 
 - 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`bili sessions`、`bili storage gc`）与完整配置表，请直接参阅上游 **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** 与仓内 [`CONFIGURATION.md`](CONFIGURATION.md)。
-- **分支说明**：`fish/main` 是陪伴向的主线：上游 `v0.1.213` 加一个合成提交（部署里实际在跑的 41 个提交合成的，测试夹具换成了合成数据）。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。中文规则包在 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh)。构建产物还没发 GitHub Release。
+- **分支说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。`c8142155` 是部署里实际在跑的那版（41 个提交合成的，测试夹具换成了合成数据）；它之后的提交（两处上游修复的搬运、BM25 空文档、相对日期规则 v3）测过、还没上线。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。中文规则包在 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh)。构建产物还没发 GitHub Release。
 
 ## ⚖️ 许可与上游署名
 

@@ -58,7 +58,7 @@ When a single session is no longer a ticket you close once tests pass — but a 
 
 1. **🌊 Water Level & Self-Written Folding (`W`)** — Per-session water level (e.g., `256k`), `noGhostwrite` (never delegating summaries to side models), `requireUsageSampleForTruncate` (never cutting/locking on unverified estimates), trailing system-prompt protection, `epochMajorityGuard`, and host-file image folding with path placeholders (`foldHostFileImages` / `foldHostFileImagePaths`).
 2. **🔍 Everyday Chinese Verbatim Recall (`G2` · CJK BM25 + `around`)** — Envelope-stripped character unigram+bigram BM25 (`engine: "cjk"`), overlapping sliding-window ~1,000-char verbatim excerpts, `around` message-ID neighborhood lookup, and `promiseFlip` bidirectional promise search, paired with [`fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh).
-3. **📅 Execution-Time Relative Date Annotations (`fish.dateNotes`)** — Inline `(=YYYY-MM-DD)` resolution on `search_context` and `decompress` outputs without mutating stored text or invalidating request-time cache IDs.
+3. **📅 Execution-Time Relative Date Annotations (`fish.dateNotes`)** — Inline `(=YYYY-MM-DD)` resolution on `search_context` and `decompress` outputs without mutating stored text or invalidating request-time cache IDs; skips quotes, reported speech, hypotheticals and (rules v3) past narratives such as "三天后悔了".
 4. **🔄 Five-Layer Multi-Model Switching Guards** — Per-model input water levels (`limitMode: "input"` + `modelWindows`), post-switch truncation hold (`truncateHoldAfterSwitch` preserving 98%+ cache prefixes), Anthropic thinking-signature `400` `strip_retry`, and `openaiReasoningAliases` for self-hosted vLLM backends.
 5. **📒 Out-of-Band Evidence Ledger Integration (`fishLedger`)** — Emits zero-plaintext outbound `request-manifest` hashes and usage rows to [`fish-sessionless`](https://github.com/mochi-fish/fish-sessionless).
 
@@ -87,7 +87,7 @@ All companion extensions live behind explicit **default-off** flags:
 ## 🌿 Upstream Docs & License Attribution
 
 - For **coding-agent setup** (Claude Code, Codex, OpenCode, Gemini CLI, etc.) and full CLI/config reference, see upstream **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** and [`CONFIGURATION.md`](CONFIGURATION.md).
-- **Branches**: `fish/main` is the companion line: upstream `v0.1.213` plus one squashed commit (the 41 commits running in our deployment, with test fixtures replaced by synthetic data). `master` mirrors upstream. Known issue: `fish.dateNotes` still annotates the "…后" in past narratives such as "三天后悔了"; the fix is not merged yet.
+- **Branches**: `fish/main` is the companion line, grown from upstream `v0.1.213`. `c8142155` is what runs in our deployment (the 41 commits squashed, test fixtures replaced by synthetic data; it still has date rules v2, which also annotate past narratives). The commits after it (two upstream fix ports, a BM25 empty-document fix, date rules v3) are tested but not deployed yet. `master` mirrors upstream.
 - Licensed under the **[MIT License (with one additional attribution term)](LICENSE)**:
 
 > **Attribution**  
