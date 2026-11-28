@@ -13,6 +13,8 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { closeLogger, configureLogger, log as loggerLog, setLogCapture } from "../src/logger.ts";
 import { formatUpstreamError } from "../src/upstream-proxy.ts";
+import { logHostEvent } from "../src/agent/host-log.js";
+import { defaultLogFile } from "../src/paths.js";
 import {
     isMaskHostsEnabled,
     isPublicApiHost,
@@ -138,6 +140,43 @@ test("maskUrlsForDiagnostics: text-level twin — loopback URLs kept, others mas
         "probe https://<private-host>/v1/chat/completions http://127.0.0.1:18788/bili/x https://api.deepseek.com/v1/messages",
     );
     assert.equal(maskUrlsForDiagnostics("junk http:// trailing stays"), "junk http:// trailing stays");
+});
+
+for (const origin of ["http://localhost:9090", "ws://127.0.0.1:9000", "socks5://[::1]:1080"]) {
+    test(`loopback URL visibility never exposes credentials: ${origin}`, () => {
+        const u = new URL(origin);
+        const sensitive = `${u.protocol}//alice:local-secret@${u.host}/proxy?q=private-query#private-fragment`;
+        const safe = `${u.protocol}//${u.host}/proxy`;
+        assert.equal(maskUrlForDiagnostics(sensitive), safe);
+        assert.equal(maskUrlsForDiagnostics(`dial ${sensitive} failed`), `dial ${safe} failed`);
+        assert.equal(maskUrlForDiagnostics(origin), origin, "clean pathless local origins remain byte-identical");
+        const prev = isMaskHostsEnabled();
+        try {
+            setMaskHostsEnabled(false);
+            assert.equal(maskUrlForDiagnostics(sensitive), safe, "host visibility cannot disable credential masking");
+        } finally {
+            setMaskHostsEnabled(prev);
+        }
+    });
+}
+
+test("host-event file output drops loopback URL secrets while retaining the local endpoint", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-loopback-log-"));
+    const prev = process.env.XDG_STATE_HOME;
+    process.env.XDG_STATE_HOME = dir;
+    try {
+        logHostEvent("info", "[test-host]", "dial http://alice:local-secret@localhost:9090/proxy?q=private-query#private-fragment failed");
+        logHostEvent("info", "[test-host]", "healthy http://localhost:9090");
+        const output = fs.readFileSync(defaultLogFile(), "utf8");
+        assert.match(output, /dial http:\/\/localhost:9090\/proxy failed/);
+        assert.match(output, /healthy http:\/\/localhost:9090\n/);
+        for (const secret of ["alice", "local-secret", "private-query", "private-fragment"]) {
+            assert.ok(!output.includes(secret), `${secret} must not reach the paste-able log`);
+        }
+    } finally {
+        if (prev === undefined) delete process.env.XDG_STATE_HOME; else process.env.XDG_STATE_HOME = prev;
+        await rmrf(dir);
+    }
 });
 
 test("maskHostPortForLog: CONNECT targets", () => {
@@ -700,6 +739,39 @@ test("redactSecretsInText: scrubs credential-shaped tokens from free-form text (
         "",
     ];
     for (const s of negatives) assert.equal(redactSecretsInText(s), s, `must stay verbatim: ${s}`);
+});
+
+test("redactSecretsInText: JSON-quoted credential keys and Groq/Hugging Face keys are scrubbed", () => {
+    // A quote between the key name and the colon ("api_key": "…") used to stop the key=value
+    // rule, so a value without a known key prefix reached the log and the diagnostics blob.
+    assert.equal(
+        redactSecretsInText('{"error":{"message":"invalid","api_key":"0123456789abcdef0123"}}'),
+        '{"error":{"message":"invalid","api_key":"<masked 20 chars>"}}',
+    );
+    assert.equal(
+        redactSecretsInText('{"user":"alice","password":"hunter2hunter2"}'),
+        '{"user":"alice","password":"<masked 14 chars>"}',
+    );
+    assert.equal(
+        redactSecretsInText("{'access_token': 'ya29.fake0AfH6SMBx3kL9Z'}"),
+        "{'access_token': '<masked 23 chars>'}",
+    );
+    assert.equal(
+        redactSecretsInText("Invalid API Key: gsk_8fJ2kLmN4pQrS7tUvW9xYz1aBcDeFgHiJkLmNoPqRsTuVwXyZ012"),
+        "Invalid API Key: <masked key>",
+    );
+    assert.equal(redactSecretsInText("auth failed for hf_AbCdEfGhIjKlMnOpQrStUvWxYz12345678"), "auth failed for <masked key>");
+    const negatives = [
+        '{"prompt_tokens":1234,"completion_tokens":5678}',
+        '{"tokens": 1234}',
+        '{"token":"abc"}',
+        '{"max_tokens":4096}',
+        "hf_hub_download failed",
+        "gsk_short",
+    ];
+    for (const s of negatives) assert.equal(redactSecretsInText(s), s, `must stay verbatim: ${s}`);
+    const once = redactSecretsInText('{"api_key":"0123456789abcdef0123"}');
+    assert.equal(redactSecretsInText(once), once, "a second pass is a no-op");
 });
 
 test("maskIpsInText: non-loopback IP literals scrubbed from free-form text (#1718)", () => {
