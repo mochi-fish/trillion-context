@@ -35,6 +35,10 @@ import { isExternalSummaryBlock } from "./external-summary-marker.js";
 import { storageStatusLabel } from "./persist.js";
 import { storageStatusWire } from "./storage/runtime-status.js";
 import { toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
+import { effectiveFishRuntime } from "./fish/runtime-state.js";
+import { fishDateNotesTz } from "./fish/date-notes.js";
+import { blockOccSpanOf, openOccLookup } from "./fish/occurrence.js";
+import { fishOccExt, fishRowSource } from "./fish/store-readers.js";
 
 interface AcpStatusCtx {
     core: CompressionCore;
@@ -173,12 +177,32 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
     const tool = typeof args.tool === "string" ? args.tool : undefined;
     const sort = typeof args.sort === "string" ? (args.sort as "size" | "time" | "tool" | "age") : undefined;
     const limit = typeof args.limit === "number" ? args.limit : undefined;
+    const rt = effectiveFishRuntime(ctx.session, ctx.config);
+    let blockOrderTime: Map<string, number> | undefined;
+    let blockDateLabel: Map<string, string> | undefined;
+    if (rt.acpStatusChronological === true) {
+        blockOrderTime = new Map();
+        blockDateLabel = new Map();
+        const tz = fishDateNotesTz();
+        const occ = openOccLookup(ctx.session.id, ctx.session.state, fishRowSource, fishOccExt);
+        const metaStamps = (ctx.session.metadata?.tsStamps && typeof ctx.session.metadata.tsStamps === "object")
+            ? (ctx.session.metadata.tsStamps as Record<string, number>)
+            : undefined;
+        for (const b of ctx.session.state.blocks) {
+            if (!b.active) continue;
+            const span = blockOccSpanOf(b, ctx.session.state, occ, tz, metaStamps);
+            const orderKey = span.minMs ?? (span.minRefNum !== null ? span.minRefNum : b.createdAt);
+            blockOrderTime.set(b.blockId, orderKey);
+            if (span.label) blockDateLabel.set(b.blockId, span.label);
+        }
+    }
     const base = buildStatusReport(ctx.session.state, ctx.messages, defaultCountTokens, {
         scope,
         view,
         tool,
         sort,
         limit,
+        ...(rt.acpStatusChronological === true ? { chronologicalDefault: true, blockOrderTime, blockDateLabel } : {}),
         // #3236: screen uncompressed rows through the same projection apply
         // executes — on the exact array class this lane applies on.
         config: ccrLoopConfig(ctx.session, ctx.config),

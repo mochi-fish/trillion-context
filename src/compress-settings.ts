@@ -86,6 +86,16 @@ export function mergeCompress(
         epochMajorityGuard: pick("epochMajorityGuard"),
         requireUsageSampleForTruncate: pick("requireUsageSampleForTruncate"),
         foldHostFileImagePaths: pick("foldHostFileImagePaths"),
+        emptyTurnPolicy: pick("emptyTurnPolicy"),
+        outboundSanitizePriorThinking: pick("outboundSanitizePriorThinking"),
+        outboundCompactOldToolResults: pick("outboundCompactOldToolResults"),
+        foldHostFileImageHint: pick("foldHostFileImageHint"),
+        tombstonesDir: pick("tombstonesDir"),
+        readersLedgerDir: pick("readersLedgerDir"),
+        enforceAudience: pick("enforceAudience"),
+        decompressHierarchy: pick("decompressHierarchy"),
+        acpStatusChronological: pick("acpStatusChronological"),
+        summaryAnchorBlockId: pick("summaryAnchorBlockId"),
         preserveRecentMessages: pick("preserveRecentMessages"),
         preserveRecentTokens: pick("preserveRecentTokens"),
         minCompressRangeChars: rangeOf(model) ?? rangeOf(provider) ?? rangeOf(global),
@@ -207,12 +217,12 @@ export function applySessionCompressOverride<T extends Config>(config: T, overri
         const limit = resolveContextLimitValue(override.modelContextLimit, nativeWindow);
         if (limit !== out.modelContextLimit) out = { ...out, modelContextLimit: limit };
     }
-    for (const key of ["noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "foldHostFileImagePaths"] as const) {
+    for (const key of ["noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "foldHostFileImagePaths", "foldHostFileImageHint", "enforceAudience", "decompressHierarchy", "acpStatusChronological", "summaryAnchorBlockId"] as const) {
         const v = override[key];
         if (v !== undefined && (out as Record<string, unknown>)[key] !== v) out = { ...out, [key]: v };
     }
     // fork（多模型）：M7 / M8 的按会话开关落到这一份请求的 Config 上（只在写了时才多这个键）。
-    for (const key of ["anthropicThinkingBinding", "openaiReasoningAliases"] as const) {
+    for (const key of ["anthropicThinkingBinding", "openaiReasoningAliases", "emptyTurnPolicy", "outboundSanitizePriorThinking", "outboundCompactOldToolResults", "tombstonesDir", "readersLedgerDir"] as const) {
         const v = override[key];
         if (v !== undefined && (out as Record<string, unknown>)[key] !== v) out = { ...out, [key]: v };
     }
@@ -390,7 +400,23 @@ export function hasCompressSettings(s: CompressSettings): boolean {
 // built and typed here regardless of the installed kernel's Config so both
 // release windows compile identically. Older kernels ignore the extra key
 // (validateConfig does not flag unknown keys).
-export type ResolvedKernelConfig = Config & { preserveRecentTools?: string[]; externalSummary?: ExternalSummarySettings; noGhostwrite?: boolean; epochMajorityGuard?: boolean; foldHostFileImagePaths?: boolean };
+export type ResolvedKernelConfig = Config & {
+    preserveRecentTools?: string[];
+    externalSummary?: ExternalSummarySettings;
+    noGhostwrite?: boolean;
+    epochMajorityGuard?: boolean;
+    foldHostFileImagePaths?: boolean;
+    emptyTurnPolicy?: import("./config.js").EmptyTurnPolicy;
+    outboundSanitizePriorThinking?: import("./config.js").OutboundSanitizePriorThinkingMode;
+    outboundCompactOldToolResults?: boolean | import("./config.js").OutboundCompactToolResultsConfig;
+    foldHostFileImageHint?: boolean;
+    tombstonesDir?: string;
+    readersLedgerDir?: string;
+    enforceAudience?: boolean;
+    decompressHierarchy?: boolean;
+    acpStatusChronological?: boolean;
+    summaryAnchorBlockId?: boolean;
+};
 
 // Single source of truth for raw->resolved absorb: applyCompressSettings and the
 // plugin-lane base stamp (#1359) both go through this or they drift apart.
@@ -522,6 +548,16 @@ export function applyCompressSettings(base: Config, limit: number, s: CompressSe
         // read via hostImagePathsOn together with foldHostFileImages). Unset at
         // every level leaves the key absent — byte-identical.
         ...(s.foldHostFileImagePaths !== undefined ? { foldHostFileImagePaths: s.foldHostFileImagePaths === true } : {}),
+        ...(s.emptyTurnPolicy !== undefined ? { emptyTurnPolicy: s.emptyTurnPolicy } : {}),
+        ...(s.outboundSanitizePriorThinking !== undefined ? { outboundSanitizePriorThinking: s.outboundSanitizePriorThinking } : {}),
+        ...(s.outboundCompactOldToolResults !== undefined ? { outboundCompactOldToolResults: s.outboundCompactOldToolResults } : {}),
+        ...(s.foldHostFileImageHint !== undefined ? { foldHostFileImageHint: s.foldHostFileImageHint === true } : {}),
+        ...(s.tombstonesDir !== undefined ? { tombstonesDir: s.tombstonesDir } : {}),
+        ...(s.readersLedgerDir !== undefined ? { readersLedgerDir: s.readersLedgerDir } : {}),
+        ...(s.enforceAudience !== undefined ? { enforceAudience: s.enforceAudience === true } : {}),
+        ...(s.decompressHierarchy !== undefined ? { decompressHierarchy: s.decompressHierarchy === true } : {}),
+        ...(s.acpStatusChronological !== undefined ? { acpStatusChronological: s.acpStatusChronological === true } : {}),
+        ...(s.summaryAnchorBlockId !== undefined ? { summaryAnchorBlockId: s.summaryAnchorBlockId === true } : {}),
     };
     return resolved;
 }

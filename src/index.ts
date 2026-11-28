@@ -12,6 +12,16 @@ import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { main } from "./cli.js";
 import { startupFailureHints, warnIfLowIntegrityRuntime } from "./integrity-label.ts";
+export {
+    FishExportLivePathError,
+    assertOfflineExportPath,
+    collectForbiddenLiveRoots,
+    exportOfflineFishSlice,
+    runFishExportCli,
+    type FishExportEntry,
+    type FishExportOptions,
+    type FishExportSliceResult,
+} from "./fish/fish-export.js";
 
 function invokedAsScript(): boolean {
     const argv1 = process.argv[1];

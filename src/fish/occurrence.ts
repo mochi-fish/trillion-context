@@ -298,3 +298,114 @@ export function _resetOccurrenceForTest(): void {
     timelines.clear();
     backfill = null;
 }
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+/** Format epoch ms as `YYYY-MM-DD` in fixed UTC offset (`tzOffsetMin`, default `540` = UTC+9). */
+export function formatDay(ms: number, tzOffsetMin = 540): string {
+    const d = new Date(ms + tzOffsetMin * 60_000);
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())}`;
+}
+
+/** Format epoch ms as `YYYY-MM-DD HH:mm` in fixed UTC offset (`tzOffsetMin`, default `540` = UTC+9). */
+export function formatDayMinute(ms: number, tzOffsetMin = 540): string {
+    const d = new Date(ms + tzOffsetMin * 60_000);
+    return `${d.getUTCFullYear()}-${pad2(d.getUTCMonth() + 1)}-${pad2(d.getUTCDate())} ${pad2(d.getUTCHours())}:${pad2(d.getUTCMinutes())}`;
+}
+
+/** Format a single `OccWhen` for `search_context` hit headers (`YYYY-MM-DD HH:mm` when trusted, `YYYY-MM-DD` when same-day B-tier). */
+export function formatOccWhenHeader(when: OccWhen | null, tzOffsetMin = 540): string | null {
+    if (!when) return null;
+    if ("at" in when.anchor) {
+        return when.trusted ? formatDayMinute(when.anchor.at, tzOffsetMin) : formatDay(when.anchor.at, tzOffsetMin);
+    }
+    const dLo = formatDay(when.anchor.lo, tzOffsetMin);
+    const dHi = formatDay(when.anchor.hi, tzOffsetMin);
+    return dLo === dHi ? dLo : null;
+}
+
+/** Compute chronological event-time bounds and UTC+9 span label for a compression block. */
+export function blockOccSpanOf(
+    block: { effectiveMessageIds?: readonly string[]; createdAt?: number },
+    state: CompressionState,
+    occ: OccLookup | null,
+    tzOffsetMin = 540,
+    extraTsStamps?: Record<string, number>,
+): { minMs: number | null; maxMs: number | null; minRefNum: number | null; maxRefNum: number | null; label: string | null } {
+    const byRaw = state.messageRefs?.byRaw ?? {};
+    const stateStamps = (state as { tsStamps?: Record<string, number> }).tsStamps ?? {};
+    let minMs = Infinity;
+    let maxMs = -Infinity;
+    let minRefNum = Infinity;
+    let maxRefNum = -Infinity;
+    let allTrusted = true;
+    let sawMs = false;
+
+    for (const rawId of block.effectiveMessageIds ?? []) {
+        const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
+        const ref = byRaw[rawId] ?? byRaw[baseId];
+        const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
+        const rNum = rm ? Number(rm[1]) : null;
+        if (rNum !== null) {
+            minRefNum = Math.min(minRefNum, rNum);
+            maxRefNum = Math.max(maxRefNum, rNum);
+        }
+        const when = occ && rNum !== null ? occ.whenOf(rNum) : null;
+        if (when) {
+            if ("at" in when.anchor) {
+                minMs = Math.min(minMs, when.anchor.at);
+                maxMs = Math.max(maxMs, when.anchor.at);
+                allTrusted = allTrusted && when.trusted;
+                sawMs = true;
+                continue;
+            }
+            const dLo = formatDay(when.anchor.lo, tzOffsetMin);
+            const dHi = formatDay(when.anchor.hi, tzOffsetMin);
+            if (dLo === dHi) {
+                minMs = Math.min(minMs, when.anchor.lo);
+                maxMs = Math.max(maxMs, when.anchor.hi);
+                allTrusted = false;
+                sawMs = true;
+                continue;
+            }
+        }
+        const stamp = stateStamps[rawId] ?? stateStamps[baseId] ?? extraTsStamps?.[rawId] ?? extraTsStamps?.[baseId];
+        if (typeof stamp === "number" && Number.isFinite(stamp) && stamp > 0) {
+            minMs = Math.min(minMs, stamp);
+            maxMs = Math.max(maxMs, stamp);
+            sawMs = true;
+        }
+    }
+
+    if (!sawMs) {
+        return {
+            minMs: null,
+            maxMs: null,
+            minRefNum: Number.isFinite(minRefNum) ? minRefNum : null,
+            maxRefNum: Number.isFinite(maxRefNum) ? maxRefNum : null,
+            label: null,
+        };
+    }
+
+    const d1 = formatDay(minMs, tzOffsetMin);
+    const d2 = formatDay(maxMs, tzOffsetMin);
+    let label: string;
+    if (d1 === d2) {
+        if (allTrusted) {
+            const m1 = formatDayMinute(minMs, tzOffsetMin);
+            const m2 = formatDayMinute(maxMs, tzOffsetMin);
+            label = m1 === m2 ? m1 : `${m1}–${m2.slice(11)}`;
+        } else {
+            label = d1;
+        }
+    } else {
+        label = `${d1}–${d2}`;
+    }
+    return {
+        minMs,
+        maxMs,
+        minRefNum: Number.isFinite(minRefNum) ? minRefNum : null,
+        maxRefNum: Number.isFinite(maxRefNum) ? maxRefNum : null,
+        label,
+    };
+}

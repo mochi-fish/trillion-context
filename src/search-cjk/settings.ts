@@ -33,6 +33,18 @@ export interface SearchV2Raw {
     includeReasoning?: boolean;
     includeSts?: boolean;
     promiseFlip?: boolean;
+    /** fork 11-27: prepend UTC+9 occurrence timestamp (`YYYY-MM-DD HH:mm` / `YYYY-MM-DD`) on hit headers. */
+    includeDateHeader?: boolean;
+    /** fork 11-27: include unfolded recent tail messages in unified BM25 search (fail-closed on non-owner turns when readers are unmatched). */
+    includeUnfoldedTail?: boolean;
+    /** fork 11-27: merge built-in high-frequency CJK companion synonym groups (e.g. 周易<->易经). */
+    builtinSynonyms?: boolean;
+    /** fork 11-27: enforce endogenous `turnReaders ⊆ rowReaders` + tombstones self-filtering. */
+    enforceAudience?: boolean;
+    /** fork 11-27: optional tombstones directory / JSONL path override. */
+    tombstonesDir?: string;
+    /** fork 11-27: optional bridge readers ledger directory / JSONL path override. */
+    readersLedgerDir?: string;
 }
 
 /** Resolved settings stamped on the session (only while engine = cjk). */
@@ -58,6 +70,12 @@ export interface SearchV2Settings {
     includeReasoning: boolean;
     includeSts: boolean;
     promiseFlip: boolean;
+    includeDateHeader: boolean;
+    includeUnfoldedTail: boolean;
+    builtinSynonyms: boolean;
+    enforceAudience: boolean;
+    tombstonesDir: string | null;
+    readersLedgerDir: string | null;
 }
 
 const SEARCH_V2_DEFAULT_BUDGET = 1000;
@@ -111,15 +129,51 @@ export function budgetForModel(raw: SearchV2Raw | undefined, model: string | und
     return base;
 }
 
+/** Built-in high-frequency CJK companion synonym groups (opt-in via `builtinSynonyms: true`). */
+export const SEARCH_V2_BUILTIN_SYNONYMS: readonly (readonly string[])[] = [
+    ["周易", "易经"],
+    ["我的世界", "minecraft", "mc"],
+    ["哔哩哔哩", "bilibili", "b站"],
+    ["杀戮尖塔", "尖塔", "slay the spire", "sts"],
+    ["vrchat", "vrc"],
+    ["大肥鱼", "肥鱼"],
+    ["便条", "备忘", "备忘录"],
+    ["群信箱", "信箱"],
+    ["撤回", "删掉", "删除"],
+];
+
+function mergeAliasGroups(userAliases: string[][], includeBuiltin: boolean): string[][] {
+    if (!includeBuiltin) return userAliases;
+    const out: string[][] = userAliases.map((g) => [...g]);
+    for (const builtin of SEARCH_V2_BUILTIN_SYNONYMS) {
+        const lowerBuiltin = new Set(builtin.map((x) => x.toLowerCase()));
+        const existing = out.find((g) => g.some((x) => lowerBuiltin.has(x.toLowerCase())));
+        if (existing) {
+            const seen = new Set(existing.map((x) => x.toLowerCase()));
+            for (const term of builtin) {
+                if (!seen.has(term.toLowerCase())) {
+                    existing.push(term);
+                    seen.add(term.toLowerCase());
+                }
+            }
+        } else {
+            out.push([...builtin]);
+        }
+    }
+    return out;
+}
+
 /** Full settings for engine = cjk from the merged raw block. */
 export function resolveSearchV2Settings(raw: SearchV2Raw | undefined, model: string | undefined): SearchV2Settings {
     const r = raw ?? {};
+    const builtinSynonyms = r.builtinSynonyms === true;
+    const baseAliases = Array.isArray(r.aliases) ? r.aliases.map((g) => [...g]) : [];
     return {
         engine: "cjk",
         budget: budgetForModel(r, model),
         maxHits: clampInt(r.maxHits, 1, SEARCH_V2_MAX_HITS, SEARCH_V2_DEFAULT_HITS),
         hubs: Array.isArray(r.hubs) ? [...r.hubs] : [...SEARCH_V2_DEFAULT_HUBS],
-        aliases: Array.isArray(r.aliases) ? r.aliases.map((g) => [...g]) : [],
+        aliases: mergeAliasGroups(baseAliases, builtinSynonyms),
         headPatterns: Array.isArray(r.headPatterns) ? [...r.headPatterns] : [],
         envelopePattern: typeof r.envelopePattern === "string" ? r.envelopePattern : null,
         mediaPattern: typeof r.mediaPattern === "string" ? r.mediaPattern : null,
@@ -136,6 +190,12 @@ export function resolveSearchV2Settings(raw: SearchV2Raw | undefined, model: str
         includeReasoning: r.includeReasoning === true,
         includeSts: r.includeSts === true,
         promiseFlip: r.promiseFlip === true,
+        includeDateHeader: r.includeDateHeader === true,
+        includeUnfoldedTail: r.includeUnfoldedTail === true,
+        builtinSynonyms,
+        enforceAudience: r.enforceAudience === true,
+        tombstonesDir: typeof r.tombstonesDir === "string" && r.tombstonesDir.trim() ? r.tombstonesDir.trim() : null,
+        readersLedgerDir: typeof r.readersLedgerDir === "string" && r.readersLedgerDir.trim() ? r.readersLedgerDir.trim() : null,
     };
 }
 
@@ -181,7 +241,7 @@ export function sanitizeSearchV2Fields(co: Record<string, unknown>, out: Record<
             return false;
         }
     };
-    for (const key of ["engine", "around", "budget", "budgetByModel", "maxHits", "hubs", "aliases", "headPatterns", "envelopePattern", "mediaPattern", "dropPatterns", "speakerAttr", "idAttr", "ownerIds", "ownerName", "ownerLabels", "selfName", "toolWeights", "laneWeights", "laneLabels", "includeReasoning", "includeSts", "promiseFlip"] as const) {
+    for (const key of ["engine", "around", "budget", "budgetByModel", "maxHits", "hubs", "aliases", "headPatterns", "envelopePattern", "mediaPattern", "dropPatterns", "speakerAttr", "idAttr", "ownerIds", "ownerName", "ownerLabels", "selfName", "toolWeights", "laneWeights", "laneLabels", "includeReasoning", "includeSts", "promiseFlip", "includeDateHeader", "includeUnfoldedTail", "builtinSynonyms", "enforceAudience", "tombstonesDir", "readersLedgerDir"] as const) {
         if (!(key in co)) continue;
         const v = co[key];
         switch (key) {
@@ -193,8 +253,17 @@ export function sanitizeSearchV2Fields(co: Record<string, unknown>, out: Record<
             case "includeReasoning":
             case "includeSts":
             case "promiseFlip":
+            case "includeDateHeader":
+            case "includeUnfoldedTail":
+            case "builtinSynonyms":
+            case "enforceAudience":
                 if (typeof v !== "boolean") { ok = false; continue; }
                 out[key] = v;
+                break;
+            case "tombstonesDir":
+            case "readersLedgerDir":
+                if (typeof v !== "string" || v.trim().length === 0) { ok = false; continue; }
+                out[key] = v.trim();
                 break;
             case "budget":
             case "maxHits":

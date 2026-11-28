@@ -240,6 +240,38 @@ export type SessionCompressOverride = {
     /** fork（多模型，R4）：换模型或换路线以后，头 N 份请求只催压、不新做紧急截断
      *  （已经锁住的照旧重放）。1–8；缺省 = 不按住。 */
     truncateHoldAfterSwitch?: number;
+    /** fork（11-27，D-02）：本轮已完成至少 1 次工具调用后的纯思考 STOP 处理策略。
+     *  "default"（缺省）= 上游原样；"allow_after_tool" = 当前轮已有工具结果时，0 可见正文的
+     *  正常 STOP 直接结束，不发 continuation 重试，也不报 #870 错误；0 工具且 0 正文最多重试 1 次。 */
+    emptyTurnPolicy?: EmptyTurnPolicy;
+    /** fork（11-27，D-02）：L1 出站思考清洗（仅 DeepSeek 路线生效，Gemini / Anthropic 硬跳过）。 */
+    outboundSanitizePriorThinking?: OutboundSanitizePriorThinkingMode;
+    /** fork（11-27，D-02）：L1 出站旧工具结果指针化（保护 her_* / search_context / decompress / im_send / sts 等）。 */
+    outboundCompactOldToolResults?: boolean | OutboundCompactToolResultsConfig;
+    /** fork（11-27，W4）：L1 为折叠/卸载的宿主附件图追加 read_image({ path }) 检索提示，不改动历史消息 ID。 */
+    foldHostFileImageHint?: boolean;
+    /** fork（11-27）：独立撤回墓碑目录或 JSONL 路径（默认关）。 */
+    tombstonesDir?: string;
+    /** fork（11-27）：桥读者权限台账目录或 JSONL 路径（默认关）。 */
+    readersLedgerDir?: string;
+    /** fork（11-27）：在 search_context / decompress 中内生强控 turnReaders ⊆ readers（默认关）。 */
+    enforceAudience?: boolean;
+    /** fork（11-27）：开启 T2/T3 子块目录展示与 offset/limit 翻页（替代被拦的 toFile，默认关）。 */
+    decompressHierarchy?: boolean;
+    /** fork（11-27）：acp_status 按事件发生时间正序展示（默认关）。 */
+    acpStatusChronological?: boolean;
+    /** fork（11-27）：在 [Compressed conversation section] 折叠锚点标注 [bN] 块号（默认关）。 */
+    summaryAnchorBlockId?: boolean;
+};
+
+export type EmptyTurnPolicy = "default" | "allow_after_tool";
+export type OutboundSanitizePriorThinkingMode = "off" | "strip_loops" | "drop_completed";
+export type OutboundCompactToolResultsConfig = {
+    enabled?: boolean;
+    clearAtLeastTokens?: number;
+    keepRecent?: number;
+    minResultChars?: number;
+    excludeTools?: string[];
 };
 
 /** fork（多模型，M5）：compress.modelWindows 的一行。键写 "<provider>/<model>"
@@ -328,6 +360,16 @@ export type CompressSettings = {
      *  注意：不认这个键的旧构建，网页设置面板那条严格解析见到它会整个 sessions 块不认，
      *  所以只能在认它的构建装上以后才写。 */
     foldHostFileImagePaths?: boolean;
+    emptyTurnPolicy?: EmptyTurnPolicy;
+    outboundSanitizePriorThinking?: OutboundSanitizePriorThinkingMode;
+    outboundCompactOldToolResults?: boolean | OutboundCompactToolResultsConfig;
+    foldHostFileImageHint?: boolean;
+    tombstonesDir?: string;
+    readersLedgerDir?: string;
+    enforceAudience?: boolean;
+    decompressHierarchy?: boolean;
+    acpStatusChronological?: boolean;
+    summaryAnchorBlockId?: boolean;
     /** Cap on the output-headroom reservation as a fraction of the context
      *  window: reserved = min(max_tokens, pct × window), so the kernel's
      *  nudge/truncate bands sit below (window − reserved). Accepts a ratio
@@ -3285,7 +3327,60 @@ export function parseUpstreamProxyMode(value: string | undefined): UpstreamProxy
  *  and ignored — the session block is deliberately narrow (the per-request
  *  prompts/surface/ccr cascade resolves before the session is bound, so a
  *  wider block would silently half-apply). */
-const SESSION_OVERRIDE_KEYS = ["modelContextLimit", "noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "requireUsageSampleForTruncate", "foldHostFileImagePaths", "limitMode", "anthropicThinkingBinding", "openaiReasoningAliases", "truncateHoldAfterSwitch"] as const;
+const SESSION_OVERRIDE_KEYS = [
+    "modelContextLimit",
+    "noGhostwrite",
+    "foldHostFileImages",
+    "epochMajorityGuard",
+    "requireUsageSampleForTruncate",
+    "foldHostFileImagePaths",
+    "limitMode",
+    "anthropicThinkingBinding",
+    "openaiReasoningAliases",
+    "truncateHoldAfterSwitch",
+    "emptyTurnPolicy",
+    "outboundSanitizePriorThinking",
+    "outboundCompactOldToolResults",
+    "foldHostFileImageHint",
+    "tombstonesDir",
+    "readersLedgerDir",
+    "enforceAudience",
+    "decompressHierarchy",
+    "acpStatusChronological",
+    "summaryAnchorBlockId",
+] as const;
+
+export function sanitizeOutboundCompactToolResults(raw: unknown): { value?: boolean | OutboundCompactToolResultsConfig; problems: string[] } {
+    if (typeof raw === "boolean") return { value: raw, problems: [] };
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return { problems: ["outboundCompactOldToolResults must be a boolean or object"] };
+    const problems: string[] = [];
+    const o = raw as Record<string, unknown>;
+    const out: OutboundCompactToolResultsConfig = {};
+    for (const k of Object.keys(o)) {
+        if (k !== "enabled" && k !== "clearAtLeastTokens" && k !== "keepRecent" && k !== "minResultChars" && k !== "excludeTools") {
+            problems.push(`outboundCompactOldToolResults: unknown key "${k}"`);
+        }
+    }
+    if ("enabled" in o && o.enabled !== undefined) {
+        if (typeof o.enabled === "boolean") out.enabled = o.enabled;
+        else problems.push("outboundCompactOldToolResults.enabled must be a boolean");
+    }
+    for (const k of ["clearAtLeastTokens", "keepRecent", "minResultChars"] as const) {
+        if (!(k in o) || o[k] === undefined) continue;
+        const v = o[k];
+        if (typeof v === "number" && Number.isInteger(v) && v >= 0) out[k] = v;
+        else problems.push(`outboundCompactOldToolResults.${k} must be a non-negative integer`);
+    }
+    if ("excludeTools" in o && o.excludeTools !== undefined) {
+        const v = o.excludeTools;
+        if (Array.isArray(v) && v.every((x) => typeof x === "string" && x.trim().length > 0)) {
+            out.excludeTools = (v as string[]).map((x) => x.trim());
+        } else {
+            problems.push("outboundCompactOldToolResults.excludeTools must be an array of non-empty strings");
+        }
+    }
+    return { value: problems.length === 0 ? out : undefined, problems };
+}
 
 /** fork: validate ONE per-session override. Returns the cleaned value (only
  *  valid known fields) plus the problems found; an override with no valid
@@ -3307,7 +3402,7 @@ export function sanitizeSessionCompressOverride(raw: unknown): { value?: Session
         else if (typeof v === "string" && /^\s*\d+\s*$/.test(v) && Number(v) > 0) out.modelContextLimit = Number(v);
         else problems.push(`modelContextLimit must be a positive number or a "N%" string`);
     }
-    for (const key of ["noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "requireUsageSampleForTruncate", "foldHostFileImagePaths", "openaiReasoningAliases"] as const) {
+    for (const key of ["noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "requireUsageSampleForTruncate", "foldHostFileImagePaths", "openaiReasoningAliases", "foldHostFileImageHint", "enforceAudience", "decompressHierarchy", "acpStatusChronological", "summaryAnchorBlockId"] as const) {
         if (!(key in o) || o[key] === undefined) continue;
         if (typeof o[key] === "boolean") out[key] = o[key] as boolean;
         else problems.push(`${key} must be a boolean`);
@@ -3325,6 +3420,28 @@ export function sanitizeSessionCompressOverride(raw: unknown): { value?: Session
         const v = o.truncateHoldAfterSwitch;
         if (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 8) out.truncateHoldAfterSwitch = v;
         else problems.push(`truncateHoldAfterSwitch must be an integer 0–8`);
+    }
+    if ("emptyTurnPolicy" in o && o.emptyTurnPolicy !== undefined) {
+        if (o.emptyTurnPolicy === "default" || o.emptyTurnPolicy === "allow_after_tool") out.emptyTurnPolicy = o.emptyTurnPolicy;
+        else problems.push(`emptyTurnPolicy must be "default" or "allow_after_tool"`);
+    }
+    if ("outboundSanitizePriorThinking" in o && o.outboundSanitizePriorThinking !== undefined) {
+        if (o.outboundSanitizePriorThinking === "off" || o.outboundSanitizePriorThinking === "strip_loops" || o.outboundSanitizePriorThinking === "drop_completed") {
+            out.outboundSanitizePriorThinking = o.outboundSanitizePriorThinking;
+        } else {
+            problems.push(`outboundSanitizePriorThinking must be "off", "strip_loops", or "drop_completed"`);
+        }
+    }
+    if ("outboundCompactOldToolResults" in o && o.outboundCompactOldToolResults !== undefined) {
+        const sub = sanitizeOutboundCompactToolResults(o.outboundCompactOldToolResults);
+        if (sub.problems.length > 0) problems.push(...sub.problems);
+        else if (sub.value !== undefined) out.outboundCompactOldToolResults = sub.value;
+    }
+    for (const key of ["tombstonesDir", "readersLedgerDir"] as const) {
+        if (!(key in o) || o[key] === undefined) continue;
+        const v = o[key];
+        if (typeof v === "string" && v.trim().length > 0) out[key] = v.trim();
+        else problems.push(`${key} must be a non-empty string`);
     }
     return { value: Object.keys(out).length > 0 ? out : undefined, problems };
 }
@@ -3478,10 +3595,29 @@ export function parseCompressSettings(v: unknown): (CompressSettings & { injectT
     }
     // #5683: unprompted/out-of-bounds compression policy gates — plain booleans,
     // off unless explicitly set (an explicit false at a deeper level disables).
-    for (const key of ["requireNudge", "requireRecommendation", "noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "requireUsageSampleForTruncate", "foldHostFileImagePaths"] as const) {
+    for (const key of ["requireNudge", "requireRecommendation", "noGhostwrite", "foldHostFileImages", "epochMajorityGuard", "requireUsageSampleForTruncate", "foldHostFileImagePaths", "foldHostFileImageHint", "enforceAudience", "decompressHierarchy", "acpStatusChronological", "summaryAnchorBlockId"] as const) {
         if (!(key in obj)) continue;
         if (typeof obj[key] !== "boolean") ok = false;
         else out[key] = obj[key];
+    }
+    if ("emptyTurnPolicy" in obj && obj.emptyTurnPolicy !== undefined) {
+        if (obj.emptyTurnPolicy !== "default" && obj.emptyTurnPolicy !== "allow_after_tool") ok = false;
+        else out.emptyTurnPolicy = obj.emptyTurnPolicy;
+    }
+    if ("outboundSanitizePriorThinking" in obj && obj.outboundSanitizePriorThinking !== undefined) {
+        if (obj.outboundSanitizePriorThinking !== "off" && obj.outboundSanitizePriorThinking !== "strip_loops" && obj.outboundSanitizePriorThinking !== "drop_completed") ok = false;
+        else out.outboundSanitizePriorThinking = obj.outboundSanitizePriorThinking;
+    }
+    if ("outboundCompactOldToolResults" in obj && obj.outboundCompactOldToolResults !== undefined) {
+        const sub = sanitizeOutboundCompactToolResults(obj.outboundCompactOldToolResults);
+        if (sub.problems.length > 0 || sub.value === undefined) ok = false;
+        else out.outboundCompactOldToolResults = sub.value;
+    }
+    for (const key of ["tombstonesDir", "readersLedgerDir"] as const) {
+        if (!(key in obj) || obj[key] === undefined) continue;
+        const v = obj[key];
+        if (typeof v !== "string" || v.trim().length === 0) ok = false;
+        else out[key] = v.trim();
     }
     // #3211: an explicit 0 is meaningful (legacy any-pending), so validate
     // >= 0 instead of takeNumber's plain finite check.

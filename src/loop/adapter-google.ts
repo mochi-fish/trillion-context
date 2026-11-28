@@ -572,7 +572,10 @@ export function createGoogleAdapter(
                         } as ParsedStreamEvent;
                         continue;
                     }
-                    const clean = tagFilter.push(part.text);
+                    // A signature may belong to ordinary text, without thought:true.
+                    // Preserve its bytes and part boundary on replay (#6842 / S09).
+                    const signed = typeof part.thoughtSignature === "string" && part.thoughtSignature.length > 0;
+                    const clean = signed ? part.text : tagFilter.push(part.text);
                     if (clean.length === 0) continue;
                     emitted = true;
                     let raw: Buffer | undefined;

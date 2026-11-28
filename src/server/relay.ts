@@ -21,6 +21,8 @@ import { applyCompatRoles, applyCompatRolesJson, detectRoleRejection, detectSyst
 import { builtinCompatRoles, builtinRoleRestorePoints, withRestoredRoles } from "../kiro.js";
 import { compressLoopResponsesJson } from "../compress-loop-responses.js";
 import { resolveCompress } from "../compress-settings.js";
+import type { ResolvedKernelConfig } from "../compress-settings.js";
+import { coreMessagesHaveCompletedToolInTurn } from "../fish/runtime-state.js";
 import { buildAbsorbSystemPrompt, buildCompressHybridSystemPrompt, buildCompressSystemPrompt, withMarkerIntegrityNote, withMcpDialectNote, withProjectAttribution, withSummaryBudgetNote } from "../compress-tool.js";
 import { detectGenerationBoundary, GENERATION_BOUNDARY_NOTE } from "../generation-boundary.js";
 import { findRoute, resolveDeclaredProtocol, type ProxyOptions } from "../config.js";
@@ -1984,6 +1986,9 @@ async function forwardCaptured(
                     log("error", `[${prepared.session.id}] output-side runaway guard tripped (${v.reason}; ${JSON.stringify(v.detail)}) — aborting upstream stream`);
                     clientAbort.abort();
                 });
+                const pluginEmptyTurnOpts = (config as ResolvedKernelConfig).emptyTurnPolicy === "allow_after_tool"
+                    ? { policy: "allow_after_tool" as const, turnHasCompletedTool: coreMessagesHaveCompletedToolInTurn(prepared.originalMessages) }
+                    : undefined;
                 if (prepared.protocol === "responses") {
                     // #732/#821 applies to this pipe too (#871): the agent's own
                     // body, held here with its URL and headers, is re-issued once
@@ -2010,6 +2015,7 @@ async function forwardCaptured(
                         wireBodyText,
                         upstreamMeta,
                         reply,
+                        pluginEmptyTurnOpts,
                     );
                 } else {
                     // #732/#821: the plugin pipe re-issues the agent's own body
@@ -2039,6 +2045,7 @@ async function forwardCaptured(
                         wireBodyText,
                         upstreamMeta,
                         reply,
+                        pluginEmptyTurnOpts,
                     );
                 }
             } else {

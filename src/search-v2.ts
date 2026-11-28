@@ -23,14 +23,17 @@ import type { CompressionState } from "acp-kernel";
 import type { Session } from "./session.js";
 import { getStore } from "./persist.js";
 import { toolFail, toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
-import { applyFollow, classifyRow, compileSettings, coveredRefsIn, ensureCorpus, scrubText, type Corpus, type CorpusMessage, type FollowLane, type RowSource, type Window } from "./search-cjk/corpus.js";
+import { applyFollow, classifyRow, compileSettings, coveredRefsIn, cutWindows, ensureCorpus, scrubText, type Corpus, type CorpusMessage, type FollowLane, type RowSource, type Window } from "./search-cjk/corpus.js";
 import { allocateExcerptBudget, bestSpan, findHits, markFirst, naturalSpan, safeSlice, type SpanHit } from "./search-cjk/excerpt.js";
-import type { GramIndex, QueryGroup } from "./search-cjk/gram-index.js";
+import { GramIndex, type QueryGroup } from "./search-cjk/gram-index.js";
 import { resolveSearchV2Settings, SEARCH_V2_MAX_HITS, type SearchV2Raw, type SearchV2Settings } from "./search-cjk/settings.js";
 import { bigramSet, foldSameLength, isCjkCode, jaccard, queryUnits, type GramKey } from "./search-cjk/tokenize.js";
-import { fishDateNotesWanted, markFirstOutside, openSearchDateNoter, readyFishDateNotes, summaryAnchor, type SearchDateNoter } from "./fish/date-notes.js";
-import type { OccExtReader } from "./fish/occurrence.js";
+import { fishDateNotesTz, fishDateNotesWanted, markFirstOutside, openSearchDateNoter, readyFishDateNotes, summaryAnchor, type SearchDateNoter } from "./fish/date-notes.js";
+import { formatDayMinute, formatOccWhenHeader, openOccLookup, type OccExtReader } from "./fish/occurrence.js";
 import { fishOccExt } from "./fish/store-readers.js";
+import { effectiveFishRuntime } from "./fish/runtime-state.js";
+import { isRowAllowedForAudience, loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders, type ReadersLedgerIndex, type TurnAudience } from "./fish/audience-filter.js";
+import { blockTouchesTombstone, isTombstoneHit, loadTombstones, type TombstoneSet } from "./fish/tombstones.js";
 
 export const SEARCH_V2_META_KEY = "searchV2";
 
@@ -724,6 +727,232 @@ function laneTitle(w: Window): string {
     return w.laneLabel;
 }
 
+const TAIL_BLOCK_ID = "近期未折";
+
+function buildRefRawTextMap(
+    session: Session,
+    rows: RowSource,
+    minRef: number,
+    maxRef: number,
+): Map<number, string> {
+    const out = new Map<number, string>();
+    const byRaw = session.state.messageRefs?.byRaw ?? {};
+    const pm = session.transient?.pluginMessages?.original ?? session.pluginSnapshot ?? [];
+    for (const m of pm) {
+        const baseId = m.id.includes("#") ? m.id.slice(0, m.id.indexOf("#")) : m.id;
+        const ref = byRaw[m.id] ?? byRaw[baseId];
+        const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
+        if (rm && typeof m.text === "string") out.set(Number(rm[1]), m.text);
+    }
+    if (Number.isFinite(minRef) && Number.isFinite(maxRef) && maxRef >= minRef) {
+        const got = rows.byRefRange(session.id, minRef, maxRef);
+        if (got) {
+            for (const r of got) {
+                if (r.refNum === null || out.has(r.refNum)) continue;
+                try {
+                    const p = JSON.parse(r.content) as { text?: unknown };
+                    if (typeof p?.text === "string") out.set(r.refNum, p.text);
+                } catch {
+                    /* ignore */
+                }
+            }
+        }
+    }
+    return out;
+}
+
+function buildEffectiveCorpusView(
+    baseCorpus: Corpus,
+    session: Session,
+    settings: SearchV2Settings,
+    rows: RowSource,
+    ts: TombstoneSet | null,
+    turnAud: TurnAudience | null,
+    ledger: ReadersLedgerIndex | null,
+): { corpus: Corpus; filteredAny: boolean } {
+    const state = session.state;
+    const byRef = state.messageRefs?.byRef ?? {};
+    const byRaw = state.messageRefs?.byRaw ?? {};
+    const audOpts = { ownerIds: settings.ownerIds, ownerLabels: settings.ownerLabels, headPatterns: settings.headPatterns };
+
+    const needWindowFilter = ts !== null || turnAud !== null;
+    const needTail = settings.includeUnfoldedTail === true;
+    if (!needWindowFilter && !needTail) return { corpus: baseCorpus, filteredAny: false };
+
+    let minRef = Infinity;
+    let maxRef = -Infinity;
+    for (const w of baseCorpus.windows) {
+        minRef = Math.min(minRef, w.refFirst);
+        maxRef = Math.max(maxRef, w.refLast);
+    }
+    for (const refNum of baseCorpus.pending.keys()) {
+        minRef = Math.min(minRef, refNum);
+        maxRef = Math.max(maxRef, refNum);
+    }
+    const rawTextByRef = (turnAud || ts) ? buildRefRawTextMap(session, rows, minRef, maxRef) : new Map<number, string>();
+
+    const refAllowed = (refNum: number, lane: string, spanText?: string): boolean => {
+        const refStr = mref(refNum);
+        const rawId = byRef[refStr] ?? null;
+        const rawTxt = rawTextByRef.get(refNum) ?? spanText ?? null;
+        if (isTombstoneHit(ts, { ref: refStr, refNum, msgId: rawId, text: rawTxt })) return false;
+        if (turnAud) {
+            const rdrs = resolveRowReaders({ refNum, rawId, lane, rawText: rawTxt }, ledger, audOpts);
+            if (!isRowAllowedForAudience(rdrs, turnAud)) return false;
+        }
+        return true;
+    };
+
+    let filteredAny = false;
+    const keptWindows: Window[] = [];
+
+    for (const w of baseCorpus.windows) {
+        if (!needWindowFilter) {
+            keptWindows.push({ ...w, id: keptWindows.length });
+            continue;
+        }
+        const badSpans = w.spans.filter((sp) => !refAllowed(sp.ref, w.lane, w.text.slice(sp.start, sp.end)));
+        if (badSpans.length === 0) {
+            keptWindows.push({ ...w, id: keptWindows.length });
+            continue;
+        }
+        filteredAny = true;
+        const goodLines = w.spans
+            .filter((sp) => refAllowed(sp.ref, w.lane, w.text.slice(sp.start, sp.end)))
+            .map((sp) => ({
+                ref: sp.ref,
+                speaker: sp.speaker,
+                text: sp.speaker && w.text.slice(sp.start, sp.end).startsWith(`${sp.speaker}：`)
+                    ? w.text.slice(sp.start + sp.speaker.length + 1, sp.end)
+                    : w.text.slice(sp.start, sp.end),
+                ...(sp.noDates ? { noDates: true as const } : {}),
+            }));
+        if (goodLines.length === 0) continue;
+        const pseudoMsg: CorpusMessage = {
+            ref: goodLines[0]!.ref,
+            seq: goodLines[0]!.ref,
+            lane: w.lane,
+            laneLabel: w.laneLabel,
+            kind: w.kind,
+            weight: w.weight,
+            lines: goodLines,
+            live: true,
+        };
+        for (const rebuiltWin of cutWindows(w.blockId, [pseudoMsg], () => keptWindows.length)) {
+            keptWindows.push(rebuiltWin);
+        }
+    }
+
+    // Include unfolded tail messages when enabled (FAIL-CLOSED on non-owner turns when readers are unmatched!)
+    if (needTail) {
+        const tailByRef = new Map<number, CorpusMessage>();
+        for (const [refNum, msg] of baseCorpus.pending.entries()) {
+            if (baseCorpus.consumed.has(refNum)) continue;
+            tailByRef.set(refNum, { ...msg, lines: [...msg.lines] });
+        }
+        // Also pick up any in-memory pluginMessages not yet flushed into corpus.pending
+        const pm = session.transient?.pluginMessages?.original ?? session.pluginSnapshot ?? [];
+        if (pm.length > 0) {
+            const compiled = compileSettings(settings);
+            const labels = new Map(baseCorpus.laneLabelByKey);
+            let synSeq = baseCorpus.lastSeq + 1;
+            for (const m of pm) {
+                const baseId = m.id.includes("#") ? m.id.slice(0, m.id.indexOf("#")) : m.id;
+                const refStr = byRaw[m.id] ?? byRaw[baseId];
+                const rm = refStr ? /^m0*(\d+)$/i.exec(refStr) : null;
+                if (!rm) continue;
+                const refNum = Number(rm[1]);
+                if (baseCorpus.consumed.has(refNum) || tailByRef.has(refNum)) continue;
+                if (typeof m.text === "string" && !rawTextByRef.has(refNum)) rawTextByRef.set(refNum, m.text);
+                const msg = classifyRow(
+                    {
+                        seq: synSeq++,
+                        refNum,
+                        role: m.role,
+                        kind: m.contentType,
+                        retired: false,
+                        content: JSON.stringify({ role: m.role, contentType: m.contentType, text: m.text ?? "", toolName: m.toolName }),
+                    },
+                    settings,
+                    compiled,
+                    labels,
+                );
+                if (msg) tailByRef.set(refNum, msg);
+            }
+        }
+
+        const tailByLane = new Map<string, CorpusMessage[]>();
+        for (const refNum of [...tailByRef.keys()].sort((a, b) => a - b)) {
+            const msg = tailByRef.get(refNum)!;
+            if (!refAllowed(refNum, msg.lane, msg.lines.map((l) => l.text).join("\n"))) {
+                filteredAny = true;
+                continue;
+            }
+            let arr = tailByLane.get(msg.lane);
+            if (!arr) {
+                arr = [];
+                tailByLane.set(msg.lane, arr);
+            }
+            arr.push(msg);
+        }
+        for (const lane of [...tailByLane.keys()].sort()) {
+            const msgs = tailByLane.get(lane)!;
+            for (const tw of cutWindows(TAIL_BLOCK_ID, msgs, () => keptWindows.length)) {
+                keptWindows.push(tw);
+            }
+        }
+    }
+
+    const winIndex = new GramIndex();
+    for (const w of keptWindows) winIndex.add(w.lower);
+
+    // Filter summary index for tombstones & non-owner audience
+    let summary = baseCorpus.summary;
+    if (needWindowFilter) {
+        const sIndex = new GramIndex();
+        const sBlockIds: string[] = [];
+        const sTexts: string[] = [];
+        const sLowers: string[] = [];
+        for (let i = 0; i < baseCorpus.summary.blockIds.length; i++) {
+            const bid = baseCorpus.summary.blockIds[i]!;
+            const blk = state.blocks.find((b) => b.blockId === bid);
+            if (blk && blockTouchesTombstone(ts, blk, state)) {
+                filteredAny = true;
+                continue;
+            }
+            if (turnAud && !turnAud.isOwnerTurn && blk) {
+                const allAllowed = (blk.effectiveMessageIds ?? []).length > 0 && (blk.effectiveMessageIds ?? []).every((rawId) => {
+                    const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
+                    const refStr = byRaw[rawId] ?? byRaw[baseId];
+                    const rm = refStr ? /^m0*(\d+)$/i.exec(refStr) : null;
+                    return rm ? refAllowed(Number(rm[1]), "", undefined) : false;
+                });
+                if (!allAllowed) {
+                    filteredAny = true;
+                    continue;
+                }
+            }
+            const t = baseCorpus.summary.texts[i]!;
+            const lw = baseCorpus.summary.lowers[i]!;
+            sBlockIds.push(bid);
+            sTexts.push(t);
+            sLowers.push(lw);
+            sIndex.add(lw);
+        }
+        summary = { sig: baseCorpus.summary.sig, index: sIndex, blockIds: sBlockIds, texts: sTexts, lowers: sLowers };
+    }
+
+    return {
+        corpus: {
+            ...baseCorpus,
+            index: winIndex,
+            windows: keptWindows,
+            summary,
+        },
+        filteredAny,
+    };
+}
+
 /** The search: null = cannot serve (caller falls back to the old path). */
 async function executeSearchContextV2(
     args: Record<string, unknown>,
@@ -731,21 +960,61 @@ async function executeSearchContextV2(
     settings: SearchV2Settings,
     opts: { rows: RowSource; log?: (m: string) => void; aroundOn?: boolean; ext?: OccExtReader | null },
 ): Promise<ProxyToolResult | null> {
+    const explicitAudience = args.__audience;
     // no unified store (persistence off, shadow disabled) → the old path answers everything
     if (opts.rows.page(session.id, Number.MAX_SAFE_INTEGER, 1) === null) return null;
     const query = typeof args.query === "string" ? args.query.trim() : "";
     if (query.length === 0) return toolFail("[search_context 没执行：query 是空的]");
     const state = session.state;
-    if (state.blocks.length === 0) return toolOk("（还没有折起来的旧对话，没有可找的。）");
+    if (state.blocks.length === 0 && !settings.includeUnfoldedTail) {
+        return toolOk("（还没有折起来的旧对话，没有可找的。）");
+    }
     const rawLimit = typeof args.limit === "number" ? args.limit : typeof args.limit === "string" && /^\d+$/.test(args.limit.trim()) ? Number(args.limit.trim()) : NaN;
     const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(SEARCH_V2_MAX_HITS, Math.floor(rawLimit)) : settings.maxHits;
     const t0 = Date.now();
-    const corpus = await ensureCorpus(session.id, state, settings, { rows: opts.rows, log: opts.log });
-    if (!corpus) return null;
+    const baseCorpus = await ensureCorpus(session.id, state, settings, { rows: opts.rows, log: opts.log });
+    if (!baseCorpus) return null;
+    const rt = effectiveFishRuntime(session);
+    const ts = loadTombstones(settings.tombstonesDir ?? rt.tombstonesDir);
+    const audOpts = { ownerIds: settings.ownerIds, ownerLabels: settings.ownerLabels, headPatterns: settings.headPatterns };
+    const ledger = loadReadersLedger(settings.readersLedgerDir ?? rt.readersLedgerDir, audOpts);
+    const enforceAud = settings.enforceAudience || rt.enforceAudience === true || ledger !== null || explicitAudience !== undefined;
+    const turnAud = (enforceAud || settings.includeUnfoldedTail)
+        ? resolveCurrentTurnAudience(session, undefined, { ...audOpts, ledger, explicitAudience })
+        : null;
+    const { corpus, filteredAny } = buildEffectiveCorpusView(baseCorpus, session, settings, opts.rows, ts, enforceAud || settings.includeUnfoldedTail ? turnAud : null, ledger);
     const tBuilt = Date.now();
     // fork（日期，S7/D5）：fish.dateNotes 开着、reldate 核过 sha 才有注记器；关着时这里不读任何东西
     const dates = fishDateNotesWanted() ? openSearchDateNoter(session.id, state, opts.rows, opts.ext ?? null) : null;
-    const text = renderSearch(query, limit, corpus, state, settings, { aroundOn: opts.aroundOn === true, dates });
+    let dateHeaderOfRef: ((refNum: number) => string | null) | undefined;
+    if (settings.includeDateHeader) {
+        const tz = fishDateNotesTz();
+        const occ = openOccLookup(session.id, state, opts.rows, opts.ext ?? null);
+        const byRef = state.messageRefs?.byRef ?? {};
+        const stateStamps = (state as { tsStamps?: Record<string, number> }).tsStamps ?? {};
+        const metaStamps = (session.metadata?.tsStamps && typeof session.metadata.tsStamps === "object")
+            ? (session.metadata.tsStamps as Record<string, number>)
+            : {};
+        dateHeaderOfRef = (refNum: number): string | null => {
+            const fromOcc = formatOccWhenHeader(occ.whenOf(refNum), tz);
+            if (fromOcc) return fromOcc;
+            const rawId = byRef[mref(refNum)];
+            if (rawId) {
+                const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
+                const st = stateStamps[rawId] ?? stateStamps[baseId] ?? metaStamps[rawId] ?? metaStamps[baseId];
+                if (typeof st === "number" && Number.isFinite(st) && st > 0) return formatDayMinute(st, tz);
+            }
+            return null;
+        };
+    }
+    const text = renderSearch(query, limit, corpus, state, settings, {
+        aroundOn: opts.aroundOn === true,
+        dates,
+        dateHeaderOfRef,
+        filteredNote: filteredAny && turnAud && !turnAud.isOwnerTurn
+            ? "（只列出了当前对话在场读者有权限查看且未撤回的记录；权限拿不到或未匹配的记录不会显示，没拿到不等于没有。）"
+            : undefined,
+    });
     dates?.done();
     opts.log?.(`[search-v2] query units=${text.units} hits=${text.hits} edge=${text.edge} summaries=${text.summaries} chars=${text.out.length} build_ms=${tBuilt - t0} query_ms=${Date.now() - tBuilt}`);
     return toolOk(text.out);
@@ -760,7 +1029,7 @@ export function renderSearch(
     corpus: Corpus,
     state: CompressionState,
     s: SearchV2Settings,
-    opts: { aroundOn?: boolean; dates?: SearchDateNoter | null } = {},
+    opts: { aroundOn?: boolean; dates?: SearchDateNoter | null; dateHeaderOfRef?: (refNum: number) => string | null; filteredNote?: string } = {},
 ): { out: string; hits: number; edge: number; summaries: number; units: number } {
     const dates = opts.dates ?? null;
     const docs = corpus.windows;
@@ -861,9 +1130,10 @@ export function renderSearch(
         const span = cut.refLo === cut.refHi ? mref(cut.refLo) : `${mref(cut.refLo)}–${mref(cut.refHi)}`;
         const up = topParent(parents, x.w.blockId);
         const upNote = up ? `（已折进 ${up}）` : "";
-        // fork（日期）：头行不写日期（这一版只在原话里加注记，见 fork-1120 MERGE.md）
+        // fork（日期 / 11-27）：includeDateHeader 开着时在命中头行前置 UTC+9 发生日期（YYYY-MM-DD HH:mm / YYYY-MM-DD）；关着时逐字节同旧版
+        const dateHead = opts.dateHeaderOfRef ? opts.dateHeaderOfRef(cut.refLo) : null;
         const missNote = useNear && x.c.miss ? `（「${charsAt(p, x.c.miss).join("」「")}」没对上）` : "";
-        const head = `[${n}] ${x.w.blockId} · ${laneTitle(x.w)} · ${span}${upNote}${missNote}`;
+        const head = `[${n}] ${dateHead ? `${dateHead} · ` : ""}${x.w.blockId} · ${laneTitle(x.w)} · ${span}${upNote}${missNote}`;
         items.push(`${head}\n${cut.text.split("\n").map((l) => `  ${l}`).join("\n")}`);
     }
     // summary path
@@ -918,11 +1188,12 @@ export function renderSearch(
             };
         }
         const common = content.filter((g) => !isStrong(corpus.index, g.df)).map((g) => g.label).slice(0, 4);
-        const parts = [`「${q}」：在折起来的旧对话里没找到。`];
+        const parts = [`「${q}」：在${s.includeUnfoldedTail ? "旧对话和近期对话" : "折起来的旧对话"}里没找到。`];
         if (common.length > 0) parts.push(`「${common.join("」「")}」到处都有，单靠它们分不出是哪一段。`);
         if (edge > 0) parts.push(`另有约 ${edge} 处只沾到一点边，没列。`);
         parts.push(...notes);
-        parts.push(NOT_FOUND_TAIL);
+        if (opts.filteredNote) parts.push(opts.filteredNote);
+        parts.push(s.includeUnfoldedTail ? "没找到不等于没说过，换个更具体的词再试。" : NOT_FOUND_TAIL);
         return { out: parts.join("\n"), hits: 0, edge, summaries: 0, units: p.groups.length };
     }
     const sumPart = sumLines.length > 0 ? `、${sumLines.length} 块摘要` : "";
@@ -933,6 +1204,7 @@ export function renderSearch(
             : `「${q}」：找到 ${n} 处原话${sumPart}（按相关排，每处只给命中的一小段；没列出来的不等于没有）`;
     const blocks: string[] = [header];
     if (notes.length > 0) blocks.push(notes.join("\n"));
+    if (opts.filteredNote) blocks.push(opts.filteredNote);
     if (items.length > 0) blocks.push(items.join("\n"));
     if (sumLines.length > 0) blocks.push(`你写的摘要：\n${sumLines.join("\n")}`);
     if (edge > 0 && n < limit) blocks.push(`另有约 ${edge} 处只沾到一点边，没列。`);
@@ -941,7 +1213,11 @@ export function renderSearch(
     const tipQuery = safeSlice((t && t.mark ? t.mark : q).replace(/["\\\n]/g, "").trim(), 0, 30);
     const aroundTip = t && opts.aroundOn && tipQuery ? `要看哪一处前后：search_context({ query: "${tipQuery}", around: "${mref(t.ref)}" })；` : "";
     const firstBlock = t ? t.block : sres.passed.length > 0 ? sum.blockIds[sres.passed[0]!.doc]! : "";
-    blocks.push(`${aroundTip}要看整块：decompress({ blockId: "${firstBlock}" })`);
+    if (firstBlock && firstBlock !== TAIL_BLOCK_ID) {
+        blocks.push(`${aroundTip}要看整块：decompress({ blockId: "${firstBlock}" })`);
+    } else if (aroundTip) {
+        blocks.push(aroundTip.slice(0, -1));
+    }
     const legend = dates ? dates.legend() : "";
     if (legend) blocks.push(legend);
     return { out: blocks.join("\n\n"), hits: n, edge, summaries: sumLines.length, units: p.groups.length };
@@ -976,27 +1252,58 @@ export function executeSearchAround(
     const coveredHere = coveredRefsIn(session.state, lo, hi);
     const reachable = (n: number): boolean => liveHere.has(n) || coveredHere.has(n);
     if (!reachable(target)) return toolOk(`（没有 ${mref(target)} 这个编号；换一个结果里的 m 编号。）`);
+    const rt = effectiveFishRuntime(session);
+    const ts = loadTombstones(settings.tombstonesDir ?? rt.tombstonesDir);
+    const audOpts = { ownerIds: settings.ownerIds, ownerLabels: settings.ownerLabels, headPatterns: settings.headPatterns };
+    const ledger = loadReadersLedger(settings.readersLedgerDir ?? rt.readersLedgerDir, audOpts);
+    const enforceAud = settings.enforceAudience || rt.enforceAudience === true || ledger !== null || args.__audience !== undefined;
+    const turnAud = enforceAud
+        ? resolveCurrentTurnAudience(session, undefined, { ...audOpts, ledger, explicitAudience: args.__audience })
+        : null;
+    const byRef = session.state.messageRefs?.byRef ?? {};
+
     const s: SearchV2Settings = { ...settings, includeReasoning: false };
     const c = compileSettings(s);
     const labels = new Map<string, string>();
-    const byRef = new Map<number, CorpusMessage>();
+    const byRefMap = new Map<number, CorpusMessage>();
+    const rawTextMap = new Map<number, string>();
     // seq order: her visible text right after a desk message joins the desk
     const follow: { follow: FollowLane | null } = { follow: null };
     for (const row of [...got].sort((a, b) => a.seq - b.seq)) {
         if (row.retired && row.refNum !== null && liveHere.has(row.refNum)) continue;
+        if (row.refNum !== null && !rawTextMap.has(row.refNum)) {
+            try {
+                const pj = JSON.parse(row.content) as { text?: unknown };
+                if (typeof pj?.text === "string") rawTextMap.set(row.refNum, pj.text);
+            } catch { /* ignore */ }
+        }
         const msg = classifyRow(row, s, c, labels);
         applyFollow(follow, msg, c.ownerLabels);
         if (!msg) continue;
         if (!reachable(msg.ref)) continue; // G2 终审 I1（分道照旧按全部行走，和语料一样）
-        const prev = byRef.get(msg.ref);
-        if (!prev || (!prev.live && msg.live)) byRef.set(msg.ref, msg);
+        const refStr = mref(msg.ref);
+        const rawId = byRef[refStr] ?? null;
+        const rawTxt = rawTextMap.get(msg.ref) ?? msg.lines.map((l) => l.text).join("\n");
+        if (isTombstoneHit(ts, { ref: refStr, refNum: msg.ref, msgId: rawId, text: rawTxt })) {
+            if (msg.ref === target) return toolOk(`（${mref(target)} 已撤回或删除，不再显示。）`);
+            continue;
+        }
+        if (turnAud) {
+            const rdrs = resolveRowReaders({ refNum: msg.ref, rawId, lane: msg.lane, rawText: rawTxt }, ledger, audOpts);
+            if (!isRowAllowedForAudience(rdrs, turnAud)) {
+                if (msg.ref === target) return toolOk(`（这一轮在场读者的权限拿不到 ${mref(target)} 这条记录；没拿到不等于没有。）`);
+                continue;
+            }
+        }
+        const prev = byRefMap.get(msg.ref);
+        if (!prev || (!prev.live && msg.live)) byRefMap.set(msg.ref, msg);
         else if (prev.live === msg.live) for (const l of msg.lines) if (!prev.lines.some((x) => x.text === l.text && x.speaker === l.speaker)) prev.lines.push(l);
     }
-    const center = byRef.get(target);
+    const center = byRefMap.get(target);
     if (!center) return toolOk(`（${mref(target)} 不是对话或看过的东西（可能是工具回执或想法），没有前后可看；换一个结果里的 m 编号。）`);
     const lane = center.lane;
-    const refs = [...byRef.keys()].filter((r) => byRef.get(r)!.lane === lane).sort((a, b) => a - b);
-    const lineOf = (r: number): string => byRef.get(r)!.lines.map((l) => `${r === target ? "→ " : ""}${mref(r)} ${l.speaker ? `${l.speaker}：` : ""}${l.text}`).join("\n");
+    const refs = [...byRefMap.keys()].filter((r) => byRefMap.get(r)!.lane === lane).sort((a, b) => a - b);
+    const lineOf = (r: number): string => byRefMap.get(r)!.lines.map((l) => `${r === target ? "→ " : ""}${mref(r)} ${l.speaker ? `${l.speaker}：` : ""}${l.text}`).join("\n");
     const ci = refs.indexOf(target);
     const chosen = new Set<number>([target]);
     let used = lineOf(target).length;
@@ -1023,7 +1330,7 @@ export function executeSearchAround(
     if (fishDateNotesWanted() && center.kind === "talk" && body.length <= AROUND_MAX_CHARS) {
         const dn = openSearchDateNoter(session.id, session.state, rows, ext);
         if (dn) {
-            const notedLine = (r: number): string => byRef.get(r)!.lines.map((l) => {
+            const notedLine = (r: number): string => byRefMap.get(r)!.lines.map((l) => {
                 const lt = l.speaker ? `${l.speaker}：${l.text}` : l.text;
                 const nl = dn.line(null, lt, r, l.speaker, lt.length, Number.MAX_SAFE_INTEGER, l.noDates === true);
                 return `${r === target ? "→ " : ""}${mref(r)} ${nl.text}`;
@@ -1045,8 +1352,15 @@ export function executeSearchAround(
         }
     }
     const label = center.laneLabel;
+    let aroundDate = "";
+    if (settings.includeDateHeader) {
+        const tz = fishDateNotesTz();
+        const occ = openOccLookup(session.id, session.state, rows, ext);
+        const dt = formatOccWhenHeader(occ.whenOf(target), tz);
+        if (dt) aroundDate = `${dt} · `;
+    }
     // G2 复核 F6：有注记时正文会比 ${AROUND_MAX_CHARS} 字长（括号是加上去的），头行照实说；没有注记时这一行逐字节不变
-    return toolOk(`${mref(target)} 前后（${label}，同一处的，最多 ${AROUND_MAX_CHARS} 字${noted ? "，日期括号另算" : ""}）：\n${body}${datesLegend ? `\n${datesLegend}` : ""}`);
+    return toolOk(`${mref(target)} 前后（${aroundDate}${label}，同一处的，最多 ${AROUND_MAX_CHARS} 字${noted ? "，日期括号另算" : ""}）：\n${body}${datesLegend ? `\n${datesLegend}` : ""}`);
 }
 
 // ------------------------------------------------------------ dispatch

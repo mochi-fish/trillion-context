@@ -253,7 +253,7 @@ const SEARCH_AROUND_PARAM = {
     type: "string",
     description: "Optional mNNNNN message ref from an earlier search_context result: returns the messages just before and after it in the same conversation (query then only highlights). Omit for a normal search.",
 };
-type SearchToolLike = { name?: string; input_schema?: JsonSchemaObject; parameters?: JsonSchemaObject; function?: { name: string; parameters: JsonSchemaObject } };
+type SearchToolLike = { name?: string; description?: string; input_schema?: JsonSchemaObject; parameters?: JsonSchemaObject; function?: { name: string; description?: string; parameters: JsonSchemaObject } };
 export function withSearchAroundParam<T extends SearchToolLike>(tools: readonly T[]): T[] {
     const add = (schema: JsonSchemaObject): JsonSchemaObject => ({ ...schema, properties: { ...schema.properties, around: SEARCH_AROUND_PARAM } });
     return tools.map((t) => {
@@ -261,6 +261,39 @@ export function withSearchAroundParam<T extends SearchToolLike>(tools: readonly 
         if (t.name !== SEARCH_CONTEXT_TOOL_NAME) return t;
         if (t.input_schema) return { ...t, input_schema: add(t.input_schema) } as T;
         if (t.parameters) return { ...t, parameters: add(t.parameters) } as T;
+        return t;
+    });
+}
+
+// fork 11-27: optional `offset` / `limit` pagination parameters + honest multi-tier
+// description on `decompress` when `compress.decompressHierarchy` is enabled.
+// Off ⇒ arrays stay 100% byte-identical to baseline.
+const DECOMPRESS_OFFSET_PARAM = {
+    type: "integer",
+    description: "Optional 0-based leaf message offset for inline pagination (use instead of toFile on large or multi-tier blocks).",
+};
+const DECOMPRESS_LIMIT_PARAM = {
+    type: "integer",
+    description: "Optional max leaf messages per page (default 30, max 100).",
+};
+const DECOMPRESS_HIERARCHY_DESC =
+    "Restores previously compressed content when details lost during compression are needed. On multi-tier (T2/T3) blocks, lists direct child blocks (bN, UTC+9 date span, message count, topic) by default; pass offset and limit (or full:true) to paginate leaf messages inline without temp files, subject to current audience permissions and recall tombstones." +
+    DECOMPRESS_IMAGE_NOTE;
+
+export function withDecompressPaginationParams<T extends SearchToolLike>(tools: readonly T[]): T[] {
+    const add = (schema: JsonSchemaObject): JsonSchemaObject => ({
+        ...schema,
+        properties: { ...schema.properties, offset: DECOMPRESS_OFFSET_PARAM, limit: DECOMPRESS_LIMIT_PARAM },
+    });
+    return tools.map((t) => {
+        if (t.function) {
+            return t.function.name === DECOMPRESS_TOOL_NAME
+                ? ({ ...t, function: { ...t.function, description: DECOMPRESS_HIERARCHY_DESC, parameters: add(t.function.parameters) } } as T)
+                : t;
+        }
+        if (t.name !== DECOMPRESS_TOOL_NAME) return t;
+        if (t.input_schema) return { ...t, description: DECOMPRESS_HIERARCHY_DESC, input_schema: add(t.input_schema) } as T;
+        if (t.parameters) return { ...t, description: DECOMPRESS_HIERARCHY_DESC, parameters: add(t.parameters) } as T;
         return t;
     });
 }

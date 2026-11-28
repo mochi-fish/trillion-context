@@ -3212,7 +3212,7 @@ export class UnifiedStore {
         const kinds = skipKinds.filter((k) => /^[a-z-]+$/.test(k));
         const skip = kinds.length > 0 ? `CASE WHEN m.kind IN (${kinds.map(() => "?").join(",")}) THEN NULL ELSE c.bytes END` : "c.bytes";
         const rows = this.db
-            .prepare(`SELECT m.seq, m.ref_num, m.role, m.kind, m.retired_at, ${skip} AS bytes FROM messages m LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.seq > ? ORDER BY m.seq LIMIT ?`)
+            .prepare(`SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.role, m.kind, m.retired_at, ${skip} AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.seq > ? ORDER BY m.seq LIMIT ?`)
             .all(...kinds, sessionId, afterSeq, Math.max(1, Math.floor(limit))) as Record<string, unknown>[];
         return rows.map((r) => ({
             seq: r.seq as number,
@@ -3228,7 +3228,7 @@ export class UnifiedStore {
      *  (retired included, media not hydrated) — the `around` reader. */
     searchRowsByRefRange(sessionId: string, lo: number, hi: number): SearchRow[] {
         const rows = this.db
-            .prepare("SELECT seq, ref_num, role, kind, content_hash, retired_at FROM messages WHERE session_id = ? AND ref_num BETWEEN ? AND ? ORDER BY seq")
+            .prepare("SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.role, m.kind, m.content_hash, m.retired_at FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id WHERE m.session_id = ? AND COALESCE(r.ref_num, m.ref_num) BETWEEN ? AND ? ORDER BY m.seq")
             .all(sessionId, lo, hi) as Record<string, unknown>[];
         return rows.map((r) => ({
             seq: r.seq as number,

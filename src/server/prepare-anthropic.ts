@@ -48,6 +48,8 @@ import { collectRequestIds, probeRequestMembership } from "../request-membership
 import { alignIdSet, looksLikeSummaryCarrier } from "../msgid-algebra.js";
 import { yieldToEventLoop } from "../yield-loop.js";
 import { collectAnthropicFileIds, replaceForeignFileImages } from "../host-file-images.js";
+import { applyAnthropicOutboundL1, stampSummaryAnchorBlockIdsCore } from "../fish/outbound-l1.js";
+import type { ResolvedKernelConfig } from "../compress-settings.js";
 
 export async function prepareAnthropic(
     parsed: AnthropicRequestBody,
@@ -499,7 +501,9 @@ export async function prepareAnthropic(
         // #3400: egress image rescale — outbound copies only; the originals
         // stay in session state/persistence untouched.
         const egressMessages = await applyImageRescalePass(processedMessages as BiliMessage[], { session, sessionId, log, maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(session) });
-        rebuiltMessages = coreToAnthropic(egressMessages, anthropicCacheMarks ?? cacheControls);
+        const rc = config as ResolvedKernelConfig;
+        const stampedEgress = stampSummaryAnchorBlockIdsCore(egressMessages, rc.summaryAnchorBlockId === true || rc.acpStatusChronological === true);
+        rebuiltMessages = coreToAnthropic(stampedEgress as BiliMessage[], anthropicCacheMarks ?? cacheControls);
         if (inboundFileIds !== undefined) {
             const gated = replaceForeignFileImages(rebuiltMessages, inboundFileIds);
             if (gated.replaced > 0) {
@@ -509,6 +513,18 @@ export async function prepareAnthropic(
                 log("warn", `[${sessionId}] [host-file-images] ${gated.replaced} outbound file-sourced image(s) carried a file id this request did not send — replaced with a placeholder (only the host's current upload may reach the upstream)`);
             }
         }
+        rebuiltMessages = applyAnthropicOutboundL1(rebuiltMessages, {
+            tombstonesDir: rc.tombstonesDir ?? opts.fish?.tombstonesDir,
+            outboundSanitizePriorThinking: rc.outboundSanitizePriorThinking,
+            outboundCompactOldToolResults: rc.outboundCompactOldToolResults,
+            foldHostFileImageHint: rc.foldHostFileImageHint,
+            upstreamOrigin,
+            model: resolvedModel ?? parsed.model,
+            state: session.state,
+            egressCoreMessages: stampedEgress,
+            log,
+            sessionId,
+        });
         tailNotes.push(...sysNotes.map((content) => ({ role: "user" as const, content })));
 
         systemOut = injectSystem(parsed, opts, prompts, loopConfig, surface, visibilityMarkers, laneDecisions.compressSurfaceOff, laneDecisions.mcpDialect, detectGenerationBoundary(session, processedMessages, log));
@@ -519,7 +535,7 @@ export async function prepareAnthropic(
         // the compress prompt on round-2, the exact F2 seam the matrix pins).
         systemOut = stampAnthropicSystemCacheControl(systemOut, anthropicCacheMarks !== undefined);
         if (injectTools) {
-            toolsOut = injectTool(parsed.tools, [...(absorbActive ? [absorbTools.anthropic] : []), ...(rulesActive ? [RULE_TOOL] : []), ...(ccrEnabled(session) ? [retrieveToolsFor(retrieveToolName(session)).anthropic] : []), ...(imageRescaleToolArmed(session) ? [READ_ORIGINAL_IMAGE_TOOL] : [])], surface?.toolPrompts, ccrEnabled(session), externalSummaryEnabled(config));
+            toolsOut = injectTool(parsed.tools, [...(absorbActive ? [absorbTools.anthropic] : []), ...(rulesActive ? [RULE_TOOL] : []), ...(ccrEnabled(session) ? [retrieveToolsFor(retrieveToolName(session)).anthropic] : []), ...(imageRescaleToolArmed(session) ? [READ_ORIGINAL_IMAGE_TOOL] : [])], surface?.toolPrompts, ccrEnabled(session), externalSummaryEnabled(config), rc.decompressHierarchy === true);
         }
         // Nudge as a separate trailing user message (cache-friendly): the
         // system block stays byte-stable so the prefix cache survives.

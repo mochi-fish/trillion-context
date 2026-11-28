@@ -188,6 +188,12 @@ export interface StatusReportOptions {
    * ProcessTurnInput.applyView). Screening is skipped without it — projecting
    * on the render view would judge a different array class than execute. */
   originalMessages?: CoreMessage[];
+  /** fork 11-27: default to chronological event-time ordering when `sort` is omitted. */
+  chronologicalDefault?: boolean;
+  /** fork 11-27: optional event-time anchor (`blockId -> ms`) for chronological block sorting. */
+  blockOrderTime?: ReadonlyMap<string, number>;
+  /** fork 11-27: optional UTC+9 span label (`blockId -> "2026-11-20"`) displayed alongside block tier. */
+  blockDateLabel?: ReadonlyMap<string, string>;
 }
 
 export function buildStatusReport(
@@ -199,7 +205,7 @@ export function buildStatusReport(
   const scope = options.scope;
   const view = options.view ?? "ranges";
   const toolFilter = options.tool;
-  const sort = options.sort ?? "size";
+  const sort = options.sort ?? (options.chronologicalDefault === true ? "time" : "size");
   const limit = options.limit ?? 30;
 
   const activeBlocks = state.blocks
@@ -214,6 +220,8 @@ export function buildStatusReport(
       limit,
       countTokens,
       options.meta,
+      options.blockOrderTime,
+      options.blockDateLabel,
     );
   }
 
@@ -246,6 +254,9 @@ export function buildStatusReport(
     countTokens,
     limit,
     options.meta,
+    options.chronologicalDefault === true && options.sort === undefined,
+    options.blockOrderTime,
+    options.blockDateLabel,
   );
 }
 
@@ -269,6 +280,9 @@ function renderOverview(
   countTokens: (t: string) => number,
   limit: number,
   meta: StatusReportMeta | undefined,
+  chronological = false,
+  blockOrderTime?: ReadonlyMap<string, number>,
+  blockDateLabel?: ReadonlyMap<string, string>,
 ): string {
   const lines: string[] = [];
   const surface = surfaceLine(meta);
@@ -327,17 +341,26 @@ function renderOverview(
     const breakdown = tierBreakdown(blocks, countTokens);
     if (breakdown) lines.push(`  Tier usage: ${breakdown}`);
     lines.push("");
-    const sorted = [...blocks].sort(
-      (a, b) =>
-        effectiveCompressedTokens(b, state, countTokens) -
-          effectiveCompressedTokens(a, state, countTokens) ||
-        b.createdAt - a.createdAt,
-    );
+    const sorted = chronological
+      ? [...blocks].sort(
+          (a, b) =>
+            (blockOrderTime?.get(a.blockId) ?? a.createdAt) -
+              (blockOrderTime?.get(b.blockId) ?? b.createdAt) ||
+            numericPart(a.blockId) - numericPart(b.blockId),
+        )
+      : [...blocks].sort(
+          (a, b) =>
+            effectiveCompressedTokens(b, state, countTokens) -
+              effectiveCompressedTokens(a, state, countTokens) ||
+            b.createdAt - a.createdAt,
+        );
     for (const block of sorted.slice(0, limit)) {
       const topic = block.topic ?? "(no topic)";
       const eff = effectiveCompressedTokens(block, state, countTokens);
+      const dateStr = blockDateLabel?.get(block.blockId);
+      const tLabel = dateStr ? `${tierLabel(block)} · ${dateStr}` : tierLabel(block);
       lines.push(
-        `  ${block.blockId} (${tierLabel(block)})  ${formatTokens(eff)}→${formatTokens(summaryTokensOf(block, countTokens))}  ${block.effectiveMessageIds.length} msgs  "${topic}"`,
+        `  ${block.blockId} (${tLabel})  ${formatTokens(eff)}→${formatTokens(summaryTokensOf(block, countTokens))}  ${block.effectiveMessageIds.length} msgs  "${topic}"`,
       );
     }
     if (blocks.length > limit) {
@@ -537,9 +560,17 @@ function renderCompressedDrilldown(
   limit: number,
   countTokens: (t: string) => number,
   meta: StatusReportMeta | undefined,
+  blockOrderTime?: ReadonlyMap<string, number>,
+  blockDateLabel?: ReadonlyMap<string, string>,
 ): string {
   let sorted = [...blocks];
-  if (sort === "time") sorted.sort((a, b) => a.createdAt - b.createdAt);
+  if (sort === "time")
+    sorted.sort(
+      (a, b) =>
+        (blockOrderTime?.get(a.blockId) ?? a.createdAt) -
+          (blockOrderTime?.get(b.blockId) ?? b.createdAt) ||
+        numericPart(a.blockId) - numericPart(b.blockId),
+    );
   else if (sort === "age")
     sorted.sort((a, b) => b.survivedCount - a.survivedCount);
   else
@@ -578,8 +609,10 @@ function renderCompressedDrilldown(
         : "";
     const topic = block.topic ?? "(no topic)";
     const eff = effectiveCompressedTokens(block, state, countTokens);
+    const dateStr = blockDateLabel?.get(block.blockId);
+    const tLabel = dateStr ? `${tierLabel(block)} · ${dateStr}` : tierLabel(block);
     lines.push(
-      `  ${block.blockId} (${tierLabel(block)})  ${formatTokens(eff)}→${formatTokens(summaryTokensOf(block, countTokens))}  ${block.effectiveMessageIds.length} msgs  age=${block.survivedCount} ${block.generation}${nested}`,
+      `  ${block.blockId} (${tLabel})  ${formatTokens(eff)}→${formatTokens(summaryTokensOf(block, countTokens))}  ${block.effectiveMessageIds.length} msgs  age=${block.survivedCount} ${block.generation}${nested}`,
     );
     lines.push(`    "${topic}"`);
   }

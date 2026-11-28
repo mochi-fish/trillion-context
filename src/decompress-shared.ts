@@ -18,8 +18,13 @@ import {
     type SearchResult,
 } from "acp-kernel";
 import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
-import { fishDateNotesWanted, noteDecompress } from "./fish/date-notes.js";
+import { fishDateNotesTz, fishDateNotesWanted, noteDecompress } from "./fish/date-notes.js";
 import { fishOccExt, fishRowSource } from "./fish/store-readers.js";
+import { blockOccSpanOf, openOccLookup } from "./fish/occurrence.js";
+import { effectiveFishRuntime } from "./fish/runtime-state.js";
+import { effectiveSearchV2 } from "./search-v2.js";
+import { isRowAllowedForAudience, loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders, type ReadersLedgerIndex, type TurnAudience } from "./fish/audience-filter.js";
+import { blockTouchesTombstone, isTombstoneHit, loadTombstones, type TombstoneSet } from "./fish/tombstones.js";
 import { dirname, join, resolve as resolvePath } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
@@ -171,10 +176,172 @@ function hasRangeArgs(args: Record<string, unknown>): boolean {
     return start !== "" || end !== "";
 }
 
+function sanitizeChildPreviewLine(block: CompressionBlock, ts: TombstoneSet | null): string {
+    const rawLines = `${block.topic ? `${block.topic} — ` : ""}${block.summary ?? ""}`
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l.length > 0 && !l.startsWith("[这一段里有 ") && !l.startsWith("[folded images:") && !l.startsWith("[看图提示："));
+    let first = rawLines[0] ?? "(无摘要首行)";
+    first = first
+        .replace(/(?:\\\\\?\\[^\s"'<>|，。、）)\]】]*|[A-Za-z]:[\\/][^\s"'<>|，。、）)\]】]*|\/(?:[a-z]\/)?(?:Users|home)\/[^\s"'<>|，。、）)\]】]*)/g, "[路径]")
+        .replace(/<\/?[A-Za-z][\w:.-]*(?:\s[^<>\n]*)?\/?>/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+    if (ts && ts.markers.length > 0 && ts.markers.some((mk) => first.includes(mk))) {
+        return "（首行含已撤回内容，已遮罩）";
+    }
+    return first.length > 96 ? `${safePrefix(first, 94)}……` : first;
+}
+
+interface DecompressLeafItem {
+    ref: string | null;
+    refNum: number | null;
+    rawId: string | null;
+    text: string;
+}
+
+function parseIntArg(v: unknown): number | undefined {
+    if (typeof v === "number" && Number.isFinite(v)) return Math.floor(v);
+    if (typeof v === "string" && /^\d+$/.test(v.trim())) return Number(v.trim());
+    return undefined;
+}
+
+function collectDecompressLeafItems(
+    block: CompressionBlock,
+    ctx: ProxyToolCtx,
+    cached: ReturnType<typeof blockContentSnapshot>,
+    ts: TombstoneSet | null,
+    turnAud: TurnAudience | null,
+    ledger: ReadersLedgerIndex | null,
+    audOpts: { ownerIds?: readonly string[]; ownerLabels?: readonly string[]; headPatterns?: readonly string[] } | undefined,
+): { items: DecompressLeafItem[]; filteredCount: number } {
+    const state = ctx.session.state;
+    const byRaw = state.messageRefs?.byRaw ?? {};
+    const byRef = state.messageRefs?.byRef ?? {};
+    const sourceMsgs = ctx.compressMessages ?? ctx.messages;
+    const msgById = new Map<string, CoreMessage>();
+    for (const m of sourceMsgs) msgById.set(m.id, m);
+
+    // Optional SQLite row lookup for covered ref span when messages left the live window
+    let rowByRefNum = new Map<number, { role: string; kind: string; text: string; rawContent: string }>();
+    let minRef = Infinity;
+    let maxRef = -Infinity;
+    for (const rawId of block.effectiveMessageIds ?? []) {
+        const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
+        const ref = byRaw[rawId] ?? byRaw[baseId];
+        const m = ref ? /^m0*(\d+)$/i.exec(ref) : null;
+        if (m) {
+            const n = Number(m[1]);
+            minRef = Math.min(minRef, n);
+            maxRef = Math.max(maxRef, n);
+        }
+    }
+    if (Number.isFinite(minRef) && Number.isFinite(maxRef)) {
+        const storeRows = fishRowSource.byRefRange(ctx.session.id, minRef, maxRef);
+        if (storeRows) {
+            for (const r of storeRows) {
+                if (r.refNum === null) continue;
+                if (r.retired && rowByRefNum.has(r.refNum)) continue;
+                try {
+                    const parsed = JSON.parse(r.content) as { role?: string; contentType?: string; text?: string; toolName?: string };
+                    const role = parsed.role ?? r.role;
+                    const kind = parsed.contentType ?? r.kind;
+                    if (kind === "reasoning" || role === "system") continue;
+                    const txt = typeof parsed.text === "string" ? parsed.text : "";
+                    if (!txt) continue;
+                    rowByRefNum.set(r.refNum, { role, kind, text: txt, rawContent: r.content });
+                } catch {
+                    /* ignore unparseable row */
+                }
+            }
+        }
+    }
+
+    const rawCandidates: Array<{ ref: string | null; refNum: number | null; rawId: string | null; role: string; rawText: string; rendered: string }> = [];
+    for (const rawId of block.effectiveMessageIds ?? []) {
+        const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
+        const ref = byRaw[rawId] ?? byRaw[baseId] ?? null;
+        const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
+        const refNum = rm ? Number(rm[1]) : null;
+        const liveMsg = msgById.get(rawId) ?? msgById.get(baseId);
+        if (liveMsg) {
+            if (liveMsg.contentType === "reasoning" || liveMsg.role === "system") continue;
+            const txt = liveMsg.text ?? "";
+            if (!txt) continue;
+            const label = liveMsg.contentType === "tool-call"
+                ? `[${ref ?? rawId}] assistant tool_call ${liveMsg.toolName ?? ""}: ${txt}`
+                : liveMsg.contentType === "tool-result"
+                    ? `[${ref ?? rawId}] tool_result ${liveMsg.toolName ?? ""}: ${txt}`
+                    : `[${ref ?? rawId}] ${liveMsg.role}: ${txt}`;
+            rawCandidates.push({ ref, refNum, rawId, role: liveMsg.role, rawText: txt, rendered: label });
+            continue;
+        }
+        const stRow = refNum !== null ? rowByRefNum.get(refNum) : undefined;
+        if (stRow) {
+            const label = `[${ref ?? `m${String(refNum).padStart(5, "0")}`}] ${stRow.role}: ${stRow.text}`;
+            rawCandidates.push({ ref, refNum, rawId, role: stRow.role, rawText: stRow.text, rendered: label });
+        }
+    }
+
+    // Fallback: parse cached.full.text into message entries if neither liveMsgs nor SQLite rows resolved
+    if (rawCandidates.length === 0) {
+        const fallbackText = cached?.full.text ?? collectBlockContent(state, block, sourceMsgs, { full: true }).text;
+        if (fallbackText) {
+            const chunks = fallbackText.split(/\n(?=\[m\d+\]|<acp\b[^>]*>m\d+<\/acp>)/g);
+            for (const ch of chunks) {
+                const trimmed = ch.trim();
+                if (!trimmed) continue;
+                const m = /^(?:\[(m0*(\d+))\]|<acp\b[^>]*>(m0*(\d+))<\/acp>)/.exec(trimmed);
+                const ref = m ? (m[1] ?? m[3] ?? null) : null;
+                const refNum = m ? Number(m[2] ?? m[4]) : null;
+                const normRef = refNum !== null ? `m${String(refNum).padStart(5, "0")}` : ref;
+                const rawId = normRef ? (byRef[normRef] ?? null) : null;
+                const bodyAfterRef = trimmed.replace(/^(?:\[m\d+\]\s*(?:user|assistant|tool)?:\s*|<acp\b[^>]*>m\d+<\/acp>\s*)/i, "");
+                rawCandidates.push({ ref: normRef, refNum, rawId, role: "user", rawText: bodyAfterRef, rendered: trimmed });
+            }
+        }
+    }
+
+    // Deduplicate consecutive identical ref renderings from sub-id projections
+    const seenKeys = new Set<string>();
+    const items: DecompressLeafItem[] = [];
+    let filteredCount = 0;
+
+    for (const c of rawCandidates) {
+        const dedupKey = `${c.ref ?? c.rawId ?? ""}\u0000${c.rendered}`;
+        if (seenKeys.has(dedupKey)) continue;
+        seenKeys.add(dedupKey);
+
+        if (isTombstoneHit(ts, { ref: c.ref, refNum: c.refNum, msgId: c.rawId, text: c.rawText })) {
+            filteredCount++;
+            continue;
+        }
+        if (turnAud) {
+            const rowReaders = resolveRowReaders(
+                { refNum: c.refNum, rawId: c.rawId, rawText: c.rawText },
+                ledger,
+                audOpts,
+            );
+            if (!isRowAllowedForAudience(rowReaders, turnAud)) {
+                filteredCount++;
+                continue;
+            }
+        }
+        items.push({ ref: c.ref, refNum: c.refNum, rawId: c.rawId, text: c.rendered });
+    }
+
+    return { items, filteredCount };
+}
+
 export function resolveDecompress(
     args: Record<string, unknown>,
     ctx: ProxyToolCtx,
 ): ProxyToolResult {
+    const explicitAudience = args.__audience;
+    if ("__audience" in args) {
+        args = { ...args };
+        delete args.__audience;
+    }
     // #1995: image recovery is a distinct mode selected by a VALID imageRef — a
     // non-blank string (mNNNNN ref or "list"), independent of blockId/range,
     // intercepted first so an image-ref call never trips the blockId gate below.
@@ -221,6 +388,176 @@ export function resolveDecompress(
 
     const full = args.full === true || args.full === "true";
     const cached = blockContentSnapshot(ctx.session.blockContents, block);
+
+    // fork 11-27 (D-02 / D-03): high-tier child-block directory + offset/limit
+    // leaf pagination + endogenous `readers <= currentAudience` & tombstones self-filtering.
+    const rt = effectiveFishRuntime(ctx.session, ctx.config);
+    const v2 = effectiveSearchV2(ctx.session);
+    const rawOffset = parseIntArg(args.offset);
+    const rawLimit = parseIntArg(args.limit);
+    const hasPageArgs = args.offset !== undefined || args.limit !== undefined;
+    if (args.offset !== undefined && (rawOffset === undefined || rawOffset < 0)) {
+        return toolFail("[decompress FAILED: offset must be a non-negative integer]");
+    }
+    if (args.limit !== undefined && (rawLimit === undefined || rawLimit < 1)) {
+        return toolFail("[decompress FAILED: limit must be a positive integer]");
+    }
+    const hierOn = rt.decompressHierarchy === true || hasPageArgs;
+    const ts = loadTombstones(rt.tombstonesDir ?? v2?.tombstonesDir);
+    const audOpts = v2 ? { ownerIds: v2.ownerIds, ownerLabels: v2.ownerLabels, headPatterns: v2.headPatterns } : undefined;
+    const ledger = loadReadersLedger(rt.readersLedgerDir ?? v2?.readersLedgerDir, audOpts);
+    const enforceAud = rt.enforceAudience === true || v2?.enforceAudience === true || ledger !== null || explicitAudience !== undefined;
+    const turnAud = enforceAud
+        ? resolveCurrentTurnAudience(ctx.session, ctx.compressMessages ?? ctx.messages, { ...audOpts, ledger, explicitAudience })
+        : null;
+
+    const isHighTier = (block.tier ?? 1) >= 2 || (block.directBlockIds?.length ?? 0) > 0;
+    if (hierOn && isHighTier && !full && !hasPageArgs) {
+        const tz = fishDateNotesTz();
+        const occ = openOccLookup(ctx.session.id, ctx.session.state, fishRowSource, fishOccExt);
+        const metaStamps = (ctx.session.metadata?.tsStamps && typeof ctx.session.metadata.tsStamps === "object")
+            ? (ctx.session.metadata.tsStamps as Record<string, number>)
+            : undefined;
+        const childRows: Array<{ id: string; line: string }> = [];
+        let hiddenChildren = 0;
+
+        for (const childId of block.directBlockIds ?? []) {
+            const child = ctx.session.state.blocks.find((b) => b.blockId === childId);
+            if (!child) continue;
+            if (ts || turnAud) {
+                const check = collectDecompressLeafItems(child, ctx, blockContentSnapshot(ctx.session.blockContents, child), ts, turnAud, ledger, audOpts);
+                if (check.items.length === 0) {
+                    hiddenChildren++;
+                    continue;
+                }
+                const span = blockOccSpanOf(child, ctx.session.state, occ, tz, metaStamps);
+                const dateLabel = span.label ?? "日期未知";
+                const preview = sanitizeChildPreviewLine(child, ts);
+                childRows.push({
+                    id: child.blockId,
+                    line: `- ${child.blockId}（T${child.tier ?? 1} · ${dateLabel} · ${check.items.length} 条）：${preview}`,
+                });
+            } else {
+                const span = blockOccSpanOf(child, ctx.session.state, occ, tz, metaStamps);
+                const dateLabel = span.label ?? "日期未知";
+                const preview = sanitizeChildPreviewLine(child, null);
+                childRows.push({
+                    id: child.blockId,
+                    line: `- ${child.blockId}（T${child.tier ?? 1} · ${dateLabel} · ${child.effectiveMessageIds.length} 条）：${preview}`,
+                });
+            }
+        }
+
+        const directLeaves = block.directMessageIds?.length ?? 0;
+        if (childRows.length === 0 && directLeaves === 0) {
+            return toolOk(
+                `[Block ${blockId} 子块目录 — 0 项可见]\n` +
+                `（这一轮在场读者的权限拿不到这块旧对话的记录，或相关条目已撤回；没拿到不等于没有。）`,
+            );
+        }
+
+        const lines: string[] = [
+            `[Block ${blockId} content — T${block.tier ?? 2} 子块目录（共 ${childRows.length} 个直接子块${directLeaves > 0 ? `，另有 ${directLeaves} 条直属消息` : ""}）]`,
+            ...childRows.map((c) => c.line),
+        ];
+        if (hiddenChildren > 0) {
+            lines.push(`（另有 ${hiddenChildren} 个子块因当前在场读者权限或撤回记录未列出。）`);
+        }
+        const firstChild = childRows[0]?.id ?? blockId;
+        lines.push(
+            `\n要查看某个子块：decompress({ blockId: "${firstChild}" })；` +
+            `要直接内联分页查看底层原话（不写临时文件）：decompress({ blockId: "${blockId}", offset: 0, limit: 30 })`,
+        );
+        return toolOk(lines.join("\n"));
+    }
+
+    if (hasPageArgs || hierOn || enforceAud || ts !== null) {
+        const { items, filteredCount } = collectDecompressLeafItems(block, ctx, cached, ts, turnAud, ledger, audOpts);
+        if (items.length === 0 && (enforceAud || ts !== null || hasPageArgs)) {
+            return toolOk(
+                `[Block ${blockId} — 0 条可见]\n` +
+                `（这一轮在场读者的权限拿不到这块记录，或内容已撤回；没拿到不等于没有。）`,
+            );
+        }
+        if (hasPageArgs && items.length > 0) {
+            const offset = rawOffset ?? 0;
+            const limit = Math.min(100, rawLimit ?? 30);
+            const slice = items.slice(offset, offset + limit);
+            if (slice.length === 0) {
+                return toolOk(`[Block ${blockId} 原话分页 — offset=${offset} 超出范围（共 ${items.length} 条，有效 offset 为 0–${Math.max(0, items.length - 1)}）]`);
+            }
+            let pageBody = slice.map((x) => x.text).join("\n");
+            let pageLegend = "";
+            if (fishDateNotesWanted()) {
+                const nd = noteDecompress(ctx.session.id, ctx.session.state, block.effectiveMessageIds, pageBody, fishRowSource, fishOccExt, fishRowSource);
+                if (nd) {
+                    pageBody = nd.body;
+                    pageLegend = nd.legend;
+                }
+            }
+            const nextOffset = offset + slice.length;
+            const moreFooter = nextOffset < items.length
+                ? `\n\n[还有 ${items.length - nextOffset} 条未显示；继续翻页传 decompress({ blockId: "${blockId}", offset: ${nextOffset}, limit: ${limit} })]`
+                : "";
+            const filterNote = filteredCount > 0 ? `（已按当前权限与撤回记录过滤 ${filteredCount} 条）` : "";
+            return toolOk(
+                `[Block ${blockId} content — 第 ${offset + 1}–${nextOffset} 条 / 共 ${items.length} 条${filterNote}]\n` +
+                pageBody +
+                (pageLegend ? `\n\n${pageLegend}` : "") +
+                moreFooter,
+            );
+        }
+        if (items.length > 0 && (enforceAud || ts !== null || hierOn)) {
+            const joined = items.map((x) => x.text).join("\n");
+            // When hierOn is enabled and caller did not explicitly ask for toFile,
+            // replace >10,000-char temp-file spill with inline page 1 + offset hint!
+            if (hierOn && joined.length > 10_000 && (args.toFile === undefined || args.toFile === null || String(args.toFile).trim() === "")) {
+                let accChars = 0;
+                let shown = 0;
+                const firstPage: string[] = [];
+                for (const it of items) {
+                    if (shown >= 30 || (shown > 0 && accChars + it.text.length + 1 > 9_000)) break;
+                    firstPage.push(it.text);
+                    accChars += it.text.length + 1;
+                    shown++;
+                }
+                let pageBody = firstPage.join("\n");
+                if (pageBody.length > 9_500) pageBody = `${safePrefix(pageBody, 9_500)}……`;
+                let pageLegend = "";
+                if (fishDateNotesWanted()) {
+                    const nd = noteDecompress(ctx.session.id, ctx.session.state, block.effectiveMessageIds, pageBody, fishRowSource, fishOccExt, fishRowSource);
+                    if (nd) {
+                        pageBody = nd.body;
+                        pageLegend = nd.legend;
+                    }
+                }
+                const rem = items.length - shown;
+                const filterNote = filteredCount > 0 ? `（已过滤 ${filteredCount} 条）` : "";
+                return toolOk(
+                    `[Block ${blockId} content — 第 1–${shown} 条 / 共 ${items.length} 条${filterNote}]\n` +
+                    pageBody +
+                    (pageLegend ? `\n\n${pageLegend}` : "") +
+                    (rem > 0 ? `\n\n[还有 ${rem} 条未显示（不写临时文件）；继续翻页传 decompress({ blockId: "${blockId}", offset: ${shown}, limit: 30 })]` : ""),
+                );
+            }
+            if (filteredCount > 0) {
+                let filteredBody = joined;
+                let legend = "";
+                if (fishDateNotesWanted()) {
+                    const nd = noteDecompress(ctx.session.id, ctx.session.state, block.effectiveMessageIds, filteredBody, fishRowSource, fishOccExt, fishRowSource);
+                    if (nd) {
+                        filteredBody = nd.body;
+                        legend = nd.legend;
+                    }
+                }
+                return toolOk(
+                    `[Block ${blockId} content — ${items.length} item(s)（已按当前权限与撤回记录过滤 ${filteredCount} 条）]\n` +
+                    filteredBody +
+                    (legend ? `\n\n${legend}` : ""),
+                );
+            }
+        }
+    }
     let body: string;
     let count: number;
     if (cached) {

@@ -38,6 +38,8 @@ import { clampOutgoingOutput, countSystemAndToolsTokens, dshLedgerFloorTokens, e
 import { estimateCoreMessages } from "../preflight.js";
 import { effectiveAbsorbBlock } from "./prepare-responses.js";
 import { injectGoogleTool, injectTool } from "./inject.js";
+import { applyGoogleOutboundL1, stampSummaryAnchorBlockIdsCore } from "../fish/outbound-l1.js";
+import type { ResolvedKernelConfig } from "../compress-settings.js";
 import { nudgeOn, resolveLaneDecisions, surfaceOffDetail } from "./lane-decisions.js";
 
 function appendGoogleNudge(contents: GoogleContent[], text: string): GoogleContent[] {
@@ -295,7 +297,19 @@ export async function prepareGoogle(
         // #3400: egress image rescale — outbound copies only; the originals
         // stay in session state/persistence untouched.
         const egressMessages = await applyImageRescalePass(processedMessages as BiliMessage[], { session, sessionId, log, maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(session) });
-        rebuiltContents = coreToGoogle(egressMessages);
+        const rc = config as ResolvedKernelConfig;
+        const stampedEgress = stampSummaryAnchorBlockIdsCore(egressMessages, rc.summaryAnchorBlockId === true || rc.acpStatusChronological === true);
+        rebuiltContents = coreToGoogle(stampedEgress as BiliMessage[]);
+        rebuiltContents = applyGoogleOutboundL1(rebuiltContents, {
+            tombstonesDir: rc.tombstonesDir ?? opts.fish?.tombstonesDir,
+            foldHostFileImageHint: rc.foldHostFileImageHint,
+            upstreamOrigin,
+            model,
+            state: session.state,
+            egressCoreMessages: stampedEgress,
+            log,
+            sessionId,
+        });
 
         // ONLY the static compress prompt joins the client's system text — the
         // system instruction is the prefix-cache anchor and must stay
@@ -326,7 +340,7 @@ export async function prepareGoogle(
         const extraSystemParts = sysParts.slice(googleClientSystem ? 1 : 0);
         systemInstruction = extraSystemParts.length > 0 ? { parts: sysParts.map((text) => ({ text })) } : parsed.systemInstruction;
         if (injectTools) {
-            toolsOut = injectGoogleTool(parsed.tools, [...(absorbActive ? [absorbTools.google] : []), ...(rulesActive ? [RULE_TOOL_GOOGLE] : []), ...(ccrEnabled(session) ? [retrieveToolsFor(retrieveToolName(session)).google] : []), ...(imageRescaleToolArmed(session) ? [READ_ORIGINAL_IMAGE_TOOL_GOOGLE] : [])], surface?.toolPrompts, ccrEnabled(session), externalSummaryEnabled(config));
+            toolsOut = injectGoogleTool(parsed.tools, [...(absorbActive ? [absorbTools.google] : []), ...(rulesActive ? [RULE_TOOL_GOOGLE] : []), ...(ccrEnabled(session) ? [retrieveToolsFor(retrieveToolName(session)).google] : []), ...(imageRescaleToolArmed(session) ? [READ_ORIGINAL_IMAGE_TOOL_GOOGLE] : [])], surface?.toolPrompts, ccrEnabled(session), externalSummaryEnabled(config), (config as ResolvedKernelConfig).decompressHierarchy === true);
         }
         if (sysNotes.length > 0) {
             rebuiltContents = appendGoogleNudge(rebuiltContents, sysNotes.join("\n\n---\n\n"));

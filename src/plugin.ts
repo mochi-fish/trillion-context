@@ -77,6 +77,9 @@ import { awaitDrain } from "./server/stream-io.js";
 import { incomingCoreMessages } from "./fork-adoption.js";
 import { BUILD_COMMIT } from "./version.js";
 import { FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER } from "./fish-request.js";
+import { effectiveFishRuntime, wireRequestHasCompletedToolInTurn } from "./fish/runtime-state.js";
+import type { EmptyTurnPolicy } from "./config.js";
+import { withDecompressPaginationParams } from "./compress-tool.js";
 import { isExternalSummaryBlock } from "./external-summary-marker.js";
 
 // The proxy's own version, read from package.json at runtime (works in both dev
@@ -967,7 +970,11 @@ export function handlePluginManifest(res: import("node:http").ServerResponse, co
     // stock descriptions where a promptPack declares its own.
     // fork search v2 (11-20): search_context's optional `around` only while the
     // BASE config enables it (searchAround); off ⇒ the arrays are the originals.
-    const aroundOf = <T extends Parameters<typeof withSearchAroundParam>[0][number]>(tools: readonly T[]): readonly T[] => (searchAround ? withSearchAroundParam(tools) : tools);
+    const decompressHierarchyOn = (config as { decompressHierarchy?: boolean }).decompressHierarchy === true;
+    const aroundOf = <T extends Parameters<typeof withSearchAroundParam>[0][number]>(tools: readonly T[]): readonly T[] => {
+        const step1 = searchAround ? withSearchAroundParam(tools) : tools;
+        return decompressHierarchyOn ? withDecompressPaginationParams(step1) : step1;
+    };
     const acpAnthropic = withAcpNotes(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? BILI_ACP_TOOLS_ANTHROPIC : BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE), toolPrompts), externalSummary), "binding");
     const acpOpenai = withAcpNotesOpenAI(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? BILI_ACP_TOOLS_OPENAI : BILI_ACP_TOOLS_OPENAI_NO_RANGE), toolPrompts), externalSummary), "binding");
     // Responses wire: plugin mode structurally disarms CCR there (#1271 —
@@ -2602,6 +2609,7 @@ export async function pipePluginChatWithStrip(
     // swallows the original response object, hence optional.
     upstreamMeta?: UpstreamMeta,
     reply?: HandoffReply,
+    emptyTurnOpts?: { policy?: EmptyTurnPolicy; turnHasCompletedTool?: boolean },
 ): Promise<void> {
     let reader = stream.getReader();
     let decoder = new TextDecoder("utf-8");
@@ -2803,6 +2811,18 @@ export async function pipePluginChatWithStrip(
             return false;
         }
         if (res.destroyed || res.writableEnded) return false;
+        const effectiveEmptyPolicy = emptyTurnOpts?.policy ?? effectiveFishRuntime(session).emptyTurnPolicy ?? "default";
+        if (effectiveEmptyPolicy === "allow_after_tool" && !draftTail && !sawToolUse && answerChars === 0) {
+            const hasCompletedTool = emptyTurnOpts?.turnHasCompletedTool ?? wireRequestHasCompletedToolInTurn(protocol, requestText);
+            if (hasCompletedTool) {
+                log?.("[plugin] emptyTurnPolicy=allow_after_tool: turn already has >=1 completed tool result; finishing pure-thinking STOP cleanly without retry");
+                return false;
+            }
+            if (degenerateRetried) {
+                log?.("[plugin] emptyTurnPolicy=allow_after_tool: single retry cap reached on 0-tool empty turn; finishing without #870 error");
+                return false;
+            }
+        }
         if (degenerateRetried) {
             // The retry degenerated too. An empty turn is indistinguishable from a
             // model that produced nothing and the session reads as idle while it is
@@ -3450,10 +3470,11 @@ export async function pipePluginChatWithStrip(
                 // field, so an interleaved thought/text pair in one frame never
                 // shares held-back state.
                 const field = p["thought"] === true ? "thinking" : "text";
+                const signed = typeof p["thoughtSignature"] === "string" && p["thoughtSignature"].length > 0;
                 // Whole-field tool-call emission on an absorb-instructed
                 // request (m00885) — see processOpenai. Degenerate-close
                 // residue (#2190) rides the same routing.
-                if (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartBiliInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending()) {
+                if (signed || (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartBiliInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending())) {
                     if (raw.length > 0) {
                         keptText = true;
                         appendReply(field, index, raw);
@@ -3549,7 +3570,10 @@ export async function pipePluginChatWithStrip(
         // structured or user data (#1039) and are excluded from the audit.
         if (!googleFrameHasNonText(ev)) auditRawForward(rawEvent);
         if (drain.length > 0) return drain + rawEvent + "\n\n";
-        if (!hadText && anyPending()) return flushTails() + rawEvent + "\n\n";
+        // #5848 twin on the google lane: a frame carrying only empty parts has
+        // nothing a held tail must precede, and draining on it split a render tag
+        // so the remainder reached the host as prose (the #5192 shape).
+        if (!hadText && anyPending() && googleFrameHasNonText(ev)) return flushTails() + rawEvent + "\n\n";
         return rawEvent + "\n\n";
     };
     try {
@@ -3869,6 +3893,7 @@ export async function pipePluginResponsesWithStrip(
     // #2328 Q2 — see pipePluginChatWithStrip.
     upstreamMeta?: UpstreamMeta,
     reply?: HandoffReply,
+    emptyTurnOpts?: { policy?: EmptyTurnPolicy; turnHasCompletedTool?: boolean },
 ): Promise<void> {
     let reader = stream.getReader();
     let decoder = new TextDecoder("utf-8");
@@ -4229,6 +4254,14 @@ export async function pipePluginResponsesWithStrip(
             return false;
         }
         if (res.destroyed || res.writableEnded) return false;
+        const effectiveRespEmptyPolicy = emptyTurnOpts?.policy ?? effectiveFishRuntime(session).emptyTurnPolicy ?? "default";
+        if (effectiveRespEmptyPolicy === "allow_after_tool" && !draftTail && !sawFunctionCall && answerChars === 0) {
+            const hasCompletedTool = emptyTurnOpts?.turnHasCompletedTool ?? wireRequestHasCompletedToolInTurn("responses", requestText);
+            if (hasCompletedTool) {
+                log?.("[plugin] emptyTurnPolicy=allow_after_tool: Responses turn already has >=1 completed tool output; finishing cleanly without retry");
+                return false;
+            }
+        }
         // A turn the model left genuinely bare — no reasoning, no stripped
         // echo — is the upstream's own empty answer, not a stall: re-issuing it
         // double-bills an empty completion (#732/#821 keep the same boundary in
@@ -4654,12 +4687,16 @@ function stripGoogleChunk<T>(obj: T, drop: boolean = false, requestText?: string
             ...cand,
             content: {
                 ...cont,
-                parts: (cont["parts"] as unknown[]).map((p) =>
-                    // #1960/KDD#10: thought parts carry a thoughtSignature — leave them byte-for-byte.
-                    p && typeof p === "object" && (p as Record<string, unknown>)["thought"] !== true && typeof (p as Record<string, unknown>)["text"] === "string"
-                        ? { ...(p as Record<string, unknown>), text: stripAcpTags((p as Record<string, unknown>)["text"] as string, drop, requestText) }
-                        : p,
-                ),
+                parts: (cont["parts"] as unknown[]).map((p) => {
+                    if (!p || typeof p !== "object") return p;
+                    const part = p as Record<string, unknown>;
+                    // #1960/KDD#10: ordinary text can carry a signature too.
+                    return part["thought"] !== true
+                        && !(typeof part["thoughtSignature"] === "string" && part["thoughtSignature"].length > 0)
+                        && typeof part["text"] === "string"
+                        ? { ...part, text: stripAcpTags(part["text"], drop, requestText) }
+                        : p;
+                }),
             },
         };
     });

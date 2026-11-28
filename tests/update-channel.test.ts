@@ -19,6 +19,12 @@ test("isVersionNewer handles prerelease ordering (pre < release, numeric pre par
     assert.equal(isVersionNewer("0.1.46-pr.203.1", "0.1.46-pr.202.1"), true);
     // A release is newer than any prerelease of a lower version
     assert.equal(isVersionNewer("0.1.47", "0.1.46-pr.999.1"), true);
+    // fork (-fish.*): post-release fork tag orders AFTER plain X.Y.Z at equal semver base
+    assert.equal(isVersionNewer("0.1.213-fish.1127", "0.1.213"), true);
+    assert.equal(isVersionNewer("0.1.213", "0.1.213-fish.1127"), false);
+    assert.equal(isVersionNewer("0.1.213-fish.1128", "0.1.213-fish.1127"), true);
+    assert.equal(isVersionNewer("0.1.213-fish.1127", "0.1.213-pr.1"), true);
+    assert.equal(isVersionNewer("0.1.214", "0.1.213-fish.1127"), true);
 });
 
 test("registryUrlFor follows the configured dist-tag channel", () => {

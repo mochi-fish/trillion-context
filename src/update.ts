@@ -537,8 +537,12 @@ export function isVersionNewer(latest: string, current: string): boolean {
         if (a !== b) return a > b;
     }
 
-    if (!next.pre.length && prev.pre.length) return true;
-    if (next.pre.length && !prev.pre.length) return false;
+    const aFish = next.pre[0] === "fish";
+    const bFish = prev.pre[0] === "fish";
+    const aRank = aFish ? 2 : next.pre.length === 0 ? 1 : 0;
+    const bRank = bFish ? 2 : prev.pre.length === 0 ? 1 : 0;
+    if (aRank !== bRank) return aRank > bRank;
+    if (!next.pre.length && !prev.pre.length) return false;
 
     for (let i = 0; i < Math.max(next.pre.length, prev.pre.length); i++) {
         const a = next.pre[i];

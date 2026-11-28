@@ -30,6 +30,8 @@ export const DATE_NOTES_DEFAULTS: Readonly<DateNotesSettings> = Object.freeze({
 
 export interface FishSettings {
     dateNotes?: DateNotesSettings;
+    tombstonesDir?: string;
+    readersLedgerDir?: string;
 }
 
 const BOOL_KEYS = ["enabled", "summaries", "recordOccurrence"] as const;
@@ -46,7 +48,21 @@ export function parseFishSettings(raw: unknown): { fish?: FishSettings; problems
     if (typeof raw !== "object" || Array.isArray(raw)) return { problems: ["fish must be an object"] };
     const problems: string[] = [];
     const o = raw as Record<string, unknown>;
-    for (const k of Object.keys(o)) if (k !== "dateNotes") problems.push(`fish: unknown key "${k}"`);
+    for (const k of Object.keys(o)) {
+        if (k !== "dateNotes" && k !== "tombstonesDir" && k !== "readersLedgerDir") {
+            problems.push(`fish: unknown key "${k}"`);
+        }
+    }
+    let tombstonesDir: string | undefined;
+    if ("tombstonesDir" in o && o.tombstonesDir !== undefined && o.tombstonesDir !== null) {
+        if (typeof o.tombstonesDir === "string" && o.tombstonesDir.trim().length > 0) tombstonesDir = o.tombstonesDir.trim();
+        else problems.push("fish.tombstonesDir must be a non-empty string");
+    }
+    let readersLedgerDir: string | undefined;
+    if ("readersLedgerDir" in o && o.readersLedgerDir !== undefined && o.readersLedgerDir !== null) {
+        if (typeof o.readersLedgerDir === "string" && o.readersLedgerDir.trim().length > 0) readersLedgerDir = o.readersLedgerDir.trim();
+        else problems.push("fish.readersLedgerDir must be a non-empty string");
+    }
     const dn = o.dateNotes;
     let dateNotes: DateNotesSettings | undefined;
     if (dn !== undefined && dn !== null) {
@@ -70,5 +86,10 @@ export function parseFishSettings(raw: unknown): { fish?: FishSettings; problems
         }
     }
     if (problems.length > 0) return { problems };
-    return dateNotes ? { fish: { dateNotes }, problems } : { fish: {}, problems };
+    const fish: FishSettings = {
+        ...(dateNotes ? { dateNotes } : {}),
+        ...(tombstonesDir ? { tombstonesDir } : {}),
+        ...(readersLedgerDir ? { readersLedgerDir } : {}),
+    };
+    return { fish, problems };
 }

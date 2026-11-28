@@ -26,6 +26,7 @@ import { acquireInFlight, getSessionAsync, hasProcessedState, markDirty, peekSes
 import { buildCompressSystemPrompt } from "../compress-tool.js";
 import { storeEffectiveSearchPlanAware } from "../decompress-shared.js";
 import { storeEffectiveSearchV2 } from "../search-v2.js";
+import { storeEffectiveFishRuntime } from "../fish/runtime-state.js";
 import { resolveSearchV2Settings, searchV2RawUsable, type SearchV2Settings } from "../search-cjk/settings.js";
 import { externalSummaryEnabled, messageTimestampSections } from "../external-summary-surface.js";
 import { estimateRawBodyTokens } from "../preflight.js";
@@ -2175,6 +2176,7 @@ async function handleRequest(
         // side policy on its result — both proxy and plugin lanes apply it.
         storeEffectiveSearchPlanAware(session, resolvedSearchPlanAware);
         storeEffectiveSearchV2(session, resolvedSearchV2);
+        storeEffectiveFishRuntime(session, reqConfig, opts.fish);
         // #1897: omp-style hosts register bili's ACP tools as first-class extension
         // tools and include them in EVERY model request — including side requests
         // (title-gen), which carry no host action tools of their own. omp titles with
