@@ -64,23 +64,26 @@
 
 ### 2. 🔍 中文日常口语原话检索（`G2` · CJK BM25 + `around`）
 - **`engine: "cjk"`**：剥离渠道信封抬头、消权双方高频称呼，采用中文单字 + 双字 BM25 配合重叠滑窗生成紧凑干净的 1,000 字级原话摘录（无渠道前缀污染、无本机路径泄露）。
-- **`around` 前后文展开**：`search_context` 支持传入消息编号（`m` 编号）查看命中点前后的完整对话脉络。
-- **`promiseFlip` 承诺双向翻转**：追问「答应」「说好」等约定时，自动补充 `你 ↔ 我` 人称对调检索。
-- **配对中文规则包**：与 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 成对校验使用。
+- **`around` 前后文展开与 `UTC+9` 日期抬头（`includeDateHeader`）**：命中头行与 `around` 头行前置 `UTC+9` 发生时刻（`YYYY-MM-DD HH:mm` / `YYYY-MM-DD`），支持传入 `m` 编号查看前后完整脉络。
+- **近期未折尾巴检索与非主人轮 Fail-Closed（`includeUnfoldedTail` + `enforceAudience`）**：将尚未折叠的近期对话纳入统一 BM25 检索；全路径按信封头与账本内生执行 `turnReaders ⊆ rowReaders`（规范键 `"owner"` 并兼容旧 `"cat"` 别名）与 `tombstones` 撤回自过滤，非主人轮遇到缺少已匹配 `readers` 的尾巴行一律 Fail-Closed 拒显，杜绝正文伪造提权。
+- **`builtinSynonyms` 与 `promiseFlip`**：内置高频中文同义词互通（如 `周易 ↔ 易经`、`我的世界 ↔ mc`、`杀戮尖塔 ↔ sts`），并在追问约定时支持 `你 ↔ 我` 人称翻转检索。
+- **分层 `decompress` 与内联分页（`decompressHierarchy`）**：对 `T2`/`T3` 高阶块默认展示直接子块目录（块号、发生日期跨度、可见条数与脱敏首句），支持 `offset` / `limit` 直接在对话内分页读取底层原话（无需写 `toFile` 临时文件）；`acp_status` 支持按事件时间升序排列（`acpStatusChronological`）与 `[bN]` 摘要块锚点（`summaryAnchorBlockId`）。
+- **内置中文规则包 `0.4.0`**：随包附带 [`packs/fish.json`](packs/fish.json)（`0.4.0`），并与 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 配套使用。
 
-### 3. 📅 旧话相对日期内联括号注记（`fish.dateNotes`）
+### 3. 📅 旧话相对日期内联括号注记（`fish.dateNotes` · `reldate v3`）
 - 在 `search_context` 与 `decompress` 工具执行返回时，按单条事件真实时间将无歧义中文相对日期换算为内联括号（如 `下周三（=2026-11-25）`）。
-- 严格跳过引号内文字、转述句、「如果」假设句、凌晨 0–5 点的「明天」，以及「三天后悔了」「结果一周后又坏了」这类过去叙述（规则 v3）；**只在工具执行期染色，绝不改落盘原文，也不碰内核请求期消息渲染层（零缓存失效）**。
-- 部署里在跑的那版（`c8142155`）还是规则 v2，会把上面这类过去叙述也标上日子；v3 在它之后的提交里，还没上线。
+- **`reldate v3` 叙事与复合词守卫**：严格跳过引号内文字、转述句、「如果」假设句、凌晨 0–5 点的「明天」，以及「三天后悔了」「结果一周后又坏了」这类过去叙述，同时保留「三天后生日 / 面试」等真实未来计划；**只在工具执行期染色，绝不改落盘原文，也不碰内核请求期消息渲染层（零缓存失效）**。
 
-### 4. 🔄 多模型平滑切换五层护栏
-- **按输入预算独立判窗（`limitMode: "input"` + `modelWindows`）**：按各模型物理窗口与质量上限扣除输出预留，独立计算安全催压水位，物理大窗口只当硬上限不盲目放宽。
+### 4. 🔄 多模型平滑切换与 L1 出站护栏
+- **按输入预算独立判窗与软窗口防误判 `413`（`limitMode: "input"` + `#2490` / `#4079` 修复）**：按各模型物理窗口与质量上限独立算输入水位；预检与出站字节熔断上限统一按 `Math.max(limit, nativeWindow ?? 0, MIN_ASSUMED_WINDOW_TOKENS)` 对齐物理窗口，在 `limitMode: "input"` 或 DeepSeek 开启 `outboundSanitizePriorThinking` 时自动排除已完成历史轮的不计费 `reasoning` 字节，并防止软上限 `localRefusals` 锁死大原生窗口探针转发（同时保留显式小窗口与真实超大文本粘贴的 `413` 快速失败）。
 - **换模冷却期缓截（`truncateHoldAfterSwitch`）**：切换模型、路线或判窗变化后的头 `1–8` 次请求内暂缓新增紧急截断，保住 98%+ 缓存公共前缀并留出自己压块的时间。
-- **思考块绑定 `400` 自愈（`anthropicThinkingBinding: "strip_retry"`）**：遇到历史思考块前缀绑定报错时自动剥离外发思考块重发一次。
-- **推理字段别名保留（`openaiReasoningAliases`）**：在 OpenAI 兼容线上原样识别并写回 `reasoning` / `reasoning_text`，适配本地 vLLM 等自建推理后端。
+- **工具后纯思考收尾（`emptyTurnPolicy: "allow_after_tool"`）**：本轮已完成至少一次工具调用后若以纯思考 `STOP` / `end_turn` 收尾，直接正常结束而不再注入「接着说」重试或报 `#870` 空轮错误；零工具空轮最多重试 `1` 次。
+- **L1 出站思考空转清洗、撤回遮罩与旧工具指针化**：仅在 `m` 号分配与折叠对账完成后的最终 L1 出站层执行——`outboundSanitizePriorThinking`（`"strip_loops"` / `"drop_completed"`）路由锁定仅对 DeepSeek 生效，Anthropic 与 Google/Gemini 硬性不动作以 100% 保留思考签名与当前轮工具循环；`tombstonesDir`（拒绝 `backups/` 路径）将已撤回消息遮罩为 `[已撤回或删除]`；`outboundCompactOldToolResults` 收起旧大工具输出（豁免陪伴核心工具与最近 `keepRecent` 条）；`foldHostFileImageHint` 为折叠附件图附注 `read_image` 指引。
+- **思考块绑定 `400` 自愈与推理别名保留（`anthropicThinkingBinding: "strip_retry"` / `openaiReasoningAliases`）**：跨路由遇到历史思考块绑定报错时自动剥离重发一次，并在 OpenAI 兼容线上保留 `reasoning` / `reasoning_text`。
 
-### 5. 📒 模型外证据账联动（`fishLedger`）
+### 5. 📒 模型外证据账联动与离线切片导出（`fishLedger` / `bili fish-export`）
 - 与 [`fish-sessionless`](https://github.com/mochi-fish/fish-sessionless) 证据账对接，在出口写入请求清单哈希与真实/估算用量对账行，**全程零对话正文落入证据账**。
+- **`bili fish-export` 离线只读切片导出**：按 `m` 编号游标与 `03:00 UTC+9` 自然日界只读切片离线副本，自动剔除思考块、系统提示、`her_diary`、密钥与撤回墓碑；传入任何线上运行目录立即以 `REFUSE_LIVE_PATH`（退出码 `2`）硬性拒绝。
 
 ## ⚙️ 配置开关速览
 
@@ -95,8 +98,16 @@
 | `compress.sessions[<id>].anthropicThinkingBinding` | 关闭 | `"strip_retry"` 遇思考块绑定 `400` 自动剥离重发 |
 | `compress.sessions[<id>].openaiReasoningAliases` | `false` | OpenAI 兼容线保留 `reasoning` / `reasoning_text` |
 | `compress.search.engine` | `"substring"` | `"cjk"` 开启中文单双字 BM25 重叠滑窗原话检索 |
-| `compress.search.around` / `promiseFlip` | `false` | 按消息号展开前后文 / 承诺类双向人称翻转检索 |
-| `fish.dateNotes` | 关闭 | 在 `search_context` / `decompress` 返回结果中附注相对日期 |
+| `compress.sessions[<id>].emptyTurnPolicy` | `"default"` | `"allow_after_tool"` 允许完成工具调用后的纯思考回合直接正常收尾 |
+| `compress.sessions[<id>].outboundSanitizePriorThinking` | `"off"` | `"strip_loops"` / `"drop_completed"` 在 DeepSeek 出站层剥除历史思考空转 |
+| `compress.sessions[<id>].outboundCompactOldToolResults` | `false` | L1 出站层将超阈值旧工具大输出收起为带 `m` 号的单行指针 |
+| `compress.sessions[<id>].foldHostFileImageHint` | `false` | L1 出站层为折叠附件图补充 `read_image` 调用提示 |
+| `compress.sessions[<id>].decompressHierarchy` / `enforceAudience` | `false` | `T2`/`T3` 子块目录、`offset`/`limit` 内联分页与在场受众过滤 |
+| `compress.sessions[<id>].acpStatusChronological` / `summaryAnchorBlockId` | `false` | `acp_status` 按事件时间升序排列 / 折叠锚点附带 `[bN]` |
+| `compress.search.around` / `promiseFlip` / `builtinSynonyms` | `false` | 按消息号展开前后文 / 承诺双向翻转 / 内置高频中文同义词互通 |
+| `compress.search.includeDateHeader` / `includeUnfoldedTail` | `false` | 命中结果前置 `UTC+9` 日期抬头 / 纳入近期未折尾巴检索（非主人轮 Fail-Closed） |
+| `fish.tombstonesDir` / `fish.readersLedgerDir` | 关闭 | 撤回消息墓碑遮罩与按在场读者权限自过滤 |
+| `fish.dateNotes` | 关闭 | 在 `search_context` / `decompress` 返回结果中附注 `reldate v3` 相对日期 |
 | `fishLedger` | 关闭 | 向 `fish-sessionless` 模型外证据账写请求清单哈希与用量 |
 
 ## 🔒 零侵入开关承诺
@@ -107,7 +118,7 @@
 ## 🌿 分支约定与上游通用文档
 
 - 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`bili sessions`、`bili storage gc`）与完整配置表，请直接参阅上游 **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** 与仓内 [`CONFIGURATION.md`](CONFIGURATION.md)。
-- **分支说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。`c8142155` 是部署里实际在跑的那版（41 个提交合成的，测试夹具换成了合成数据）；它之后的提交（两处上游修复的搬运、BM25 空文档、相对日期规则 v3）测过、还没上线。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。中文规则包在 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh)。构建产物还没发 GitHub Release。
+- **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；当前版本 **`v0.1.213-fish.1129`** 包含 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复，并通过 GitHub Releases 提供构建产物（包内 `package.json` 的 `name` 保持 `"billion-context"` 以兼容宿主挂载）。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。
 
 ## ⚖️ 许可与上游署名
 

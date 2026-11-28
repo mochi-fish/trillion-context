@@ -57,10 +57,10 @@ When a single session is no longer a ticket you close once tests pass — but a 
 ## ✨ Five Companion-Oriented Capabilities
 
 1. **🌊 Water Level & Self-Written Folding (`W`)** — Per-session water level (e.g., `256k`), `noGhostwrite` (never delegating summaries to side models), `requireUsageSampleForTruncate` (never cutting/locking on unverified estimates), trailing system-prompt protection, `epochMajorityGuard`, and host-file image folding with path placeholders (`foldHostFileImages` / `foldHostFileImagePaths`).
-2. **🔍 Everyday Chinese Verbatim Recall (`G2` · CJK BM25 + `around`)** — Envelope-stripped character unigram+bigram BM25 (`engine: "cjk"`), overlapping sliding-window ~1,000-char verbatim excerpts, `around` message-ID neighborhood lookup, and `promiseFlip` bidirectional promise search, paired with [`fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh).
-3. **📅 Execution-Time Relative Date Annotations (`fish.dateNotes`)** — Inline `(=YYYY-MM-DD)` resolution on `search_context` and `decompress` outputs without mutating stored text or invalidating request-time cache IDs; skips quotes, reported speech, hypotheticals and (rules v3) past narratives such as "三天后悔了".
-4. **🔄 Five-Layer Multi-Model Switching Guards** — Per-model input water levels (`limitMode: "input"` + `modelWindows`), post-switch truncation hold (`truncateHoldAfterSwitch` preserving 98%+ cache prefixes), Anthropic thinking-signature `400` `strip_retry`, and `openaiReasoningAliases` for self-hosted vLLM backends.
-5. **📒 Out-of-Band Evidence Ledger Integration (`fishLedger`)** — Emits zero-plaintext outbound `request-manifest` hashes and usage rows to [`fish-sessionless`](https://github.com/mochi-fish/fish-sessionless).
+2. **🔍 Everyday Chinese Verbatim Recall & Hierarchical Decompress (`G2` + `0.4.0` Pack)** — Envelope-stripped CJK unigram+bigram BM25 (`engine: "cjk"`), `UTC+9` occurrence date headers (`includeDateHeader`), unfolded recent-tail search (`includeUnfoldedTail`, fail-closed on non-owner turns when `readers` are unmatched), built-in CJK synonyms (`builtinSynonyms`), `around` & `promiseFlip`, plus `decompressHierarchy` (`T2`/`T3` child-block directories, inline `offset`/`limit` leaf pagination without `toFile` temp spills, endogenous `turnReaders <= rowReaders` `"owner"`/`"cat"`-compatible audience & tombstone self-filtering), chronological `acp_status` (`acpStatusChronological` / `summaryAnchorBlockId`), and bundled [`packs/fish.json`](packs/fish.json) (`0.4.0`).
+3. **📅 Execution-Time Relative Date Annotations (`fish.dateNotes` · `reldate v3`)** — Inline `(=YYYY-MM-DD)` resolution on `search_context` and `decompress` outputs without mutating stored text or invalidating request-time cache IDs; skips quotes, reported speech, hypotheticals, and past narratives such as "三天后悔了" while preserving genuine future plans such as "三天后生日".
+4. **🔄 Multi-Model Switching & L1 Outbound Wire Guards** — Per-model input water levels (`limitMode: "input"` + `modelWindows`), `#2490` / `#4079` soft-window false-`413` fix (sizing catastrophic byte ceilings against `Math.max(limit, nativeWindow ?? 0, MIN_ASSUMED_WINDOW_TOKENS)`, excluding unbilled/sanitized completed prior-turn reasoning, and preventing soft-cap `localRefusals` from poisoning larger native windows), `emptyTurnPolicy: "allow_after_tool"`, L1 DeepSeek-only `outboundSanitizePriorThinking` (`"strip_loops"` / `"drop_completed"`, hard no-op on Anthropic & Google/Gemini), L1 `tombstonesDir` recall masking, `outboundCompactOldToolResults`, `foldHostFileImageHint`, `truncateHoldAfterSwitch`, `strip_retry`, and `openaiReasoningAliases`.
+5. **📒 Out-of-Band Evidence Ledger & Offline Slice Export (`fishLedger` / `bili fish-export`)** — Emits zero-plaintext outbound `request-manifest` hashes and usage rows to [`fish-sessionless`](https://github.com/mochi-fish/fish-sessionless), and provides `bili fish-export` for read-only incremental `m`-cursor offline slicing (hard-refusing any live runtime path with `REFUSE_LIVE_PATH` / exit `2`).
 
 ## ⚙️ Configuration Switches at a Glance
 
@@ -75,8 +75,16 @@ All companion extensions live behind explicit **default-off** flags:
 | `compress.sessions[<id>].anthropicThinkingBinding` | off | `"strip_retry"` strips mismatched thinking blocks and retries on `400` |
 | `compress.sessions[<id>].openaiReasoningAliases` | `false` | Preserves `reasoning` / `reasoning_text` on OpenAI-compatible lanes |
 | `compress.search.engine` | `"substring"` | `"cjk"` enables Chinese unigram+bigram BM25 sliding-window recall |
-| `compress.search.around` / `promiseFlip` | `false` | Enables message-ID neighborhood expansion / bidirectional promise lookup |
-| `fish.dateNotes` | off | Attaches `(=YYYY-MM-DD)` relative-date notes on `search_context` / `decompress` |
+| `compress.sessions[<id>].emptyTurnPolicy` | `"default"` | `"allow_after_tool"` finishes pure-thinking STOP turns cleanly after `>= 1` tool call |
+| `compress.sessions[<id>].outboundSanitizePriorThinking` | `"off"` | `"strip_loops"` / `"drop_completed"` strips prior-turn thinking filler loops on DeepSeek L1 wire |
+| `compress.sessions[<id>].outboundCompactOldToolResults` | `false` | Pointerizes older large tool results on L1 wire while protecting companion tools |
+| `compress.sessions[<id>].foldHostFileImageHint` | `false` | Appends `read_image` recovery hint onto folded host-attachment blocks on L1 wire |
+| `compress.sessions[<id>].decompressHierarchy` / `enforceAudience` | `false` | Enables `T2`/`T3` child directories, inline `offset`/`limit` pagination & audience filtering |
+| `compress.sessions[<id>].acpStatusChronological` / `summaryAnchorBlockId` | `false` | Sorts `acp_status` blocks chronologically / tags `[Compressed conversation section] [bN]` |
+| `compress.search.around` / `promiseFlip` / `builtinSynonyms` | `false` | Neighborhood expansion / bidirectional promise lookup / built-in CJK synonyms |
+| `compress.search.includeDateHeader` / `includeUnfoldedTail` | `false` | Prepends `UTC+9` date headers / searches unfolded tail (fail-closed on non-owner turns) |
+| `fish.tombstonesDir` / `fish.readersLedgerDir` | off | Masks recalled messages and enforces per-message `readers` audience subset checks |
+| `fish.dateNotes` | off | Attaches `reldate v3` `(=YYYY-MM-DD)` notes on `search_context` / `decompress` |
 | `fishLedger` | off | Emits zero-plaintext request manifests and usage rows to `fish-sessionless` |
 
 ## 🔒 Zero-Intrusion Off-Switch Guarantee
@@ -87,7 +95,7 @@ All companion extensions live behind explicit **default-off** flags:
 ## 🌿 Upstream Docs & License Attribution
 
 - For **coding-agent setup** (Claude Code, Codex, OpenCode, Gemini CLI, etc.) and full CLI/config reference, see upstream **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** and [`CONFIGURATION.md`](CONFIGURATION.md).
-- **Branches**: `fish/main` is the companion line, grown from upstream `v0.1.213`. `c8142155` is what runs in our deployment (the 41 commits squashed, test fixtures replaced by synthetic data; it still has date rules v2, which also annotate past narratives). The commits after it (two upstream fix ports, a BM25 empty-document fix, date rules v3) are tested but not deployed yet. `master` mirrors upstream.
+- **Branches & Releases**: `fish/main` is the companion line grown from upstream `v0.1.213`. Tag `v0.1.213-fish.1120` (`c8142155`) marks the initial squashed baseline; current release **`v0.1.213-fish.1129`** ships `reldate v3`, `emptyTurnPolicy`, L1 `outboundSanitizePriorThinking` & tombstone masking, hierarchical `decompress`, enhanced CJK `search_context`, bundled [`packs/fish.json`](packs/fish.json) (`0.4.0`), and the `#2490` soft-window false-`413` fix via GitHub Releases (`package.json` `name` remains `"billion-context"` for host bundle compatibility). `master` mirrors upstream.
 - Licensed under the **[MIT License (with one additional attribution term)](LICENSE)**:
 
 > **Attribution**  
