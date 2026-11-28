@@ -744,6 +744,8 @@ async function handleRequest(
     // 没写 = undefined = 和上游一样。
     let sessionLimitMode: "window" | "input" | undefined;
     let sessionSwitchHold: number | undefined;
+    let operatorWindowTunedForDoom = false;
+    let sessionWindowTunedForDoom = false;
     // True when the resolved native window came from a low-confidence fallback
     // (built-in table / env default) instead of an authoritative source — such
     // windows get an effective-floor after output-headroom reservation (see
@@ -828,6 +830,7 @@ async function handleRequest(
             const configuredModelEntry = resolveModelEntry(opts.routes, embeddedUrl, model);
             const configuredWindow = configuredModelEntry.entry?.context && configuredModelEntry.entry.context > 0 ? configuredModelEntry.entry.context : undefined;
             const operatorWindowTuned = resolveCompress(opts.routes, embeddedUrl, model, opts.compress).modelContextLimit !== undefined;
+            operatorWindowTunedForDoom = operatorWindowTuned;
             // #2317: the providers key this request resolved against (or proof of a
             // route-miss) plus the origin/host the match ran on — surfaced by the
             // [window]/clamp lines, the once-per-upstream route-miss WARN, and the
@@ -1635,8 +1638,8 @@ async function handleRequest(
         {
             const sessionOverride = resolveSessionCompressOverride(opts.compress, [session.id, pluginConversationHeader(req.headers)]);
             if (sessionOverride !== undefined) {
-                const { noGhostwrite, foldHostFileImages, epochMajorityGuard, requireUsageSampleForTruncate, foldHostFileImagePaths, anthropicThinkingBinding, openaiReasoningAliases } = sessionOverride.override;
-                reqConfig = applySessionCompressOverride(reqConfig, { noGhostwrite, foldHostFileImages, epochMajorityGuard, requireUsageSampleForTruncate, foldHostFileImagePaths, anthropicThinkingBinding, openaiReasoningAliases }, resolvedNativeWindow ?? config.modelContextLimit);
+                const { modelContextLimit: _deferSessionLimit, ...sessionSwitches } = sessionOverride.override;
+                reqConfig = applySessionCompressOverride(reqConfig, sessionSwitches, resolvedNativeWindow ?? config.modelContextLimit);
                 // fork（多模型）：M5 判窗方式、R4 切模型后按住截断的份数——在下面判窗那一段用。
                 sessionLimitMode = sessionOverride.override.limitMode;
                 sessionSwitchHold = sessionOverride.override.truncateHoldAfterSwitch;
@@ -1650,6 +1653,7 @@ async function handleRequest(
                 log("warn", `[window] [session-override] ${session.id}: no compress.sessions entry matches this plugin-lane session (conversation header ${pluginConversationHeader(req.headers) ?? "none"}) — the three-level compress settings apply; if this conversation was rotated or forked, move its entry to the new id`);
             }
             if (sessionOverride?.override.modelContextLimit !== undefined) {
+                sessionWindowTunedForDoom = true;
                 const before = reqConfig.modelContextLimit;
                 const sessionNative = resolvedNativeWindow ?? config.modelContextLimit;
                 reqConfig = applySessionCompressOverride(reqConfig, { modelContextLimit: sessionOverride.override.modelContextLimit }, sessionNative);
@@ -2908,29 +2912,43 @@ async function handleRequest(
                             ? prepareGoogleCountTokens(work as GoogleRequestBody, core, reqConfig, log, session)
                             : prepareCountTokens(work as AnthropicRequestBody, core, reqConfig, log, session);
                     }
-                    if (protocol === "google") {
+                    const preparedOut = protocol === "google"
                         // Both the model and the stream flag live in the URL path
                         // for this wire (the body carries neither), so they are
                         // derived here instead of read off `work`. #3280: on the
                         // v1internal dialect the model rides in the envelope meta
                         // instead of the path — fall back to it so Prepared carries
                         // a real model (the loop's synthetic frames read it back).
-                        return await prepareGoogle(work as GoogleRequestBody, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, nativeWindow, googleModel ?? v1Model, googlePathKind(urlPath) === "stream-generate", visibilityMarkers, upstreamOrigin, req, decide);
-                    }
-                    const preparedOut = protocol === "anthropic"
-                        ? await prepareAnthropic(work as AnthropicRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, upstreamOrigin, reasoningCfg, visibilityMarkers, requestModel, decide)
-                        : protocol === "openai"
-                          ? await prepareOpenai(work as OpenAIRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, upstreamOrigin, nativeWindow, reasoningCfg, visibilityMarkers, route?.rewrittenUrl, decide, bodyText)
-                          : responsesCompact
-                            // #618: when no bili compaction item is present,
-                            // prepareResponsesCompact falls back to the raw bodyBuffer —
-                            // forward it unchanged (byte-identical passthrough).
-                            ? prepareResponsesCompact(bodyBuffer, work as ResponsesRequestBody, session, req, core, reqConfig, log)
-                            : await prepareResponses(work as ResponsesRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, responsesIdentity!, pluginMode, upstreamOrigin, nativeWindow, reasoningCfg, visibilityMarkers, route?.rewrittenUrl, decide);
+                        ? await prepareGoogle(work as GoogleRequestBody, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, nativeWindow, googleModel ?? v1Model, googlePathKind(urlPath) === "stream-generate", visibilityMarkers, upstreamOrigin, req, decide)
+                        : protocol === "anthropic"
+                          ? await prepareAnthropic(work as AnthropicRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, upstreamOrigin, reasoningCfg, visibilityMarkers, requestModel, decide)
+                          : protocol === "openai"
+                            ? await prepareOpenai(work as OpenAIRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, pluginMode, upstreamOrigin, nativeWindow, reasoningCfg, visibilityMarkers, route?.rewrittenUrl, decide, bodyText)
+                            : responsesCompact
+                              // #618: when no bili compaction item is present,
+                              // prepareResponsesCompact falls back to the raw bodyBuffer —
+                              // forward it unchanged (byte-identical passthrough).
+                              ? prepareResponsesCompact(bodyBuffer, work as ResponsesRequestBody, session, req, core, reqConfig, log)
+                              : await prepareResponses(work as ResponsesRequestBody, req, opts, core, reqConfig, reqPrompts, reqSurface, log, session, responsesIdentity!, pluginMode, upstreamOrigin, nativeWindow, reasoningCfg, visibilityMarkers, route?.rewrittenUrl, decide);
                     // The resolved model rides with the prepared request: on the
                     // Anthropic-on-Vertex wire the body carries none, and the
                     // relay's compress-loop rebuild reads it from here.
-                    preparedOut.model = requestModel;
+                    if (protocol !== "google") preparedOut.model = requestModel;
+                    const effectiveLimitMode = sessionLimitMode;
+                    const effectiveSanitize = (reqConfig as { outboundSanitizePriorThinking?: import("../config.js").OutboundSanitizePriorThinkingMode }).outboundSanitizePriorThinking ?? cs.outboundSanitizePriorThinking;
+                    if (resolvedNativeWindow !== undefined) preparedOut.resolvedNativeWindow = resolvedNativeWindow;
+                    if (
+                        windowShrinkReason !== undefined
+                        || operatorWindowTunedForDoom
+                        || sessionWindowTunedForDoom
+                        || effectiveLimitMode === "input"
+                        || nativeFromFallback
+                        || !(typeof resolvedNativeWindow === "number" && resolvedNativeWindow > 0)
+                    ) {
+                        preparedOut.softOrFallbackWindow = true;
+                    }
+                    if (effectiveLimitMode !== undefined) preparedOut.limitMode = effectiveLimitMode;
+                    if (effectiveSanitize !== undefined) preparedOut.outboundSanitizePriorThinking = effectiveSanitize;
                     return preparedOut;
                 };
                 // #332: codex's native remote-compaction request (trigger form)

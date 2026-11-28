@@ -1,6 +1,6 @@
 /**
- * fork 11-27 (D-02 / D-03): Comprehensive unit & integration suite for
- * `trillion-context` (`billion-context@0.1.213-fish.1127`).
+ * fork 11-27 / 11-29 (D-02 / D-03 + #2490/#2122 soft-window false-413 fix):
+ * Comprehensive unit & integration suite for `trillion-context` (`billion-context@0.1.213-fish.1129`).
  *
  * Redline compliance:
  *   - 100% offline deterministic scratch fixtures (never touches ~/.dsh* or live ports).
@@ -8,8 +8,9 @@
  */
 
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { EventEmitter, once } from "node:events";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import http from "node:http";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -32,21 +33,27 @@ import {
     isDeepSeekOutboundRoute,
     normalizeOutboundCompactToolResults,
     sanitizePriorThinkingAnthropic,
+    shouldExcludePriorReasoningForDoom,
     stampSummaryAnchorBlockIdsCore,
     stripThinkingLoopsText,
 } from "../src/fish/outbound-l1.js";
 import { FISH_RUNTIME_META_KEY, coreMessagesHaveCompletedToolInTurn, effectiveFishRuntime, storeEffectiveFishRuntime, wireRequestHasCompletedToolInTurn } from "../src/fish/runtime-state.js";
 import { FishExportLivePathError, assertOfflineExportPath, collectForbiddenLiveRoots, exportOfflineFishSlice, runFishExportCli } from "../src/fish/fish-export.js";
-import { handlePluginManifest, pipePluginChatWithStrip } from "../src/plugin.js";
+import { SessionStore, _setStoreForTest } from "../src/persist.js";
+import { _resetPluginStateForTest, handlePluginManifest, pipePluginChatWithStrip } from "../src/plugin.js";
+import { estimateCoreMessagesUpperBytes, selectDoomCoreMessages } from "../src/preflight.js";
+import { _setForTest as setRegistryForTest } from "../src/registry.js";
 import { resolveDecompress } from "../src/decompress-shared.js";
 import { clearSearchCorpora } from "../src/search-cjk/corpus.js";
 import { maybeSearchV2, storeEffectiveSearchV2 } from "../src/search-v2.js";
 import { handleAcpStatus } from "../src/acp-status.js";
+import { localRefusalCovers, resolveDoomProbeWindow, startServer } from "../src/server.js";
 import { prepareAnthropic } from "../src/server/prepare-anthropic.js";
 import { prepareGoogle } from "../src/server/prepare-google.js";
-import { createSession } from "../src/session.js";
+import { createSession, getSession } from "../src/session.js";
 import { UnifiedStore } from "../src/storage/store.js";
 import { _resetOccurrenceForTest } from "../src/fish/occurrence.js";
+import { MIN_ASSUMED_WINDOW_TOKENS } from "../src/util.js";
 
 process.env.NODE_ENV = "test";
 
@@ -838,6 +845,15 @@ test("search_context: UTC+9 hit headers, 周易<->易经 synonyms, unfolded tail
     assert.ok(rAroundBlocked);
     assert.equal(rAroundBlocked!.text.includes("OWNER_ONLY_77"), false);
     assert.ok(rAroundBlocked!.text.includes("权限拿不到"));
+
+    // 6) Legacy "cat" audience alias compatibility works seamlessly alongside canonical "owner"
+    const legacyOwnerAud = resolveCurrentTurnAudience(createSession("sess-legacy-alias"), undefined, { explicitAudience: "cat" });
+    assert.equal(legacyOwnerAud.kind, "owner");
+    assert.equal(legacyOwnerAud.isOwnerTurn, true);
+    assert.deepEqual(legacyOwnerAud.turnReaders, ["owner"]);
+    assert.equal(isRowAllowedForAudience(["cat"], legacyOwnerAud), true, "legacy ['cat'] rowReaders accepted on owner turn");
+    assert.equal(isRowAllowedForAudience(["cat", "group:g_win"], audCheck), true, "legacy ['cat', 'group:g_win'] accepted on matching group turn");
+    assert.equal(isRowAllowedForAudience(["cat"], audCheck), false, "legacy ['cat'] private row still blocked on group turn");
 });
 
 // ---------- 9. acp_status Chronological Sort & Summary Anchor Block ID ----------
@@ -1111,4 +1127,327 @@ test("E0-wire byte identity: prepareAnthropic, prepareGoogle, and handlePluginMa
     const decompDefault = manifestObj.tools.anthropic.find((t) => t.name === "decompress")!;
     assert.equal("offset" in decompDefault.input_schema.properties, false, "default manifest must not add offset");
     assert.equal("limit" in decompDefault.input_schema.properties, false, "default manifest must not add limit");
+});
+
+// ---------- 12. #2490/#2122 Soft-Window False-413 Root-Cause Fix (11-29) ----------
+
+test("11-29 unit: resolveDoomProbeWindow, selectDoomCoreMessages, and localRefusalCovers prevent soft-cap & prior-reasoning false-413", () => {
+    // 1) Doom window sizing: soft modelContextLimit=256K on native=1,048,576 -> 1,048,576;
+    //    soft cap on smaller/missing native -> MIN_ASSUMED_WINDOW_TOKENS (1M);
+    //    authoritative unshrunk small window -> physical ceiling preserved (#2490/#2847/#4185).
+    assert.equal(
+        resolveDoomProbeWindow({ limit: 256_000, configuredWindow: 256_000, resolvedNativeWindow: 1_048_576, windowShrinkReason: "session", limitMode: "input" }),
+        1_048_576,
+    );
+    assert.equal(
+        resolveDoomProbeWindow({ limit: 256_000, configuredWindow: 256_000, resolvedNativeWindow: 500_000, windowShrinkReason: "operator" }),
+        MIN_ASSUMED_WINDOW_TOKENS,
+    );
+    assert.equal(
+        resolveDoomProbeWindow({ limit: 256_000 }),
+        MIN_ASSUMED_WINDOW_TOKENS,
+    );
+    assert.equal(
+        resolveDoomProbeWindow({ limit: 20_000, configuredWindow: 20_000, resolvedNativeWindow: 20_000 }),
+        20_000,
+    );
+
+    // 2) Prior reasoning exclusion predicate
+    assert.equal(shouldExcludePriorReasoningForDoom({ limitMode: "input", upstreamOrigin: "https://api.anthropic.com", model: "claude-opus-4-6" }), true);
+    assert.equal(shouldExcludePriorReasoningForDoom({ outboundSanitizePriorThinking: "strip_loops", upstreamOrigin: "https://api.deepseek.com", model: "deepseek-flash" }), true);
+    assert.equal(shouldExcludePriorReasoningForDoom({ outboundSanitizePriorThinking: "drop_completed", upstreamOrigin: "http://127.0.0.1:19_001".replace("_", ""), model: "deepseek-flash" }), true);
+    assert.equal(shouldExcludePriorReasoningForDoom({ outboundSanitizePriorThinking: "strip_loops", upstreamOrigin: "https://generativelanguage.googleapis.com", model: "gemini-4-argon" }), false);
+    assert.equal(shouldExcludePriorReasoningForDoom({ limitMode: "window", outboundSanitizePriorThinking: "off", upstreamOrigin: "https://api.deepseek.com", model: "deepseek-flash" }), false);
+
+    // 3) selectDoomCoreMessages drops completed prior-turn reasoning while keeping non-reasoning text + final-turn in-progress reasoning
+    const msgs: CoreMessage[] = [
+        { id: "u1", role: "user", contentType: "text", text: "<acp id=\"m00001\">m00001</acp>first question" },
+        { id: "r1", role: "assistant", contentType: "reasoning", text: "R".repeat(80_000) },
+        { id: "a1", role: "assistant", contentType: "text", text: "first answer" },
+        { id: "acp_summary_b1", role: "user", contentType: "text", text: "[Compressed conversation section]\nsummary text" },
+        { id: "u2", role: "user", contentType: "text", text: "<acp id=\"m00004\">m00004</acp>current turn question" },
+        { id: "r_cur", role: "assistant", contentType: "reasoning", text: "C".repeat(5_000) },
+        { id: "tc_cur", role: "assistant", contentType: "tool-call", text: "{\"q\":1}", toolName: "her_note", toolCallId: "c1" },
+        { id: "tr_cur", role: "tool", contentType: "tool-result", text: "ok", toolCallId: "c1" },
+        { id: "nudge_ephemeral", role: "user", contentType: "text", text: "[ACP status: 50%]" },
+    ];
+    assert.equal(selectDoomCoreMessages(msgs, false), msgs, "exact reference no-op when excludePriorReasoning=false");
+    const selected = selectDoomCoreMessages(msgs, true);
+    assert.equal(selected.some((m) => m.id === "r1"), false, "historical prior-turn reasoning r1 must be excluded");
+    assert.equal(selected.some((m) => m.id === "r_cur"), true, "final-turn in-progress reasoning r_cur must be retained");
+    assert.ok(estimateCoreMessagesUpperBytes(selected) < 10_000, "80KB prior reasoning excluded from byte ceiling");
+    assert.ok(estimateCoreMessagesUpperBytes(selected) >= 5_000, "5KB final-turn reasoning still counted");
+
+    // 4) localRefusalCovers ignores soft-cap refusals (< MIN_ASSUMED_WINDOW_TOKENS) when nativeWindow is larger
+    const now = Date.now();
+    const softPoisonMeta = {
+        localRefusals: [{ origin: "https://api.deepseek.com", model: "deepseek-flash", window: 256_000, at: now }],
+    };
+    assert.equal(
+        localRefusalCovers(softPoisonMeta, "https://api.deepseek.com", "deepseek-flash", 256_000, 1_048_576),
+        false,
+        "soft-cap 256K refusal must NOT poison a 1,048,576 native-window model",
+    );
+    assert.equal(
+        localRefusalCovers(softPoisonMeta, "https://api.deepseek.com", "deepseek-flash", 256_000, 256_000),
+        true,
+        "refusal at the true physical native window still covers",
+    );
+    const realDoomMeta = {
+        localRefusals: [{ origin: "https://api.deepseek.com", model: "deepseek-flash", window: 1_048_576, at: now }],
+    };
+    assert.equal(
+        localRefusalCovers(realDoomMeta, "https://api.deepseek.com", "deepseek-flash", 256_000, 1_048_576),
+        true,
+        "real 1,048,576 doom refusal still covers retries under soft 256K cap",
+    );
+});
+
+test("11-29 e2e: cross-provider switch generativelanguage.googleapis.com -> api.deepseek.com (3.4MB core = 2.9MB prior reasoning + 500KB text) forwards cleanly with strip_loops, while genuine 9MB text paste still 413s", async () => {
+    const sid = "sess-1129-switch-d2d3";
+    const geminiCalls: number[] = [];
+    const deepseekCalls: Array<{ bytes: number; body: string }> = [];
+
+    const geminiUpstream = http.createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => {
+            geminiCalls.push(Buffer.concat(chunks).length);
+            res.writeHead(200, { "content-type": "text/event-stream" });
+            res.end(
+                `data: ${JSON.stringify({
+                    candidates: [{ content: { role: "model", parts: [{ text: "gemini ok" }] }, finishReason: "STOP" }],
+                    usageMetadata: { promptTokenCount: 129_926, candidatesTokenCount: 12 },
+                })}\n\n`,
+            );
+        });
+    });
+
+    const deepseekUpstream = http.createServer((req, res) => {
+        const chunks: Buffer[] = [];
+        req.on("data", (c: Buffer) => chunks.push(c));
+        req.on("end", () => {
+            const raw = Buffer.concat(chunks);
+            deepseekCalls.push({ bytes: raw.length, body: raw.toString("utf8") });
+            res.writeHead(200, { "content-type": "text/event-stream" });
+            const sse = (event: string, data: unknown) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+            res.end(
+                sse("message_start", { type: "message_start", message: { id: "msg_ds_1", role: "assistant", usage: { input_tokens: 170_225 } } }) +
+                sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }) +
+                sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "deepseek ok" } }) +
+                sse("content_block_stop", { type: "content_block_stop", index: 0 }) +
+                sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 8 } }) +
+                sse("message_stop", { type: "message_stop" }),
+            );
+        });
+    });
+
+    geminiUpstream.listen(0, "127.0.0.1");
+    deepseekUpstream.listen(0, "127.0.0.1");
+    await Promise.all([once(geminiUpstream, "listening"), once(deepseekUpstream, "listening")]);
+    const geminiPort = (geminiUpstream.address() as { port: number }).port;
+    const dsPort = (deepseekUpstream.address() as { port: number }).port;
+
+    _setStoreForTest(new SessionStore({ enabled: false }));
+    setRegistryForTest({});
+    _resetPluginStateForTest();
+
+    const dsOrigin = `http://127.0.0.1:${dsPort}`;
+    const gemOrigin = `http://127.0.0.1:${geminiPort}`;
+    const proxy = await startServer({
+        port: 0,
+        host: "127.0.0.1",
+        upstream: "http://127.0.0.1",
+        routes: {
+            [gemOrigin]: { models: { "gemini-4-argon": { context: 1_048_576, output: 32_768 } } },
+            [dsOrigin]: { models: { "deepseek-flash": { context: 1_048_576, output: 65_536 } } },
+        } as ProxyOptions["routes"],
+        modelContextLimit: 400_000,
+        kernelConfig: defaultConfig(400_000),
+        compress: {
+            injectTool: true,
+            injectNudge: true,
+            outboundSanitizePriorThinking: "strip_loops",
+            sessions: {
+                [sid]: {
+                    modelContextLimit: 256_000,
+                    limitMode: "input",
+                    outboundSanitizePriorThinking: "strip_loops",
+                },
+            },
+        },
+        promptCache: { routing: "auto" },
+        sessionHeader: "x-acp-session",
+        log: false,
+        debug: false,
+        passthrough: false,
+        autoUpdate: false,
+        autoRestartOnUpdate: false,
+        advisoryCheck: false,
+        releaseNotesCheck: false,
+        compat: { roles: {} },
+        streamErrorShape: "protocol",
+        passthroughSource: null,
+        updateTag: "latest",
+        mitm: { enabled: false, domains: [] },
+    } as ProxyOptions);
+    await once(proxy, "listening");
+    const proxyPort = (proxy.address() as { port: number }).port;
+
+    try {
+        // Step 1: Measure usage baseline (129,926 tok) on Gemini route, and stamp exact googleapis origin + a poisoned soft-cap localRefusal
+        const rGem = await fetch(
+            `http://127.0.0.1:${proxyPort}/bili/${gemOrigin}/v1beta/models/gemini-4-argon:streamGenerateContent?alt=sse`,
+            {
+                method: "POST",
+                headers: {
+                    "content-type": "application/json",
+                    "x-bili-plugin": "dsh",
+                    "x-bili-plugin-conversation": sid,
+                    "x-bili-plugin-model": "gemini-4-argon",
+                    "x-bili-plugin-context-window": String(1_048_576),
+                },
+                body: JSON.stringify({
+                    contents: [{ role: "user", parts: [{ text: "（兔 · desk）先在 Gemini 聊一轮" }] }],
+                }),
+            },
+        );
+        assert.equal(rGem.status, 200);
+        await rGem.text();
+        assert.equal(geminiCalls.length, 1);
+
+        const sess = getSession(sid)!;
+        assert.ok(sess);
+        assert.equal(sess.stats.lastInputTokens, 129_926);
+        assert.equal(sess.stats.lastInputTokensSource, "usage");
+        // Stamp exact production cross-provider origin + pre-existing soft-cap 256K refusal poison
+        sess.stats.lastInputTokensOrigin = "https://generativelanguage.googleapis.com";
+        sess.metadata.localRefusals = [
+            { origin: dsOrigin, model: "deepseek-flash", window: 256_000, at: Date.now() },
+        ];
+
+        // Step 2: Switch back to deepseek-flash (native=1,048,576, soft modelContextLimit=256,000, limitMode="input")
+        // Build ~3.4 MB core messages: ~2.9 MB historical reasoning blocks (with filler loops) + ~500 KB visible text
+        const priorTurns = 50;
+        const reasoningPerTurn = "先仔细核对上下文线索。" + "思考分析细节。".repeat(2_700) + "嗯。好。行。对。go。"; // ~58 KB UTF-8 × 50 ≈ 2.9 MB
+        const textPerTurn = "Visible dialogue segment: " + "t".repeat(4_950); // ~5 KB × 100 msgs ≈ 500 KB
+        const switchMessages: Array<Record<string, unknown>> = [];
+        for (let i = 0; i < priorTurns; i++) {
+            switchMessages.push({
+                role: "user",
+                content: [{ type: "text", text: `turn-${i}-u: ${textPerTurn}` }],
+            });
+            switchMessages.push({
+                role: "assistant",
+                content: [
+                    { type: "thinking", thinking: reasoningPerTurn, signature: `sig_${i}` },
+                    { type: "text", text: `turn-${i}-a: ${textPerTurn}` },
+                ],
+            });
+        }
+        switchMessages.push({
+            role: "user",
+            content: [{ type: "text", text: "（兔 · desk）切回 DeepSeek 继续聊" }],
+        });
+
+        const rSwitch = await fetch(`http://127.0.0.1:${proxyPort}/bili/${dsOrigin}/v1/messages`, {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                "x-bili-plugin": "dsh",
+                "x-bili-plugin-conversation": sid,
+                "x-bili-plugin-model": "deepseek-flash",
+                "x-bili-plugin-context-window": String(1_048_576),
+            },
+            body: JSON.stringify({
+                model: "deepseek-flash",
+                max_tokens: 16_384,
+                stream: true,
+                messages: switchMessages,
+            }),
+        });
+        const switchRespText = await rSwitch.text();
+        assert.equal(rSwitch.status, 200, `3.4MB switch payload (2.9MB prior reasoning + 500KB text) must forward 200, got ${rSwitch.status}: ${switchRespText.slice(0, 300)}`);
+        assert.equal(deepseekCalls.length, 1, "must reach DeepSeek upstream cleanly");
+        assert.equal(deepseekCalls[0]!.body.includes("嗯。好。行。对。go。"), false, "A' (strip_loops) must strip prior thinking filler loops on outbound wire");
+        assert.ok(deepseekCalls[0]!.body.includes("先仔细核对上下文线索。"), "non-loop reasoning prose preserved by strip_loops");
+        assert.equal(sess.stats.lastInputTokens, 170_225, "DeepSeek usage baseline settles cleanly after probe forward");
+
+        // Step 3: Even >8 MB of unbilled historical reasoning + 200 KB text (> 7.86 MB total before filtering)
+        // must NOT trip probeForEvidence or relay.ts egress fuse under limitMode="input"!
+        sess.stats.lastInputTokens = 129_926;
+        sess.stats.lastInputTokensSource = "usage";
+        sess.stats.lastInputTokensOrigin = "https://generativelanguage.googleapis.com";
+        const hugeHistReasoning = "深层历史推理段落。" + "推演细节。".repeat(13_500); // ~162 KB UTF-8 × 52 ≈ 8.42 MB
+        const heavyReasoningMsgs: Array<Record<string, unknown>> = [];
+        for (let i = 0; i < 52; i++) {
+            heavyReasoningMsgs.push({ role: "user", content: [{ type: "text", text: `hr-${i}-u: short question` }] });
+            heavyReasoningMsgs.push({
+                role: "assistant",
+                content: [
+                    { type: "thinking", thinking: hugeHistReasoning, signature: `sig_hr_${i}` },
+                    { type: "text", text: `hr-${i}-a: short answer` },
+                ],
+            });
+        }
+        heavyReasoningMsgs.push({ role: "user", content: [{ type: "text", text: "current turn after 8.4MB historical thinking" }] });
+
+        const rHeavyHist = await fetch(`http://127.0.0.1:${proxyPort}/bili/${dsOrigin}/v1/messages`, {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                "x-bili-plugin": "dsh",
+                "x-bili-plugin-conversation": sid,
+                "x-bili-plugin-model": "deepseek-flash",
+                "x-bili-plugin-context-window": String(1_048_576),
+            },
+            body: JSON.stringify({
+                model: "deepseek-flash",
+                max_tokens: 16_384,
+                stream: true,
+                messages: heavyReasoningMsgs,
+            }),
+        });
+        const heavyRespText = await rHeavyHist.text();
+        assert.equal(rHeavyHist.status, 200, `8.4MB historical reasoning must be excluded from both #2490 and relay fuse, got ${rHeavyHist.status}: ${heavyRespText.slice(0, 300)}`);
+        assert.equal(deepseekCalls.length, 2, "heavy historical reasoning turn forwarded cleanly");
+
+        // Step 4: Genuine 9 MB non-reasoning text paste (> 1,048,576 * 7.5 = 7.86 MB) STILL triggers #2490 413 fail-fast!
+        sess.stats.lastInputTokens = 129_926;
+        sess.stats.lastInputTokensSource = "usage";
+        sess.stats.lastInputTokensOrigin = "https://generativelanguage.googleapis.com";
+        const giantNonReasoningPaste = "P".repeat(9_100_000);
+        const rDoomed = await fetch(`http://127.0.0.1:${proxyPort}/bili/${dsOrigin}/v1/messages`, {
+            method: "POST",
+            headers: {
+                "content-type": "application/json",
+                "x-bili-plugin": "dsh",
+                "x-bili-plugin-conversation": sid,
+                "x-bili-plugin-model": "deepseek-flash",
+                "x-bili-plugin-context-window": String(1_048_576),
+            },
+            body: JSON.stringify({
+                model: "deepseek-flash",
+                max_tokens: 16_384,
+                stream: true,
+                messages: [
+                    { role: "user", content: [{ type: "text", text: "warmup" }] },
+                    { role: "assistant", content: [{ type: "text", text: "ack" }] },
+                    { role: "user", content: [{ type: "text", text: giantNonReasoningPaste }] },
+                ],
+            }),
+        });
+        const doomedText = await rDoomed.text();
+        assert.equal(rDoomed.status, 413, `genuine 9MB non-reasoning text paste must fail-fast 413, got ${rDoomed.status}: ${doomedText.slice(0, 300)}`);
+        const doomedJson = JSON.parse(doomedText) as { error?: { message?: string; retryable?: boolean } };
+        assert.match(doomedJson.error?.message ?? doomedText, /NOT forwarded even for evidence/, "must emit #2490 doomed-probe 413 message");
+        assert.equal(deepseekCalls.length, 2, "genuine 9MB doomed paste must NEVER reach DeepSeek upstream");
+    } finally {
+        proxy.close();
+        proxy.closeAllConnections?.();
+        geminiUpstream.close();
+        geminiUpstream.closeAllConnections?.();
+        deepseekUpstream.close();
+        deepseekUpstream.closeAllConnections?.();
+    }
 });

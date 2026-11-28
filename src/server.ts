@@ -88,7 +88,8 @@ import { auditStartupSummaryCredentials } from "./external-summary-credentials.j
 import { applyRanges } from "./stream.js";
 import { attachSubagentSessions } from "./subagent-sessions.js";
 import { buildSessionCacheReport, handleAcpCache, learnedImageReserve, noteClientAbort, noteFishEgress, readKeySwitchStats, readModelSwitchStats, settleUsageReport } from "./cache-ledger.js";
-import { extractBillingAttributionBlock, extractSummaryFromSse, preflightCompress, estimateCoreMessages, estimateCoreMessagesUpper, estimateCoreMessagesUpperBytes, describeCoreTextDuplication, estimateRawBodyTokens, type PreflightResult } from "./preflight.js";
+import { extractBillingAttributionBlock, extractSummaryFromSse, preflightCompress, estimateCoreMessages, estimateCoreMessagesUpper, estimateCoreMessagesUpperBytes, selectDoomCoreMessages, describeCoreTextDuplication, estimateRawBodyTokens, type PreflightResult } from "./preflight.js";
+import { shouldExcludePriorReasoningForDoom } from "./fish/outbound-l1.js";
 import { buildDecisionPrompt, buildDirectiveText, consumeFallback, DEFAULT_DECIDE_MAX_TOKENS, DECIDE_TIMEOUT_MS, extractDecisionText, ladderMode, parseDecision, recordDecision, resolveDecisionRange, type DecideConfig, type DecisionOutcome } from "./nudge-decide.js";
 import { gcConfigFromEnv, gcSessionFiles } from "./session-gc.js";
 import { countImagesInParsedBody, countImagesInRawBody, imageTokensInRawBody, imageTokensInParsedBody, resolveImageBilling, upstreamHost, type ResolvedImageBilling } from "./image-tokens.js";
@@ -127,7 +128,7 @@ import { consumePluginRegisterFor, flushConversations, handlePluginCompact, hand
 import { setupMitm, readMitmUpstream, getBlindTunnelStats, liveBlindTunnels, MITM_RAW_SOCKET_KEY } from "./mitm.js";
 import { evaluateChain, extractChainCarriers, stripEmbeddedChainCarriers } from "./chain-checkpoint.js";
 import type { BiliMessage } from "acp-kernel/wire";
-import { appendSystemText, applyEstimateCalibration, currentCalibrationFactor, BILI_PASSTHROUGH_HEADER, BILI_PLUGIN_BYPASS_HEADER, hardenOpenaiAssistantContent, isLoopbackAddress, normalizeUpstreamOrigin, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, systemToUser, strippedResponseIdWarning, type WireProtocol } from "./util.js";
+import { appendSystemText, applyEstimateCalibration, currentCalibrationFactor, BILI_PASSTHROUGH_HEADER, BILI_PLUGIN_BYPASS_HEADER, hardenOpenaiAssistantContent, isLoopbackAddress, MIN_ASSUMED_WINDOW_TOKENS, normalizeUpstreamOrigin, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, systemToUser, strippedResponseIdWarning, type WireProtocol } from "./util.js";
 
 import { BILI_TUNNEL_HEADER, checkTunnelDestination, classifyIp, localMachineIps, normalizeIpLiteral, parseIpLiteral, tunnelAllowlistFromEnv } from "./tunnel-guard.js";
 
@@ -2067,6 +2068,17 @@ export type Prepared = {
      *  for a fresh create) before the forward. Fail-open: an unsuccessful
      *  execution leaves `body` (the original continue) untouched. */
     threadsReforge?: import("./server/threads-lane.js").ThreadsReforgePlan;
+    /** Resolved physical native window for this request (pre soft-cap / headroom),
+     *  used by preflight doom guards and the relay egress fuse so an operator soft
+     *  modelContextLimit never masquerades as a physical upstream ceiling. */
+    resolvedNativeWindow?: number;
+    /** True when the effective window was shaped by a soft cap (operator/session
+     *  modelContextLimit, codex align, limitMode="input") or a low-confidence
+     *  fallback/unknown native window rather than an authoritative unshrunk model
+     *  declaration. */
+    softOrFallbackWindow?: boolean;
+    limitMode?: "window" | "input";
+    outboundSanitizePriorThinking?: import("./config.js").OutboundSanitizePriorThinkingMode;
 };
 
 
@@ -3400,10 +3412,55 @@ function noteLocalRefusal(session: Session, origin: string | undefined, model: s
  *  at an equal or WIDER window — the current request may then not reopen any
  *  forward-once escape hatch (#3846). Both sides must be known
  *  (evidence-permitlist discipline: an unprovenanced refusal proves nothing
- *  about an unprovenanced request, and vice versa). */
-function localRefusalCovers(metadata: Record<string, unknown>, origin: string | undefined, model: string | undefined, window: number): boolean {
+ *  about an unprovenanced request, and vice versa). A soft-cap refusal smaller
+ *  than MIN_ASSUMED_WINDOW_TOKENS never poisons a session whose real native
+ *  window is larger (#2490/#4079). */
+export function localRefusalCovers(
+    metadata: Record<string, unknown>,
+    origin: string | undefined,
+    model: string | undefined,
+    window: number,
+    nativeWindow?: number,
+): boolean {
     if (!origin || !model) return false;
-    return readLocalRefusals(metadata).some((r) => r.origin === origin && r.model === model && r.window >= window);
+    const nativeLarger = typeof nativeWindow === "number" && Number.isFinite(nativeWindow) && nativeWindow > window;
+    return readLocalRefusals(metadata).some((r) => {
+        if (r.origin !== origin || r.model !== model || r.window < window) return false;
+        if (nativeLarger && r.window < MIN_ASSUMED_WINDOW_TOKENS && nativeWindow > r.window) return false;
+        return true;
+    });
+}
+
+/** Resolve the physical ceiling window for #2490 catastrophic byte-doom guards.
+ *  Operator/session soft modelContextLimit targets, codex clamps, limitMode="input",
+ *  and missing/fallback native windows floor at MIN_ASSUMED_WINDOW_TOKENS alongside
+ *  resolvedNativeWindow (#4079); authoritatively declared unshrunk small model
+ *  windows keep their declared physical ceiling (#2490/#2847/#4185). */
+export function resolveDoomProbeWindow(args: {
+    limit: number;
+    configuredWindow?: number;
+    resolvedNativeWindow?: number;
+    windowShrinkReason?: "operator" | "session" | "codex";
+    softOrFallbackWindow?: boolean;
+    limitMode?: "window" | "input";
+}): number {
+    const native = typeof args.resolvedNativeWindow === "number" && Number.isFinite(args.resolvedNativeWindow) && args.resolvedNativeWindow > 0
+        ? args.resolvedNativeWindow
+        : 0;
+    const configured = typeof args.configuredWindow === "number" && Number.isFinite(args.configuredWindow) && args.configuredWindow > 0
+        ? args.configuredWindow
+        : 0;
+    const assumeCommonFloor =
+        args.softOrFallbackWindow === true
+        || args.windowShrinkReason !== undefined
+        || args.limitMode === "input"
+        || native <= 0;
+    return Math.max(
+        args.limit,
+        configured,
+        native,
+        assumeCommonFloor ? MIN_ASSUMED_WINDOW_TOKENS : 0,
+    );
 }
 
 /** #568: commit the response early so a long preflight cannot lose the client
@@ -3984,7 +4041,36 @@ export async function preflightCompressIfNeeded(
     // payloads are unaffected (they never reach an escape hatch); another
     // origin/model or a larger window judges fresh, exactly like the #1933 F2
     // baseline demotion does.
-    const localRefusalHere = localRefusalCovers(session.metadata, currentOrigin, model, limit);
+    const effectiveNativeWindow =
+        typeof resolvedNativeWindow === "number" && Number.isFinite(resolvedNativeWindow) && resolvedNativeWindow > 0
+            ? resolvedNativeWindow
+            : typeof prepared.resolvedNativeWindow === "number" && Number.isFinite(prepared.resolvedNativeWindow) && prepared.resolvedNativeWindow > 0
+              ? prepared.resolvedNativeWindow
+              : typeof (session.metadata.modelWindow as { native?: unknown } | undefined)?.native === "number"
+                ? (session.metadata.modelWindow as { native: number }).native
+                : undefined;
+    const effectiveLimitMode: "window" | "input" | undefined =
+        prepared.limitMode
+        ?? ((session.metadata.modelWindow as { limitMode?: unknown } | undefined)?.limitMode === "input" ? "input" : undefined);
+    const effectiveSanitizeThinking =
+        prepared.outboundSanitizePriorThinking
+        ?? (config as ResolvedKernelConfig).outboundSanitizePriorThinking
+        ?? resolveCompress(opts.routes, route?.rewrittenUrl, model, opts.compress).outboundSanitizePriorThinking;
+    const doomWindow = resolveDoomProbeWindow({
+        limit,
+        configuredWindow,
+        resolvedNativeWindow: effectiveNativeWindow,
+        windowShrinkReason,
+        softOrFallbackWindow: prepared.softOrFallbackWindow,
+        limitMode: effectiveLimitMode,
+    });
+    const excludePriorReasoning = shouldExcludePriorReasoningForDoom({
+        limitMode: effectiveLimitMode,
+        outboundSanitizePriorThinking: effectiveSanitizeThinking,
+        upstreamOrigin: currentOrigin ?? route?.rewrittenUrl ?? opts.upstream,
+        model,
+    });
+    const localRefusalHere = localRefusalCovers(session.metadata, currentOrigin, model, limit, effectiveNativeWindow);
     // #2313: an estimate may not block the forward. The trigger above can
     // fire on the calibrated chars/4 estimate alone; when the current
     // upstream's billing scale diverges from the estimator's caliber
@@ -4029,11 +4115,12 @@ export async function preflightCompressIfNeeded(
         // the operator can verify it by hand. Bytes, not chars: CJK monsters
         // are char-cheap (1 char ≈ 1 token already) but byte-doomed; every legit
         // fitting English payload sits ~4× under the ratio bar.
-        const coreTextBytes = estimateCoreMessagesUpperBytes(prepared.processedMessages);
-        if (coreTextBytes > Math.max(DOOMED_PROBE_ABSOLUTE_BYTES, limit * DOOMED_PROBE_BYTES_PER_TOKEN)) {
+        const doomMsgs = selectDoomCoreMessages(prepared.processedMessages, excludePriorReasoning);
+        const coreTextBytes = estimateCoreMessagesUpperBytes(doomMsgs);
+        if (coreTextBytes > Math.max(DOOMED_PROBE_ABSOLUTE_BYTES, doomWindow * DOOMED_PROBE_BYTES_PER_TOKEN)) {
             const byteFloorTokens = Math.ceil(coreTextBytes / DOOMED_PROBE_BYTES_PER_TOKEN);
-            log("error", `[${session.id}] preflight 413 core-text profile: ${describeCoreTextDuplication(prepared.processedMessages)}`);
-            const doomedMessage = `payload core text alone is ~${coreTextBytes} bytes — even at the densest tokenizer density observed on a live route (~${DOOMED_PROBE_BYTES_PER_TOKEN} bytes/token, #2122) that is ≥ ~${byteFloorTokens} tokens vs the model window ${limit} (model=${model}); no upstream can accept it, so it was NOT forwarded even for evidence. Remove or trim the oversized content (e.g. a giant paste or tool result) and retry.`;
+            log("error", `[${session.id}] preflight 413 core-text profile: ${describeCoreTextDuplication(doomMsgs)}`);
+            const doomedMessage = `payload core text alone is ~${coreTextBytes} bytes — even at the densest tokenizer density observed on a live route (~${DOOMED_PROBE_BYTES_PER_TOKEN} bytes/token, #2122) that is ≥ ~${byteFloorTokens} tokens vs the model window ${doomWindow}${doomWindow > limit ? ` (soft target ${limit})` : ""} (model=${model}); no upstream can accept it, so it was NOT forwarded even for evidence. Remove or trim the oversized content (e.g. a giant paste or tool result) and retry.`;
             // #2847: the rejection is mathematically deterministic, so the STATUS
             // itself must carry the non-retryable semantics — a 502 says
             // "transient gateway failure" to status-code-driven hosts and they
@@ -4044,7 +4131,7 @@ export async function preflightCompressIfNeeded(
             // convention and is terminal for every mainstream host. Same doom
             // math, same message, same no-forward behavior — status only.
             log("error", `[${session.id}] preflight fail-fast 413 (retryable=false): ${doomedMessage}`);
-            noteLocalRefusal(session, currentOrigin, model, limit);
+            noteLocalRefusal(session, currentOrigin, model, doomWindow);
             return { failFast: true, status: 413, message: doomedMessage, retryable: false, respond: !res.writableEnded };
         }
         if (localRefusalHere) {
@@ -4559,13 +4646,14 @@ export async function preflightCompressIfNeeded(
         && outboundCalibrated + outboundBudgetTokens <= resolvedNativeWindow;
     if ((unknownBaseline || noUpstreamEvidence || nativeFitAfterClamp) && !growthArmed) {
         const outMsgs = outbound.processedMessages.length > 0 ? outbound.processedMessages : outbound.originalMessages;
-        const doomBytes = estimateCoreMessagesUpperBytes(outMsgs);
-        if (doomBytes > Math.max(DOOMED_PROBE_ABSOLUTE_BYTES, limit * DOOMED_PROBE_BYTES_PER_TOKEN)) {
+        const doomOutMsgs = selectDoomCoreMessages(outMsgs, excludePriorReasoning);
+        const doomBytes = estimateCoreMessagesUpperBytes(doomOutMsgs);
+        if (doomBytes > Math.max(DOOMED_PROBE_ABSOLUTE_BYTES, doomWindow * DOOMED_PROBE_BYTES_PER_TOKEN)) {
             const byteFloorTokens = Math.ceil(doomBytes / DOOMED_PROBE_BYTES_PER_TOKEN);
-            log("error", `[${session.id}] preflight 413 core-text profile: ${describeCoreTextDuplication(outMsgs)}`);
-            const doomedMessage = `payload core text alone is ~${doomBytes} bytes even after preflight compression — at the densest tokenizer density observed on a live route (~${DOOMED_PROBE_BYTES_PER_TOKEN} bytes/token, #2122) that is ≥ ~${byteFloorTokens} tokens vs the model window ${limit} (model=${model}); no upstream can accept it. Remove or trim the oversized content (e.g. a giant paste or tool result) and retry.`;
+            log("error", `[${session.id}] preflight 413 core-text profile: ${describeCoreTextDuplication(doomOutMsgs)}`);
+            const doomedMessage = `payload core text alone is ~${doomBytes} bytes even after preflight compression — at the densest tokenizer density observed on a live route (~${DOOMED_PROBE_BYTES_PER_TOKEN} bytes/token, #2122) that is ≥ ~${byteFloorTokens} tokens vs the model window ${doomWindow}${doomWindow > limit ? ` (soft target ${limit})` : ""} (model=${model}); no upstream can accept it. Remove or trim the oversized content (e.g. a giant paste or tool result) and retry.`;
             log("error", `[${session.id}] preflight fail-fast 413 (retryable=false): ${doomedMessage}`);
-            noteLocalRefusal(session, currentOrigin, model, limit);
+            noteLocalRefusal(session, currentOrigin, model, doomWindow);
             return { failFast: true, status: 413, message: doomedMessage, retryable: false, respond: !res.writableEnded };
         }
         if (localRefusalHere) {

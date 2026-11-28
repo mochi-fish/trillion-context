@@ -45,7 +45,8 @@ import { ABSORB_INSTRUCTION_MARKER, containsToolCallXmlFragment } from "../loop/
 import { dumpsDir } from "../paths.js";
 import { noteKnownAttachmentIds } from "../phantom-attachment.js";
 import { pipePluginChatWithStrip, pipePluginJson, pipePluginResponsesWithStrip, type UpstreamMeta } from "../plugin.js";
-import { describeCoreTextDuplication, estimateCoreMessages, estimateCoreMessagesUpperBytes } from "../preflight.js";
+import { describeCoreTextDuplication, estimateCoreMessages, estimateCoreMessagesUpperBytes, selectDoomCoreMessages } from "../preflight.js";
+import { shouldExcludePriorReasoningForDoom } from "../fish/outbound-l1.js";
 import { reasoningGuardEngages, runReasoningGuard } from "../reasoning-guard.js";
 import { wrapStreamWithRunawayGuard } from "../runaway-guard.js";
 import { diagnoseSuccessWithoutUsage, markDirty, markNativeCompactionBoundary, withSessionLock, type Session } from "../session.js";
@@ -737,13 +738,25 @@ async function forwardCaptured(
         const declaredWindow = typeof prepared.session.metadata.effectiveContextLimit === "number" && prepared.session.metadata.effectiveContextLimit > 0
             ? prepared.session.metadata.effectiveContextLimit
             : 0;
+        const nativeModelWindow = typeof prepared.resolvedNativeWindow === "number" && prepared.resolvedNativeWindow > 0
+            ? prepared.resolvedNativeWindow
+            : typeof (prepared.session.metadata.modelWindow as { native?: unknown } | undefined)?.native === "number"
+              ? (prepared.session.metadata.modelWindow as { native: number }).native
+              : 0;
         // #4079: the declared window can be wrong SMALL (stale config, registry
         // miss, #3993-style catalog fallback) — never size the catastrophic bar
         // below the largest common window, or the fuse false-blocks bodies the
         // real upstream accepts.
-        const fuseWindow = Math.max(declaredWindow, MIN_ASSUMED_WINDOW_TOKENS);
+        const fuseWindow = Math.max(declaredWindow, nativeModelWindow, MIN_ASSUMED_WINDOW_TOKENS);
         if (declaredWindow > 0) {
-            const fuseMsgs = prepared.processedMessages.length > 0 ? prepared.processedMessages : prepared.originalMessages;
+            const rawFuseMsgs = prepared.processedMessages.length > 0 ? prepared.processedMessages : prepared.originalMessages;
+            const excludePriorReasoning = shouldExcludePriorReasoningForDoom({
+                limitMode: prepared.limitMode ?? ((prepared.session.metadata.modelWindow as { limitMode?: unknown } | undefined)?.limitMode === "input" ? "input" : undefined),
+                outboundSanitizePriorThinking: prepared.outboundSanitizePriorThinking ?? (config as ResolvedKernelConfig | undefined)?.outboundSanitizePriorThinking,
+                upstreamOrigin: upstreamUrl,
+                model: prepared.model,
+            });
+            const fuseMsgs = selectDoomCoreMessages(rawFuseMsgs, excludePriorReasoning);
             const fuseBytes = estimateCoreMessagesUpperBytes(fuseMsgs);
             if (fuseBytes > Math.max(DOOMED_PROBE_ABSOLUTE_BYTES, fuseWindow * DOOMED_PROBE_BYTES_PER_TOKEN)) {
                 const fuseFloorTokens = Math.ceil(fuseBytes / DOOMED_PROBE_BYTES_PER_TOKEN);

@@ -58,6 +58,30 @@ export function isDeepSeekOutboundRoute(upstreamOrigin: string | undefined, mode
     return false;
 }
 
+/**
+ * True when completed prior-turn `reasoning` blocks are unbilled or stripped/dropped
+ * before upstream input-window billing and therefore must be excluded from catastrophic
+ * byte-doom ceilings (`#2490` preflight doom & `#4079` relay egress fuse):
+ *   1. `limitMode === "input"` (historical reasoning is not billed as input tokens), OR
+ *   2. `outboundSanitizePriorThinking` is `"drop_completed"` or `"strip_loops"` on a
+ *      DeepSeek route (`isDeepSeekOutboundRoute`).
+ */
+export function shouldExcludePriorReasoningForDoom(args: {
+    limitMode?: "window" | "input" | undefined;
+    outboundSanitizePriorThinking?: OutboundSanitizePriorThinkingMode | undefined;
+    upstreamOrigin?: string | undefined;
+    model?: string | undefined;
+}): boolean {
+    if (args.limitMode === "input") return true;
+    if (
+        (args.outboundSanitizePriorThinking === "drop_completed" || args.outboundSanitizePriorThinking === "strip_loops") &&
+        isDeepSeekOutboundRoute(args.upstreamOrigin, args.model)
+    ) {
+        return true;
+    }
+    return false;
+}
+
 function stripLeadingAcpTag(text: string): string {
     return text.replace(ACP_TAG_HEAD_RE, "");
 }

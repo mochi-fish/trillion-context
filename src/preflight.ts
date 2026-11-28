@@ -521,6 +521,56 @@ export function estimateCoreMessagesUpperBytes(messages: CoreMessage[]): number 
 // cheaper than re-learning that in six months.
 const ACP_REF_TAG_PREFIX = /^\n?\x3cacp\s[^>]*\x3em\d+\x3c\/acp\x3e\n?/;
 
+function isGenuineUserCoreBoundary(m: CoreMessage): boolean {
+    if (m.role !== "user" || m.contentType === "tool-result") return false;
+    if (typeof m.id === "string" && m.id.startsWith("acp_summary_")) return false;
+    const body = (m.text ?? "").replace(ACP_REF_TAG_PREFIX, "").trim();
+    if (!body) return m.contentType !== "text";
+    if (
+        body.startsWith("[Compressed conversation section]") ||
+        body.startsWith("[ACP ") ||
+        body.startsWith("This is an efficiency nudge") ||
+        body.startsWith("这是一条提醒你早点整理") ||
+        body.startsWith("⚠️ ")
+    ) {
+        return false;
+    }
+    return true;
+}
+
+/**
+ * Exclude completed prior-turn `contentType === "reasoning"` blocks (`idx < lastRealUserIdx`)
+ * when `excludePriorReasoning` is active (`limitMode === "input"` or DeepSeek L1 thinking
+ * sanitization), while preserving all non-reasoning core text and any in-progress reasoning
+ * in the final turn (`idx > lastRealUserIdx`).
+ */
+export function selectDoomCoreMessages(messages: CoreMessage[], excludePriorReasoning: boolean): CoreMessage[] {
+    if (!excludePriorReasoning || messages.length === 0) return messages;
+    let lastRealUserIdx = -1;
+    for (let i = messages.length - 1; i >= 0; i--) {
+        if (isGenuineUserCoreBoundary(messages[i]!)) {
+            lastRealUserIdx = i;
+            break;
+        }
+    }
+    if (lastRealUserIdx <= 0) return messages;
+    let hasPriorReasoning = false;
+    for (let i = 0; i < lastRealUserIdx; i++) {
+        if (messages[i]!.contentType === "reasoning") {
+            hasPriorReasoning = true;
+            break;
+        }
+    }
+    if (!hasPriorReasoning) return messages;
+    const filtered: CoreMessage[] = [];
+    for (let i = 0; i < messages.length; i++) {
+        const m = messages[i]!;
+        if (i < lastRealUserIdx && m.contentType === "reasoning") continue;
+        filtered.push(m);
+    }
+    return filtered;
+}
+
 export function measureCoreTextDuplication(messages: CoreMessage[]): { messageCount: number; totalBytes: number; uniqueBytes: number; distinctTexts: number } {
     const distinct = new Map<string, number>();
     let totalBytes = 0;
