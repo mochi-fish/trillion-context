@@ -19,7 +19,7 @@ import { effectiveRulesEnabled, rulesEnabled } from "./rules-feature.js";
 import { executeProxyToolAsync } from "./loop/core.js";
 import type { ProxyToolResult } from "./proxy-tool-result.js";
 import { normalizeSseLineEndings, finalizeSseLineEndings } from "./sse-util.js";
-import { composeStreamFilters, containsBiliInternalText, containsEchoResidue, containsMarkerLineText, containsRenderTagText, containsToolCallEmissionText, containsToolCallXmlFragment, createBiliArtifactFilter, createIdentityStreamFilter, createMarkerLineFilter, createTagEchoFilter, isOrphanMarkupText, mayStartBiliInternal, mayStartDegenerateRenderTag, mayStartMarkerLine, mayStartRenderTag, mayStartToolCallEmission, stripAcpTags, stripAnthropicText, stripOpenaiChatText, stripResponsesText, type TagEchoFilter } from "./loop/tag-echo-filter.js";
+import { composeStreamFilters, containsTrillionInternalText, containsEchoResidue, containsMarkerLineText, containsRenderTagText, containsToolCallEmissionText, containsToolCallXmlFragment, createTrillionArtifactFilter, createIdentityStreamFilter, createMarkerLineFilter, createTagEchoFilter, isOrphanMarkupText, mayStartTrillionInternal, mayStartDegenerateRenderTag, mayStartMarkerLine, mayStartRenderTag, mayStartToolCallEmission, stripAcpTags, stripAnthropicText, stripOpenaiChatText, stripResponsesText, type TagEchoFilter } from "./loop/tag-echo-filter.js";
 import { log as loggerLog } from "./logger.js";
 import { scanModelOutputForPhantomAttachments } from "./phantom-attachment.js";
 import { ccrEnabled, ccrLoopConfig, contentStoreOf, retrieveToolName } from "./store.js";
@@ -2650,7 +2650,7 @@ export async function pipePluginChatWithStrip(
         sawStrippedEcho = true;
         loggerLog("warn", `${who}[marker-echo] stripped model-emitted ACP confirmation marker (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
-    const onBiliDrop = (snippet: string) => {
+    const onTrillionDrop = (snippet: string) => {
         sawStrippedEcho = true;
         loggerLog("warn", `${who}[trillion-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
@@ -2675,7 +2675,7 @@ export async function pipePluginChatWithStrip(
             // openai reasoning fields — the thinking channel is NEVER
             // rewritten, only the visible text channel is.
             const signedThinking = field === "thinking" || (protocol === "openai" && (field === "reasoning_content" || field === "reasoning"));
-            s = { filter: signedThinking ? createIdentityStreamFilter() : composeStreamFilters(composeStreamFilters(createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText), createMarkerLineFilter(onMarkerDrop)), createBiliArtifactFilter(onBiliDrop)), field, index };
+            s = { filter: signedThinking ? createIdentityStreamFilter() : composeStreamFilters(composeStreamFilters(createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText), createMarkerLineFilter(onMarkerDrop)), createTrillionArtifactFilter(onTrillionDrop)), field, index };
             streams.set(key, s);
         }
         return s;
@@ -3184,7 +3184,7 @@ export async function pipePluginChatWithStrip(
                 // tool-call emission: route it to the filter so the
                 // whole-field decision runs (m00885). Degenerate-close
                 // residue (#2190) rides the same routing.
-                if (!mayStartRenderTag(v) && !mayStartMarkerLine(v) && !mayStartBiliInternal(v) && !mayStartDegenerateRenderTag(v) && !(absorbInstructed === true && mayStartToolCallEmission(v)) && !anyPending()) {
+                if (!mayStartRenderTag(v) && !mayStartMarkerLine(v) && !mayStartTrillionInternal(v) && !mayStartDegenerateRenderTag(v) && !(absorbInstructed === true && mayStartToolCallEmission(v)) && !anyPending()) {
                     if (v.length > 0) {
                         keptText = true;
                         appendReply(field, typeof ch?.["index"] === "number" ? ch["index"] as number : ci, v);
@@ -3361,7 +3361,7 @@ export async function pipePluginChatWithStrip(
         // Whole-field tool-call emission on an absorb-instructed request
         // (m00885): the filter's field-start hold decides on the complete
         // field, so the fast path must not pre-empt it.
-        if (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartBiliInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending()) {
+        if (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartTrillionInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending()) {
             if (raw.length > 0) {
                 appendReply(field, index, raw);
                 proseAcc += raw;
@@ -3474,7 +3474,7 @@ export async function pipePluginChatWithStrip(
                 // Whole-field tool-call emission on an absorb-instructed
                 // request (m00885) — see processOpenai. Degenerate-close
                 // residue (#2190) rides the same routing.
-                if (signed || (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartBiliInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending())) {
+                if (signed || (!mayStartRenderTag(raw) && !mayStartMarkerLine(raw) && !mayStartTrillionInternal(raw) && !mayStartDegenerateRenderTag(raw) && !(absorbInstructed === true && mayStartToolCallEmission(raw)) && !anyPending())) {
                     if (raw.length > 0) {
                         keptText = true;
                         appendReply(field, index, raw);
@@ -3937,7 +3937,7 @@ export async function pipePluginResponsesWithStrip(
     const onResidueWarn = (snippet: string) => {
         loggerLog("warn", `${who}[tag-echo] filter released echo-residue-shaped bytes (#2190): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
-    const onBiliDrop = (snippet: string) => {
+    const onTrillionDrop = (snippet: string) => {
         loggerLog("warn", `${who}[trillion-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
     const tagFilter = composeStreamFilters(
@@ -3947,7 +3947,7 @@ export async function pipePluginResponsesWithStrip(
                 loggerLog("warn", `${who}[marker-echo] stripped model-emitted ACP confirmation marker (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
             }),
         ),
-        createBiliArtifactFilter(onBiliDrop),
+        createTrillionArtifactFilter(onTrillionDrop),
     );
     // #673: turn-level observability for degenerate terminal turns.
     let sawFunctionCall = false;
@@ -4322,7 +4322,7 @@ export async function pipePluginResponsesWithStrip(
             for (const k of ["item_id", "output_index", "summary_index"]) {
                 if (ev[k] !== undefined) meta[k] = ev[k];
             }
-            s = { filter: composeStreamFilters(createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText), createBiliArtifactFilter(onBiliDrop)), type, field, meta };
+            s = { filter: composeStreamFilters(createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText), createTrillionArtifactFilter(onTrillionDrop)), type, field, meta };
             argStreams.set(key, s);
         }
         return s;
@@ -4455,7 +4455,7 @@ export async function pipePluginResponsesWithStrip(
                         // Whole-field tool-call emission (m00885) — an absorb-instructed
                         // turn may answer as prose; drop the span, not just the tags.
                         const dropEmission = absorbInstructed === true && containsToolCallEmissionText(jsonStr);
-                        const hadEchoText = containsRenderTagText(jsonStr) || containsMarkerLineText(jsonStr) || containsBiliInternalText(jsonStr) || containsEchoResidue(jsonStr) || dropEmission;
+                        const hadEchoText = containsRenderTagText(jsonStr) || containsMarkerLineText(jsonStr) || containsTrillionInternalText(jsonStr) || containsEchoResidue(jsonStr) || dropEmission;
                         if (hadEchoText) sawStrippedEcho = true;
                         let evOut = ev;
                         let rebuild = hadEchoText || retryRewritePending();
@@ -4512,7 +4512,7 @@ export async function pipePluginResponsesWithStrip(
                         // Whole-field tool-call emission (m00885) — an absorb-instructed
                         // turn may answer as prose; drop the span, not just the tags.
                         const dropEmission = absorbInstructed === true && containsToolCallEmissionText(jsonStr);
-                        const hadEchoText = containsRenderTagText(jsonStr) || containsMarkerLineText(jsonStr) || containsBiliInternalText(jsonStr) || containsEchoResidue(jsonStr) || dropEmission;
+                        const hadEchoText = containsRenderTagText(jsonStr) || containsMarkerLineText(jsonStr) || containsTrillionInternalText(jsonStr) || containsEchoResidue(jsonStr) || dropEmission;
                         if (hadEchoText) sawStrippedEcho = true;
                         let evOut = ev;
                         let rebuild = hadEchoText || retryRewritePending();
@@ -4542,7 +4542,7 @@ export async function pipePluginResponsesWithStrip(
                         // Whole-field emission head (m00885): the filter's
                         // field-start hold must see the first bytes. Degenerate
                         // close (#2190) rides the same routing.
-                        if (!retryRewritePending() && !mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartBiliInternal(delta) && !mayStartDegenerateRenderTag(delta) && !(absorbInstructed === true && mayStartToolCallEmission(delta)) && !tagFilter.pending()) {
+                        if (!retryRewritePending() && !mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartTrillionInternal(delta) && !mayStartDegenerateRenderTag(delta) && !(absorbInstructed === true && mayStartToolCallEmission(delta)) && !tagFilter.pending()) {
                             proseAcc += delta;
                             visibleTextChars += delta.length;
                             fastPathChars += delta.length;
@@ -4800,7 +4800,7 @@ export async function pipePluginJson(
         // tool-call emission written as prose — the raw-body probe is
         // escape-tolerant so it fires on the serialized JSON too.
         const dropEmission = absorbInstructed === true && containsToolCallEmissionText(text);
-        if (json && (dropEmission || containsRenderTagText(text) || containsMarkerLineText(text) || containsBiliInternalText(text) || containsEchoResidue(text))) {
+        if (json && (dropEmission || containsRenderTagText(text) || containsMarkerLineText(text) || containsTrillionInternalText(text) || containsEchoResidue(text))) {
         // #206 parity for the non-streaming plugin path: the compress loop's
         // JSON branch strips render tags from every round; a verbatim plugin
         // JSON response would re-feed the model's tag echoes. Strips mutate in

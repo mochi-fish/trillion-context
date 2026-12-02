@@ -36,7 +36,7 @@ import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST } from "./launcher.js";
 import { resolveClaudeNativePort } from "./config.js";
 import { postIdentityRegister } from "./agent/shared.js";
 import { lanePreferredPort } from "./instance.js";
-import { claudeNativeInstalled, isBiliClaudeBaseUrl, repinClaudeManagedBaseUrl } from "./plugin-install.js";
+import { claudeNativeInstalled, isTrillionClaudeBaseUrl, repinClaudeManagedBaseUrl } from "./plugin-install.js";
 import { claudeRoutingWarningFile } from "./paths.js";
 import { nativeBootstrapGate, proxyEnvOrigin } from "./agent/native-bootstrap.js";
 import { vertexEnabled } from "./vertex.js";
@@ -107,7 +107,7 @@ export function claudeNativeRoutingCheck(env: NodeJS.ProcessEnv): { bypassed: bo
         reasons.push(`CLAUDE_CODE_ENTRYPOINT=${entrypoint} — this host sets its own ANTHROPIC_BASE_URL for API routing, overriding the managed settings.json value`);
     }
     const url = env.ANTHROPIC_BASE_URL?.trim();
-    if (url !== undefined && url.length > 0 && !isBiliClaudeBaseUrl(url)) {
+    if (url !== undefined && url.length > 0 && !isTrillionClaudeBaseUrl(url)) {
         reasons.push(`session environment carries ANTHROPIC_BASE_URL=${url}, which is not the managed trillion URL`);
     }
     // Vertex routes on ANTHROPIC_VERTEX_BASE_URL and ignores ANTHROPIC_BASE_URL
@@ -118,7 +118,7 @@ export function claudeNativeRoutingCheck(env: NodeJS.ProcessEnv): { bypassed: bo
         const vertexUrl = env.ANTHROPIC_VERTEX_BASE_URL?.trim();
         if (vertexUrl === undefined || vertexUrl.length === 0) {
             reasons.push("CLAUDE_CODE_USE_VERTEX is on and ANTHROPIC_VERTEX_BASE_URL is unset — claude derives the Vertex host itself, so the managed ANTHROPIC_BASE_URL cannot route this session through trillion");
-        } else if (!isBiliClaudeBaseUrl(vertexUrl)) {
+        } else if (!isTrillionClaudeBaseUrl(vertexUrl)) {
             reasons.push(`session environment carries ANTHROPIC_VERTEX_BASE_URL=${vertexUrl}, which is not the managed trillion URL`);
         }
     }

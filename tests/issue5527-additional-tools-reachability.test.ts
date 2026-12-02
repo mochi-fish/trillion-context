@@ -4,12 +4,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { resolveLaneDecisions, surfaceOffDetail } from "../src/server/lane-decisions.ts";
-import { biliToolsDeclaredOnWire, declaredToolEntries } from "../src/session-self-heal.ts";
+import { trillionToolsDeclaredOnWire, declaredToolEntries } from "../src/session-self-heal.ts";
 
 // #5527 (DSH pi-ai codex path): Codex-shaped hosts declare the model-visible
 // bili tools in `input[].type==="additional_tools"` preamble items and send NO
 // top-level `tools` array. Both reachability consumers (#3417 discipline:
-// observeDeclaredTools in lane-decisions + biliToolsDeclaredOnWire feeding the
+// observeDeclaredTools in lane-decisions + trillionToolsDeclaredOnWire feeding the
 // session-self-heal zombie signal) read only the top level, so the request was
 // read as "no tools at all": surface=off(no-tools), nudge ARMED-SUPPRESSED
 // forever while the model could in fact call compress (issue log:
@@ -82,7 +82,7 @@ test("unit: non-responses protocols do not scan input[] (location is wire-specif
 test("unit: top-level declarations unchanged (control)", () => {
     const top = { model: "m", input: [{ role: "user", content: [] }], tools: [responsesTool("compress")] };
     assert.equal(decide(top).compressSurfaceOn, true);
-    assert.equal(biliToolsDeclaredOnWire(top, "responses", "compress"), true);
+    assert.equal(trillionToolsDeclaredOnWire(top, "responses", "compress"), true);
 });
 
 test("unit: mixed locations union (top-level + preamble)", () => {
@@ -92,11 +92,11 @@ test("unit: mixed locations union (top-level + preamble)", () => {
     assert.equal(got.compressSurfaceOn, true);
 });
 
-test("unit: biliToolsDeclaredOnWire reads the preamble (self-heal zombie signal, #2155 path)", () => {
-    assert.equal(biliToolsDeclaredOnWire(additionalToolsBody(["compress"]), "responses", "compress"), true, "named compress in the preamble counts as live-lane evidence");
-    assert.equal(biliToolsDeclaredOnWire(additionalToolsBody(["acp_status"]), "responses", "compress"), false, "named precision holds through the preamble");
-    assert.equal(biliToolsDeclaredOnWire(additionalToolsBody(["mcp__bili__compress"]), "responses"), true, "legacy any-bili form counts the MCP dialect");
-    assert.equal(biliToolsDeclaredOnWire(additionalToolsBody(["get_weather"]), "responses"), false);
+test("unit: trillionToolsDeclaredOnWire reads the preamble (self-heal zombie signal, #2155 path)", () => {
+    assert.equal(trillionToolsDeclaredOnWire(additionalToolsBody(["compress"]), "responses", "compress"), true, "named compress in the preamble counts as live-lane evidence");
+    assert.equal(trillionToolsDeclaredOnWire(additionalToolsBody(["acp_status"]), "responses", "compress"), false, "named precision holds through the preamble");
+    assert.equal(trillionToolsDeclaredOnWire(additionalToolsBody(["mcp__bili__compress"]), "responses"), true, "legacy any-bili form counts the MCP dialect");
+    assert.equal(trillionToolsDeclaredOnWire(additionalToolsBody(["get_weather"]), "responses"), false);
 });
 
 test("unit: declaredToolEntries collector shapes", () => {

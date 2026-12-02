@@ -48,7 +48,7 @@ function startUpstream(captured: string[]): Promise<http.Server> {
     return once(upstream, "listening").then(() => upstream);
 }
 
-async function startBili(upstreamPort: number): Promise<{ port: number; close: () => Promise<void> }> {
+async function startTrillion(upstreamPort: number): Promise<{ port: number; close: () => Promise<void> }> {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const proxy = await startServer({
@@ -102,14 +102,14 @@ test("A3: pipeline storm — first refusal warns once, then every DSH_REFUSAL_ST
     const captured: string[] = [];
     const upstream = await startUpstream(captured);
     const upstreamPort = (upstream.address() as AddressInfo).port;
-    const bili = await startBili(upstreamPort);
+    const trillion = await startTrillion(upstreamPort);
 
     const lines: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => lines.push({ level, msg }));
     try {
         let sawTerminal = false;
         for (let i = 0; i < DSH_REFUSAL_STORM_LOG_EVERY; i++) {
-            const resp = await fetch(`http://127.0.0.1:${bili.port}/v1/chat/completions`, {
+            const resp = await fetch(`http://127.0.0.1:${trillion.port}/v1/chat/completions`, {
                 method: "POST",
                 headers: { "content-type": "application/json", "x-acp-session": "s-3013" },
                 body: JSON.stringify({ model: "gpt-test", messages: [{ role: "user", content: INSTRUCTION }] }),
@@ -135,7 +135,7 @@ test("A3: pipeline storm — first refusal warns once, then every DSH_REFUSAL_ST
         assert.match(storm[0].msg, /#3013/);
     } finally {
         setLogCapture(null);
-        await bili.close();
+        await trillion.close();
         upstream.close();
         await once(upstream, "close");
     }
@@ -145,7 +145,7 @@ test("A3: passthrough storm — first-in-process warns, then the same cadence (n
     const captured: string[] = [];
     const upstream = await startUpstream(captured);
     const upstreamPort = (upstream.address() as AddressInfo).port;
-    const bili = await startBili(upstreamPort);
+    const trillion = await startTrillion(upstreamPort);
 
     const lines: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => lines.push({ level, msg }));
@@ -156,7 +156,7 @@ test("A3: passthrough storm — first-in-process warns, then the same cadence (n
     const firstInLoop = before === 0;
     try {
         for (let i = 0; i < DSH_REFUSAL_STORM_LOG_EVERY; i++) {
-            const resp = await fetch(`http://127.0.0.1:${bili.port}/bili/http://127.0.0.1:${upstreamPort}/v1/chat/completions`, {
+            const resp = await fetch(`http://127.0.0.1:${trillion.port}/bili/http://127.0.0.1:${upstreamPort}/v1/chat/completions`, {
                 method: "POST",
                 headers: { "content-type": "application/json", "x-bili-passthrough": "1" },
                 body: JSON.stringify({ model: "gpt-test", messages: [{ role: "user", content: INSTRUCTION }] }),
@@ -179,7 +179,7 @@ test("A3: passthrough storm — first-in-process warns, then the same cadence (n
         assert.ok(lane.length <= 2, `no per-refusal spam: ${lane.length} lines for ${DSH_REFUSAL_STORM_LOG_EVERY} refusals`);
     } finally {
         setLogCapture(null);
-        await bili.close();
+        await trillion.close();
         upstream.close();
         await once(upstream, "close");
     }

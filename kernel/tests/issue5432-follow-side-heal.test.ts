@@ -34,7 +34,7 @@ import type {
   AnthropicSystemMessage,
   AnthropicWireMessage,
 } from "../src/wire/anthropic.js";
-import type { BiliMessage } from "../src/wire/bili-message.js";
+import type { TrillionMessage } from "../src/wire/trillion-message.js";
 import type { Config } from "../src/types.js";
 
 function config(): Config {
@@ -72,11 +72,11 @@ function sys(content: AnthropicSystemMessage["content"]): AnthropicSystemMessage
   return { role: "system", content };
 }
 
-function u(id: string, text: string): BiliMessage {
+function u(id: string, text: string): TrillionMessage {
   return { id, role: "user", contentType: "text", text };
 }
 
-function a(id: string, text: string): BiliMessage {
+function a(id: string, text: string): TrillionMessage {
   return { id, role: "assistant", contentType: "text", text };
 }
 
@@ -166,7 +166,7 @@ test("#5438: fold covering the turns AFTER a sidecar leaves it following an assi
   assert.equal(view[side - 1]!.role, "assistant", "case-1: sidecar follows an exposed assistant");
   const anchorIdx = view.findIndex((m) => m.id.startsWith("acp_summary_"));
   assert.ok(anchorIdx > side, "anchor lands AFTER the surviving sidecar here");
-  const out = coreToAnthropic(view as BiliMessage[]);
+  const out = coreToAnthropic(view as TrillionMessage[]);
   assert.deepEqual(orphanSystems(out), [], JSON.stringify(out));
   // The sidecar's delta TEXT survives the demotion as plain user content;
   // the tool_addition control block never leaks outside a system (WC-022).
@@ -233,7 +233,7 @@ test("server-tool-result-terminated assistant legitimizes the follow side (verba
   // follow position for a mid-conversation system. The REAL client wire shape
   // (<name>_tool_result blocks riding inside the assistant) is pinned by the
   // next test. Everything must pass through untouched (cache stability).
-  const sidecarCore: BiliMessage = {
+  const sidecarCore: TrillionMessage = {
     id: "s1",
     role: "system",
     contentType: "text",
@@ -248,7 +248,7 @@ test("server-tool-result-terminated assistant legitimizes the follow side (verba
       contentType: "tool-result",
       text: "search hits",
       toolCallId: "srv_1",
-    } as BiliMessage,
+    } as TrillionMessage,
     sidecarCore,
     a("a3", "here is what I found"),
   ] as never);
@@ -342,7 +342,7 @@ test("directive-only system behind an assistant stays system (exempt at any posi
   } as unknown as AnthropicSystemMessage;
   const rebuilt = coreToAnthropic([
     a("a1", "done"),
-    { id: "s1", role: "system", contentType: "text", text: "[effort]", rawAnthropicMessage: dir } as BiliMessage,
+    { id: "s1", role: "system", contentType: "text", text: "[effort]", rawAnthropicMessage: dir } as TrillionMessage,
   ] as never);
   assert.equal(rebuilt[1]!.role, "system");
   assert.deepEqual(rebuilt[1]!.content, []);
@@ -357,8 +357,8 @@ test("chain of two sidecars: earliest demotion re-legitimizes the rest (minimal 
   const S2 = sys([{ type: "text", text: "second" }]);
   const rebuilt = coreToAnthropic([
     a("a1", "reply"),
-    { id: "s1", role: "system", contentType: "text", text: "first", rawAnthropicMessage: S1 } as BiliMessage,
-    { id: "s2", role: "system", contentType: "text", text: "second", rawAnthropicMessage: S2 } as BiliMessage,
+    { id: "s1", role: "system", contentType: "text", text: "first", rawAnthropicMessage: S1 } as TrillionMessage,
+    { id: "s2", role: "system", contentType: "text", text: "second", rawAnthropicMessage: S2 } as TrillionMessage,
   ] as never);
   assert.deepEqual(orphanSystems(rebuilt), []);
   assert.equal(rebuilt[1]!.role, "user");

@@ -57,7 +57,7 @@ By default the suite **skips** (`set ACP_TEST_E2E=1`) so `npm test` stays free.
 | `E2E_UPSTREAM_URL` | `http://127.0.0.1:8199/v1` | Responses-compatible upstream (no `/bili/` prefix) |
 | `E2E_UPSTREAM_KEY` | `bili-local-test` | API key passed via codex `env_key` |
 | `E2E_MODEL` | `qwen3.8-27b` | model name |
-| `E2E_BILI_DIST` | repo `dist/index.js` | proxy entry under test — point at any build for capability-matrix runs |
+| `E2E_TRILLION_DIST` | repo `dist/index.js` | proxy entry under test — point at any build for capability-matrix runs |
 | `E2E_CODEX_BIN` | `codex` | codex binary |
 | `E2E_FORGE` | – | `1` runs the forge phase (needs a dist with `TRILLION_CODEX_COMPACT` support, i.e. #325+) |
 | `E2E_TMO` | `300000` | per-turn timeout ms |

@@ -180,7 +180,7 @@ export function dshProfileDepSpec(profileDir: string): string | undefined {
     }
 }
 
-export function dshProfileDependsOnBili(profileDir: string): boolean {
+export function dshProfileDependsOnTrillion(profileDir: string): boolean {
     return dshProfileDepSpec(profileDir) !== undefined;
 }
 
@@ -620,7 +620,7 @@ export async function refreshDshProfileBundles(
     } catch {
         return { refreshed: 0, failed: 0 }; // dsh has never run on this machine — nothing to keep in step
     }
-    const targets = dirs.filter((dir) => dshProfileDependsOnBili(dir));
+    const targets = dirs.filter((dir) => dshProfileDependsOnTrillion(dir));
     if (targets.length === 0) return { refreshed: 0, failed: 0 };
     let refreshed = 0;
     let failed = 0;

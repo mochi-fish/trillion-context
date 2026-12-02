@@ -38,7 +38,7 @@ process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bi
 delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER; // render stays OFF — shadow must observe via the legacy outbound
 
 import { defaultConfig } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { startServer } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
@@ -220,7 +220,7 @@ test("snapshot shadow knob: env > file > default-on, garbage never throws", () =
 
 /** stake 3 — pure classifier: mechanical error classes. */
 test("snapshot shadow classifier: misjoin/duplicate/unstable are mechanical errors", () => {
-    const row = (id: string, text: string): BiliMessage => ({ id, role: "user", contentType: "text", text } as BiliMessage);
+    const row = (id: string, text: string): TrillionMessage => ({ id, role: "user", contentType: "text", text } as TrillionMessage);
     // #3812 misjoin shape: the view chains against an OLD "继续" row and drops
     // the middle of the conversation. Covered = the two ids the block owns.
     {

@@ -402,7 +402,7 @@ export function withProjectAttribution(prompt: string): string {
 /** The MCP-dialect name bili's fixed "bili" shim server (src/mcp.ts, #2578)
  *  exposes an ACP tool under on MCP-bridged hosts: zcode/claude-code lanes
  *  carry `mcp__bili__compress` etc. in their outbound tool tables. */
-export function mcpBiliToolName(name: string): string {
+export function mcpTrillionToolName(name: string): string {
     return "mcp__bili__" + name;
 }
 

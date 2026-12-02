@@ -27,7 +27,7 @@ import { hashId } from "./util.js";
  * ClusterCounter's `_N` suffix (local damage on delete; never global).
  *
  * Byte fidelity is NOT identity: the raw wire block/args/item keeps riding
- * the BiliMessage sidecars so coreToXxx still rebuilds byte-stable output.
+ * the TrillionMessage sidecars so coreToXxx still rebuilds byte-stable output.
  *
  * Granularity axiom (#3642): EVERY content part is its own core — the
  * anthropic codec's existing model. openai/responses/google currently merge

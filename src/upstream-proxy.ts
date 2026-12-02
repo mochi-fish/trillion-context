@@ -23,7 +23,7 @@ export type ProxyFallbackOptions = {
     httpsProxy?: string;
     allProxy?: string;
     noProxy?: string;
-    biliPort?: number;
+    trillionPort?: number;
     systemProxy?: WindowsSystemProxy;
     globalSource?: "bili-env" | "web-manual" | "config" | "auto" | "direct";
     /** True only when the user EXPLICITLY set proxy mode "direct". The default
@@ -90,7 +90,7 @@ function proxyAuthorization(url: URL): string | undefined {
     return `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
 }
 
-export function parseHttpProxy(proxy?: string, biliPort?: number): ParsedHttpProxy | undefined {
+export function parseHttpProxy(proxy?: string, trillionPort?: number): ParsedHttpProxy | undefined {
     if (!proxy || typeof proxy !== "string" || !proxy.trim()) return undefined;
     const candidate = /^[A-Za-z][A-Za-z0-9+.-]*:\/\//.test(proxy.trim()) ? proxy.trim() : `http://${proxy.trim()}`;
     let url: URL;
@@ -103,7 +103,7 @@ export function parseHttpProxy(proxy?: string, biliPort?: number): ParsedHttpPro
     if ((url.pathname && url.pathname !== "/") || url.search || url.hash) return undefined;
     const port = url.port ? Number.parseInt(url.port, 10) : defaultPort(url.protocol);
     if (!Number.isInteger(port) || port < 1 || port > 65535) return undefined;
-    if (biliPort && hostIsLoopback(url.hostname) && port === biliPort) {
+    if (trillionPort && hostIsLoopback(url.hostname) && port === trillionPort) {
         throw new Error(`upstream proxy would loop back into trillion: ${redactProxyUrl(url.href)}`);
     }
     return {
@@ -149,13 +149,13 @@ function warnInvalidProxyOrigin(value: string): void {
     loggerLog("warn", `[upstream-proxy] ignoring proxy=${key}: not a usable HTTP/HTTPS proxy origin (expected http://host:port).`);
 }
 
-export function validateHttpProxy(proxy: string | undefined, biliPort?: number): void {
+export function validateHttpProxy(proxy: string | undefined, trillionPort?: number): void {
     if (!proxy?.trim()) return;
     const scheme = unsupportedProxyScheme(proxy);
     if (scheme) {
         throw new Error(`upstream proxy uses unsupported scheme "${scheme}" (${redactProxyUrl(proxy)}) — only http:// and https:// proxies are supported; for Clash/mihomo use the same mixed port over http:// (e.g. http://127.0.0.1:7890)`);
     }
-    if (!parseHttpProxy(proxy, biliPort)) {
+    if (!parseHttpProxy(proxy, trillionPort)) {
         throw new Error(`upstream proxy must be an HTTP/HTTPS proxy origin: ${redactProxyUrl(proxy)}`);
     }
 }
@@ -169,9 +169,9 @@ function targetUrl(upstreamUrl: string | undefined): URL | undefined {
     }
 }
 
-function parseFallbackProxy(proxy: string | undefined, biliPort?: number): ParsedHttpProxy | undefined {
+function parseFallbackProxy(proxy: string | undefined, trillionPort?: number): ParsedHttpProxy | undefined {
     try {
-        return parseHttpProxy(proxy, biliPort);
+        return parseHttpProxy(proxy, trillionPort);
     } catch {
         return undefined;
     }
@@ -289,7 +289,7 @@ export function resolveProxyDecision(
         const routeProxy = routes[bestKey].proxy;
         if (routeProxy !== undefined) {
             if (!routeProxy.trim()) return { source: "provider-direct" };
-            const parsed = parseHttpProxy(routeProxy, fallback.biliPort);
+            const parsed = parseHttpProxy(routeProxy, fallback.trillionPort);
             if (!parsed) throw new Error(`invalid per-URL upstream proxy for ${bestKey}: ${redactProxyUrl(routeProxy)}`);
             return { proxy: parsed.url, source: "provider" };
         }
@@ -303,7 +303,7 @@ export function resolveProxyDecision(
         const peek = autoDetectProxy(target, fallback);
         return peek.proxy ? { source: "direct", skippedProxy: { proxy: peek.proxy, source: peek.source } } : { source: "direct" };
     }
-    const explicit = parseHttpProxy(globalProxy, fallback.biliPort)?.url;
+    const explicit = parseHttpProxy(globalProxy, fallback.trillionPort)?.url;
     if (explicit) return { proxy: explicit, source: fallback.globalSource ?? "global" };
     return autoDetectProxy(target, fallback);
 }
@@ -316,7 +316,7 @@ function autoDetectProxy(target: URL | undefined, fallback: ProxyFallbackOptions
         ? [["HTTP_PROXY", fallback.httpProxy], ["ALL_PROXY", fallback.allProxy]]
         : [["HTTPS_PROXY", fallback.httpsProxy], ["HTTP_PROXY", fallback.httpProxy], ["ALL_PROXY", fallback.allProxy]];
     for (const [source, value] of environmentCandidates) {
-        const parsed = parseFallbackProxy(value, fallback.biliPort);
+        const parsed = parseFallbackProxy(value, fallback.trillionPort);
         if (parsed) return { proxy: parsed.url, source };
         if (!value) continue;
         const scheme = unsupportedProxyScheme(value);
@@ -329,7 +329,7 @@ function autoDetectProxy(target: URL | undefined, fallback: ProxyFallbackOptions
     const systemValue = target?.protocol === "http:" ? system.http : system.https ?? system.http;
     const systemScheme = unsupportedProxyScheme(systemValue);
     if (systemValue && systemScheme) warnUnsupportedScheme("windows-system", systemValue, systemScheme);
-    const systemProxy = parseFallbackProxy(systemValue, fallback.biliPort)?.url;
+    const systemProxy = parseFallbackProxy(systemValue, fallback.trillionPort)?.url;
     if (systemProxy) {
         return {
             proxy: systemProxy,

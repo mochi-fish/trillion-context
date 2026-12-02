@@ -12,7 +12,7 @@ import {
   coreToAnthropic,
 } from "acp-kernel/wire";
 import type { CoreMessage } from "acp-kernel";
-import { isMcpBiliHardProtected } from "../src/config.js";
+import { isMcpTrillionHardProtected } from "../src/config.js";
 
 test("#5101: hydrated shared latch cannot alter MCP arguments in any outbound codec", () => {
   const toolName = "mcp__bili__acp_rule";
@@ -39,7 +39,7 @@ test("#5101: hydrated shared latch cannot alter MCP arguments in any outbound co
   ];
   const config = {
     ...defaultConfig(10000),
-    isToolProtected: isMcpBiliHardProtected,
+    isToolProtected: isMcpTrillionHardProtected,
   };
   const core = createCore();
   const initial = core.processTurn({

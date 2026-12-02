@@ -79,7 +79,7 @@ export function isolatedEnv(work: string): Record<string, string> {
 }
 
 /** Env for spawning the bili CLI: PATH + isolation + required system vars. */
-export function biliSpawnEnv(iso: Record<string, string>): Record<string, string> {
+export function trillionSpawnEnv(iso: Record<string, string>): Record<string, string> {
     return { PATH: process.env.PATH ?? "", ...iso, ...windowsSystemEnv() };
 }
 

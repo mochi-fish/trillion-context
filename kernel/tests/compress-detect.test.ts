@@ -14,19 +14,19 @@ import {
   rangeFingerprintsCore,
   rangePositionsCore,
 } from "../src/wire/compress-detect.js";
-import type { BiliMessage } from "../src/wire/bili-message.js";
+import type { TrillionMessage } from "../src/wire/trillion-message.js";
 
 function msg(
-  partial: Partial<BiliMessage> & { id: string; role: BiliMessage["role"] },
-): BiliMessage {
+  partial: Partial<TrillionMessage> & { id: string; role: TrillionMessage["role"] },
+): TrillionMessage {
   return {
     contentType: "text",
     text: "",
     ...partial,
-  } as BiliMessage;
+  } as TrillionMessage;
 }
 
-const stream: BiliMessage[] = [
+const stream: TrillionMessage[] = [
   msg({ id: "h1", role: "user", text: "hello world alpha" }),
   msg({ id: "h2", role: "assistant", text: "thinking about it" }),
   msg({ id: "h3", role: "assistant", text: "the answer is 42" }),
@@ -118,7 +118,7 @@ test("findCompressCallsCore validates ranges and stamps compressCallId", () => {
 });
 
 test("toolCallNames and toolResultTextsCore map by toolCallId", () => {
-  const s: BiliMessage[] = [
+  const s: TrillionMessage[] = [
     msg({
       id: "a",
       role: "assistant",

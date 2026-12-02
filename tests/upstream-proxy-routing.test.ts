@@ -102,14 +102,14 @@ test("#535/#562: absolute-form request URLs route as forward-proxy targets", () 
 test("#562: forward-proxy and /bili/ forms of the same upstream resolve the same model window", () => {
     const opts = loadOptions({ ACP_PORT: "8787" });
     const fwd = resolveUpstream(opts, "http://model-server.example.invalid:8080/v1/responses", { headers: { host: "model-server.example.invalid:8080" } } as never);
-    const bili = resolveUpstream(opts, "/bili/http://model-server.example.invalid:8080/v1/responses");
-    assert.ok(fwd && bili, "both access modes must produce a route");
-    assert.equal(fwd.rewrittenUrl, bili.rewrittenUrl, "forward-proxy and /bili/ must share one target resolution");
+    const trillion = resolveUpstream(opts, "/bili/http://model-server.example.invalid:8080/v1/responses");
+    assert.ok(fwd && trillion, "both access modes must produce a route");
+    assert.equal(fwd.rewrittenUrl, trillion.rewrittenUrl, "forward-proxy and /bili/ must share one target resolution");
     const routes: ProviderRoutes = {
         "http://model-server.example.invalid:8080": { models: { "example-model": { context: 120_000 } } },
     };
     assert.equal(resolveConfiguredContextLimit(routes, fwd.rewrittenUrl, "example-model"), 120_000, "forward-proxy hits the per-upstream window, not the global default");
-    assert.equal(resolveConfiguredContextLimit(routes, bili.rewrittenUrl, "example-model"), 120_000);
+    assert.equal(resolveConfiguredContextLimit(routes, trillion.rewrittenUrl, "example-model"), 120_000);
 });
 
 test("/bili/ integration preserves query, subscription, account and thread headers", async () => {
@@ -129,10 +129,10 @@ test("/bili/ integration preserves query, subscription, account and thread heade
     const upstreamPort = (upstream.address() as { port: number }).port;
     const probe = http.createServer();
     await listen(probe);
-    const biliPort = (probe.address() as { port: number }).port;
+    const trillionPort = (probe.address() as { port: number }).port;
     await close(probe);
     const opts: ProxyOptions = {
-        port: biliPort,
+        port: trillionPort,
         host: "127.0.0.1",
         upstream: "http://unused.invalid",
         routes: {},
@@ -155,10 +155,10 @@ autoRestartOnUpdate: false,
         updateTag: "latest",
 mitm: { enabled: false, domains: [] },
     };
-    const bili = await startServer(opts);
-    if (!bili.listening) await once(bili, "listening");
+    const trillion = await startServer(opts);
+    if (!trillion.listening) await once(trillion, "listening");
     try {
-        const response = await fetch(`http://127.0.0.1:${biliPort}/bili/http://127.0.0.1:${upstreamPort}/backend-api/codex/future/unknown?x=1&encoded=a%2Fb`, {
+        const response = await fetch(`http://127.0.0.1:${trillionPort}/bili/http://127.0.0.1:${upstreamPort}/backend-api/codex/future/unknown?x=1&encoded=a%2Fb`, {
             method: "POST",
             headers: {
                 authorization: "Bearer OfficialSubscription",
@@ -178,7 +178,7 @@ mitm: { enabled: false, domains: [] },
         assert.equal(captured.headers["x-thread-id"], "thread-1");
         assert.equal(captured.body, '{"future":true}');
     } finally {
-        await close(bili);
+        await close(trillion);
         await close(upstream);
     }
 });
@@ -189,23 +189,23 @@ test("proxy precedence, NO_PROXY, HTTPS proxies and self-loop detection are dete
     assert.equal(resolveProxy({}, undefined, target.href, {
         httpsProxy: "https://env.example:9443",
         systemProxy: { enabled: true, https: "http://system.example:8080" },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), "https://env.example:9443/");
     assert.equal(resolveProxy({}, undefined, target.href, {
         systemProxy: { enabled: true, https: "http://system.example:8080" },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), "http://system.example:8080/");
     assert.equal(resolveProxy({}, "http://explicit.example:8080", target.href, {
         noProxy: "api.example.com",
-        biliPort: 8787,
+        trillionPort: 8787,
     }), "http://explicit.example:8080/");
     assert.equal(resolveProxy({ "https://api.example.com:8443": { proxy: "http://provider.example:8080" } }, "http://explicit.example:8080", target.href, {
-        biliPort: 8787,
+        trillionPort: 8787,
     }), "http://provider.example:8080/");
     assert.deepEqual(resolveProxyDecision({}, undefined, target.href, {
         httpsProxy: "http://127.0.0.1:8787",
         systemProxy: { enabled: true, https: "http://system.example:8080" },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), { proxy: "http://system.example:8080/", source: "windows-system" });
     assert.throws(() => parseHttpProxy("http://127.0.0.1:8787", 8787), /loop back into trillion/);
     assert.throws(() => parseHttpProxy("http://[::ffff:7f00:1]:8787", 8787), /loop back into trillion/);
@@ -233,15 +233,15 @@ test("Windows ProxyOverride mid-token wildcards bypass the system proxy (#2502)"
     // public upstream still rides the system proxy
     assert.deepEqual(resolveProxyDecision({}, undefined, "http://127.0.0.1:8893/v1", {
         systemProxy: { enabled: true, http: "http://127.0.0.1:7897", bypass: clashDefault },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), { source: "windows-bypass" });
     assert.deepEqual(resolveProxyDecision({}, undefined, "http://192.168.1.5:11434/api", {
         systemProxy: { enabled: true, http: "http://127.0.0.1:7897", bypass: clashDefault },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), { source: "windows-bypass" });
     assert.deepEqual(resolveProxyDecision({}, undefined, "https://api.openai.com/v1", {
         systemProxy: { enabled: true, https: "http://127.0.0.1:7897", bypass: clashDefault },
-        biliPort: 8787,
+        trillionPort: 8787,
     }), { proxy: "http://127.0.0.1:7897/", source: "windows-system" });
 });
 
@@ -261,7 +261,7 @@ test("loadOptions keeps TRILLION_UPSTREAM_PROXY above config/environment fallbac
         httpsProxy: "http://fallback.example:8080",
         allProxy: "http://all.example:8080",
         noProxy: "localhost,127.0.0.1",
-        biliPort: 9100,
+        trillionPort: 9100,
         globalSource: "bili-env",
         explicitDirect: false,
         defaultDirect: false,
@@ -380,7 +380,7 @@ test("#1014: env proxy with unsupported scheme falls through to direct loudly, o
             httpsProxy: "socks5h://user:secret@127.0.0.1:7890",
             allProxy: "socks5://127.0.0.1:1080",
             systemProxy: { enabled: false },
-            biliPort: 8787,
+            trillionPort: 8787,
         };
         const first = resolveProxyDecision({}, undefined, "https://api.example.com/v1", fallback);
         assert.deepEqual(first, { source: "direct" });
@@ -409,7 +409,7 @@ test("#1014: a valid env proxy still wins while an earlier unsupported one warns
             httpsProxy: "socks5h://127.0.0.1:7890",
             httpProxy: "http://fallback.example:8080",
             systemProxy: { enabled: false },
-            biliPort: 8787,
+            trillionPort: 8787,
         });
         assert.deepEqual(decision, { proxy: "http://fallback.example:8080/", source: "HTTP_PROXY" });
         const warnings = captured.filter((entry) => entry.level === "warn" && entry.msg.startsWith("[upstream-proxy] ignoring"));

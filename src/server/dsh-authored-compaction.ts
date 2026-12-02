@@ -17,7 +17,7 @@
 // model already sees upstream — client display, upstream context and server
 // state agree for the first time. The identity header line rides in the
 // message TEXT (clients resend message content verbatim), so recognition on
-// replay is declarative (carriesBiliSnapshotCheckpoint below) instead of
+// replay is declarative (carriesTrillionSnapshotCheckpoint below) instead of
 // fuzzy; the #2432 landed-checkpoint rebase keeps handling the ACP-state side
 // of the landing for ANY checkpoint, authored or foreign.
 //
@@ -56,7 +56,7 @@ export function renderDshAuthoredCheckpoint(session: { id: string; state: { mess
  *  novelty discipline as carriesDshLocalCompactionSummary (#2621): tool
  *  results, reasoning, assistant prose and OLD ids (historical quotes of the
  *  tag) are structurally incapable of being a fresh landing. */
-export function carriesBiliSnapshotCheckpoint(
+export function carriesTrillionSnapshotCheckpoint(
     msgs: readonly { id?: unknown; role?: unknown; contentType?: unknown; text?: unknown; content?: unknown }[],
     knownIds?: ReadonlySet<string>,
 ): boolean {

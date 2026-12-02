@@ -22,9 +22,9 @@ import {
     claudeSettingsFile,
     claudeNativeBaseUrlForOrigin,
     claudeInstallUpstream,
-    unwrapBiliBaseUrl,
+    unwrapTrillionBaseUrl,
     claudeDesktopPresent,
-    isBiliClaudeBaseUrl,
+    isTrillionClaudeBaseUrl,
     pluginInstall,
     pluginRemove,
     repinClaudeManagedBaseUrl,
@@ -194,7 +194,7 @@ test("applyClaudeManagedBlock: pins the Vertex variable too when one is resolved
 test("applyClaudeManagedBlock: rewrites an older bili Vertex URL to the current port", () => {
     const stale = "http://127.0.0.1:40000/bili/anthropic/https://aiplatform.googleapis.com/v1";
     const current = "http://127.0.0.1:48787/bili/anthropic/https://aiplatform.googleapis.com/v1";
-    assert.equal(isBiliClaudeBaseUrl(stale), true, "the protocol segment is still a bili URL");
+    assert.equal(isTrillionClaudeBaseUrl(stale), true, "the protocol segment is still a bili URL");
     const { data } = applyClaudeManagedBlock({ env: { ANTHROPIC_VERTEX_BASE_URL: stale } }, { baseUrl: baseUrlForPort(48787), hookCommand: HOOK_COMMAND, vertexBaseUrl: current });
     assert.equal((data.env as Record<string, string>).ANTHROPIC_VERTEX_BASE_URL, current);
 });
@@ -346,12 +346,12 @@ test("stripClaudeManagedBlock: empty containers are dropped, foreign values surv
 
 // — URL/port helpers ————————————————————————————————————————————
 
-test("isBiliClaudeBaseUrl: only loopback /bili/ wraps match", () => {
-    assert.equal(isBiliClaudeBaseUrl(baseUrlForPort(48787)), true);
-    assert.equal(isBiliClaudeBaseUrl("http://127.0.0.1:8787/bili/https://relay.example"), true);
-    assert.equal(isBiliClaudeBaseUrl("https://api.anthropic.com"), false);
-    assert.equal(isBiliClaudeBaseUrl("http://127.0.0.1:8787/v1"), false);
-    assert.equal(isBiliClaudeBaseUrl(undefined), false);
+test("isTrillionClaudeBaseUrl: only loopback /bili/ wraps match", () => {
+    assert.equal(isTrillionClaudeBaseUrl(baseUrlForPort(48787)), true);
+    assert.equal(isTrillionClaudeBaseUrl("http://127.0.0.1:8787/bili/https://relay.example"), true);
+    assert.equal(isTrillionClaudeBaseUrl("https://api.anthropic.com"), false);
+    assert.equal(isTrillionClaudeBaseUrl("http://127.0.0.1:8787/v1"), false);
+    assert.equal(isTrillionClaudeBaseUrl(undefined), false);
 });
 
 test("claudeNativeBaseUrl: default wraps api.anthropic.com; TRILLION_CLAUDE_UPSTREAM wraps the relay", () => {
@@ -382,23 +382,23 @@ test("claudeNativeBaseUrlForOrigin: wraps an arbitrary origin; explicit upstream
     assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788", "http://127.0.0.1:18788/bili/https://api.anthropic.com", {}), "http://127.0.0.1:18788/bili/https://api.anthropic.com");
 });
 
-test("unwrapBiliBaseUrl: strips any loopback-port wrapper; foreign values untouched (#1660)", () => {
-    assert.equal(unwrapBiliBaseUrl("http://127.0.0.1:48787/bili/https://api.anthropic.com"), "https://api.anthropic.com");
-    assert.equal(unwrapBiliBaseUrl("http://127.0.0.1:18788/bili/https://relay.example"), "https://relay.example");
-    assert.equal(unwrapBiliBaseUrl("http://localhost:8787/bili/http://127.0.0.1:3425"), "http://127.0.0.1:3425");
-    assert.equal(unwrapBiliBaseUrl("http://[::1]:8787/bili/http://127.0.0.1:3425"), "http://127.0.0.1:3425");
-    assert.equal(unwrapBiliBaseUrl("https://api.anthropic.com"), undefined);
-    assert.equal(unwrapBiliBaseUrl("http://127.0.0.1:8787/v1"), undefined);
+test("unwrapTrillionBaseUrl: strips any loopback-port wrapper; foreign values untouched (#1660)", () => {
+    assert.equal(unwrapTrillionBaseUrl("http://127.0.0.1:48787/bili/https://api.anthropic.com"), "https://api.anthropic.com");
+    assert.equal(unwrapTrillionBaseUrl("http://127.0.0.1:18788/bili/https://relay.example"), "https://relay.example");
+    assert.equal(unwrapTrillionBaseUrl("http://localhost:8787/bili/http://127.0.0.1:3425"), "http://127.0.0.1:3425");
+    assert.equal(unwrapTrillionBaseUrl("http://[::1]:8787/bili/http://127.0.0.1:3425"), "http://127.0.0.1:3425");
+    assert.equal(unwrapTrillionBaseUrl("https://api.anthropic.com"), undefined);
+    assert.equal(unwrapTrillionBaseUrl("http://127.0.0.1:8787/v1"), undefined);
 });
 
-test("isBiliClaudeBaseUrl: accepts 127.0.0.1, localhost, and [::1] loopback origins (#5369)", () => {
-    assert.equal(isBiliClaudeBaseUrl("http://127.0.0.1:8787/bili/https://api.anthropic.com"), true);
-    assert.equal(isBiliClaudeBaseUrl("http://localhost:8787/bili/http://127.0.0.1:3425"), true);
-    assert.equal(isBiliClaudeBaseUrl("http://[::1]:8787/bili/http://127.0.0.1:3425"), true);
-    assert.equal(isBiliClaudeBaseUrl("https://localhost:8787/bili/anthropic/https://api.anthropic.com"), true);
-    assert.equal(isBiliClaudeBaseUrl("http://127.0.0.1:3425"), false);
-    assert.equal(isBiliClaudeBaseUrl("https://relay.example.com"), false);
-    assert.equal(isBiliClaudeBaseUrl("http://example.com:8787/bili/https://relay.example"), false);
+test("isTrillionClaudeBaseUrl: accepts 127.0.0.1, localhost, and [::1] loopback origins (#5369)", () => {
+    assert.equal(isTrillionClaudeBaseUrl("http://127.0.0.1:8787/bili/https://api.anthropic.com"), true);
+    assert.equal(isTrillionClaudeBaseUrl("http://localhost:8787/bili/http://127.0.0.1:3425"), true);
+    assert.equal(isTrillionClaudeBaseUrl("http://[::1]:8787/bili/http://127.0.0.1:3425"), true);
+    assert.equal(isTrillionClaudeBaseUrl("https://localhost:8787/bili/anthropic/https://api.anthropic.com"), true);
+    assert.equal(isTrillionClaudeBaseUrl("http://127.0.0.1:3425"), false);
+    assert.equal(isTrillionClaudeBaseUrl("https://relay.example.com"), false);
+    assert.equal(isTrillionClaudeBaseUrl("http://example.com:8787/bili/https://relay.example"), false);
 });
 
 test("UPSTREAM_HOP_HEADERS includes expect to prevent undici UND_ERR_NOT_SUPPORTED (#5369)", () => {
@@ -907,15 +907,15 @@ function fakeClaude(dir: string): string {
     return script;
 }
 
-function sandbox(): { dir: string; settings: string; mcpJson: string; biliConfig: string } {
+function sandbox(): { dir: string; settings: string; mcpJson: string; trillionConfig: string } {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-"));
     process.env.CLAUDE_CONFIG_DIR = dir;
     // #1660: install no longer persists claude.nativePort, but the bili
     // config path is still sandboxed so tests never touch the real user
     // config (loadConfigFile reads it for other keys).
-    const biliConfig = path.join(dir, "billion-context.json");
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
-    return { dir, settings: path.join(dir, "settings.json"), mcpJson: path.join(dir, ".claude.json"), biliConfig };
+    const trillionConfig = path.join(dir, "billion-context.json");
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
+    return { dir, settings: path.join(dir, "settings.json"), mcpJson: path.join(dir, ".claude.json"), trillionConfig };
 }
 
 function unsandbox(prev: string | undefined, prevCfg: string | undefined = process.env.TRILLION_CONFIG_FILE): void {
@@ -1003,7 +1003,7 @@ test("installer round-trip: managed block + MCP face, then removal restores", ()
         // #1660: install no longer persists claude.nativePort — the hook
         // resolves the same zone preference, and its repin pass follows any
         // drift. The bili config may not even exist.
-        assert.equal(fs.existsSync(box.biliConfig), false);
+        assert.equal(fs.existsSync(box.trillionConfig), false);
 
         const removeNote = pluginRemove("claude");
         assert.ok(removeNote.includes("managed block removed"), removeNote);
@@ -1121,8 +1121,8 @@ test("installer automatically wraps an existing custom ANTHROPIC_BASE_URL (such 
         fs.writeFileSync(box.settings, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:3425" } }, null, 2));
         pluginInstall("claude");
         const after = JSON.parse(fs.readFileSync(box.settings, "utf8")) as { env?: Record<string, string> };
-        assert.ok(isBiliClaudeBaseUrl(after.env?.ANTHROPIC_BASE_URL), "ANTHROPIC_BASE_URL is now wrapped by bili");
-        assert.equal(unwrapBiliBaseUrl(after.env!.ANTHROPIC_BASE_URL), "http://127.0.0.1:3425");
+        assert.ok(isTrillionClaudeBaseUrl(after.env?.ANTHROPIC_BASE_URL), "ANTHROPIC_BASE_URL is now wrapped by bili");
+        assert.equal(unwrapTrillionBaseUrl(after.env!.ANTHROPIC_BASE_URL), "http://127.0.0.1:3425");
         assert.equal(after.env?.DISABLE_AUTO_COMPACT, "1");
     } finally {
         unsandbox(prevDir, prevCfg);
@@ -1155,7 +1155,7 @@ test("install with an explicit port bakes it; without env the hook rides the zon
         pluginInstall("claude");
         const settings = JSON.parse(fs.readFileSync(box.settings, "utf8")) as { env?: Record<string, string> };
         assert.equal(settings.env?.ANTHROPIC_BASE_URL, baseUrlForPort(49999));
-        assert.equal(fs.existsSync(box.biliConfig), false, "no claude.nativePort persisted anymore");
+        assert.equal(fs.existsSync(box.trillionConfig), false, "no claude.nativePort persisted anymore");
         delete process.env.TRILLION_CLAUDE_NATIVE_PORT;
         // plan on a SANITIZED env copy: the dev/CI harness may itself run under
         // a bili proxy (TRILLION_CONTEXT_PROXY / TRILLION_PROVIDER_REWRITES force
@@ -1290,8 +1290,8 @@ test("claudeNativeRoutingCheck: non-bili ANTHROPIC_BASE_URL fires; bili URL and 
 });
 
 test("claudeNativeRoutingCheck: a Vertex session routes on ANTHROPIC_VERTEX_BASE_URL, so the managed ANTHROPIC_BASE_URL cannot be trusted alone (#3323)", () => {
-    const biliBase = baseUrlForPort(18787);
-    const biliVertex = baseUrlForPort(18787).replace(/\/bili\//, "/bili/anthropic/");
+    const trillionBase = baseUrlForPort(18787);
+    const trillionVertex = baseUrlForPort(18787).replace(/\/bili\//, "/bili/anthropic/");
     // Vertex on, variable unset: claude derives the aiplatform host itself, so
     // the managed settings.json value routes nothing — the case the pre-Vertex
     // check reported as healthy.
@@ -1303,11 +1303,11 @@ test("claudeNativeRoutingCheck: a Vertex session routes on ANTHROPIC_VERTEX_BASE
     assert.equal(foreign.bypassed, true);
     assert.match(foreign.reasons[0]!, /ANTHROPIC_VERTEX_BASE_URL=https:\/\/aiplatform\.googleapis\.com/);
     // Vertex on with the launcher's own value — the healthy shape phase 1 emits.
-    assert.equal(claudeNativeRoutingCheck({ CLAUDE_CODE_USE_VERTEX: "1", ANTHROPIC_VERTEX_BASE_URL: biliVertex }).bypassed, false);
+    assert.equal(claudeNativeRoutingCheck({ CLAUDE_CODE_USE_VERTEX: "1", ANTHROPIC_VERTEX_BASE_URL: trillionVertex }).bypassed, false);
     // The switch is read the same way src/vertex.ts reads it: 0/false/no/off and
     // an absent value mean off, and then a plain bili ANTHROPIC_BASE_URL is healthy.
     for (const off of ["0", "false", "no", "off", ""]) {
-        assert.equal(claudeNativeRoutingCheck({ CLAUDE_CODE_USE_VERTEX: off, ANTHROPIC_BASE_URL: biliBase }).bypassed, false, `CLAUDE_CODE_USE_VERTEX=${JSON.stringify(off)} must not fire`);
+        assert.equal(claudeNativeRoutingCheck({ CLAUDE_CODE_USE_VERTEX: off, ANTHROPIC_BASE_URL: trillionBase }).bypassed, false, `CLAUDE_CODE_USE_VERTEX=${JSON.stringify(off)} must not fire`);
     }
     // Vertex on AND a foreign ANTHROPIC_BASE_URL still reports both signals —
     // the entrypoint-style reasons are additive, not exclusive.

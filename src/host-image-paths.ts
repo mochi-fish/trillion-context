@@ -41,7 +41,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { homedir, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import type { CoreMessage } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
 /** 一块尾巴里最多列几张图（含从子块带上来的）。超了留最新的，最后一行照实写少了几张。 */
 export const HOST_IMAGE_PATH_MAX_LINES = 16;
@@ -256,7 +256,7 @@ function tildeFromHostPath(p: string, sha: string, env: HostImagePathEnv): { til
 /** 一条带图的工具结果：工具名、整条的「不留路径」原因（没有就是还要逐张看路径），和每张图（file、base64，
  *  顺序同线上）前面的 handle。不是带图的工具结果就回 undefined。不碰盘。 */
 function scanToolResult(m: CoreMessage, env: HostImagePathEnv): { tool?: string; msgWhy?: SkipWhy; images: ({ sha: string; path?: string } | undefined)[] } | undefined {
-    const ab = (m as BiliMessage).rawAnthropicBlock;
+    const ab = (m as TrillionMessage).rawAnthropicBlock;
     if (!isObj(ab) || ab.type !== "tool_result" || !Array.isArray(ab.content)) return undefined;
     const content = ab.content as unknown[];
     const images: ({ sha: string; path?: string } | undefined)[] = [];

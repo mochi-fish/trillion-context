@@ -23,7 +23,7 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import * as tar from "tar";
 import { startRegistry } from "./registry-fixture.js";
-import { biliSpawnEnv, isolatedEnv, npmHomeEnv, npmRunSync } from "./crossplat.ts";
+import { trillionSpawnEnv, isolatedEnv, npmHomeEnv, npmRunSync } from "./crossplat.ts";
 import { rmrf } from "../tmp-rm.ts";
 
 const run = process.env.ACP_TEST_REGISTRY === "1";
@@ -151,19 +151,19 @@ async function extractInstall(work: string, tgz: string): Promise<string> {
     return installDir;
 }
 
-type BiliProc = { child: ChildProcess; port: number; stderr: string };
+type TrillionProc = { child: ChildProcess; port: number; stderr: string };
 
-function spawnBiliStart(installDir: string, port: number, env: Record<string, string>): BiliProc {
+function spawnTrillionStart(installDir: string, port: number, env: Record<string, string>): TrillionProc {
     const child = spawn(process.execPath, [path.join(installDir, "dist", "index.js"), "start", "--port", String(port)], {
-        env: biliSpawnEnv(env),
+        env: trillionSpawnEnv(env),
     });
-    const proc: BiliProc = { child, port, stderr: "" };
+    const proc: TrillionProc = { child, port, stderr: "" };
     child.stderr?.on("data", (d) => (proc.stderr += d));
     child.stdout?.on("data", (d) => (proc.stderr += d));
     return proc;
 }
 
-async function stopBili(proc: BiliProc | undefined): Promise<void> {
+async function stopTrillion(proc: TrillionProc | undefined): Promise<void> {
     if (!proc || proc.child.exitCode !== null || proc.child.signalCode !== null) return;
     proc.child.kill("SIGTERM");
     await new Promise<void>((resolve) => {
@@ -209,10 +209,10 @@ test("e2e: rollback-form advisory (#1588) — forced rollback, no ping-pong, per
     const workRoot = path.join(process.cwd(), "tmp");
     fs.mkdirSync(workRoot, { recursive: true });
     const work = fs.mkdtempSync(path.join(workRoot, "e2e-advisory-"));
-    const procs: BiliProc[] = [];
+    const procs: TrillionProc[] = [];
     let reg: Awaited<ReturnType<typeof startRegistry>> | undefined;
     t.after(async () => {
-        for (const p of procs) await stopBili(p);
+        for (const p of procs) await stopTrillion(p);
         await reg?.stop();
         await rmrf(work);
     });
@@ -229,7 +229,7 @@ test("e2e: rollback-form advisory (#1588) — forced rollback, no ping-pong, per
     // --- setup: registry with the controlled version sequence, disk on START
     reg = await startRegistry(path.join(work, "registry"));
     const envBase = isolatedEnv(work);
-    const biliEnv = {
+    const trillionEnv = {
         ...envBase,
         TRILLION_UPDATE_REGISTRY: reg.url,
         TRILLION_UPDATE_CHECK_INTERVAL_MS: String(CYCLE_MS),
@@ -254,7 +254,7 @@ test("e2e: rollback-form advisory (#1588) — forced rollback, no ping-pong, per
     assert.equal(await readPkgVersion(installDir), START);
 
     const port = await freePort();
-    const procA = spawnBiliStart(installDir, port, biliEnv);
+    const procA = spawnTrillionStart(installDir, port, trillionEnv);
     procs.push(procA);
 
     await t.test("control: with no advisory package, the normal loop self-updates to latest", async () => {
@@ -299,9 +299,9 @@ test("e2e: rollback-form advisory (#1588) — forced rollback, no ping-pong, per
     });
 
     await t.test("#1588-A (post-restart): candidate gate refuses to pull affected latest back in", async () => {
-        await stopBili(procA);
+        await stopTrillion(procA);
         const logLenBefore = readLog().length;
-        const procB = spawnBiliStart(installDir, port, biliEnv);
+        const procB = spawnTrillionStart(installDir, port, trillionEnv);
         procs.push(procB);
         await waitFor("restarted bili to serve /__bili/status", 30_000, async () => {
             try {

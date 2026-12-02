@@ -8,15 +8,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState, type CompressionBlock, type CompressionState } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { stripKernelSummaries } from "../src/server.ts";
 
-function msg(partial: Partial<BiliMessage> & { id: string }): BiliMessage {
-    return { role: "user", contentType: "text", text: "x", ...partial } as BiliMessage;
+function msg(partial: Partial<TrillionMessage> & { id: string }): TrillionMessage {
+    return { role: "user", contentType: "text", text: "x", ...partial } as TrillionMessage;
 }
-const summary = (blockId: string): BiliMessage => msg({ id: `acp_summary_${blockId}`, role: "system", text: "summary" });
-const tail = (n: string | number): BiliMessage => msg({ id: `u${n}`, text: "tail" });
-const toolCall = (toolCallId: string, toolName: string, args?: string): BiliMessage =>
+const summary = (blockId: string): TrillionMessage => msg({ id: `acp_summary_${blockId}`, role: "system", text: "summary" });
+const tail = (n: string | number): TrillionMessage => msg({ id: `u${n}`, text: "tail" });
+const toolCall = (toolCallId: string, toolName: string, args?: string): TrillionMessage =>
     msg({ id: `tc_${toolCallId}`, role: "assistant", contentType: "tool-call", toolCallId, toolName, ...(args !== undefined ? { text: args } : {}) });
 
 function stateWith(blocks: Array<Partial<CompressionBlock>>): CompressionState {
@@ -24,7 +24,7 @@ function stateWith(blocks: Array<Partial<CompressionBlock>>): CompressionState {
     s.blocks = blocks.map((b, i) => ({ blockId: `b${i}`, ...b }) as CompressionBlock);
     return s;
 }
-const ids = (msgs: BiliMessage[]): string[] => msgs.map((m) => m.id);
+const ids = (msgs: TrillionMessage[]): string[] => msgs.map((m) => m.id);
 
 test("plain block: carrier tool call present -> summary stripped", () => {
     const messages = [summary("b0"), toolCall("proxy_call_b0", "bash"), tail(0)];
@@ -144,18 +144,18 @@ test("one content array serving two plugin blocks parses the args exactly once",
 
 // Deterministic complexity probes (no timing thresholds): instrument element
 // accesses through a Proxy and prove the scan cost is O(N+B), not O(B×N).
-function instrument(messages: BiliMessage[]) {
+function instrument(messages: TrillionMessage[]) {
     const stats = { visits: 0, someCalls: 0 };
-    const view: BiliMessage[] = new Proxy(messages, {
+    const view: TrillionMessage[] = new Proxy(messages, {
         get(target, prop, receiver) {
             if (prop === Symbol.iterator) {
                 return () => {
-                    const it = (target as Iterable<BiliMessage>)[Symbol.iterator]();
+                    const it = (target as Iterable<TrillionMessage>)[Symbol.iterator]();
                     return { next: () => { stats.visits++; return it.next(); } };
                 };
             }
             if (prop === "some") {
-                return (cb: (m: BiliMessage) => boolean) => { stats.someCalls++; return messages.some(cb); };
+                return (cb: (m: TrillionMessage) => boolean) => { stats.someCalls++; return messages.some(cb); };
             }
             const v = Reflect.get(target, prop, receiver);
             return typeof v === "function" ? v.bind(target) : v;
@@ -168,7 +168,7 @@ for (const B of [250, 500]) {
     test(`no-carrier fixture: ${B} blocks x ${4 * B} messages stay linear (both branches)`, () => {
         for (const mode of ["plain", "plugin"] as const) {
             const state = createInitialState();
-            const messages: BiliMessage[] = [];
+            const messages: TrillionMessage[] = [];
             for (let i = 0; i < B; i++) {
                 const callId = mode === "plain" ? `proxy_call_${i}` : `plugin_${i}`;
                 state.blocks.push(mode === "plain"

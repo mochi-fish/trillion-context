@@ -19,13 +19,13 @@ import { rmrf } from "./tmp-rm.ts";
 // config-GET field.
 
 const root = path.join(tmpdir(), `bili-issue3488-${process.pid}-${Date.now()}`);
-const biliConfig = path.join(root, "billion-context.json");
-const storePath = `${biliConfig}.summary-credentials.json`;
+const trillionConfig = path.join(root, "billion-context.json");
+const storePath = `${trillionConfig}.summary-credentials.json`;
 const savedConfigFile = process.env.TRILLION_CONFIG_FILE;
 
 mkdirSync(root, { recursive: true });
-process.env.TRILLION_CONFIG_FILE = biliConfig;
-writeFileSync(biliConfig, "{}\n", "utf8");
+process.env.TRILLION_CONFIG_FILE = trillionConfig;
+writeFileSync(trillionConfig, "{}\n", "utf8");
 
 test.after(() => {
     if (savedConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
@@ -106,7 +106,7 @@ test("chain audit: reports broken refs per target, silent when everything resolv
 });
 
 test("startup audit walks the global/route/model cascade and reports each effective broken chain once", () => {
-    writeFileSync(biliConfig, JSON.stringify({
+    writeFileSync(trillionConfig, JSON.stringify({
         providers: {
             nexus: { baseUrl: "http://127.0.0.1:9/v1", api: "openai", apiKeyEnv: "AUDIT_A", models: { free: {} } },
             other: { baseUrl: "http://127.0.0.1:10/v1", api: "openai", apiKeyEnv: "AUDIT_B", models: { small: {} } },
@@ -133,7 +133,7 @@ test("startup audit walks the global/route/model cascade and reports each effect
 // chain silently skipped the boot audit (route chains still audited — the
 // asymmetry masked the bug).
 test("startup audit still walks the global chain when the config file is JSONC", () => {
-    writeFileSync(biliConfig, [
+    writeFileSync(trillionConfig, [
         "{ // commented config — valid JSONC, valid at runtime (#3572)",
         "  \"providers\": {",
         "    \"nexus\": { \"baseUrl\": \"http://127.0.0.1:9/v1\", \"api\": \"openai\", \"apiKeyEnv\": \"AUDIT_A\", \"models\": { \"free\": {} } },",
@@ -162,7 +162,7 @@ function captureConfigGet(): Promise<Record<string, unknown>> {
 }
 
 test("config GET exposes the five-state map additively next to the legacy boolean record", async () => {
-    writeFileSync(biliConfig, JSON.stringify({
+    writeFileSync(trillionConfig, JSON.stringify({
         providers: {
             nexus: { baseUrl: "http://127.0.0.1:9/v1", api: "openai", apiKeyEnv: "WEB_KEY_3488", models: { free: {} } },
         },
@@ -185,6 +185,6 @@ test("config GET exposes the five-state map additively next to the legacy boolea
         assert.deepEqual(body.externalSummaryCredentialStatus, { "env:WEB_KEY_3488": "configured" });
     } finally {
         delete process.env.WEB_KEY_3488;
-        writeFileSync(biliConfig, "{}\n", "utf8");
+        writeFileSync(trillionConfig, "{}\n", "utf8");
     }
 });

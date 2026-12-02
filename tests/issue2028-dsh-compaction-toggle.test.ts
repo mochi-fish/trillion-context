@@ -231,9 +231,9 @@ test("#3666: web API no longer exposes or accepts the switch; the guard refuses 
         autoUpdate: false,
         mitm: { enabled: false, domains: [] },
     };
-    const bili = await startServer(opts);
-    await once(bili, "listening");
-    const port = (bili.address() as { port: number }).port;
+    const trillion = await startServer(opts);
+    await once(trillion, "listening");
+    const port = (trillion.address() as { port: number }).port;
 
     const compactionPost = (): Promise<{ status: number; body: string }> => post(port, "/v1/chat/completions", {
         model: "mock",
@@ -277,7 +277,7 @@ test("#3666: web API no longer exposes or accepts the switch; the guard refuses 
     } finally {
         if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
         else process.env.TRILLION_CONFIG_FILE = prevConfig;
-        await closeServer(bili);
+        await closeServer(trillion);
         await closeServer(mock);
         rmrf(root);
     }

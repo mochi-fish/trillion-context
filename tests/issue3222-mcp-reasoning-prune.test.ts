@@ -5,24 +5,24 @@
 // pairs first — once the anchor is gone the preceding reasoning can no longer be
 // located (the leak applies to the bare name too). Fix: plan on the INBOUND
 // history before processTurn, apply by id after processing; the selector uses
-// isMcpBiliCompress. No new config surface (reuses compress.reasoning.*).
+// isMcpTrillionCompress. No new config surface (reuses compress.reasoning.*).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCore, createInitialState, type CompressionBlock } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { dropCompressReasoning, type CompressReasoningConfig } from "../src/reasoning-drop.ts";
 import { applyReasoningDrop, planReasoningDrop, stripKernelSummaries, withReasoningDrop } from "../src/server.ts";
 import { loadOptions } from "../src/config.ts";
 
-const R = (id: string, text: string): BiliMessage => ({ id, role: "assistant", contentType: "reasoning", text });
-const CALL = (toolName: string, toolCallId: string, id: string): BiliMessage => ({ id, role: "assistant", contentType: "tool-call", toolName, toolCallId, text: "{}" });
-const RESULT = (toolName: string, toolCallId: string, id: string): BiliMessage => ({ id, role: "user", contentType: "tool-result", toolName, toolCallId, text: "ok" });
-const USER = (id: string, text: string): BiliMessage => ({ id, role: "user", contentType: "text", text });
+const R = (id: string, text: string): TrillionMessage => ({ id, role: "assistant", contentType: "reasoning", text });
+const CALL = (toolName: string, toolCallId: string, id: string): TrillionMessage => ({ id, role: "assistant", contentType: "tool-call", toolName, toolCallId, text: "{}" });
+const RESULT = (toolName: string, toolCallId: string, id: string): TrillionMessage => ({ id, role: "user", contentType: "tool-result", toolName, toolCallId, text: "ok" });
+const USER = (id: string, text: string): TrillionMessage => ({ id, role: "user", contentType: "text", text });
 
 const CFG: CompressReasoningConfig = { drop: true, threshold: 0 };
 const NOOP_LOG = (_level: string, _msg: string): void => {};
 
-function closedRound(name: string): BiliMessage[] {
+function closedRound(name: string): TrillionMessage[] {
     return [R("r1", "x".repeat(3000)), CALL(name, "c1", "c1"), RESULT(name, "c1", "c1r"), USER("u2", "continue")];
 }
 
@@ -91,7 +91,7 @@ function orderFixture(name: string) {
         effectiveMessageIds: [], directBlockIds: ["b1"], createdAt: 0,
         survivedCount: 0, generation: "young", active: true, compressedTokens: 0,
     } as CompressionBlock);
-    const inbound: BiliMessage[] = [
+    const inbound: TrillionMessage[] = [
         USER("h1", "old question"),
         { id: "h2", role: "assistant", contentType: "text", text: "old answer" },
         R("r1", "x".repeat(3000)),
@@ -117,10 +117,10 @@ for (const name of ["compress", "mcp__bili__compress"]) {
 
         // Old behavior: computing the drop on the post-turn view misses the
         // anchor entirely and leaks r1. Pin that gap explicitly.
-        const postHoc = dropCompressReasoning(turn.messages as BiliMessage[], CFG);
+        const postHoc = dropCompressReasoning(turn.messages as TrillionMessage[], CFG);
         assert.ok(postHoc.some((m) => m.id === "r1"), "post-hoc computation leaks the reasoning (pre-fix semantics)");
 
-        const outbound = applyReasoningDrop(stripKernelSummaries(turn.messages as BiliMessage[], turn.state), plan, NOOP_LOG, "s3222");
+        const outbound = applyReasoningDrop(stripKernelSummaries(turn.messages as TrillionMessage[], turn.state), plan, NOOP_LOG, "s3222");
         assert.ok(!outbound.some((m) => m.id === "r1"), "planned drop removes the reasoning despite the hidden anchor");
     });
 }

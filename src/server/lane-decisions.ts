@@ -22,10 +22,10 @@
  * Kernel purity: host-side only, imports nothing from kernel internals.
  */
 
-import { biliToolsDeclaredOnWire, declaredToolEntries } from "../session-self-heal.js";
+import { trillionToolsDeclaredOnWire, declaredToolEntries } from "../session-self-heal.js";
 import { extractBillingAttributionBlock } from "../preflight.js";
 import { ANONYMOUS, hostProfileFor, type HostProfile } from "../host-profiles.js";
-import { CODE_MODE_OMNIBUS_TOOL_NAMES, mcpBiliToolName } from "../compress-tool.js";
+import { CODE_MODE_OMNIBUS_TOOL_NAMES, mcpTrillionToolName } from "../compress-tool.js";
 
 type LaneProtocol = "anthropic" | "openai" | "google" | "responses";
 
@@ -57,18 +57,18 @@ function observeDeclaredTools(parsed: unknown, protocol: LaneProtocol): Readonly
     for (const t of declaredToolEntries(parsed, protocol)) {
         if (t === null || typeof t !== "object") continue;
         const rec = t as Record<string, unknown>;
-        if (typeof rec["name"] === "string" && biliToolsDeclaredOnWire({ tools: [t] }, protocol, rec["name"])) out.add(rec["name"]);
+        if (typeof rec["name"] === "string" && trillionToolsDeclaredOnWire({ tools: [t] }, protocol, rec["name"])) out.add(rec["name"]);
         const fn = rec["function"];
         if (fn !== null && typeof fn === "object" && typeof (fn as Record<string, unknown>)["name"] === "string") {
             const n = (fn as Record<string, unknown>)["name"] as string;
-            if (biliToolsDeclaredOnWire({ tools: [t] }, protocol, n)) out.add(n);
+            if (trillionToolsDeclaredOnWire({ tools: [t] }, protocol, n)) out.add(n);
         }
         const decls = rec["functionDeclarations"];
         if (Array.isArray(decls)) {
             for (const d of decls) {
                 if (d !== null && typeof d === "object" && typeof (d as Record<string, unknown>)["name"] === "string") {
                     const n = (d as Record<string, unknown>)["name"] as string;
-                    if (biliToolsDeclaredOnWire({ tools: [t] }, protocol, n)) out.add(n);
+                    if (trillionToolsDeclaredOnWire({ tools: [t] }, protocol, n)) out.add(n);
                 }
             }
         }
@@ -265,7 +265,7 @@ export function resolveLaneDecisions(input: LaneDecisionInput): LaneDecisions {
     // #3177). #4344: the declaration counts in EITHER dialect — MCP-bridged
     // hosts (zcode/claude-code) carry `mcp__bili__compress`, and a lane whose
     // bridge is healthy must not read as unreachable just because the name is
-    // prefixed (session-self-heal's biliToolsDeclaredOnWire docs the same
+    // prefixed (session-self-heal's trillionToolsDeclaredOnWire docs the same
     // dual dialect). PTC presets collapse EVERY tool into a single omnibus
     // (SDK bindings nested inside it), so top-level absence of `compress` is
     // not evidence of unreachability there — ANY known omnibus name reads as
@@ -278,7 +278,7 @@ export function resolveLaneDecisions(input: LaneDecisionInput): LaneDecisions {
     // threshold, fully silent).
     const compressReachable = !input.pluginMode
         || declaredTools.has("compress")
-        || declaredTools.has(mcpBiliToolName("compress"))
+        || declaredTools.has(mcpTrillionToolName("compress"))
         || [...CODE_MODE_OMNIBUS_TOOL_NAMES].some((n) => declaredTools.has(n))
         || !profile.toolsHostScopedByDefault
         // #2155: a sticky plugin-bound round with NO lane header is the zombie
@@ -290,7 +290,7 @@ export function resolveLaneDecisions(input: LaneDecisionInput): LaneDecisions {
         // (#4344's silent-bridge case always sends the header — unaffected.)
         || (input.pluginMode && input.pluginHeaderPresent === false);
     const compressSurfaceOn = input.shouldInject && compressReachable;
-    const mcpDialect = input.pluginMode && declaredTools.has(mcpBiliToolName("compress")) && !declaredTools.has("compress");
+    const mcpDialect = input.pluginMode && declaredTools.has(mcpTrillionToolName("compress")) && !declaredTools.has("compress");
     const billingBlockObserved = extractBillingAttributionBlock(systemOf(input.parsed)) !== undefined;
     const billingBlockWanted = profile.wantsBillingBlock || billingBlockObserved;
     return Object.freeze({

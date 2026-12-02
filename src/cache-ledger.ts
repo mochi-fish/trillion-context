@@ -2218,7 +2218,7 @@ interface BodyStability {
     gapSplit: { lowHitMedGapMs: number | null; highHitMedGapMs: number | null };
 }
 
-interface BiliCacheReport extends CacheReport {
+interface TrillionCacheReport extends CacheReport {
     stability: BodyStability;
     /** #2131: line set widened with the per-call body-stability fields. */
     lines: Array<CacheReportLine & { captureId?: string; captureRound?: number; evidence?: "out-of-order"; bodyDigest?: string; bodyEqual?: 0 | 1; bodyLcp?: number; bodyClass?: "head" | "append" | "mid" | "tail" | "unknown"; keyFp?: string; sysFp?: string; efp?: string; seam?: 1; prov?: "ttl" | "side" | "rewind" | "client" | "orphan-sweep" }>;
@@ -2248,7 +2248,7 @@ interface BiliCacheReport extends CacheReport {
     seam: { suspects: number; missed: number; events: SeamEvent[]; providerSide: { count: number; missed: number }; providerTtl: { count: number; missed: number }; rewinds: { count: number; missed: number }; abortCorrelated: number; client: { count: number; missed: number }; orphanSweep: { count: number; missed: number } };
 }
 
-export function buildSessionCacheReport(session: Session): BiliCacheReport {
+export function buildSessionCacheReport(session: Session): TrillionCacheReport {
     const led = getCacheLedger(session);
     // Effective profile = stamped value over kernel defaults (w=1, r=0.1, q=4),
     // mirroring the per-field fallback inside computeFoldEconomics. Unstamped
@@ -2582,7 +2582,7 @@ function formatModelSwitches(sw: ModelSwitchStats, detail: "summary" | "full", t
     return out.join("\n");
 }
 
-function formatSeam(r: BiliCacheReport): string {
+function formatSeam(r: TrillionCacheReport): string {
     const out: string[] = [];
     if (r.seam.suspects > 0) {
         out.push("⚠ CACHE SEAM (suspected mid-history prefix breaks)");
@@ -2632,7 +2632,7 @@ function formatSeam(r: BiliCacheReport): string {
     return out.length > 0 ? out.join("\n") : "";
 }
 
-function formatInvalidation(r: BiliCacheReport): string {
+function formatInvalidation(r: TrillionCacheReport): string {
     const b = r.invalidation;
     const named = b.model + b.effort + b.key + b.prompt + b.projection + b.wire + b.upstream + b.restart;
     const total = named + b.remaining;

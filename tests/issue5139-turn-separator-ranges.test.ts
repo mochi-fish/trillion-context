@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createCore, defaultConfig, refForRaw, type CompressionCore, type Config, type CoreMessage } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { getSession } from "../src/session.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { handleAcpStatus, liveCompressionRanges } from "../src/acp-status.ts";
@@ -101,7 +101,7 @@ function setupFixture(build: () => CoreMessage[]): Fixture {
     const original = build();
     const prep = core.processTurn({ messages: original, state: session.state, config, tokenCount: 0, renderTags: "text-only" });
     session.state = prep.state;
-    const processed = stripKernelSummaries(prep.messages as BiliMessage[], prep.state) as CoreMessage[];
+    const processed = stripKernelSummaries(prep.messages as TrillionMessage[], prep.state) as CoreMessage[];
     const sendView = repairResponsesAssistantOrdering(processed, original);
     const refs: Record<string, string> = {};
     for (const m of original) {

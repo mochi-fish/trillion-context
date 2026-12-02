@@ -456,7 +456,7 @@ async function ocRun(
   });
 }
 
-function biliLog(ctx: Ctx): string {
+function trillionLog(ctx: Ctx): string {
   try {
     return fs.readFileSync(
       path.join(ctx.xdg.state, "billion-context", "bili.log"),
@@ -541,7 +541,7 @@ async function waitForPersistedBlocks(ctx: Ctx, timeoutMs: number): Promise<void
           `sessions:\n${
             sessions.map((s) => `${path.basename(s.file)}: ${JSON.stringify(s.parsed).slice(0, 240)}`).join("\n") || "(none)"
           }\n` +
-          `bili.log tail:\n${biliLog(ctx).split("\n").slice(-30).join("\n") || "(empty)"}`,
+          `bili.log tail:\n${trillionLog(ctx).split("\n").slice(-30).join("\n") || "(empty)"}`,
       );
     }
     await new Promise((r) => setTimeout(r, 100));
@@ -765,7 +765,7 @@ if (checkOnly) {
       );
 
       assert.match(
-        biliLog(ctx),
+        trillionLog(ctx),
         /tool compress executed via plugin/,
         "proxy must log the plugin-channel compress execution",
       );

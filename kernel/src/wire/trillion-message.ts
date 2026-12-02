@@ -10,11 +10,11 @@
  * lost (Anthropic rejects thinking blocks without a matching signature),
  * images become "[image]" (the model never sees the picture).
  *
- * Solution: `BiliMessage` extends CoreMessage with optional sidecar fields.
+ * Solution: `TrillionMessage` extends CoreMessage with optional sidecar fields.
  * The kernel only reads `{ ...message }` (spread copy) and known fields, so
  * the extra fields survive the compression pipeline unchanged and arrive back
  * at `coreToX`, which prefers them over the flattened `text`. No `as any`
- * needed — TypeScript array covariance lets `BiliMessage[]` satisfy a
+ * needed — TypeScript array covariance lets `TrillionMessage[]` satisfy a
  * `CoreMessage[]` parameter.
  */
 
@@ -23,7 +23,7 @@ import type { CoreMessage } from "acp-kernel";
 /** A message that carries its original protocol block(s) verbatim, so the
  *  reverse conversion can reconstruct losslessly. Every field is optional —
  *  plain text messages (the common case) have none set. */
-export interface BiliMessage extends CoreMessage {
+export interface TrillionMessage extends CoreMessage {
   /** Anthropic: the original content block for an image, a structured
    *  tool_result, or a redacted_thinking block. Restored verbatim by
    *  coreToAnthropic (redacted_thinking must reach the wire byte-exact —
@@ -111,9 +111,9 @@ export interface BiliMessage extends CoreMessage {
   rawOpenaiContentParts?: unknown[];
 }
 
-/** Narrow a BiliMessage[] to CoreMessage[] for the kernel. The sidecar fields
+/** Narrow a TrillionMessage[] to CoreMessage[] for the kernel. The sidecar fields
  *  are transparently carried along — the kernel's `{ ...msg }` copies them. */
-export function toCoreMessages(msgs: BiliMessage[]): CoreMessage[] {
+export function toCoreMessages(msgs: TrillionMessage[]): CoreMessage[] {
   return msgs as CoreMessage[];
 }
 

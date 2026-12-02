@@ -9,9 +9,9 @@ import {
     codexCompactMode,
     isCodexClient,
     hasCompactionTrigger,
-    isBiliCompactionItem,
-    stripBiliCompactionItems,
-    replaceBiliCompactionItems,
+    isTrillionCompactionItem,
+    stripTrillionCompactionItems,
+    replaceTrillionCompactionItems,
     codexCompactGate,
     codexCompactGatePre,
     buildTriggerForgeBody,
@@ -77,19 +77,19 @@ test("hasCompactionTrigger: only a FINAL compaction_trigger counts", () => {
     assert.equal(hasCompactionTrigger("a string"), false);
 });
 
-test("isBiliCompactionItem: our-vs-real-blob distinction", () => {
-    assert.equal(isBiliCompactionItem({ type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}abc` }), true, "id prefix");
-    assert.equal(isBiliCompactionItem({ type: "compaction", encrypted_content: `${CODEX_COMPACT_SENTINEL}summary` }), true, "sentinel");
-    assert.equal(isBiliCompactionItem({ type: "compaction", id: "fc_real", encrypted_content: "opaque-blob" }), false, "real OpenAI blob untouched");
-    assert.equal(isBiliCompactionItem({ type: "message", role: "user", content: "hi" }), false, "not a compaction item");
-    assert.equal(isBiliCompactionItem(null), false);
+test("isTrillionCompactionItem: our-vs-real-blob distinction", () => {
+    assert.equal(isTrillionCompactionItem({ type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}abc` }), true, "id prefix");
+    assert.equal(isTrillionCompactionItem({ type: "compaction", encrypted_content: `${CODEX_COMPACT_SENTINEL}summary` }), true, "sentinel");
+    assert.equal(isTrillionCompactionItem({ type: "compaction", id: "fc_real", encrypted_content: "opaque-blob" }), false, "real OpenAI blob untouched");
+    assert.equal(isTrillionCompactionItem({ type: "message", role: "user", content: "hi" }), false, "not a compaction item");
+    assert.equal(isTrillionCompactionItem(null), false);
 });
 
-test("stripBiliCompactionItems: removes ours, keeps real blobs + messages", () => {
+test("stripTrillionCompactionItems: removes ours, keeps real blobs + messages", () => {
     const ours = { type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}x`, encrypted_content: `${CODEX_COMPACT_SENTINEL}s` };
     const real = { type: "compaction", id: "fc_real", encrypted_content: "opaque" };
     const msg = { type: "message", role: "user", content: "hi" };
-    const out = stripBiliCompactionItems([ours, real, msg]);
+    const out = stripTrillionCompactionItems([ours, real, msg]);
     assert.equal(out.length, 2);
     assert.ok(out.includes(real), "real blob kept");
     assert.ok(out.includes(msg), "message kept");
@@ -142,11 +142,11 @@ test("codexCompactGatePre: evidence-grade baseline only (#3008)", () => {
     assert.equal(codexCompactGatePre(mockSession(9_500, [block(true)]), limit), true, "no source, no usage anchor → baseline 0 → forge");
 });
 
-test("replaceBiliCompactionItems: echo becomes a summary handoff message in place", () => {
+test("replaceTrillionCompactionItems: echo becomes a summary handoff message in place", () => {
     const ours = { type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}x`, encrypted_content: `${CODEX_COMPACT_SENTINEL}summary text` };
     const real = { type: "compaction", id: "fc_real", encrypted_content: "opaque" };
     const msg = { type: "message", role: "user", content: [{ type: "input_text", text: "hi" }] };
-    const { items, replaced, dropped } = replaceBiliCompactionItems([msg, ours, real]);
+    const { items, replaced, dropped } = replaceTrillionCompactionItems([msg, ours, real]);
     assert.equal(replaced, 1);
     assert.equal(dropped, 0);
     assert.equal(items.length, 3, "position-preserving replacement, real blob kept");
@@ -158,10 +158,10 @@ test("replaceBiliCompactionItems: echo becomes a summary handoff message in plac
     assert.ok(items.includes(real) && items.includes(msg), "neighbors untouched");
 });
 
-test("replaceBiliCompactionItems: legacy id-only marker items still drop; empty blob drops", () => {
+test("replaceTrillionCompactionItems: legacy id-only marker items still drop; empty blob drops", () => {
     const legacy = { type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}old`, encrypted_content: "not-ours" };
     const empty = { type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}e`, encrypted_content: CODEX_COMPACT_SENTINEL };
-    const { items, replaced, dropped } = replaceBiliCompactionItems([legacy, empty]);
+    const { items, replaced, dropped } = replaceTrillionCompactionItems([legacy, empty]);
     assert.equal(replaced, 0);
     assert.equal(dropped, 2);
     assert.equal(items.length, 0);

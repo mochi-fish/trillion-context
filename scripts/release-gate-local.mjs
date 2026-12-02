@@ -261,15 +261,15 @@ async function main() {
   // first use (sticky): bili.log is append-only and never legitimately
   // disappears mid-run, so re-resolving per call could splice byte offsets
   // across two different files if either file appeared or vanished late.
-  const biliLog = path.join(baseDir, "xdg", "state", "trillion-context", "trillion.log");
+  const trillionLog = path.join(baseDir, "xdg", "state", "trillion-context", "trillion.log");
   let evidenceChannel = null;
-  const evidenceFile = () => (evidenceChannel ??= fs.existsSync(biliLog) ? biliLog : proxyLog);
-  const biliConfig = path.join(baseDir, "bili.json");
+  const evidenceFile = () => (evidenceChannel ??= fs.existsSync(trillionLog) ? trillionLog : proxyLog);
+  const trillionConfig = path.join(baseDir, "bili.json");
 
   const childEnv = {
     ...process.env,
     DSH_HOME: path.join(baseDir, "dsh-home"),
-    TRILLION_CONFIG_FILE: biliConfig,
+    TRILLION_CONFIG_FILE: trillionConfig,
     TRILLION_SESSIONS_DIR: path.join(baseDir, "sessions"),
     XDG_STATE_HOME: path.join(baseDir, "xdg/state"),
     XDG_CACHE_HOME: path.join(baseDir, "xdg/cache"),
@@ -291,9 +291,9 @@ async function main() {
     ZHIPUAI_GATE_KEY: G.relayKey,
   };
 
-  const biliConfigFor = (window) =>
+  const trillionConfigFor = (window) =>
     fs.writeFileSync(
-      biliConfig,
+      trillionConfig,
       JSON.stringify(
         {
           providers: {
@@ -314,7 +314,7 @@ async function main() {
         2,
       ),
     );
-  biliConfigFor(G.bigWindow);
+  trillionConfigFor(G.bigWindow);
 
   // ---- 2. dsh profile + candidate install ---------------------------------
   // A dsh profile is just a directory under DSH_HOME/profiles/<name>: the
@@ -395,7 +395,7 @@ async function main() {
   // file(s) hold the evidence — bili.log present means check both, absent
   // means the logger died before opening its file.
   const proxyFailHint = (what) =>
-    `${what} — see ${proxyLog}${fs.existsSync(biliLog) ? ` and ${biliLog}` : ` (${biliLog} never appeared — the logger failed before opening its file)`}`;
+    `${what} — see ${proxyLog}${fs.existsSync(trillionLog) ? ` and ${trillionLog}` : ` (${trillionLog} never appeared — the logger failed before opening its file)`}`;
 
   async function turn(prompt, label) {
     const r = spawnSync(
@@ -424,7 +424,7 @@ async function main() {
   // ---- 3. proxy up ----------------------------------------------------------
   log(`starting profile proxy on 127.0.0.1:${port} …`);
   if (!(await startProxy(ctx))) throw new Error(proxyFailHint("proxy did not come up"));
-  if (!fs.existsSync(biliLog)) warn("bili.log missing after proxy boot — evidence falls back to proxy.log; post-boot assertions may red because the stderr tee mutes itself (#5012)");
+  if (!fs.existsSync(trillionLog)) warn("bili.log missing after proxy boot — evidence falls back to proxy.log; post-boot assertions may red because the stderr tee mutes itself (#5012)");
 
   try {
     // ================= Lane A: compression =================================
@@ -447,7 +447,7 @@ async function main() {
       // Shrink the route window mid-session + restart (also proves session
       // persistence across a proxy restart). Next turn's input overshoots
       // the ~12.3k effective window with corpus now old enough to fold.
-      biliConfigFor(G.smallWindow);
+      trillionConfigFor(G.smallWindow);
       await killProxy();
       if (!(await startProxy(ctx))) throw new Error(proxyFailHint("proxy restart failed"));
 

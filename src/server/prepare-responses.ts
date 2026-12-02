@@ -1,7 +1,7 @@
 import http from "node:http";
 import type { AbsorbConfig, CompressionCore, Config, CoreMessage, NudgeDecision, PackSurface, Prompts } from "acp-kernel";
 import { defaultCountTokens, renderNudgeText, viableRanges } from "acp-kernel";
-import { injectResponsesDeveloperMessage, type BiliMessage, type ResponseInputItem, type ResponsesProjection, type ResponsesRequestBody } from "acp-kernel/wire";
+import { injectResponsesDeveloperMessage, type TrillionMessage, type ResponseInputItem, type ResponsesProjection, type ResponsesRequestBody } from "acp-kernel/wire";
 import type { CompressReasoningConfig } from "../reasoning-drop.js";
 import { resolveAbsorbSettings } from "../compress-settings.js";
 import { effectivePromptCacheRouting, resolveCompressProtocol, type CompressSettings, type ProxyOptions } from "../config.js";
@@ -20,7 +20,7 @@ import { nudgeSuppressed, pluginLaneDegraded } from "../session-self-heal.js";
 import { compressBreakerArmed } from "../stream.js";
 import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds, foldCoverage, markDirty, markNativeCompactionBoundary, reconcileNativeCompactionBoundary, REWRITE_MIN_INCOMING_TOTAL, snapshotMessages, type Session } from "../session.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
-import { carriesBiliSnapshotCheckpoint } from "./dsh-authored-compaction.js";
+import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
 import { recordConflict } from "../conflict-watch.js";
 import { ABSORB_TOOL_NAME, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, READ_ORIGINAL_IMAGE_TOOL_RESPONSES, RULE_TOOL_RESPONSES, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressHybridSystemPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
@@ -34,7 +34,7 @@ import { estimateCoreMessages, estimateCoreMessagesUpper } from "../preflight.js
 import { hoistTrappedToolItems } from "../tool-pair-order.js";
 import { isStrictReasoningEcho, modelIdOf, normalizeStrictEchoResponsesInput } from "../strict-echo.js";
 import { reconcileSystemAnchor } from "../system-anchor.js";
-import { buildPromptForgeBody, buildTriggerForgeBody, carriesCodexLocalCompactionSummary, codexCompactGate, codexCompactGatePre, codexCompactMode, hasCompactionPrompt, hasCompactionTrigger, isCodexClient, isCodexHost, mergeForgedSummaries, replaceBiliCompactionItems, stripBiliCompactionItems, CODEX_COMPACT_HEALTH_RATIO, CODEX_LOCAL_COMPACTION_MIN_MISSING } from "../codex-compact.js";
+import { buildPromptForgeBody, buildTriggerForgeBody, carriesCodexLocalCompactionSummary, codexCompactGate, codexCompactGatePre, codexCompactMode, hasCompactionPrompt, hasCompactionTrigger, isCodexClient, isCodexHost, mergeForgedSummaries, replaceTrillionCompactionItems, stripTrillionCompactionItems, CODEX_COMPACT_HEALTH_RATIO, CODEX_LOCAL_COMPACTION_MIN_MISSING } from "../codex-compact.js";
 import type { ConversationIdentity } from "../session-id.js";
 import { pckKeyAbated } from "../pck-probe.js";
 import { reconcilePluginFoldCallIds } from "../plugin.js";
@@ -83,7 +83,7 @@ export async function prepareResponses(
     // OpenAI blobs carry no bili marker and pass through untouched.
     let echoReplaced = false;
     if (Array.isArray(parsed.input)) {
-        const { items, replaced, dropped } = replaceBiliCompactionItems(parsed.input);
+        const { items, replaced, dropped } = replaceTrillionCompactionItems(parsed.input);
         if (replaced + dropped > 0) {
             // Only a real replacement carries a summary into the history; a
             // drop-only echo removed a marker blob without inserting one, so the
@@ -229,7 +229,7 @@ export async function prepareResponses(
         // the session layer turns it into the 400 the client answers with a
         // full replay (lossless recovery).
         const wsAnchored = !pluginMode ? wsAnchoredPayload(req) : undefined;
-        let renderMsgs: BiliMessage[];
+        let renderMsgs: TrillionMessage[];
         if (wsAnchored) {
             const anchored = buildAnchoredView(session, msgs, wsAnchored.tailSig);
             if (!anchored.ok) throw new SnapshotAnchorFallbackError(anchored.reason);
@@ -288,8 +288,8 @@ export async function prepareResponses(
             // checkpoint is a NEW id; historical quotes/replays hit old ids.
             const knownIdsBeforeLocalCompact = new Set(Object.keys(session.state.messageRefs.byRaw));
             const codexHit = codexLane && carriesCodexLocalCompactionSummary(msgs);
-            const dshHit = dshLane && (carriesDshLocalCompactionSummary(msgs, knownIdsBeforeLocalCompact) || carriesBiliSnapshotCheckpoint(msgs, knownIdsBeforeLocalCompact));
-            const dshAuthored = dshLane && carriesBiliSnapshotCheckpoint(msgs, knownIdsBeforeLocalCompact);
+            const dshHit = dshLane && (carriesDshLocalCompactionSummary(msgs, knownIdsBeforeLocalCompact) || carriesTrillionSnapshotCheckpoint(msgs, knownIdsBeforeLocalCompact));
+            const dshAuthored = dshLane && carriesTrillionSnapshotCheckpoint(msgs, knownIdsBeforeLocalCompact);
             if (localGap && (codexHit || dshHit)) {
                 const missing = localGap.expected - localGap.matched;
                 const minMissing = dshHit ? DSH_LOCAL_COMPACTION_MIN_MISSING : CODEX_LOCAL_COMPACTION_MIN_MISSING;
@@ -425,7 +425,7 @@ reconcileFoldCoverage(session, msgs, { mode: foldMode, sessionId, log, markerStr
         rebuiltInput = patchResponsesInput(projection, processedMessages);
         if (Array.isArray(rebuiltInput)) rebuiltInput = mergeAdjacentConfigurationUpdates(hoistTrappedToolItems(rebuiltInput));
         // #3400: the Responses steady path rebuilds items from the RAW parsed
-        // input (patchOriginalItem), so BiliMessage-level modifications never
+        // input (patchOriginalItem), so TrillionMessage-level modifications never
         // reach it — rescale at item level instead. Outbound copies only.
         if (Array.isArray(rebuiltInput)) rebuiltInput = (await applyImageRescaleItems(rebuiltInput as unknown[], { session, sessionId, log, maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(session) })) as ResponseInputItem[];
         // Fallback path: when the echo did NOT come back this turn (client
@@ -727,7 +727,7 @@ reconcileFoldCoverage(session, msgs, { mode: foldMode, sessionId, log, markerStr
         renderTags,
         resetAfterSuccess: isCompactionTrigger,
         codexForge,
-        dropReasoning: (msgs: BiliMessage[]) => applyReasoningDrop(msgs, reasoningPlan, log, sessionId),
+        dropReasoning: (msgs: TrillionMessage[]) => applyReasoningDrop(msgs, reasoningPlan, log, sessionId),
     };
 }
 
@@ -745,7 +745,7 @@ export function prepareResponsesCompact(
     // A bili-forged compaction item is never for the upstream (it carries our
     // sentinel blob) — strip it on every forwarding path, same as the normal
     // /responses pipeline does.
-    const cleaned = Array.isArray(parsed.input) ? stripBiliCompactionItems(parsed.input) : parsed.input;
+    const cleaned = Array.isArray(parsed.input) ? stripTrillionCompactionItems(parsed.input) : parsed.input;
     const stripped = Array.isArray(parsed.input) && cleaned.length !== parsed.input.length;
     const forgeBody: ResponsesRequestBody = { ...parsed, input: cleaned };
     const base: Prepared = {
@@ -859,8 +859,8 @@ export function resolvePromptCacheKey(
         // long clients, hermes' codex transport) — subject to the routing
         // switch. A key that IS the binding (promoted identity) is client-
         // owned and always forwards.
-        const biliOwned = sessionId !== undefined && identity.source !== "prompt-cache-key" && explicit.trim() === sessionId;
-        if (biliOwned && routing === "disabled") return undefined;
+        const trillionOwned = sessionId !== undefined && identity.source !== "prompt-cache-key" && explicit.trim() === sessionId;
+        if (trillionOwned && routing === "disabled") return undefined;
         return explicit;
     }
     if (!identity.clientProvided || !shouldInjectPromptCacheKey(routing, upstream)) return undefined;

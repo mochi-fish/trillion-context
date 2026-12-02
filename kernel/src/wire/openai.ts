@@ -8,7 +8,7 @@ import {
 } from "./identity.js";
 import { hashId } from "./util.js";
 import { ClusterCounter } from "./message-id.js";
-import { parseDataUrl, type BiliMessage } from "./bili-message.js";
+import { parseDataUrl, type TrillionMessage } from "./trillion-message.js";
 
 /** #3751: ordered image fingerprints for a legacy plural-sidecar part list —
  *  data-URL images hash their base64 payload, URL images hash the URL,
@@ -61,7 +61,7 @@ export type OpenAIRequestBody = {
   [key: string]: unknown;
 };
 
-type Flat = { msgs: BiliMessage[]; systemText: string };
+type Flat = { msgs: TrillionMessage[]; systemText: string };
 
 /** Hoist the contiguous leading system/developer prefix out of the fold
  *  space (openai-chat variant of the responses codec's systemParts and the
@@ -77,7 +77,7 @@ export type OpenaiToCoreOptions = {
   /** Assistant-message fields read as reasoning when `reasoning_content` is
    *  absent (not a string), first present wins — e.g. ["reasoning",
    *  "reasoning_text"]. The reasoning core records the field it came from
-   *  (BiliMessage.reasoningField) so coreToOpenai writes it back under the
+   *  (TrillionMessage.reasoningField) so coreToOpenai writes it back under the
    *  same name. Unset / empty = upstream behavior, byte-identical. */
   reasoningAliases?: readonly string[];
 };
@@ -86,7 +86,7 @@ export function openaiToCore(body: OpenAIRequestBody, options?: OpenaiToCoreOpti
   const reasoningAliases = options?.reasoningAliases?.filter(
     (k) => typeof k === "string" && k.length > 0 && k !== "reasoning_content",
   );
-  const msgs: BiliMessage[] = [];
+  const msgs: TrillionMessage[] = [];
   const systemParts: string[] = [];
   const clusters = new ClusterCounter();
   // Backfill toolName onto role:"tool" results from their paired tool_call —
@@ -119,7 +119,7 @@ export function openaiToCore(body: OpenAIRequestBody, options?: OpenaiToCoreOpti
           text: stringContent(m.content),
           originalRole: m.role,
           rawOpenaiMessage: m,
-        } as BiliMessage);
+        } as TrillionMessage);
         break;
       }
       case "user": {
@@ -152,7 +152,7 @@ export function openaiToCore(body: OpenAIRequestBody, options?: OpenaiToCoreOpti
           });
           break;
         }
-        let lastTextCore: BiliMessage | null = null;
+        let lastTextCore: TrillionMessage | null = null;
         let leadingOpaque: OpenAIContentPart[] | [] = [];
         let sawText = false;
         for (const part of m.content) {
@@ -386,9 +386,9 @@ export function openaiToCore(body: OpenAIRequestBody, options?: OpenaiToCoreOpti
  * so the rebuild always emits [text, opq1, opq2] regardless of the input
  * interleaving. Do not reorder this emission without moving the pins in
  * kernel/tests/issue3939-wire-byte-stability.test.ts. */
-export function coreToOpenai(messages: BiliMessage[]): OpenAIMessage[] {
+export function coreToOpenai(messages: TrillionMessage[]): OpenAIMessage[] {
   const out: OpenAIMessage[] = [];
-  let userRun: BiliMessage[] = [];
+  let userRun: TrillionMessage[] = [];
   // #3642: rebuild a run of consecutive user cores as ONE wire message —
   // parts array when any core carries media/opaque sidecars, plain string
   // when the run is a lone text core (the dominant shape stays
@@ -510,7 +510,7 @@ export function coreToOpenai(messages: BiliMessage[]): OpenAIMessage[] {
         // (client mid-history system data). If kernel ops rewrote the text
         // (emergency truncation), a plain-text sidecar re-lays out its text;
         // a structured one is unfoldable-by-protection, so verbatim still.
-        const raw = (m as BiliMessage & { rawOpenaiMessage?: unknown })
+        const raw = (m as TrillionMessage & { rawOpenaiMessage?: unknown })
           .rawOpenaiMessage as OpenAIMessage | undefined;
         if (raw) {
           const text = m.text ?? "";

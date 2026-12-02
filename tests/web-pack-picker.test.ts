@@ -46,11 +46,11 @@ test("#5319 web half: GET /__bili/packs lists resolved packs with provenance", a
     mkdirSync(packDir, { recursive: true });
     // A user-dir file pack, visible to the resolver via XDG_CONFIG_HOME/billion-context/packs.
     writeFileSync(path.join(packDir, "zz-test.json"), JSON.stringify({ promptSections: { philosophy: "zz philosophy" } }), "utf8");
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, "{}\n", "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, "{}\n", "utf8");
     const prevFile = process.env.TRILLION_CONFIG_FILE;
     const prevXdg = process.env.XDG_CONFIG_HOME;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     process.env.XDG_CONFIG_HOME = cfgHome;
     t.after(() => {
         if (prevFile === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevFile;

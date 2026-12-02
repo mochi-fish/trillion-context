@@ -54,10 +54,10 @@ test("embed face echoes access-control-allow-origin for cross-origin pane probes
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-embed-cors-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     const port = 8033 + (process.pid % 500);
     const opts: ProxyOptions = {

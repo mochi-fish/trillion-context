@@ -12,7 +12,7 @@
 //      message items) and leave foreign ids untouched.
 //   M2 over-length (>64) msg-proxy- ids rewrite to "msg-fix-<hash>"; legacy
 //      marker- ids delete (never rewritten — upstream never saw a valid one).
-//   M3 the prefix constants exist verbatim in the source and isBiliMessageId
+//   M3 the prefix constants exist verbatim in the source and isTrillionMessageId
 //      tests both (textual pin: silent rename breaks the build).
 //   M4 external-summary blocks stamp compressCallId under "external-summary-"
 //      (src/external-summary-marker.ts — ⚡ext badge + panel marker source).
@@ -68,13 +68,13 @@ test("M3 mint prefixes are pinned verbatim in adapter-responses.ts", () => {
         src.includes('const LEGACY_MARKER_MESSAGE_ID_PREFIX = "marker-";'),
         "LEGACY_MARKER_MESSAGE_ID_PREFIX literal changed — update the mint ledger consciously",
     );
-    const isBili = src.slice(
-        src.indexOf("function isBiliMessageId"),
-        src.indexOf("function isBiliMessageId") + 400,
+    const isTrillion = src.slice(
+        src.indexOf("function isTrillionMessageId"),
+        src.indexOf("function isTrillionMessageId") + 400,
     );
     assert.ok(
-        isBili.includes("PROXY_MESSAGE_ID_PREFIX") && isBili.includes("LEGACY_MARKER_MESSAGE_ID_PREFIX"),
-        "isBiliMessageId must keep checking BOTH mint prefixes — a new mint added to proxyMessageItemId but not here reopens #2374",
+        isTrillion.includes("PROXY_MESSAGE_ID_PREFIX") && isTrillion.includes("LEGACY_MARKER_MESSAGE_ID_PREFIX"),
+        "isTrillionMessageId must keep checking BOTH mint prefixes — a new mint added to proxyMessageItemId but not here reopens #2374",
     );
     assert.ok(src.includes("const RESPONSES_ITEM_ID_MAX = 64;"), "RESPONSES_ITEM_ID_MAX changed — over-length rewrite threshold moved");
 });

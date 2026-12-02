@@ -14,7 +14,7 @@
 // client rewrite (signature or text) must STILL trigger it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import type { Session } from "../src/session.ts";
 import { getCacheLedger, noteForwardedBody, noteInboundMessages, settleUsageReport } from "../src/cache-ledger.ts";
 
@@ -24,14 +24,14 @@ function session(): Session {
         state: { blocks: [], messageRefs: { byRaw: {}, byRef: {} }, tokenSnapshot: {} },
     } as unknown as Session;
 }
-function inbound(tokens: number, signature = "synthetic-fixed-signature"): BiliMessage[] {
+function inbound(tokens: number, signature = "synthetic-fixed-signature"): TrillionMessage[] {
     return [
         { id: "fixture-a", role: "user", contentType: "text", text: "a", wireIndex: 0 },
         { id: "fixture-b", role: "assistant", contentType: "reasoning", text: "", thinkingSignature: signature, thinkingTokens: tokens, wireIndex: 1 },
         { id: "fixture-c", role: "user", contentType: "text", text: "c", wireIndex: 2 },
     ];
 }
-function sample(s: Session, messages: BiliMessage[], wireContents: string[], cached: number): void {
+function sample(s: Session, messages: TrillionMessage[], wireContents: string[], cached: number): void {
     noteInboundMessages(s, messages);
     noteForwardedBody(s, JSON.stringify({ model: "synthetic-fixture", messages: wireContents.map((content) => ({ role: "user", content })) }));
     // Synthetic usage only. No network, provider SDK, or real model is involved.

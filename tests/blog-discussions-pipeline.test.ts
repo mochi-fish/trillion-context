@@ -64,9 +64,9 @@ function setEnv(manifestJson: string, extra?: Record<string, string | undefined>
 }
 
 async function runScript(facet: number) {
-    (globalThis as Record<string, unknown>).__biliBlogPipelineError = undefined;
+    (globalThis as Record<string, unknown>).__trillionBlogPipelineError = undefined;
     await import(`${SCRIPT_URL}?facet=${facet}`);
-    return (globalThis as Record<string, unknown>).__biliBlogPipelineError as Error | undefined;
+    return (globalThis as Record<string, unknown>).__trillionBlogPipelineError as Error | undefined;
 }
 
 const manifestRule = (name: string, entries: unknown[]): Rule => ({

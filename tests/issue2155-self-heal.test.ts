@@ -17,9 +17,9 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { listSessions, type Session } from "../src/session.ts";
 import {
     SELF_HEAL_WINDOW,
-    biliToolsDeclaredOnWire,
-    countBiliToolUses,
-    declaresMcpBiliToolsOnWire,
+    trillionToolsDeclaredOnWire,
+    countTrillionToolUses,
+    declaresMcpTrillionToolsOnWire,
     evaluateSelfHealRound,
     nudgeSuppressed,
     pluginLaneDegraded,
@@ -63,14 +63,14 @@ test("unit: zombie plugin lane arms degrade-to-proxy after the window", () => {
     for (let i = 0; i < SELF_HEAL_WINDOW - 1; i++) {
         evaluateSelfHealRound(
             s,
-            { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true },
+            { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true },
             noop,
         );
         assert.equal(pluginLaneDegraded(s), false, `round ${i + 1}: not yet`);
     }
     evaluateSelfHealRound(
         s,
-        { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true },
+        { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true },
         (level: string, msg: string) => logs.push(`${level}:${msg}`),
     );
     assert.equal(pluginLaneDegraded(s), true, "armed at exactly the window");
@@ -87,7 +87,7 @@ test("unit: degrade unavailable falls back to suppress-nudge", () => {
     for (let i = 0; i < SELF_HEAL_WINDOW; i++) {
         evaluateSelfHealRound(
             s,
-            { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: false },
+            { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false },
             noop,
         );
     }
@@ -102,7 +102,7 @@ test("unit: healthy plugin lane (header present) never arms", () => {
     for (let i = 0; i < SELF_HEAL_WINDOW + 4; i++) {
         evaluateSelfHealRound(
             s,
-            { pluginHeaderPresent: true, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 1, degradeAvailable: true },
+            { pluginHeaderPresent: true, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 1, degradeAvailable: true },
             noop,
         );
     }
@@ -115,18 +115,18 @@ test("unit: bili tool uses reset the streaks — no arm on intermittent health",
     for (let i = 0; i < SELF_HEAL_WINDOW - 1; i++) {
         evaluateSelfHealRound(
             s,
-            { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true },
+            { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true },
             noop,
         );
     }
     evaluateSelfHealRound(
         s,
-        { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 2, degradeAvailable: true },
+        { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 2, degradeAvailable: true },
         noop,
     );
     evaluateSelfHealRound(
         s,
-        { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true },
+        { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true },
         noop,
     );
     assert.equal(pluginLaneDegraded(s), false, "streak restarted after the healthy round");
@@ -135,12 +135,12 @@ test("unit: bili tool uses reset the streaks — no arm on intermittent health",
 test("unit: suppress-nudge lifts when a compression reduction resumes", () => {
     const s = mkSession();
     for (let i = 0; i < SELF_HEAL_WINDOW; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, noop);
     }
     assert.equal(nudgeSuppressed(s), true);
     s.state.nextBlockId = 2; // a fold happened
     const logs: string[] = [];
-    evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, (l: string, m: string) => logs.push(`${l}:${m}`));
+    evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, (l: string, m: string) => logs.push(`${l}:${m}`));
     assert.equal(nudgeSuppressed(s), false, "suppression lifted by the reduction");
     assert.equal(s.metadata.selfHeal, undefined, "state cleared");
     assert.ok(logs.some((x) => x.includes("suppression lifted")), "recovery is logged");
@@ -150,42 +150,42 @@ test("unit: degrade-to-proxy clears when the plugin header comes back", () => {
     const s = mkSession();
     s.metadata.pluginAgent = "zcode";
     for (let i = 0; i < SELF_HEAL_WINDOW; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true }, noop);
     }
     assert.equal(pluginLaneDegraded(s), true);
     const logs: string[] = [];
-    evaluateSelfHealRound(s, { pluginHeaderPresent: true, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 1, degradeAvailable: true }, (l: string, m: string) => logs.push(`${l}:${m}`));
+    evaluateSelfHealRound(s, { pluginHeaderPresent: true, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 1, degradeAvailable: true }, (l: string, m: string) => logs.push(`${l}:${m}`));
     assert.equal(pluginLaneDegraded(s), false, "plugin mode restored");
     assert.equal(s.metadata.selfHeal, undefined);
     assert.ok(logs.some((x) => x.includes("plugin lane is back")), "recovery is logged");
 });
 
-test("unit: countBiliToolUses counts mcp-prefixed and bare ACP tool names", () => {
+test("unit: countTrillionToolUses counts mcp-prefixed and bare ACP tool names", () => {
     const msgs = mkCoreMessages(["mcp__bili__compress", "compress", "web_search", "mcp__other__thing"]);
-    assert.equal(countBiliToolUses(msgs), 2);
-    assert.equal(countBiliToolUses([]), 0);
+    assert.equal(countTrillionToolUses(msgs), 2);
+    assert.equal(countTrillionToolUses([]), 0);
 });
 
-test("unit: biliToolsDeclaredOnWire sees every protocol's tool shape", () => {
-    assert.equal(biliToolsDeclaredOnWire({ tools: [{ name: "mcp__bili__compress" }] }, "anthropic"), true);
-    assert.equal(biliToolsDeclaredOnWire({ tools: [{ name: "web_search" }] }, "anthropic"), false);
-    assert.equal(biliToolsDeclaredOnWire({ tools: [{ type: "function", function: { name: "compress" } }] }, "openai"), true);
-    assert.equal(biliToolsDeclaredOnWire({ tools: [{ type: "function", function: { name: "bash" } }] }, "openai"), false);
+test("unit: trillionToolsDeclaredOnWire sees every protocol's tool shape", () => {
+    assert.equal(trillionToolsDeclaredOnWire({ tools: [{ name: "mcp__bili__compress" }] }, "anthropic"), true);
+    assert.equal(trillionToolsDeclaredOnWire({ tools: [{ name: "web_search" }] }, "anthropic"), false);
+    assert.equal(trillionToolsDeclaredOnWire({ tools: [{ type: "function", function: { name: "compress" } }] }, "openai"), true);
+    assert.equal(trillionToolsDeclaredOnWire({ tools: [{ type: "function", function: { name: "bash" } }] }, "openai"), false);
     assert.equal(
-        biliToolsDeclaredOnWire({ tools: [{ functionDeclarations: [{ name: "mcp__bili__compress" }] }] }, "google"),
+        trillionToolsDeclaredOnWire({ tools: [{ functionDeclarations: [{ name: "mcp__bili__compress" }] }] }, "google"),
         true,
     );
-    assert.equal(biliToolsDeclaredOnWire({}, "openai"), false);
+    assert.equal(trillionToolsDeclaredOnWire({}, "openai"), false);
 });
 
-test("unit: declaresMcpBiliToolsOnWire requires the strict MCP server prefix", () => {
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__bili__acp_status" }] }), true);
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ function: { name: "mcp__bili__compress" } }] }), true);
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ type: "namespace", tools: [{ name: "mcp__bili__search_context" }] }] }), true);
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "acp_status" }] }), false);
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ function: { name: "compress" } }] }), false);
-    assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__other__compress" }] }), false);
-    assert.equal(declaresMcpBiliToolsOnWire({}), false);
+test("unit: declaresMcpTrillionToolsOnWire requires the strict MCP server prefix", () => {
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "mcp__bili__acp_status" }] }), true);
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ function: { name: "mcp__bili__compress" } }] }), true);
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ type: "namespace", tools: [{ name: "mcp__bili__search_context" }] }] }), true);
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "acp_status" }] }), false);
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ function: { name: "compress" } }] }), false);
+    assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "mcp__other__compress" }] }), false);
+    assert.equal(declaresMcpTrillionToolsOnWire({}), false);
 });
 
 // ---- integration: zombie degrade (openai wire) -------------------------------

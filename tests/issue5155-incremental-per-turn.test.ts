@@ -9,7 +9,7 @@ import { defaultConfig } from "acp-kernel";
 import { anthropicToCore, coreToAnthropic } from "acp-kernel/wire";
 import { startServer } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { SessionStore, _setStoreForTest, getStore } from "../src/persist.ts";
 import { _resetPluginStateForTest } from "../src/plugin.ts";
 import { _resetSessionsForTest } from "../src/session.ts";

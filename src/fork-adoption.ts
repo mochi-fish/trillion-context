@@ -3,7 +3,7 @@ import { BLOCKED_REF, STORED_PLACEHOLDER_MARKER, highestUsedIndex, type Compress
 import { stripRawStage } from "./marker/engine.js";
 import { normalizeResponsesMessageItems, sanitizeResponsesInputIds, dropWhitespaceResponsesMessages } from "./loop/adapter-responses.js";
 import { responsesToCoreWithToolImages } from "./responses-tool-output.js";
-import { replaceBiliCompactionItems } from "./codex-compact.js";
+import { replaceTrillionCompactionItems } from "./codex-compact.js";
 import { peekSession, markDirty, reserveRefsThrough, type Session } from "./session.js";
 import { getStore } from "./persist.js";
 import { adoptContentStore, cloneStoreForRefs, contentStoreOf } from "./store.js";
@@ -112,7 +112,7 @@ export function incomingCoreMessages(protocol: WireProtocol, parsed: unknown): C
     const clone = structuredClone(parsed) as Record<string, unknown>;
     if (protocol === "responses") {
         if (Array.isArray(clone.input)) {
-            const { items, replaced, dropped } = replaceBiliCompactionItems(clone.input);
+            const { items, replaced, dropped } = replaceTrillionCompactionItems(clone.input);
             if (replaced + dropped > 0) clone.input = items;
         }
         normalizeResponsesMessageItems(clone.input);

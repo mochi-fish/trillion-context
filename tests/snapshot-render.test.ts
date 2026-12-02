@@ -488,7 +488,7 @@ test("D on but storage unavailable: legacy fallback, request still served", asyn
 
 // ── #3764: google-lane variants ───────────────────────────────────────────────
 // Same wiring as the lanes above, driven over the Gemini native wire. The engine
-// is wire-agnostic (it eats core BiliMessage); the projection seam under test is
+// is wire-agnostic (it eats core TrillionMessage); the projection seam under test is
 // that the acp_summary anchor is a mid-stream SYSTEM core, and coreToGoogle rides
 // non-assistant cores onto the user side (Gemini has no system role inside contents).
 // Prefix stability is asserted on the JOINED TEXT sliced through the summary, not

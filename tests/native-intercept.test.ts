@@ -941,19 +941,19 @@ test("install: a consumed-body Request throws without triggering a respawn", asy
     }
 });
 
-test("routedBiliModelUrl: extracts the embedded model URL from /bili/ form", async () => {
-    const { routedBiliModelUrl } = await import("../src/agent/native-intercept.ts");
-    assert.equal(routedBiliModelUrl("http://127.0.0.1:40001/bili/http://127.0.0.1:8199/v1/messages"), "http://127.0.0.1:8199/v1/messages");
-    assert.equal(routedBiliModelUrl("http://127.0.0.1:40001/bili/https://api.anthropic.com/v1/messages?beta=1"), "https://api.anthropic.com/v1/messages?beta=1");
+test("routedTrillionModelUrl: extracts the embedded model URL from /bili/ form", async () => {
+    const { routedTrillionModelUrl } = await import("../src/agent/native-intercept.ts");
+    assert.equal(routedTrillionModelUrl("http://127.0.0.1:40001/bili/http://127.0.0.1:8199/v1/messages"), "http://127.0.0.1:8199/v1/messages");
+    assert.equal(routedTrillionModelUrl("http://127.0.0.1:40001/bili/https://api.anthropic.com/v1/messages?beta=1"), "https://api.anthropic.com/v1/messages?beta=1");
     // Google-wire embedded target (#2493): header re-stamping applies too.
     assert.equal(
-        routedBiliModelUrl("http://127.0.0.1:40001/bili/http://127.0.0.1:8317/v1beta/models/gemini-3.8-flash-high:streamGenerateContent?alt=sse"),
+        routedTrillionModelUrl("http://127.0.0.1:40001/bili/http://127.0.0.1:8317/v1beta/models/gemini-3.8-flash-high:streamGenerateContent?alt=sse"),
         "http://127.0.0.1:8317/v1beta/models/gemini-3.8-flash-high:streamGenerateContent?alt=sse",
     );
     // non-model embedded targets and plugin endpoints do not count
-    assert.equal(routedBiliModelUrl("http://127.0.0.1:40001/bili/https://registry.npmjs.org/pkg"), undefined);
-    assert.equal(routedBiliModelUrl("http://127.0.0.1:40001/__bili/plugin/manifest"), undefined);
-    assert.equal(routedBiliModelUrl("http://127.0.0.1:8199/v1/messages"), undefined);
+    assert.equal(routedTrillionModelUrl("http://127.0.0.1:40001/bili/https://registry.npmjs.org/pkg"), undefined);
+    assert.equal(routedTrillionModelUrl("http://127.0.0.1:40001/__bili/plugin/manifest"), undefined);
+    assert.equal(routedTrillionModelUrl("http://127.0.0.1:8199/v1/messages"), undefined);
 });
 
 test("install: headersFor stamps an already-routed /bili/ request without rewriting (#941)", async () => {

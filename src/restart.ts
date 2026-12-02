@@ -395,9 +395,9 @@ export async function performSelfRestart(deps: SelfRestartDeps): Promise<SelfRes
     // port nobody routes to — the zombie half of the reported leak. The
     // upgrade effectively landed elsewhere; exit cleanly instead. A foreign
     // non-bili squatter keeps today's resume behavior.
-    const biliPeer = listInstances().find((e) => e.port === port && e.pid !== process.pid && isPidAlive(e.pid));
-    if (biliPeer !== undefined) {
-        log("warn", `[restart] port ${port} is served by trillion instance pid ${biliPeer.pid} — exiting instead of resuming (a resumed old-code copy would drift to a new port and leak, #3044)`);
+    const trillionPeer = listInstances().find((e) => e.port === port && e.pid !== process.pid && isPidAlive(e.pid));
+    if (trillionPeer !== undefined) {
+        log("warn", `[restart] port ${port} is served by trillion instance pid ${trillionPeer.pid} — exiting instead of resuming (a resumed old-code copy would drift to a new port and leak, #3044)`);
         (deps.finish ?? defaultFinish)();
         return { ok: true, childPid };
     }

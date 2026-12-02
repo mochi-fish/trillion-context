@@ -20,7 +20,7 @@ import { spawn } from "node:child_process";
 import { partialOutcomeNote } from "../src/proxy-tool-result.ts";
 import { forwardTool as sharedForwardTool } from "../src/agent/shared.ts";
 import { forwardTool as mcpForwardTool } from "../src/mcp.ts";
-import { createBiliPlugin } from "../src/agent/pi.ts";
+import { createTrillionPlugin } from "../src/agent/pi.ts";
 
 const APPLIED_TEXT = "[Compressed m00001–m00100 → 2 block(s), ~5000 tokens saved.]";
 const PARTIAL_TEXT = "[Compressed m00001–m00200 → 1 block(s), ~4000 tokens saved. Errors: m00101–m00200: unknown ref]";
@@ -306,7 +306,7 @@ describe("#2752: the pi lane exposes outcome/blocksCreated on details, isError u
             cwd: "/tmp",
         });
         pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx());
         await waitForTools(pi, 3);
     });

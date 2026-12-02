@@ -46,10 +46,10 @@ test("admin endpoints: DNS-rebinding Host is rejected with and without Origin (#
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-admin-origin-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     const port = 8017 + (process.pid % 500);
     const opts: ProxyOptions = {
@@ -113,10 +113,10 @@ test("admin endpoints accept an SSH-forwarded local port that differs from the l
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-admin-forward-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     // ssh -L <local>:127.0.0.1:<listen>: the browser sees <local>, the proxy
     // listens on <listen>. The connection still arrives from loopback, so the
@@ -186,10 +186,10 @@ test("admin endpoints work with port: 0 (dynamic port assignment)", async () => 
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-admin-port0-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     // port: 0 → the OS assigns the real port; trusted-host pinning must use
     // the socket's localPort, not the configured 0 (regression: every admin
@@ -243,10 +243,10 @@ test("unknown /__bili/ path → 404 locally, not forwarded to upstream (#346)", 
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-admin-404-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     // Dead upstream: if the unknown /__bili/ path were (wrongly) forwarded,
     // this would 502/hang instead of answering 404 immediately.

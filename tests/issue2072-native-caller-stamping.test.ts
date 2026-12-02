@@ -42,7 +42,7 @@ const { SessionStore, _setStoreForTest } = await import("../src/persist.ts");
 const { _setForTest: setRegistryForTest } = await import("../src/registry.ts");
 const { resetToolRingForTest } = await import("../src/tool-ring.ts");
 const { _resetPluginStateForTest } = await import("../src/plugin.ts");
-const biliPlugin = (await import("../src/agent/pi.ts")).default;
+const trillionPlugin = (await import("../src/agent/pi.ts")).default;
 
 after(() => {
     delete process.env.XDG_STATE_HOME;
@@ -195,7 +195,7 @@ async function makeHost(h: Harness, sid: string): Promise<{ host: FakePi; ctx: R
         model: { contextWindow: 1_000_000, baseUrl: `${h.baseUrl}/bili/${h.relayUpstream}/v1/chat/completions` },
         cwd: "/tmp",
     };
-    biliPlugin(host as never);
+    trillionPlugin(host as never);
     for (const handler of host.events.get("session_start") ?? []) await handler({}, ctx);
     const deadline = Date.now() + 15000;
     while (!host.tools.some((t) => t.name === "acp_cache")) {

@@ -8,7 +8,7 @@ import test from "node:test";
 
 process.env.NODE_ENV = "test";
 
-import biliOpencodePlugin from "../src/agent/opencode.ts";
+import trillionOpencodePlugin from "../src/agent/opencode.ts";
 import { ACP_TOOLS_OPENAI, ABSORB_TOOL_OPENAI, RETRIEVE_TOOL_NAME, retrieveToolsFor } from "../src/compress-tool.ts";
 import { fetchManifest, fitNoticeDescription } from "../src/agent/shared.ts";
 
@@ -217,7 +217,7 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void | Prom
 
 test("v2 reports: outgoing hooks exclude only generated report IDs, including after restart", async () => {
     const fake = makeFakeCtx();
-    const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+    const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
     let report: (typeof fake.syntheticCalls)[number];
     try {
         await fake.addedCommands.find((c) => c.name === "acp")!.execute({ sessionID: "ses_report" });
@@ -227,7 +227,7 @@ test("v2 reports: outgoing hooks exclude only generated report IDs, including af
         cleanup();
     }
     const restarted = makeFakeCtx();
-    const stop = await biliOpencodePlugin.setup(restarted.ctx as never);
+    const stop = await trillionOpencodePlugin.setup(restarted.ctx as never);
     try {
         for (const name of ["context", "compaction", "title", "generate"]) {
             const retained = [
@@ -254,7 +254,7 @@ test("v2 reports: unsupported context hooks retain the inert body", async () => 
         if (name === "context") throw new Error("unsupported hook");
         return hook(name, cb);
     };
-    const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+    const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
     try {
         await fake.addedCommands.find((c) => c.name === "acp")!.execute({ sessionID: "ses_old" });
         assert.match(fake.syntheticCalls[0].text, /not an instruction/);
@@ -265,17 +265,17 @@ test("v2 reports: unsupported context hooks retain the inert body", async () => 
 });
 
 test("object export: .id/.setup for V2 and .server for V1 >= 1.18.29", () => {
-    assert.equal(typeof biliOpencodePlugin, "object");
-    assert.ok(biliOpencodePlugin !== null);
-    assert.equal(biliOpencodePlugin.id, "billion-context-opencode");
-    assert.equal(typeof biliOpencodePlugin.setup, "function");
-    assert.equal(typeof biliOpencodePlugin.server, "function");
+    assert.equal(typeof trillionOpencodePlugin, "object");
+    assert.ok(trillionOpencodePlugin !== null);
+    assert.equal(trillionOpencodePlugin.id, "billion-context-opencode");
+    assert.equal(typeof trillionOpencodePlugin.setup, "function");
+    assert.equal(typeof trillionOpencodePlugin.server, "function");
 });
 
 test("v2 setup: registers the bundled bili tools synchronously with exact schema parity", async () => {
     const fake = makeFakeCtx();
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-        const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+        const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
         try {
             assert.deepEqual(fake.addedTools.map((t) => t.name), EXPECTED_TOOLS);
             for (const t of fake.addedTools) {
@@ -293,7 +293,7 @@ test("v2 setup: registers the bundled bili tools synchronously with exact schema
 test("v2 setup: inert without proxy detection (tools present but no headers, no forwarding)", async () => {
     const fake = makeFakeCtx();
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-        const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+        const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
         try {
             const res = await fake.fireModelRequest({ sessionID: "s1", baseURL: "http://upstream.example/v1" });
             assert.deepEqual(res.headers, {});
@@ -307,7 +307,7 @@ test("v2 setup: inert without proxy detection (tools present but no headers, no 
 });
 
 test("v2 setup: inert-safe when the host exposes none of the V2 seams", async () => {
-    const cleanup = await biliOpencodePlugin.setup({} as never);
+    const cleanup = await trillionOpencodePlugin.setup({} as never);
     assert.equal(typeof cleanup, "function");
     cleanup();
 });
@@ -317,7 +317,7 @@ test("v2 setup: kill switch stays inert even with /bili/ URL + proxy env", async
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: "0" }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const res = await fake.fireModelRequest({ sessionID: "s1", baseURL: `${proxy.origin}/bili/http://upstream.example/v1` });
                 assert.deepEqual(res.headers, {});
@@ -338,7 +338,7 @@ test("v2 setup: activates from /bili/ baseURL on round 1, stamps headers, forwar
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const r1 = await fake.fireModelRequest({
                     sessionID: "ses_v2_1",
@@ -383,7 +383,7 @@ test("v2 setup: env-based activation without /bili/ URL", async () => {
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const res = await fake.fireModelRequest({ sessionID: "s2", baseURL: "http://real-upstream.example/v1" });
                 assert.equal(res.headers["x-bili-plugin"], "opencode");
@@ -402,7 +402,7 @@ test("v2 setup: session.compaction.ended reports boundary to proxy archive", asy
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 await fake.fireModelRequest({ sessionID: "s3", baseURL: "http://u.example/v1", headers: {} });
                 fake.pushEvent({ type: "session.compaction.ended", data: { sessionID: "s3", reason: "manual" } });
@@ -423,7 +423,7 @@ test("v2 setup: cleanup aborts event subscription and disposes registrations", a
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             await fake.fireModelRequest({ sessionID: "s4", baseURL: "http://u.example/v1", headers: {} });
             cleanup();
             assert.ok(fake.disposed.includes(1), "model.request hook registration disposed");
@@ -439,7 +439,7 @@ test("v2 setup: /acp command registered and renders proxy status panel via synth
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp");
                 assert.ok(acp, "/acp command registered");
@@ -463,7 +463,7 @@ test("v2 setup: /acp command registered and renders proxy status panel via synth
 test("v2 setup: /acp reports no proxy detected via synthetic when no proxy", async () => {
     const fake = makeFakeCtx();
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-        const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+        const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
         try {
             const acp = fake.addedCommands.find((c) => c.name === "acp")!;
             await acp.execute({ sessionID: "s_nopx" });
@@ -482,7 +482,7 @@ test("v2 setup: first /acp before any model request shows the idle notice (proxy
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp")!;
                 await acp.execute({ sessionID: "ses_acp_idle" });
@@ -505,7 +505,7 @@ test("v2 setup: /acp long panels lead with the Web UI link and keep whole leadin
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp")!;
                 await acp.execute({ sessionID: "ses_acp_long" });
@@ -539,7 +539,7 @@ test("v2 setup: /acp short panels render verbatim (#1602)", async () => {
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp")!;
                 await acp.execute({ sessionID: "ses_acp_1" });
@@ -559,7 +559,7 @@ test("v2 setup: /acp without a webUrl (older proxy) truncates plainly and still 
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp")!;
                 await acp.execute({ sessionID: "ses_acp_noweb" });
@@ -585,7 +585,7 @@ test("v2 /acp: host omits sessionID → warn once, render nothing (never an empt
         for (const plugin of ["0", undefined]) {
             const f = makeFakeCtx();
             await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: plugin }, async () => {
-                const cleanup = await biliOpencodePlugin.setup(f.ctx as never);
+                const cleanup = await trillionOpencodePlugin.setup(f.ctx as never);
                 try {
                     const acp = f.addedCommands.find((c) => c.name === "acp")!;
                     await acp.execute({});
@@ -605,7 +605,7 @@ test("v2 /acp: host omits sessionID → warn once, render nothing (never an empt
 test("v2 /acp: disabled + valid session still renders the 'disabled' notice", async () => {
     const fake = makeFakeCtx();
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: "0" }, async () => {
-        const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+        const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
         try {
             const acp = fake.addedCommands.find((c) => c.name === "acp")!;
             await acp.execute({ sessionID: "ses_dis" });
@@ -623,7 +623,7 @@ test("v2 setup: /acp-cache registered and renders the cache report via synthetic
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const cache = fake.addedCommands.find((c) => c.name === "acp-cache");
                 assert.ok(cache, "/acp-cache command registered");
@@ -649,7 +649,7 @@ test("v2 /acp-cache: full flag maps to detail=full; long reports keep the leadin
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const cache = fake.addedCommands.find((c) => c.name === "acp-cache")!;
                 await cache.execute({ sessionID: "ses_cache_full", arguments: "full" });
@@ -689,7 +689,7 @@ test("v2 /acp-cache: missing sessionID warns and renders nothing (#1146)", async
     console.warn = (msg?: unknown) => { warns.push(String(msg)); };
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const cache = fake.addedCommands.find((c) => c.name === "acp-cache")!;
                 await cache.execute({});
@@ -713,7 +713,7 @@ test("v2 /acp-cache: disabled plugin and no-proxy diagnostics render via synthet
     ] as Array<Record<string, string | undefined>>) {
         const fake = makeFakeCtx();
         await withEnv(env, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const cache = fake.addedCommands.find((c) => c.name === "acp-cache")!;
                 await cache.execute({ sessionID: "s_diag" });
@@ -743,7 +743,7 @@ test("v2 /acp: surfaces status.error when the proxy returns no panel", async () 
     const fake = makeFakeCtx();
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 const acp = fake.addedCommands.find((c) => c.name === "acp")!;
                 await acp.execute({ sessionID: "ses_err" });
@@ -775,7 +775,7 @@ test("v2 /acp: a throwing command editor degrades to no-/acp without killing set
     console.warn = (msg?: unknown) => { termLines.push(String(msg)); };
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined, XDG_STATE_HOME: stateHome }, async () => {
-            const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+            const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
             try {
                 assert.ok(typeof cleanup === "function", "setup resolved despite the command editor throwing");
             } finally {
@@ -836,7 +836,7 @@ test("#2443: a manifest-advertised conditional tool (acp_retrieve) is registered
     const proxy = await startFakeProxyV2([retrieveToolsFor(RETRIEVE_TOOL_NAME).openai]);
     try {
         const fake = makeFakeCtx();
-        const cleanup = await biliOpencodePlugin.setup(fake.ctx as never);
+        const cleanup = await trillionOpencodePlugin.setup(fake.ctx as never);
         try {
             // Before any traffic: only the static base set is registered (unchanged parity).
             assert.deepEqual(fake.addedTools.map((t) => t.name), EXPECTED_TOOLS);

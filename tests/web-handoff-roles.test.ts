@@ -100,9 +100,9 @@ function loadRenderer(): (md: string) => string {
     };
     vm.createContext(sandbox);
     vm.runInNewContext(WEB_CLIENT, sandbox, { timeout: 5000 });
-    const win = sandbox.window as { bili_renderHandoffMd?: (md: string) => string };
-    assert.ok(typeof win.bili_renderHandoffMd === "function", "render seam exposed on window");
-    return win.bili_renderHandoffMd!;
+    const win = sandbox.window as { trillion_renderHandoffMd?: (md: string) => string };
+    assert.ok(typeof win.trillion_renderHandoffMd === "function", "render seam exposed on window");
+    return win.trillion_renderHandoffMd!;
 }
 
 const roleCount = (html: string) => (html.match(/class="msg-role /g) || []).length;

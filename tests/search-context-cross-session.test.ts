@@ -67,8 +67,8 @@ test("#841 schema: BILI arrays no longer add conversation_id to search_context (
         [TRILLION_ACP_TOOLS_OPENAI, ACP_TOOLS_OPENAI, "openai"],
         [TRILLION_ACP_TOOLS_RESPONSES, ACP_TOOLS_RESPONSES, "flat"],
     ];
-    for (const [bili, kernel, shape] of cases) {
-        const entry = searchEntry(bili, shape);
+    for (const [trillion, kernel, shape] of cases) {
+        const entry = searchEntry(trillion, shape);
         assert.ok(entry, `search_context missing in ${shape} array`);
         const props = paramsOf(entry).properties as Record<string, Record<string, unknown>>;
         assert.equal(props.conversation_id, undefined, "#1685: conversation_id NOT advertised (zero-injection)");
@@ -97,19 +97,19 @@ test("#841 schema: BILI arrays no longer add conversation_id to search_context (
             if (e.input_schema) return { ...e, input_schema: p, description: note(e.description) };
             return { ...e, parameters: p, description: note(e.description) };
         };
-        const biliDec = bili.find((t) => nameOf(t) === DECOMPRESS_TOOL_NAME) as FlatTool | undefined;
+        const trillionDec = trillion.find((t) => nameOf(t) === DECOMPRESS_TOOL_NAME) as FlatTool | undefined;
         const kernelDec = kernel.find((t) => nameOf(t) === DECOMPRESS_TOOL_NAME) as FlatTool | undefined;
-        assert.ok(biliDec && kernelDec, `decompress missing in ${shape} array`);
-        assert.deepEqual(stripRange(biliDec), stripRange(kernelDec), "decompress differs only by the added range params + #1995 imageRef note");
-        const biliProps = paramsOf(biliDec).properties as Record<string, Record<string, unknown>>;
-        assert.equal(biliProps.startId?.type, "string");
-        assert.equal(biliProps.endId?.type, "string");
-        const decRequired = paramsOf(biliDec).required as string[] | undefined;
+        assert.ok(trillionDec && kernelDec, `decompress missing in ${shape} array`);
+        assert.deepEqual(stripRange(trillionDec), stripRange(kernelDec), "decompress differs only by the added range params + #1995 imageRef note");
+        const trillionProps = paramsOf(trillionDec).properties as Record<string, Record<string, unknown>>;
+        assert.equal(trillionProps.startId?.type, "string");
+        assert.equal(trillionProps.endId?.type, "string");
+        const decRequired = paramsOf(trillionDec).required as string[] | undefined;
         assert.ok(!decRequired?.includes("startId") && !decRequired?.includes("endId"), "range args must stay optional");
 
-        const biliRest = bili.filter((t) => t !== entry && nameOf(t) !== DECOMPRESS_TOOL_NAME);
+        const trillionRest = trillion.filter((t) => t !== entry && nameOf(t) !== DECOMPRESS_TOOL_NAME);
         const kernelRest = kernel.filter((t) => t !== kernelEntry && nameOf(t) !== DECOMPRESS_TOOL_NAME);
-        assert.deepEqual(biliRest, kernelRest, "no other tool may change");
+        assert.deepEqual(trillionRest, kernelRest, "no other tool may change");
     }
     const ro = searchEntry(TRILLION_ACP_READONLY_TOOLS_RESPONSES, "flat")!;
     assert.equal((paramsOf(ro).properties as Record<string, unknown>).conversation_id, undefined, "#1685: readonly array clean too");

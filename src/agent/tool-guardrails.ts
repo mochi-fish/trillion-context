@@ -1,5 +1,5 @@
 // Tool-output guardrails migrated from billion-context-pi (#3066); wired into
-// createBiliPlugin for pi and omp via knobs (env > config file > default).
+// createTrillionPlugin for pi and omp via knobs (env > config file > default).
 // Defaults since #3331: output cap 50KB ON, repetition loop-breaker ON,
 // bash-timeout injection 60s ON (#3066 owner intent — an unsupervised bash
 // call could hang a pi session for a whole day; TRILLION_GUARDRAIL_BASH_TIMEOUT=0

@@ -250,7 +250,7 @@ export const DSH_LOCAL_COMPACTION_MIN_MISSING = 8;
  *      the pre-#2432 unannounced-rewrite archive path — never a false
  *      positive wiping live fold state.
  *
- *  Reads the core-flattened text first (BiliMessage/CoreMessage carry prose in
+ *  Reads the core-flattened text first (TrillionMessage/CoreMessage carry prose in
  *  `.text`), falling back to a raw wire content field for direct callers. When
  *  `knownIds` is omitted the novelty gate is skipped (carrier gate only) —
  *  every in-repo caller passes it. */

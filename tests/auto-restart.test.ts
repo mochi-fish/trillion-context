@@ -11,7 +11,7 @@ import type { ChildProcess, SpawnOptions } from "node:child_process";
 import type { Logger } from "../src/logger.ts";
 import { rmrf } from "./tmp-rm.ts";
 import { defaultConfig } from "acp-kernel";
-import { startServer as startBiliServer, restartForceCloseOf } from "../src/server.ts";
+import { startServer as startTrillionServer, restartForceCloseOf } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
@@ -86,7 +86,7 @@ async function healthOk(port: number): Promise<boolean> {
 
 /** Real bili proxy with MITM enabled and an EMPTY whitelist: every CONNECT
  *  target becomes a blind TCP tunnel — the production shape behind #2895. */
-async function startBiliProxy(): Promise<{ server: http.Server; port: number }> {
+async function startTrillionProxy(): Promise<{ server: http.Server; port: number }> {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const opts: ProxyOptions = {
@@ -109,7 +109,7 @@ async function startBiliProxy(): Promise<{ server: http.Server; port: number }> 
         mitm: { enabled: true, domains: [] },
         compat: { roles: {} }, streamErrorShape: "protocol", passthroughSource: null, autoRestartOnUpdate: false, updateTag: "latest", advisoryCheck: false, releaseNotesCheck: false,
     };
-    const server = await startBiliServer(opts);
+    const server = await startTrillionServer(opts);
     await once(server, "listening");
     const addr = server.address();
     assert.ok(addr && typeof addr === "object");
@@ -382,7 +382,7 @@ test("performSelfRestart: handover succeeds at zero in-flight", { timeout: 30_00
 // failure WITHOUT the hook; the second proves the wired hook fixes it.
 test("performSelfRestart: held CONNECT tunnel blocks closeAllConnections (#2895 repro)", { timeout: 30_000 }, async () => {
     const holding = await startHoldingServer();
-    const { server, port } = await startBiliProxy();
+    const { server, port } = await startTrillionProxy();
     const { log, entries } = makeLog();
     const record: SpawnRecord = {};
     await clearRestartMarker();
@@ -415,7 +415,7 @@ test("performSelfRestart: held CONNECT tunnel blocks closeAllConnections (#2895 
 
 test("performSelfRestart: lingering-socket hook force-closes tunnels and hands over (#2895 fix)", { timeout: 30_000 }, async () => {
     const holding = await startHoldingServer();
-    const { server, port } = await startBiliProxy();
+    const { server, port } = await startTrillionProxy();
     const { log, entries } = makeLog();
     const record: SpawnRecord = {};
     let finished = 0;

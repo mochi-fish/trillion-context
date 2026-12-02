@@ -29,7 +29,7 @@ import test from "node:test";
 
 process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-ws-delta-anchor-")), "no-config.json");
 
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { buildAnchoredView, identitySig, SnapshotAnchorFallbackError, WS_ANCHORED_REQ_PROP } from "../src/server/snapshot-render.ts";
 import { responsesToCoreWithToolImages } from "../src/responses-tool-output.ts";
 import { _setStoreForTest, type SessionStore } from "../src/persist.ts";
@@ -39,8 +39,8 @@ import type { Session } from "../src/session.ts";
 
 type Item = Record<string, unknown>;
 
-function msg(id: string, text: string, role: BiliMessage["role"] = "user"): BiliMessage {
-    return { id, role, contentType: "text", text } as BiliMessage;
+function msg(id: string, text: string, role: TrillionMessage["role"] = "user"): TrillionMessage {
+    return { id, role, contentType: "text", text } as TrillionMessage;
 }
 
 interface RawRow {
@@ -64,7 +64,7 @@ function fakeStore(rows: RawRow[]): SessionStore {
 
 let nextSessionId = 0;
 
-function anchorRender(blocks: { blockId: string; active: boolean; effectiveMessageIds: string[] }[], tail: BiliMessage[], rows: RawRow[], probeSig: string | null): ReturnType<typeof buildAnchoredView> {
+function anchorRender(blocks: { blockId: string; active: boolean; effectiveMessageIds: string[] }[], tail: TrillionMessage[], rows: RawRow[], probeSig: string | null): ReturnType<typeof buildAnchoredView> {
     _setStoreForTest(fakeStore(rows));
     nextSessionId++;
     const session = {
@@ -75,7 +75,7 @@ function anchorRender(blocks: { blockId: string; active: boolean; effectiveMessa
     return buildAnchoredView(session, tail, probeSig);
 }
 
-const rowsOf = (msgs: BiliMessage[]): RawRow[] => msgs.map((m, i) => ({ seq: i + 1, msgId: m.id, content: JSON.stringify(m) }));
+const rowsOf = (msgs: TrillionMessage[]): RawRow[] => msgs.map((m, i) => ({ seq: i + 1, msgId: m.id, content: JSON.stringify(m) }));
 
 test("#4804 anchored: probe parity renders all rows + verbatim tail (nothing folded)", () => {
     const rows = [msg("r1", "one"), msg("r2", "two"), msg("r3", "three")];

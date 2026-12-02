@@ -24,7 +24,7 @@ const { getStore, unifiedKvActive } = await import("../src/persist.js");
 const { hydrateNoticeReceipts, _resetNoticeReceiptsForTest, addDismissedKeyInMemory, dismissedCache, isValidDismissKey, MAX_DISMISSED_KEYS } = await import("../src/notice-store.js");
 const { PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID, dismissUpgradeNotice, dismissedUpgradeNotices } = await import("../src/pck-notice.js");
 
-const stateBili = path.join(root, "state", "billion-context");
+const stateTrillion = path.join(root, "state", "billion-context");
 
 test("environment resolves to a unified (non-legacy) store", () => {
     getStore(); // force singleton creation at the relocated dir
@@ -32,9 +32,9 @@ test("environment resolves to a unified (non-legacy) store", () => {
 });
 
 test("hydrate imports legacy file keys into kv exactly once", async () => {
-    fs.mkdirSync(stateBili, { recursive: true });
+    fs.mkdirSync(stateTrillion, { recursive: true });
     const legacyKey = "old-local@0123456789abcdef";
-    fs.writeFileSync(path.join(stateBili, "upgrade-notices.json"), JSON.stringify({ dismissed: [WM_FASTPATH_INTRO_ID, legacyKey] }, null, 2));
+    fs.writeFileSync(path.join(stateTrillion, "upgrade-notices.json"), JSON.stringify({ dismissed: [WM_FASTPATH_INTRO_ID, legacyKey] }, null, 2));
     _resetNoticeReceiptsForTest();
     await hydrateNoticeReceipts();
 

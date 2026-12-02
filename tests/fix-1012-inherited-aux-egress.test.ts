@@ -134,7 +134,7 @@ test("loadOptions: TRILLION_INHERITED_* fills auxProxyFallback only, own env tie
         // aux fallback carries the launcher-forwarded tier + shared guards
         assert.equal(opts.auxProxyFallback?.httpsProxy, "http://127.0.0.1:7897");
         assert.equal(opts.auxProxyFallback?.noProxy, "localhost,.corp");
-        assert.equal(opts.auxProxyFallback?.biliPort, 42422);
+        assert.equal(opts.auxProxyFallback?.trillionPort, 42422);
     });
 
     withSandboxEnv((env) => {
@@ -184,7 +184,7 @@ test("default config (unset mode) keeps the inherited aux tier reachable — exp
 
 test("resolveProxyDecision: inherited tier routes blind-tunnel aux traffic, model path stays direct (#1012)", () => {
     const target = "https://chatgpt.com/backend-api/ps/mcp";
-    const proxyFallback = { biliPort: 42422, systemProxy: { enabled: false } };
+    const proxyFallback = { trillionPort: 42422, systemProxy: { enabled: false } };
     const auxProxyFallback = {
         ...proxyFallback,
         httpsProxy: "http://127.0.0.1:7897",

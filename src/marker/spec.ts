@@ -11,7 +11,7 @@
 //   raw   — wire-shape text, stripped by stripRawStage in every prepare-*
 //           before projection (works for proxy, MITM and plugin lanes alike;
 //           the passthrough early-returns are the documented exemptions).
-//   state — core BiliMessage[] level (summary anchors ride the compression
+//   state — core TrillionMessage[] level (summary anchors ride the compression
 //           state and are stripped carrier-aware by stripKernelSummaries).
 //   title — notification title slot (anthropic), handled at the adapter.
 // scope:

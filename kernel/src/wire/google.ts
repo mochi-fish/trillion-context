@@ -6,7 +6,7 @@ import {
   deriveCanonicalMessageId,
   imageMediaFingerprint,
 } from "./identity.js";
-import type { BiliMessage } from "./bili-message.js";
+import type { TrillionMessage } from "./trillion-message.js";
 
 // Gemini native wire (`generativelanguage.googleapis.com`, /v1beta/models/<m>:
 // generateContent|streamGenerateContent|countTokens). Two properties of this
@@ -14,7 +14,7 @@ import type { BiliMessage } from "./bili-message.js";
 //   - Gemini verifies what it sent: thoughtSignatures, functionCall ids and
 //     every part variant it may re-emit must come back byte-identical, so a
 //     part the core cannot represent field-by-field rides verbatim in
-//     `BiliMessage.rawGoogleParts`.
+//     `TrillionMessage.rawGoogleParts`.
 //   - Gemini rejects non-alternating roles, so the reverse mapping MERGES
 //     runs of same-side cores into one content (see coreToGoogle).
 
@@ -62,7 +62,7 @@ export type GoogleRequestBody = {
   [k: string]: unknown;
 };
 
-export type GoogleFlat = { msgs: BiliMessage[]; systemText: string };
+export type GoogleFlat = { msgs: TrillionMessage[]; systemText: string };
 
 /** Hoist the system dimension out of the fold space. `systemInstruction` is
  *  host runtime state exactly like the openai codec's leading system prefix
@@ -90,7 +90,7 @@ export function googleSystemText(body: GoogleRequestBody): string {
  *  user content instead of opening a new one, so those parts belong to the
  *  tool pair, not to the user text they sit next to. */
 export function googleToCore(body: GoogleRequestBody): GoogleFlat {
-  const msgs: BiliMessage[] = [];
+  const msgs: TrillionMessage[] = [];
   const clusters = new ClusterCounter();
   // name -> toolCallIds of calls not yet answered, in wire order. A
   // functionResponse without an id pairs with the EARLIEST unmatched call of
@@ -184,7 +184,7 @@ export function googleToCore(body: GoogleRequestBody): GoogleFlat {
     //    same-side run back into one content whose parts array preserves the
     //    part objects verbatim. A content made only of functionResponse
     //    parts yields none (its parts ride on the tool cores).
-    let lastTextCore: BiliMessage | null = null;
+    let lastTextCore: TrillionMessage | null = null;
     let leftover: GooglePart[] = [];
     for (const part of rest) {
       if (typeof part.text === "string" && part.thought !== true) {
@@ -359,7 +359,7 @@ export function normalizeGoogleUserPartOrder(parts: GooglePart[]): GooglePart[] 
  *  roles), and its output order is the canonical one. Do not reorder this
  *  emission without moving the pins in
  *  kernel/tests/issue3939-wire-byte-stability.test.ts. */
-export function coreToGoogle(messages: BiliMessage[]): GoogleContent[] {
+export function coreToGoogle(messages: TrillionMessage[]): GoogleContent[] {
   const out: GoogleContent[] = [];
   let model: {
     reasoning: GooglePart[];
@@ -445,7 +445,7 @@ export function conversationSignalGoogle(
 /** A reasoning core: its raw thought part verbatim (text refreshed — the
  *  kernel re-renders core text with ref tags/truncation), else a
  *  reconstructed `{thought:true}` part carrying the sidecar signature. */
-function reasoningPart(m: BiliMessage): GooglePart {
+function reasoningPart(m: TrillionMessage): GooglePart {
   const text = m.text ?? "";
   const head = rawParts(m)[0];
   if (head) return { ...head, text, thought: true };
@@ -456,7 +456,7 @@ function reasoningPart(m: BiliMessage): GooglePart {
   };
 }
 
-function toolCallPart(m: BiliMessage): GooglePart {
+function toolCallPart(m: TrillionMessage): GooglePart {
   const head = rawParts(m)[0];
   if (head && head.functionCall) return head;
   return {
@@ -469,7 +469,7 @@ function toolCallPart(m: BiliMessage): GooglePart {
   };
 }
 
-function toolResultParts(m: BiliMessage): GooglePart[] {
+function toolResultParts(m: TrillionMessage): GooglePart[] {
   const raw = rawParts(m);
   if (raw.length > 0 && raw.every((p) => p.functionResponse)) return raw;
   return [
@@ -490,7 +490,7 @@ function toolResultParts(m: BiliMessage): GooglePart[] {
  *  part must never override it. Unchanged text means the raw array goes out
  *  untouched; changed text means the text parts are re-rendered from the core
  *  text while every non-text raw part stays verbatim. */
-function contentParts(m: BiliMessage): GooglePart[] {
+function contentParts(m: TrillionMessage): GooglePart[] {
   const text = m.text ?? "";
   const raw = rawParts(m);
   if (raw.length === 0) {
@@ -530,7 +530,7 @@ function contentParts(m: BiliMessage): GooglePart[] {
   return parts;
 }
 
-function rawParts(m: BiliMessage): GooglePart[] {
+function rawParts(m: TrillionMessage): GooglePart[] {
   const raw = m.rawGoogleParts;
   if (!Array.isArray(raw)) return [];
   const out: GooglePart[] = [];
@@ -540,7 +540,7 @@ function rawParts(m: BiliMessage): GooglePart[] {
   return out;
 }
 
-/** The parts whose text the core projects into `BiliMessage.text`. */
+/** The parts whose text the core projects into `TrillionMessage.text`. */
 function textPartsOf(parts: GooglePart[]): GooglePart[] {
   return parts.filter((p) => typeof p.text === "string" && p.thought !== true);
 }

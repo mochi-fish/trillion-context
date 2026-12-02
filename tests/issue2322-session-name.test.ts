@@ -19,7 +19,7 @@ const { SessionStore, _setStoreForTest } = await import("../src/persist.ts");
 const { _setForTest: setRegistryForTest } = await import("../src/registry.ts");
 const { _resetPluginStateForTest } = await import("../src/plugin.ts");
 const { listSessions } = await import("../src/session.ts");
-const biliPlugin = (await import("../src/agent/pi.ts")).default;
+const trillionPlugin = (await import("../src/agent/pi.ts")).default;
 import type { ProxyOptions } from "../src/config.ts";
 
 function listen(server: http.Server): Promise<void> {
@@ -188,7 +188,7 @@ test("pi plugin wiring: session_info_changed reports rename and clear end-to-end
         process.env.TRILLION_CONTEXT_PROXY = rig.proxyUrl("");
         const host = makeFakePi();
         const ctx = { sessionManager: { getSessionId: () => "pi-sid-2322" } };
-        biliPlugin(host as never);
+        trillionPlugin(host as never);
         const fire = async (event: Record<string, unknown>) => {
             for (const handler of host.events.get("session_info_changed") ?? []) await handler(event, ctx);
         };

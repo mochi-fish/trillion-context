@@ -81,7 +81,7 @@ test("#3890 tickWatchedPid: a DEAD pid never takes the heartbeat fast path", () 
 
 // ── live drain backstop (child process — finishShutdown ends in process.exit) ──
 
-const FIXTURE = fileURLToPath(new URL("./fixtures/issue3890-drain-bili.mts", import.meta.url));
+const FIXTURE = fileURLToPath(new URL("./fixtures/issue3890-drain-trillion.mts", import.meta.url));
 const READY_TIMEOUT_MS = 30_000;
 // The pre-fix hard backstop force-exited 10s after shutdown() regardless of
 // live connections. The fixed proxy must still be ALIVE well past that point

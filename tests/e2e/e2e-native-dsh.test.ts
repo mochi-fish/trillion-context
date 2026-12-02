@@ -283,7 +283,7 @@ async function startCtx(): Promise<Ctx> {
   );
 
   wireProfile(ctx);
-  writeBiliConfig(ctx);
+  writeTrillionConfig(ctx);
   return ctx;
 }
 
@@ -357,7 +357,7 @@ function wireProfile(ctx: Ctx): void {
   );
 }
 
-function writeBiliConfig(ctx: Ctx): void {
+function writeTrillionConfig(ctx: Ctx): void {
   const dir = path.join(ctx.xdg.config, "billion-context");
   fs.mkdirSync(dir, { recursive: true });
   // preserveRecentTokens: 0 — see the file header for why a one-shot run
@@ -537,7 +537,7 @@ function dshRun(
   });
 }
 
-function biliLog(ctx: Ctx): string {
+function trillionLog(ctx: Ctx): string {
   try {
     return fs.readFileSync(
       path.join(ctx.xdg.state, "billion-context", "bili.log"),
@@ -597,7 +597,7 @@ async function waitForPersistedSession(ctx: Ctx, timeoutMs: number): Promise<voi
     if (Date.now() - started > timeoutMs) {
       assert.fail(
         `proxy must persist the session within ${timeoutMs}ms\n` +
-          `bili.log tail:\n${biliLog(ctx).split("\n").slice(-30).join("\n") || "(empty)"}`,
+          `bili.log tail:\n${trillionLog(ctx).split("\n").slice(-30).join("\n") || "(empty)"}`,
       );
     }
     await new Promise((r) => setTimeout(r, 100));
@@ -769,7 +769,7 @@ if (checkOnly) {
         `compress result must report the fold, got: ${compressResult.slice(0, 200)}`,
       );
       assert.match(
-        biliLog(ctx),
+        trillionLog(ctx),
         /tool compress executed via plugin/,
         "proxy must log the plugin-channel compress execution",
       );

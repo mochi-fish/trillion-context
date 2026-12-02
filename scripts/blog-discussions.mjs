@@ -400,7 +400,7 @@ async function main() {
     });
     if (failed) {
         if (process.env.NODE_TEST_CONTEXT !== undefined || process.env.TRILLION_BLOG_PIPELINE_TEST === "1") {
-            globalThis.__biliBlogPipelineError = failed; // test mode: surface, don't exit
+            globalThis.__trillionBlogPipelineError = failed; // test mode: surface, don't exit
         } else {
             process.exit(1);
         }

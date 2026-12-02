@@ -115,8 +115,8 @@ export function nonHttpProvidersFromEnv(env: NodeJS.ProcessEnv = process.env): S
  *  the stamp is pure noise that strict-schema upstreams reject (#1403). */
 export function destinationRoutedThroughProxy(baseUrl: string | undefined): boolean {
     if (!baseUrl) return false;
-    const viaBiliPath = proxyBaseFromUrl(baseUrl) !== undefined;
-    if (viaBiliPath) return true;
+    const viaTrillionPath = proxyBaseFromUrl(baseUrl) !== undefined;
+    if (viaTrillionPath) return true;
     let origin: string | undefined;
     let host: string;
     try {

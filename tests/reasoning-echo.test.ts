@@ -6,7 +6,7 @@ import { _resetReasoningViolationReportsForTest, isStrictReasoningEcho, normaliz
 import { modelIdOf, normalizeStrictEchoBody, normalizeStrictEchoResponsesInput } from "../src/strict-echo.js";
 import { dropCompressReasoning } from "../src/reasoning-drop.js";
 import type { Session } from "../src/session.js";
-import { anthropicToCore, coreToAnthropic, type AnthropicMessage, type BiliMessage } from "acp-kernel/wire";
+import { anthropicToCore, coreToAnthropic, type AnthropicMessage, type TrillionMessage } from "acp-kernel/wire";
 import type { OpenAIMessage } from "acp-kernel/wire";
 import { createInitialState } from "acp-kernel";
 
@@ -626,10 +626,10 @@ describe("#762 strict-echo body normalization (loop re-request path)", () => {
 describe("#1658 anthropic signed-thinking gate (#651 drop vs #684 pair invariant)", () => {
     beforeEach(() => _resetReasoningViolationReportsForTest());
 
-    const SIGNED = (text = "x".repeat(3000), id = "r"): BiliMessage => ({ id, role: "assistant", contentType: "reasoning", text, thinkingSignature: "sig_test_123" });
-    const CALL = (toolName = "compress", toolCallId = "t1"): BiliMessage => ({ id: "c", role: "assistant", contentType: "tool-call", toolName, toolCallId, text: "{}" });
-    const RESULT = (toolCallId = "t1"): BiliMessage => ({ id: "res", role: "user", contentType: "tool-result", toolName: "compress", toolCallId, text: "ok" });
-    const USER = (text = "next"): BiliMessage => ({ id: "u", role: "user", contentType: "text", text });
+    const SIGNED = (text = "x".repeat(3000), id = "r"): TrillionMessage => ({ id, role: "assistant", contentType: "reasoning", text, thinkingSignature: "sig_test_123" });
+    const CALL = (toolName = "compress", toolCallId = "t1"): TrillionMessage => ({ id: "c", role: "assistant", contentType: "tool-call", toolName, toolCallId, text: "{}" });
+    const RESULT = (toolCallId = "t1"): TrillionMessage => ({ id: "res", role: "user", contentType: "tool-result", toolName: "compress", toolCallId, text: "ok" });
+    const USER = (text = "next"): TrillionMessage => ({ id: "u", role: "user", contentType: "text", text });
 
     it("signed thinking in view disables the #651 drop even without strictEcho", () => {
         const msgs = [SIGNED(), CALL(), RESULT(), USER()];
@@ -639,7 +639,7 @@ describe("#1658 anthropic signed-thinking gate (#651 drop vs #684 pair invariant
     });
 
     it("unsigned reasoning still drops (non-thinking claude sessions keep #651)", () => {
-        const msgs: BiliMessage[] = [{ id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000) }, CALL(), RESULT(), USER()];
+        const msgs: TrillionMessage[] = [{ id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000) }, CALL(), RESULT(), USER()];
         const c = collector();
         const out = withReasoningDrop(msgs, undefined, c.log, "s1", false);
         assert.equal(out.length, 3);
@@ -649,8 +649,8 @@ describe("#1658 anthropic signed-thinking gate (#651 drop vs #684 pair invariant
 
     it("redacted_thinking in view disables the #651 drop (#1960)", () => {
         // The redacted carrier must sit BEFORE the reasoning run: coreToAnthropic merges same-role messages into one assistant message, so dropping the run rewrites the message carrying the redacted block. Placed after the run it would break contiguity and the drop never fires at all (test would pass without the fix).
-        const redacted: BiliMessage = { id: "rd", role: "assistant", contentType: "text", text: "[redacted_thinking]", rawAnthropicBlock: { type: "redacted_thinking", data: "ZGF0YQ==" } };
-        const msgs: BiliMessage[] = [redacted, { id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000) }, CALL(), RESULT(), USER()];
+        const redacted: TrillionMessage = { id: "rd", role: "assistant", contentType: "text", text: "[redacted_thinking]", rawAnthropicBlock: { type: "redacted_thinking", data: "ZGF0YQ==" } };
+        const msgs: TrillionMessage[] = [redacted, { id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000) }, CALL(), RESULT(), USER()];
         const c = collector();
         assert.equal(withReasoningDrop(msgs, undefined, c.log, "s1", false), msgs);
         assert.equal(c.lines.length, 0);
@@ -677,7 +677,7 @@ describe("#1658 anthropic signed-thinking gate (#651 drop vs #684 pair invariant
     });
 
     it("empty-string signature does not arm the gate", () => {
-        const msgs: BiliMessage[] = [{ id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000), thinkingSignature: "" }, CALL(), RESULT(), USER()];
+        const msgs: TrillionMessage[] = [{ id: "r", role: "assistant", contentType: "reasoning", text: "x".repeat(3000), thinkingSignature: "" }, CALL(), RESULT(), USER()];
         const c = collector();
         const out = withReasoningDrop(msgs, undefined, c.log, "s1", false);
         assert.equal(out.length, 3);

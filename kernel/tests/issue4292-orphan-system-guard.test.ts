@@ -5,7 +5,7 @@ import type {
   AnthropicSystemMessage,
   AnthropicWireMessage,
 } from "../src/wire/anthropic.js";
-import type { BiliMessage } from "../src/wire/bili-message.js";
+import type { TrillionMessage } from "../src/wire/trillion-message.js";
 
 // #4292/#4457: a fold that covers the assistant messages legitimizing a
 // client mid-conversation system message leaves it in a wire position
@@ -42,7 +42,7 @@ function roundTrip(body: { messages: AnthropicWireMessage[] }) {
 }
 
 /** Fold-anchor core: kernel-rendered summary, NO rawAnthropicMessage. */
-function anchor(id: string, text: string): BiliMessage {
+function anchor(id: string, text: string): TrillionMessage {
   return { id, role: "system", contentType: "text", text };
 }
 
@@ -67,8 +67,8 @@ test("#4292 shape: sidecar system immediately before the anchor is re-voiced", (
   } as never);
   // The fold covered the assistant; the anchor took its earliest position.
   const rebuilt = coreToAnthropic([
-    msgs[0] as BiliMessage,
-    msgs[1] as BiliMessage,
+    msgs[0] as TrillionMessage,
+    msgs[1] as TrillionMessage,
     anchor("a1", "[Compressed conversation section] gone turn"),
     { id: "t1", role: "user", contentType: "text", text: "next question" },
   ] as never);
@@ -117,7 +117,7 @@ test("consecutive orphaned systems before the anchor heal as a whole run", () =>
 
 test("re-voicing substitutes fresh objects; the stored sidecar is never mutated", () => {
   const S = sys([{ type: "text", text: "delta" }]);
-  const sidecarCore: BiliMessage = {
+  const sidecarCore: TrillionMessage = {
     id: "s1",
     role: "system",
     contentType: "text",

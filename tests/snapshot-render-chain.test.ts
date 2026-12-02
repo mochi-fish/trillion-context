@@ -32,13 +32,13 @@ process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bi
 // Force the D lane on for this process regardless of bucket.
 process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
 
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { maybeSnapshotView } from "../src/server/snapshot-render.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import type { Session } from "../src/session.ts";
 
-function msg(id: string, text: string, role: BiliMessage["role"] = "user"): BiliMessage {
-    return { id, role, contentType: "text", text } as BiliMessage;
+function msg(id: string, text: string, role: TrillionMessage["role"] = "user"): TrillionMessage {
+    return { id, role, contentType: "text", text } as TrillionMessage;
 }
 
 type BlockLike = { blockId: string; active: boolean; effectiveMessageIds: string[] };
@@ -46,7 +46,7 @@ type BlockLike = { blockId: string; active: boolean; effectiveMessageIds: string
 let nextSessionId = 0;
 
 /** Install a fabricated unified-store tail view and render `client` through it. */
-function render(blocks: BlockLike[], client: BiliMessage[], rows: BiliMessage[]): { session: Session; view: BiliMessage[] } {
+function render(blocks: BlockLike[], client: TrillionMessage[], rows: TrillionMessage[]): { session: Session; view: TrillionMessage[] } {
     const rawRows = rows.map((m, i) => ({ seq: i + 1, msgId: m.id, content: JSON.stringify(m) }));
     const inWindow = (seq: number, intervals: readonly [number, number][]) => intervals.some(([a, b]) => seq >= a && seq <= b);
     const fake = {
@@ -74,7 +74,7 @@ function assertRendered(session: Session): void {
     );
 }
 
-function assertDegraded(session: Session, reason: string, view: BiliMessage[], client: BiliMessage[]): void {
+function assertDegraded(session: Session, reason: string, view: TrillionMessage[], client: TrillionMessage[]): void {
     assert.equal(session.metadata["snapshotRenderDegradeReason"], reason);
     assert.equal(view, client, "degrade must return the client view untouched (same reference)");
 }

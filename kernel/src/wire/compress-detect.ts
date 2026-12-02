@@ -13,12 +13,12 @@
  *    (first/last piece content key), position fallback for drifted
  *    boundaries, remap for dangling m-refs.
  *
- * Pure functions over BiliMessage/CoreMessage — no host types, no I/O.
+ * Pure functions over TrillionMessage/CoreMessage — no host types, no I/O.
  */
 
 import { createHash } from "node:crypto";
 import type { CoreMessage } from "../types.js";
-import type { BiliMessage } from "./bili-message.js";
+import type { TrillionMessage } from "./trillion-message.js";
 
 /** A compress call carried by a stream tool-call, normalized to validated
  *  ranges. `id` is the tool-call id (replay dedup key). */
@@ -93,7 +93,7 @@ export function compressToolArgs(call: { name: string; arguments?: unknown }): {
 
 /** toolCallId → toolName for every tool-call piece (protected-piece
  *  detection: compress + configured tools are never folded). */
-export function toolCallNames(msgs: BiliMessage[]): Map<string, string> {
+export function toolCallNames(msgs: TrillionMessage[]): Map<string, string> {
   const names = new Map<string, string>();
   for (const m of msgs) {
     if (m.contentType === "tool-call" && m.toolCallId && m.toolName)
@@ -104,7 +104,7 @@ export function toolCallNames(msgs: BiliMessage[]): Map<string, string> {
 
 /** toolCallId → result text for every tool-result piece (compress result
  *  rendering inside rebuilt payloads). */
-export function toolResultTextsCore(msgs: BiliMessage[]): Map<string, string> {
+export function toolResultTextsCore(msgs: TrillionMessage[]): Map<string, string> {
   const results = new Map<string, string>();
   for (const m of msgs) {
     if (m.contentType !== "tool-result" || !m.toolCallId) continue;
@@ -116,7 +116,7 @@ export function toolResultTextsCore(msgs: BiliMessage[]): Map<string, string> {
 /** Compress calls carried by a core tool-call piece. Same two shapes as the
  *  AgentMessage stream (direct compress; legacy xd://compress via write),
  *  with the arguments JSON-encoded in the piece's text. */
-export function findCompressCallsCore(msg: BiliMessage): StreamCompressCall[] {
+export function findCompressCallsCore(msg: TrillionMessage): StreamCompressCall[] {
   if (msg.contentType !== "tool-call" || !msg.toolName) return [];
   const args = compressToolArgs({ name: msg.toolName, arguments: msg.text });
   if (!args) return [];
@@ -283,7 +283,7 @@ export type ReplayRangeVerdict = {
  *  rather than hand the kernel a ref it does not know. Replay-time only
  *  (replayed compress calls), so the O(refs) scan stays off the hot path. */
 export function refOfPieceCore(
-  coreMessages: BiliMessage[],
+  coreMessages: TrillionMessage[],
   idx: number,
   byRef: Record<string, string>,
 ): string {
@@ -298,7 +298,7 @@ export function staleRangeCore(
   r: { startRef: string; endRef: string },
   rangeIndex: number,
   resultText: string,
-  coreMessages: BiliMessage[],
+  coreMessages: TrillionMessage[],
   callIndex: number,
   byRef: Record<string, string>,
   blocks: BlockLike[],
@@ -399,7 +399,7 @@ export function staleRangeCore(
  *  (mirrors rangeFingerprints for the pN space). */
 export function rangeFingerprintsCore(
   ranges: Array<{ startRef: string; endRef: string }>,
-  coreMessages: BiliMessage[],
+  coreMessages: TrillionMessage[],
   byRef: Record<string, string>,
   blocks: BlockLike[],
 ): string[] {

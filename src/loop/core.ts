@@ -15,7 +15,7 @@ import { billOutputUsage } from "../billing.js";
 import { maybeJudgeContinuity } from "../invariant-judge.js";
 import { countImagesInParsedBody, countImagesInRawBody } from "../image-tokens.js";
 import { diagnoseSuccessWithoutUsage, lastCompressSuffix, withSessionLock, type Session } from "../session.js";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { coreToAnthropic } from "acp-kernel/wire";
 import {
     parseCompressInput,
@@ -755,8 +755,8 @@ export async function* runCompressLoop(
     // holding what it held. Already-shrunken images hit the hash cache and
     // pass through byte-identical (deterministic encoder), so repeated calls
     // never perturb the upstream prefix cache.
-    const rescaleForEncode = async (messages: CoreMessage[]): Promise<BiliMessage[]> =>
-        applyImageRescalePass(messages as BiliMessage[], { session: ctx.session, sessionId: ctx.session.id, log: (lvl, msg) => ctx.log(`[${lvl}] ${msg}`), maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(ctx.session) });
+    const rescaleForEncode = async (messages: CoreMessage[]): Promise<TrillionMessage[]> =>
+        applyImageRescalePass(messages as TrillionMessage[], { session: ctx.session, sessionId: ctx.session.id, log: (lvl, msg) => ctx.log(`[${lvl}] ${msg}`), maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(ctx.session) });
     const buildThreadBody = async (extra: CoreMessage[]): Promise<Record<string, unknown> | undefined> => {
         const tail = threadCurrentTail();
         if (tail === undefined) return undefined;
@@ -1365,7 +1365,7 @@ export async function* runCompressLoop(
                     if (part.kind === "reasoning") {
                         if (part.text.length === 0 || (requiresThinkingSignature && part.signature.length === 0)) continue;
                         reasoningIdx += 1;
-                        const reasoningMsg: BiliMessage = {
+                        const reasoningMsg: TrillionMessage = {
                             id: reasoningIdx === 1 ? `acp_loop_r${round}_reasoning` : `acp_loop_r${round}_reasoning_${reasoningIdx}`,
                             role: "assistant",
                             contentType: "reasoning",
@@ -1394,7 +1394,7 @@ export async function* runCompressLoop(
                         // texts equal the core's text, and an empty-text core with
                         // no raw would serialize to zero parts — content vanishes.
                         sigIdx += 1;
-                        const sigMsg: BiliMessage = {
+                        const sigMsg: TrillionMessage = {
                             id: sigIdx === 1 ? `acp_loop_r${round}_asst_sig` : `acp_loop_r${round}_asst_sig_${sigIdx}`,
                             role: "assistant",
                             contentType: "text",
@@ -1407,7 +1407,7 @@ export async function* runCompressLoop(
                         // #1960: byte-exact, position-exact replay of the opaque
                         // block; coreToAnthropic re-emits rawAnthropicBlock verbatim.
                         redactedIdx += 1;
-                        const redactedMsg: BiliMessage = {
+                        const redactedMsg: TrillionMessage = {
                             id: redactedIdx === 1 ? `acp_loop_r${round}_redacted` : `acp_loop_r${round}_redacted_${redactedIdx}`,
                             role: "assistant",
                             contentType: "text",
@@ -1452,7 +1452,7 @@ export async function* runCompressLoop(
                         // by the client (#1548).
                         if (pr.image) {
                             const dataUrl = `data:${pr.image.mediaType};base64,${pr.image.base64}`;
-                            const carrierMsg: BiliMessage = {
+                            const carrierMsg: TrillionMessage = {
                                 id: `acp_loop_r${round}_img_${pr.callId}`,
                                 role: "user",
                                 contentType: "text",

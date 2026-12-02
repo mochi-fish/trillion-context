@@ -35,7 +35,7 @@ import { DSH_COMPACTION_INSTRUCTION_PREFIX, DSH_CHECKPOINT_OPEN_TAG, DSH_CHECKPO
 import {
     SNAPSHOT_TAG_PREFIX,
     buildDshCompactionForgeBody,
-    carriesBiliSnapshotCheckpoint,
+    carriesTrillionSnapshotCheckpoint,
     renderDshAuthoredCheckpoint,
 } from "../src/server/dsh-authored-compaction.ts";
 import { rmrf } from "./tmp-rm.ts";
@@ -185,13 +185,13 @@ test("unit: unknown protocol returns null (caller falls through to refusal)", ()
 // ---------------------------------------------------------------------------
 // Unit: landing recognition (tag detector, #2621 carrier discipline).
 
-test("unit: carriesBiliSnapshotCheckpoint — carrier + novelty gates", () => {
+test("unit: carriesTrillionSnapshotCheckpoint — carrier + novelty gates", () => {
     const tagged = `${DSH_CHECKPOINT_PREAMBLE_PREFIX}: something\n\n${DSH_CHECKPOINT_OPEN_TAG}\n${SAMPLE}\n</compacted-summary>`;
-    assert.equal(carriesBiliSnapshotCheckpoint([{ id: "n1", role: "user", contentType: "text", text: tagged }]), true, "fresh user plain-text checkpoint matches");
-    assert.equal(carriesBiliSnapshotCheckpoint([{ id: "n2", role: "assistant", text: tagged }]), false, "assistant carrier rejected");
-    assert.equal(carriesBiliSnapshotCheckpoint([{ id: "n3", role: "user", contentType: "tool-result", text: tagged }]), false, "tool-result carrier rejected");
-    assert.equal(carriesBiliSnapshotCheckpoint([{ id: "n4", role: "user", text: tagged }], new Set(["n4"])), false, "old id (historical quote) rejected under novelty gate");
-    assert.equal(carriesBiliSnapshotCheckpoint([{ id: "n5", role: "user", text: "plain question" }]), false, "no tag no match");
+    assert.equal(carriesTrillionSnapshotCheckpoint([{ id: "n1", role: "user", contentType: "text", text: tagged }]), true, "fresh user plain-text checkpoint matches");
+    assert.equal(carriesTrillionSnapshotCheckpoint([{ id: "n2", role: "assistant", text: tagged }]), false, "assistant carrier rejected");
+    assert.equal(carriesTrillionSnapshotCheckpoint([{ id: "n3", role: "user", contentType: "tool-result", text: tagged }]), false, "tool-result carrier rejected");
+    assert.equal(carriesTrillionSnapshotCheckpoint([{ id: "n4", role: "user", text: tagged }], new Set(["n4"])), false, "old id (historical quote) rejected under novelty gate");
+    assert.equal(carriesTrillionSnapshotCheckpoint([{ id: "n5", role: "user", text: "plain question" }]), false, "no tag no match");
 });
 
 // ---------------------------------------------------------------------------

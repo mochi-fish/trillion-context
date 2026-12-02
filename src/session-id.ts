@@ -395,8 +395,8 @@ export function resolveRelayAffinityPck(
     // #5079: the plugin lane's identity always derives from the bili-internal
     // header (pck promotion only fires without one), so a body key equal to
     // the session id here can only be bili's own machinery echoing back.
-    const biliOwned = internalLane && raw.length > 0 && sessionId !== undefined && raw === sessionId;
-    if (clientPck !== undefined && !biliOwned) return ablated ? "drop" : "keep-client";
+    const trillionOwned = internalLane && raw.length > 0 && sessionId !== undefined && raw === sessionId;
+    if (clientPck !== undefined && !trillionOwned) return ablated ? "drop" : "keep-client";
     if (ablated || !internalLane) return "drop";
     if (routing === "disabled") return "drop";
     return "stamp";

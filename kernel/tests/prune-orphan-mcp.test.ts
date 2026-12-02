@@ -10,7 +10,7 @@ import { prune } from "../src/prune.js";
 import { createInitialState } from "../src/state.js";
 import type { CompressionBlock, CompressionState, CoreMessage } from "../src/types.js";
 
-// Host-injected predicate mirroring src/config.ts isMcpBiliCompress (#2970).
+// Host-injected predicate mirroring src/config.ts isMcpTrillionCompress (#2970).
 const isMcp = (name: string): boolean =>
   name === "compress" || name === "mcp__bili__compress";
 

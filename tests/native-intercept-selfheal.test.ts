@@ -522,7 +522,7 @@ function withDiagnosticsCapture<T>(fn: () => Promise<T> | T): Promise<{ result: 
 
 /** #2827 TUI-safety assertion: no bili diagnostic may reach the host terminal
  *  through ANY channel (console methods or raw stream writes). */
-function assertNoTerminalBili(out: string[], err: string[]): void {
+function assertNoTerminalTrillion(out: string[], err: string[]): void {
     const terminal = [...out, ...err].join("");
     assert.ok(!terminal.includes("[trillion-native]"), `terminal streams received bili diagnostics: ${terminal}`);
 }
@@ -546,7 +546,7 @@ test("#2685: bili-first — supported first web-access install is quietly adopte
     assert.equal(warns.length, 0);
     assert.equal(logs.length, 0);
     assert.equal(errors.length, 0);
-    assertNoTerminalBili(out, err);
+    assertNoTerminalTrillion(out, err);
     assert.ok(lines.some(l => l.includes("[info]") && l.includes("[native-client]") && l.includes("adopted pi-web-access proxy fetch as downstream")));
     assert.deepEqual(decisions.filter(a => a === "rewrite"), ["rewrite"]);
     assert.deepEqual(nativeSink, ["http://127.0.0.1:40001/bili/https://api.example.invalid/v1/messages"]);
@@ -568,7 +568,7 @@ test("#2685: web-access-first — normal first coexistence emits no third-party-
     assert.equal(warns.length, 0);
     assert.equal(logs.length, 0);
     assert.equal(errors.length, 0);
-    assertNoTerminalBili(out, err);
+    assertNoTerminalTrillion(out, err);
     assert.equal(lines.filter(l => l.includes("[native-client]")).length, 0);
     assert.deepEqual(nativeSink, ["http://127.0.0.1:40001/bili/https://api.example.invalid/v1/messages"]);
 });
@@ -584,7 +584,7 @@ test("#2685: unknown third-party install still warns, with neutral 'install N' w
     assert.equal(warns.length, 0);
     assert.equal(logs.length, 0);
     assert.equal(errors.length, 0);
-    assertNoTerminalBili(out, err);
+    assertNoTerminalTrillion(out, err);
     const diag = lines.filter(l => l.includes("[native-client]"));
     assert.equal(diag.length, 1);
     assert.match(diag[0], /\[warn\]/);
@@ -610,7 +610,7 @@ test("#2685: a SECOND marked install still warns — the compat marker never bla
     assert.equal(warns.length, 0);
     assert.equal(logs.length, 0);
     assert.equal(errors.length, 0);
-    assertNoTerminalBili(out, err);
+    assertNoTerminalTrillion(out, err);
     const diags = lines.filter(l => l.includes("[native-client]"));
     assert.equal(diags.length, 2);
     assert.ok(diags.some(l => l.includes("[info]") && l.includes("adopted pi-web-access proxy fetch as downstream")));
@@ -635,7 +635,7 @@ test("#2827: first web-access adoption writes nothing to the host terminal and r
             await globalThis.fetch("https://api.example.invalid/v1/messages", { method: "POST" });
         });
     });
-    assertNoTerminalBili(out, err);
+    assertNoTerminalTrillion(out, err);
     const diags = lines.filter(l => l.includes("[native-client]"));
     assert.equal(diags.length, 1);
     assert.match(diags[0], /\[info\] \[v=[^\]]+\] \[native-client\] \[trillion-native\] adopted pi-web-access proxy fetch as downstream \(supported coexistence, #2435\)/);

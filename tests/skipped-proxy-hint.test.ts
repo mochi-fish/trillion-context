@@ -38,7 +38,7 @@ const SYS_PROXY = "http://127.0.0.1:7897";
 
 test("resolveProxyDecision: unset mode (defaultDirect) names the skipped env proxy", () => {
     const d = resolveProxyDecision({}, "", TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: true,
         httpsProxy: ENV_PROXY,
@@ -52,7 +52,7 @@ test("resolveProxyDecision: unset mode (defaultDirect) names the skipped env pro
 
 test("resolveProxyDecision: unset mode names the skipped Windows system proxy", () => {
     const d = resolveProxyDecision({}, "", TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: true,
         systemProxy: { enabled: true, https: SYS_PROXY, bypass: "localhost;127.*;" },
@@ -67,7 +67,7 @@ test("resolveProxyDecision: NO_PROXY / ProxyOverride exclusion means no skipped 
     // naming when the user's own exclusion lists cover the host.
     // user's own NO_PROXY excludes the host → direct IS their preference
     const d1 = resolveProxyDecision({}, "", TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: true,
         httpsProxy: ENV_PROXY,
@@ -79,7 +79,7 @@ test("resolveProxyDecision: NO_PROXY / ProxyOverride exclusion means no skipped 
 
     // Clash-style windows bypass list excludes loopback targets
     const d2 = resolveProxyDecision({}, "", "https://127.0.0.1:8443/v1/messages", {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: true,
         systemProxy: { enabled: true, https: SYS_PROXY, bypass: "localhost;127.*;<local>" },
@@ -90,7 +90,7 @@ test("resolveProxyDecision: NO_PROXY / ProxyOverride exclusion means no skipped 
 
 test("resolveProxyDecision: EXPLICIT direct mode never nags (#2809 Q3)", () => {
     const d = resolveProxyDecision({}, "", TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: false,
         httpsProxy: ENV_PROXY,
@@ -102,7 +102,7 @@ test("resolveProxyDecision: EXPLICIT direct mode never nags (#2809 Q3)", () => {
 test("resolveProxyDecision: auto mode and empty-env defaults keep today's exact shape", () => {
     // auto mode: the tail runs for real, no diagnostic field at all
     const auto = resolveProxyDecision({}, undefined, TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         httpsProxy: ENV_PROXY,
         systemProxy: { enabled: false },
     });
@@ -110,7 +110,7 @@ test("resolveProxyDecision: auto mode and empty-env defaults keep today's exact 
 
     // nothing available anywhere → plain direct, byte-identical to before
     const bare = resolveProxyDecision({}, "", TARGET, {
-        biliPort: 42422,
+        trillionPort: 42422,
         explicitDirect: true,
         defaultDirect: true,
         systemProxy: { enabled: false },

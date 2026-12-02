@@ -20,7 +20,7 @@ import {
   ACP_NAME_ALT,
   ABSORB_INSTRUCTION_MARKER,
   composeStreamFilters,
-  createBiliArtifactFilter,
+  createTrillionArtifactFilter,
   createIdentityStreamFilter,
   createMarkerLineFilter,
   createTagEchoFilter,
@@ -107,7 +107,7 @@ const FACTORIES: [string, FilterFactory][] = [
   ["tagEcho", () => createTagEchoFilter()],
   ["tagEcho+absorb", () => createTagEchoFilter(undefined, undefined, true)],
   ["marker", () => createMarkerLineFilter()],
-  ["artifact", () => createBiliArtifactFilter()],
+  ["artifact", () => createTrillionArtifactFilter()],
   ["marker∘tagEcho", () => composeStreamFilters(createMarkerLineFilter(), createTagEchoFilter())],
 ];
 /** push every chunk, flush, concatenate — the filter's full transcript. */
@@ -265,10 +265,10 @@ test("P7 identity filter and composition sanity", () => {
   // composition is order-honest: both orders over random splits agree with
   // their own whole-run (P1 covers stability; here just sanity that the
   // composed object still honors the interface)
-  const comp2 = composeStreamFilters(createMarkerLineFilter(), createBiliArtifactFilter());
+  const comp2 = composeStreamFilters(createMarkerLineFilter(), createTrillionArtifactFilter());
   const k = ri(1, Math.max(1, t.length - 1));
   assert.equal(
-    runStream(composeStreamFilters(createMarkerLineFilter(), createBiliArtifactFilter()), [t.slice(0, k), t.slice(k)]),
+    runStream(composeStreamFilters(createMarkerLineFilter(), createTrillionArtifactFilter()), [t.slice(0, k), t.slice(k)]),
     runStream(comp2, [t]),
   );
 });

@@ -513,7 +513,7 @@ function stripPass(text: string, dropToolCallEmission: boolean, requestText: str
         .replace(new RegExp(TRUNC_CLOSE.source), "")
         .replace(new RegExp(TRUNC_REF_CLOSE.source), "")
         .replace(MARKER_LINE, "");
-    return stripBiliArtifacts(out);
+    return stripTrillionArtifacts(out);
 }
 
 // Cascade cap for the fixed-point walk below: every non-stable pass strictly
@@ -553,7 +553,7 @@ export function normalizeEchoArtifacts(text: string): string {
     if (
         !containsRenderTagText(text) &&
         !containsMarkerLineText(text) &&
-        !containsBiliInternalText(text)
+        !containsTrillionInternalText(text)
     ) {
         return text;
     }
@@ -788,7 +788,7 @@ const CHAIN_TERMINATORS = ['"/\x3e', "/\\u003e", "\\u002f\\u003e"];
 // unterminated opening is fabricated, not truncated-in-transit.
 const CHAIN_TAIL_CAP = 640;
 
-function unescapeBili(s: string): string {
+function unescapeTrillion(s: string): string {
     return s.replace(/\\u003c/g, "\x3c").replace(/\\u003e/g, "\x3e").replace(/\\u002f/g, "/");
 }
 
@@ -820,7 +820,7 @@ function nextChainSpan(s: string): { start: number; end: number } | null {
     const rest = s.slice(i);
     const end = chainTerminatorEnd(rest);
     if (end <= 0) return null;
-    if (parseChainCheckpoint(unescapeBili(rest.slice(0, end))) === null) return null;
+    if (parseChainCheckpoint(unescapeTrillion(rest.slice(0, end))) === null) return null;
     return { start: i, end: i + end };
 }
 
@@ -839,7 +839,7 @@ function headBlockCut(s: string): number {
     return -1;
 }
 
-export function stripBiliArtifacts(text: string): string {
+export function stripTrillionArtifacts(text: string): string {
     let out = text;
     for (;;) {
         const span = nextChainSpan(out);
@@ -853,7 +853,7 @@ export function stripBiliArtifacts(text: string): string {
 // Raw-wire pre-check (SSE event or JSON body): does it carry anything the
 // bili-artifact stripper would act on? Literal and \u003c-escaped chain opens
 // plus the two header lines (plain ASCII, survive JSON escaping unscathed).
-export function containsBiliInternalText(s: string): boolean {
+export function containsTrillionInternalText(s: string): boolean {
     return s.includes(TAG_OPEN)
         || s.includes(CHAIN_OPEN_ESCAPED)
         || s.includes(CODEX_FORGED_HANDOFF_HEADER)
@@ -893,8 +893,8 @@ const HEAD_PREFIX_TAIL = new RegExp("(?:^|\n)(" + [...new Set([
  *  internal artifact, or leave one undecidable across the chunk boundary?
  *  Coarse by design — a false positive costs one no-op filter pass, but
  *  skipping a chunk that carries or starts an artifact forwards it raw. */
-export function mayStartBiliInternal(s: string): boolean {
-    return containsBiliInternalText(s) || CHAIN_PARTIAL_TAIL.test(s) || HEAD_PREFIX_TAIL.test(s);
+export function mayStartTrillionInternal(s: string): boolean {
+    return containsTrillionInternalText(s) || CHAIN_PARTIAL_TAIL.test(s) || HEAD_PREFIX_TAIL.test(s);
 }
 
 // #1760: classify a tail the streaming filters RELEASED at stream end. A
@@ -910,7 +910,7 @@ export function mayStartBiliInternal(s: string): boolean {
 // here: their drop already sets sawStrippedEcho upstream.
 const TAG_PARTIAL_TAIL = new RegExp("(\x3c" + NAME + "\\s[^<>]*|\x3c\\/" + NAME + "(?:\\s[^<>]{0,32})?|\x3c\\/?[aAcCpPiI]*(?:\/)?)$");
 export function isOrphanMarkupText(s: string): boolean {
-    return RENDER_TAG_DETECT.test(s) || TAG_PARTIAL_TAIL.test(s) || containsMarkerLineText(s) || mayStartBiliInternal(s);
+    return RENDER_TAG_DETECT.test(s) || TAG_PARTIAL_TAIL.test(s) || containsMarkerLineText(s) || mayStartTrillionInternal(s);
 }
 
 function tailHoldLen(s: string): number {
@@ -919,7 +919,7 @@ function tailHoldLen(s: string): number {
     return Math.max(m ? m[0].length : 0, h ? h[0].length : 0);
 }
 
-export function createBiliArtifactFilter(onDrop?: (snippet: string) => void): TagEchoFilter {
+export function createTrillionArtifactFilter(onDrop?: (snippet: string) => void): TagEchoFilter {
     let buf = "";
     let swallowing = false;
     let droppedAny = false;

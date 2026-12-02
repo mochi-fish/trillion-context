@@ -23,7 +23,7 @@
 
 import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST } from "../launcher.js";
-import { createBiliPlugin } from "./pi.js";
+import { createTrillionPlugin } from "./pi.js";
 import { applyOmpFirstEventTimeout, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, setNativeOriginWaiter, singleFlight } from "./native-bootstrap.js";
 import { installNativeFetchIntercept, noteRoutedOrigin, observeRoutedOrigin, readyOrigin, type NativeInterceptState } from "./native-intercept.js";
 import { clearIncrementalProbe, createPrepareDirectSend, hostMsgIdHintFor, INCREMENTAL_TURN_MARKER_HEADER, INCREMENTAL_TURN_ID_HEADER, newIncrementalTurnId, noteIncrementalAck, noteIncrementalRejection, planIncrementalTurn, probeIncrementalTurns, rememberOriginalBody, sweepStale, wireMessagesLookAnthropic, type IncrementalWireMessage } from "./incremental-client.js";
@@ -59,7 +59,7 @@ export function planNativeOmp(env: NodeJS.ProcessEnv): { mode: "off" | "attach" 
  *  self-bootstrap (gate passed), launcher/MITM launch (TRILLION_CONTEXT_PROXY), or
  *  /bili/-rewrite launch (TRILLION_PROVIDER_REWRITES). Only then can a long preflight
  *  outrun OMP's 300s first-parsed-event watchdog. */
-export function ompTrafficRidesBili(env: NodeJS.ProcessEnv): boolean {
+export function ompTrafficRidesTrillion(env: NodeJS.ProcessEnv): boolean {
     return nativeBootstrapGate(env, "TRILLION_NATIVE_OMP")
         || proxyEnvOrigin(env) !== undefined
         || env.TRILLION_PROVIDER_REWRITES !== undefined;
@@ -412,7 +412,7 @@ if (plan.mode !== "off") armNativeOmp(plan);
 // preflight over a large context holds the response for minutes while OMP only
 // sees keep-alive comments, and its default 300s timer would abort mid-compression.
 // Sync at module eval so it lands before the first request; user-pinned values win.
-if (process.env.NODE_TEST_CONTEXT === undefined && ompTrafficRidesBili(process.env)) {
+if (process.env.NODE_TEST_CONTEXT === undefined && ompTrafficRidesTrillion(process.env)) {
     applyOmpFirstEventTimeout(process.env);
 }
 
@@ -468,4 +468,4 @@ export function _resetNativeStateForTest(): void {
     unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
 }
 
-export default createBiliPlugin("omp");
+export default createTrillionPlugin("omp");

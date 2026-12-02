@@ -7,7 +7,7 @@ import {
   type AnthropicSystemMessage,
   type AnthropicWireMessage,
 } from "acp-kernel/wire";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
 // #4292 → #4457: a compression fold can cover the assistant messages that
 // legitimized a client mid-conversation system. coreToAnthropic ends with a
@@ -71,11 +71,11 @@ const preFoldWire = [
 /** Post-fold core list: the fold covered everything after the client system;
  *  the kernel-rendered anchor (no sidecar) sits at the earliest covered
  *  position — immediately after the orphaned system. */
-function postFoldCore(): BiliMessage[] {
+function postFoldCore(): TrillionMessage[] {
   const { msgs } = anthropicToCore({ messages: preFoldWire } as never);
   return [
-    msgs[0] as BiliMessage, // user: "enable subagents"
-    msgs[1] as BiliMessage, // sidecar system (CLIENT_SYSTEM)
+    msgs[0] as TrillionMessage, // user: "enable subagents"
+    msgs[1] as TrillionMessage, // sidecar system (CLIENT_SYSTEM)
     { id: "anchor", role: "system", contentType: "text", text: ANCHOR_TEXT },
     { id: "tail", role: "user", contentType: "text", text: "next question" },
   ];

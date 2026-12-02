@@ -14,7 +14,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { listSessions } from "../src/session.ts";
 import { IMAGE_PLACEHOLDER, imagePlaceholders, messageImages } from "../src/image-note.ts";
 
-// Issue #781: renderRange only read m.text while images ride BiliMessage
+// Issue #781: renderRange only read m.text while images ride TrillionMessage
 // sidecars — so every image in a folded range vanished from the tier-1 summary
 // input (openai image-only messages were skipped outright, responses dropped
 // image-only items at toCore, anthropic left a bare information-free "[image]").

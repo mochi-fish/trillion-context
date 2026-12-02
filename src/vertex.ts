@@ -107,9 +107,9 @@ export function normalizeVertexModelId(id: string): string {
  *  live file can hold two or more layers, and each extra layer targets the
  *  proxy's own port, which the tunnel guard denies (403 detail:"self"). The loop
  *  is bounded because the depth is a hand-built nest, not attacker input; the
- *  related single-shot `unwrapBiliBaseUrl` in plugin-install.ts stays as it is
+ *  related single-shot `unwrapTrillionBaseUrl` in plugin-install.ts stays as it is
  *  (ANTHROPIC_BASE_URL's writer cannot nest — it re-wraps only a foreign value). */
-export function stripBiliWrappers(value: string): string {
+export function stripTrillionWrappers(value: string): string {
     let out = value.trim();
     for (let i = 0; i < 8; i += 1) {
         const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(?:[a-z]+\/)?(https?:\/\/.+)$/.exec(out);

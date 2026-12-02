@@ -169,7 +169,7 @@ billion-context/
 │   │   ├── pi-subagents.ts       #   Inlined acp_delegate sub-agent surface (markEmbedded wiring, #2186)
 │   │   ├── pi-host-stub.ts     #   esbuild alias stub for @earendil-works/pi-coding-agent (→ ".pi" fallback, #2186)
 │   │   ├── pi-native.ts          #   pi native bootstrap gate
-│   │   ├── omp.ts                #   omp plugin = createBiliPlugin("omp") re-export of pi factory
+│   │   ├── omp.ts                #   omp plugin = createTrillionPlugin("omp") re-export of pi factory
 │   │   ├── omp-native.ts         #   omp native bootstrap gate
 │   │   ├── dsh-native.ts         #   dsh native bootstrap gate (+ persona fingerprint, #1916)
 │   │   ├── dsh-acp.ts            #   dsh /acp command panel

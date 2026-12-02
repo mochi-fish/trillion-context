@@ -27,7 +27,7 @@ import {
     parseDataUrl,
     responsesToCore,
     type AnthropicRequestBody,
-    type BiliMessage,
+    type TrillionMessage,
     type GoogleRequestBody,
     type OpenAIRequestBody,
     type ResponsesRequestBody,
@@ -82,7 +82,7 @@ function b64Bytes(b64: string): number {
  *  only carryable base64 payloads are indexed. Returns [] for plain-text
  *  messages (the common case). */
 export function messageImageBytes(m: CoreMessage): RestorableImage[] {
-    const mm = m as BiliMessage;
+    const mm = m as TrillionMessage;
     const out: RestorableImage[] = [];
     // Anthropic: each image block becomes its own core message; the same sidecar
     // field also carries structured tool_results, so gate on type === "image".

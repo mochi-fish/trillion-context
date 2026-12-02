@@ -4,10 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MSG_IDS_BODY_FIELD, validateMsgIds, applyMsgIdPin } from "../src/msgid-pin.js";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
-const wire = (n: number): BiliMessage[] =>
-    Array.from({ length: n }, (_, i) => ({ id: `derived${i}`, role: i % 2 === 0 ? "user" : "assistant", contentType: "text", text: `t${i}` }) as BiliMessage);
+const wire = (n: number): TrillionMessage[] =>
+    Array.from({ length: n }, (_, i) => ({ id: `derived${i}`, role: i % 2 === 0 ? "user" : "assistant", contentType: "text", text: `t${i}` }) as TrillionMessage);
 
 test("valid: a well-formed array pins every id in order", () => {
     const v = validateMsgIds(["c1", "c2", "c3"], 3);

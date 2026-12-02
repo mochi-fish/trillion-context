@@ -3,7 +3,7 @@ import { once } from "node:events";
 import test from "node:test";
 import { Jimp } from "jimp";
 import { defaultConfig } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import type { ProxyOptions } from "../src/config.js";
 import { applyImageRescaleItems, applyImageRescalePass, clearRescaleEncodeCache, shedDownscaleImage } from "../src/image-rescale.js";
 import { SessionStore, _setStoreForTest } from "../src/persist.js";
@@ -23,12 +23,12 @@ function context(id: string) {
     return { session, sessionId: id, maxDim: 1600, toolArmed: false, log: () => {} };
 }
 
-function anthropicMessage(data: string, mime = "image/png"): BiliMessage {
+function anthropicMessage(data: string, mime = "image/png"): TrillionMessage {
     return { id: "picture", role: "user", contentType: "text", text: "look",
         rawAnthropicBlock: { type: "image", source: { type: "base64", media_type: mime, data } } };
 }
 
-function anthropicData(message: BiliMessage): string {
+function anthropicData(message: TrillionMessage): string {
     return (message.rawAnthropicBlock as { source: { data: string } }).source.data;
 }
 
@@ -37,7 +37,7 @@ test.beforeEach(() => {
     delete process.env.TRILLION_IMAGE_RESCALE;
 });
 
-const carriers: Array<{ name: string; message: () => BiliMessage; read: (m: BiliMessage) => string }> = [
+const carriers: Array<{ name: string; message: () => TrillionMessage; read: (m: TrillionMessage) => string }> = [
     { name: "Anthropic", message: () => anthropicMessage(pngBase64), read: anthropicData },
     { name: "OpenAI", message: () => ({ id: "picture", role: "user", contentType: "text", text: "look",
         rawOpenaiContentParts: [{ type: "image_url", image_url: { url: `data:image/png;base64,${pngBase64}` } }] }),
@@ -145,7 +145,7 @@ test("#7146 disabling rescale keeps byte-heavy images unchanged", async () => {
 });
 
 test("#7146 original-image tool results retain their byte-heavy originals", async () => {
-    const input: BiliMessage[] = [{ ...anthropicMessage(pngBase64), role: "tool", contentType: "tool-result", toolName: "acp_read_original_image" }];
+    const input: TrillionMessage[] = [{ ...anthropicMessage(pngBase64), role: "tool", contentType: "tool-result", toolName: "acp_read_original_image" }];
     assert.equal((await applyImageRescalePass(input, context("byte-trigger-original")))[0], input[0]);
     const call = { type: "function_call", call_id: "restore", name: "acp_read_original_image", arguments: "{}" };
     const result = { type: "function_call_output", call_id: "restore", output: [{ type: "input_image", image_url: `data:image/png;base64,${pngBase64}` }] };
@@ -192,7 +192,7 @@ for (const plugin of [false, true]) {
             const remembered = peekSession(sessionId)?.transient?.pluginMessages;
             assert.ok(remembered);
             assert.ok(remembered.processed.some(m => {
-                const block = (m as BiliMessage).rawAnthropicBlock as { source?: { data?: string } } | undefined;
+                const block = (m as TrillionMessage).rawAnthropicBlock as { source?: { data?: string } } | undefined;
                 return block?.source?.data === pngBase64;
             }));
             assert.ok(!remembered.processed.some(m => String(m.id).startsWith("acp_imgnote_")));

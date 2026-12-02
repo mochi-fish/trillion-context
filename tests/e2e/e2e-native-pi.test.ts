@@ -503,7 +503,7 @@ function piRun(
   });
 }
 
-function biliLog(ctx: Ctx): string {
+function trillionLog(ctx: Ctx): string {
   try {
     return fs.readFileSync(
       path.join(ctx.xdg.state, "billion-context", "bili.log"),
@@ -718,7 +718,7 @@ if (checkOnly) {
 
       // Real compression evidence on the proxy side.
       assert.match(
-        biliLog(ctx),
+        trillionLog(ctx),
         /tool compress executed via plugin/,
         "proxy must log the plugin-channel compress execution",
       );
@@ -1024,7 +1024,7 @@ if (checkOnly) {
       // The once-per-session channel-fallback log pins the detection itself
       // (marker + allowlist verdict), including the extracted role name.
       assert.match(
-        biliLog(ctx),
+        trillionLog(ctx),
         /\[pi-subagents\] child "delegate" role allowlist lacks ACP context tools/,
         "proxy must log the pi-subagents channel fallback for the delegate child",
       );
@@ -1184,7 +1184,7 @@ if (checkOnly) {
       // The once-per-session channel-fallback log pins the detection itself
       // (marker + allowlist verdict), including the extracted role name.
       assert.match(
-        biliLog(ctx),
+        trillionLog(ctx),
         /\[pi-subagents\] child "delegate" role allowlist lacks ACP context tools/,
         "proxy must log the pi-subagents channel fallback for the delegate child",
       );

@@ -19,7 +19,7 @@ import { _resetPluginStateForTest } from "../src/plugin.ts";
 import { _resetSessionsForTest } from "../src/session.ts";
 import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
-import { createBiliPlugin } from "../src/agent/pi.ts";
+import { createTrillionPlugin } from "../src/agent/pi.ts";
 import { __resetIncrementalClientForTests } from "../src/agent/incremental-client.js";
 
 process.env.NODE_ENV = "test";
@@ -105,7 +105,7 @@ test("#3433: pi OpenAI tool shapes ride full resend; anthropic shapes still conv
     const h = await harness();
     try {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler, "before_provider_request handler registered");
         const ctx = { sessionManager: { getSessionId: () => "pi-inc-3433" }, model: { id: "claude-test", contextWindow: 400000, baseUrl: h.origin }, cwd: "/tmp" };

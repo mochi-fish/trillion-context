@@ -41,7 +41,7 @@ import { newCtx, smt2Of, type Term } from "../verif/terms.ts";
 import { solveSmt2 } from "../verif/solve.ts";
 import { maybeSnapshotView } from "../src/server/snapshot-render.ts";
 import { _setStoreForTest, type SessionStore } from "../src/persist.ts";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
 const SR_FILE = fileURLToPath(new URL("../src/server/snapshot-render.ts", import.meta.url));
 
@@ -221,7 +221,7 @@ test("bug3756 replay: maybeSnapshotView end-to-end on real JS (success / #3812 l
     // (a) success shape: 3 rows, block anchored at row 2, client = [r1, r2, NEW].
     _setStoreForTest(fakeStore(rowsOf(["r1", "r2", "r3"])));
     const { session: sA } = mkSession(["r2"]);
-    const clientA: BiliMessage[] = [
+    const clientA: TrillionMessage[] = [
       { id: "r1", role: "user", contentType: "text", text: "body-r1" },
       { id: "r2", role: "user", contentType: "text", text: "body-r2" },
       { id: "NEW", role: "user", contentType: "text", text: "tail-msg" },
@@ -235,7 +235,7 @@ test("bug3756 replay: maybeSnapshotView end-to-end on real JS (success / #3812 l
     // (b) #3812 lone-duplicate: only ONE client id resolves (seam < MIN_SEAM_RUN).
     _setStoreForTest(fakeStore(rowsOf(["r1", "r2", "r3"])));
     const { session: sB } = mkSession(["r2"]);
-    const clientB: BiliMessage[] = [
+    const clientB: TrillionMessage[] = [
       { id: "X1", role: "user", contentType: "text", text: "a" },
       { id: "r2", role: "user", contentType: "text", text: "body-r2" },
       { id: "NEW", role: "user", contentType: "text", text: "t" },
@@ -247,7 +247,7 @@ test("bug3756 replay: maybeSnapshotView end-to-end on real JS (success / #3812 l
     // (c) block-unanchored: fold-time ids resolve against nothing.
     _setStoreForTest(fakeStore(rowsOf(["r1", "r2", "r3"])));
     const { session: sC } = mkSession(["GHOST"]);
-    const clientC: BiliMessage[] = [
+    const clientC: TrillionMessage[] = [
       { id: "r1", role: "user", contentType: "text", text: "body-r1" },
       { id: "r2", role: "user", contentType: "text", text: "body-r2" },
       { id: "NEW", role: "user", contentType: "text", text: "t" },

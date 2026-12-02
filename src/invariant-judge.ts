@@ -201,7 +201,7 @@ function stableEqual(a: CoreMessage, b: CoreMessage): boolean {
   return normText(a) === normText(b);
 }
 
-// Lockstep with isMcpBiliCompress (src/config.ts, #2970/#3222): canonical bare
+// Lockstep with isMcpTrillionCompress (src/config.ts, #2970/#3222): canonical bare
 // form + MCP dialect form only. Inlined (not imported) so the judge stays a
 // leaf — pure, no I/O, no config dependency.
 function isCompressToolName(toolName: string | undefined): boolean {

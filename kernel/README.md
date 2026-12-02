@@ -304,7 +304,7 @@ Kernel-enforced guarantees: dispatch guards keep each payload kind on its own st
 ## Wire codec (`acp-kernel/wire`)
 
 The `acp-kernel/wire` subpath ships the provider wire-body codecs (lossless
-round-trip via the `BiliMessage` sidecar): `anthropicToCore`/`coreToAnthropic`,
+round-trip via the `TrillionMessage` sidecar): `anthropicToCore`/`coreToAnthropic`,
 `openaiToCore`/`coreToOpenai`, `responsesToCore`/`coreToResponses`, plus
 `deriveMessageId` (content-hash message identity), conversation signals and the
 subagent-namespace helpers. `WIRE_FORMATS` / `detectWireFormat` classify a

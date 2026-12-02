@@ -175,9 +175,9 @@ test("renderSteeringBlock: sentinel-wrapped, distinct per level, custom sentinel
   assert.ok(l2.endsWith(`</${DEFAULT_STEERING_SENTINEL.slice(1)}`));
   assert.ok(l2.includes(VERBOSITY_LEVELS[2]!));
   assert.notEqual(renderSteeringBlock(2), renderSteeringBlock(3));
-  const bili = renderSteeringBlock(2, "<bili_output_steering>")!;
-  assert.ok(bili.startsWith("<bili_output_steering>\n"));
-  assert.ok(bili.endsWith("</bili_output_steering>"));
+  const trillion = renderSteeringBlock(2, "<bili_output_steering>")!;
+  assert.ok(trillion.startsWith("<bili_output_steering>\n"));
+  assert.ok(trillion.endsWith("</bili_output_steering>"));
   assert.equal(renderSteeringBlock(0), null);
 });
 

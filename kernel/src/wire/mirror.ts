@@ -1,7 +1,7 @@
 import { anthropicToCore } from "./anthropic.js";
 import { openaiToCore } from "./openai.js";
 import { responsesToCore } from "./responses.js";
-import type { BiliMessage } from "./bili-message.js";
+import type { TrillionMessage } from "./trillion-message.js";
 
 /**
  * Mirror constructors: rebuild the WIRE-SHAPE projection of a persisted
@@ -255,7 +255,7 @@ export function mirrorResponsesInput(
 export function mirrorOpenaiToCore(
   view: MirrorMessage[],
   systemText: string,
-): BiliMessage[] {
+): TrillionMessage[] {
   const { msgs } = openaiToCore({
     model: "prime-fold",
     messages: mirrorOpenaiMessages(view, systemText) as Parameters<
@@ -266,7 +266,7 @@ export function mirrorOpenaiToCore(
 }
 
 /** Fold the anthropic mirror through `anthropicToCore`. */
-export function mirrorAnthropicToCore(view: MirrorMessage[]): BiliMessage[] {
+export function mirrorAnthropicToCore(view: MirrorMessage[]): TrillionMessage[] {
   const { msgs } = anthropicToCore({
     model: "prime-fold",
     messages: mirrorAnthropicMessages(view) as Parameters<
@@ -280,7 +280,7 @@ export function mirrorAnthropicToCore(view: MirrorMessage[]): BiliMessage[] {
 export function mirrorResponsesToCore(
   view: MirrorMessage[],
   systemText: string,
-): BiliMessage[] {
+): TrillionMessage[] {
   const { msgs } = responsesToCore({
     model: "prime-fold",
     instructions: systemText,

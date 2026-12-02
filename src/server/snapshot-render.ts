@@ -1,5 +1,5 @@
 import type * as http from "node:http";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { getStore } from "../persist.js";
 import { featureEnabled } from "../rollout.js";
 import { listSessions, type Session } from "../session.js";
@@ -70,7 +70,7 @@ const MIN_SEAM_RUN = 2;
  *  when the id bytes were re-minted by an upgrade. Image cores share the
  *  "[image]" text, so the sidecar length rides the signature (same image ⇒
  *  same bytes ⇒ same length; different images practically always differ). */
-export function identitySig(m: BiliMessage): string {
+export function identitySig(m: TrillionMessage): string {
     const text = typeof m.text === "string" ? m.text : "";
     // #4390: hash the image BYTES, never the length — same-size screenshots
     // used to collide and chain a false seam (silent truncation). The walk
@@ -81,7 +81,7 @@ export function identitySig(m: BiliMessage): string {
 }
 
 /** Test seam (#4390): the seam fingerprint under test — see identitySig. */
-export function identitySigForTest(m: BiliMessage): string {
+export function identitySigForTest(m: TrillionMessage): string {
     return identitySig(m);
 }
 
@@ -91,7 +91,7 @@ interface ViewRow {
     /** Present only for UNCOVERED rows — covered rows' bytes never ride the
      *  outbound (suppressed behind anchors), so the windowed loader (#D5-5)
      * never reads them. */
-    msg?: BiliMessage;
+    msg?: TrillionMessage;
 }
 
 interface SnapshotRenderDeps {
@@ -115,17 +115,17 @@ function noteRender(session: Session, deps: SnapshotRenderDeps): void {
 /** Post-arm degrade marker (observability only — never touches outbound bytes).
  *  Set here, cleared on a successful render. Pre-arm exits (rollout off / nothing
  *  armed) must NOT route through this: an unrendered lane is not a degradation. */
-function legacyFor(session: Session, deps: SnapshotRenderDeps, clientMsgs: BiliMessage[], reason: string): BiliMessage[] {
+function legacyFor(session: Session, deps: SnapshotRenderDeps, clientMsgs: TrillionMessage[], reason: string): TrillionMessage[] {
     session.metadata["snapshotRenderDegradeReason"] = reason;
     deps.log?.("debug", `[snapshot-render] legacy fallback (${reason})`);
     return clientMsgs;
 }
 
-function parseRow(content: string, seq: number, ts?: number | null): BiliMessage | null {
+function parseRow(content: string, seq: number, ts?: number | null): TrillionMessage | null {
     try {
         const parsed = JSON.parse(content) as { id?: unknown; role?: unknown };
         if (typeof parsed.id !== "string" || typeof parsed.role !== "string") return null;
-        const msg = parsed as BiliMessage;
+        const msg = parsed as TrillionMessage;
         // #4316 layer 3: the row's (session, seq) is the message's permanent
         // ledger position — stamp it so assignRefs issues the ref as the
         // direct display of the seq (never re-minted across byte churn).
@@ -153,7 +153,7 @@ function parseRow(content: string, seq: number, ts?: number | null): BiliMessage
 // everything in clientMsgs at indices >= tailStart rides the outbound verbatim,
 // everything below is server-rendered territory. Exposed so the egress judge can
 // exempt the rendered prefix and validate only the tail it promises byte-intact.
-type ViewResult = { ok: true; view: BiliMessage[]; tailStart: number } | { ok: false; reason: string };
+type ViewResult = { ok: true; view: TrillionMessage[]; tailStart: number } | { ok: false; reason: string };
 
 interface TranscriptBase {
     rows: ViewRow[];
@@ -250,7 +250,7 @@ function loadTranscriptBase(session: Session): TranscriptBase | { reason: string
             if (coveredSeen !== [...coveredSeqUnion].filter((seq) => rows.some((r) => r.seq === seq)).length || rows.some((r) => !r.msg && !coveredSeqUnion.has(r.seq))) {
                 const full = store.unifiedTailViewRows(session.id);
                 if (full !== null) {
-                    const fullBySeq = new Map<number, BiliMessage>();
+                    const fullBySeq = new Map<number, TrillionMessage>();
                     for (const row of full) {
                         const msg = parseRow(row.content, row.seq, row.ts);
                         if (msg) fullBySeq.set(row.seq, msg);
@@ -274,8 +274,8 @@ function loadTranscriptBase(session: Session): TranscriptBase | { reason: string
 /** Anchor synthesis + covered-suppression merge shared by both renderers;
  *  d = number of prefix rows rendered, tailMsgs ride verbatim after them.
  *  null = an uncovered row has no bytes (never render a hole). */
-function assembleView(rows: ViewRow[], blockSeeds: { blockId: string; seqs: Set<number> }[], coveredSeqUnion: Set<number>, d: number, tailMsgs: BiliMessage[]): BiliMessage[] | null {
-    const anchors: { at: number; msg: BiliMessage }[] = [];
+function assembleView(rows: ViewRow[], blockSeeds: { blockId: string; seqs: Set<number> }[], coveredSeqUnion: Set<number>, d: number, tailMsgs: TrillionMessage[]): TrillionMessage[] | null {
+    const anchors: { at: number; msg: TrillionMessage }[] = [];
     for (const { blockId, seqs: blockSeqs } of blockSeeds) {
         let maxCover = -1;
         for (const seq of blockSeqs) maxCover = Math.max(maxCover, seq);
@@ -288,7 +288,7 @@ function assembleView(rows: ViewRow[], blockSeeds: { blockId: string; seqs: Set<
         }
         anchors.push({
             at,
-            msg: { id: `acp_summary_${blockId}`, role: "system", contentType: "text", text: "" } as BiliMessage,
+            msg: { id: `acp_summary_${blockId}`, role: "system", contentType: "text", text: "" } as TrillionMessage,
         });
     }
     anchors.sort((a, b) => a.at - b.at);
@@ -298,7 +298,7 @@ function assembleView(rows: ViewRow[], blockSeeds: { blockId: string; seqs: Set<
     // reconcile may have re-keyed the block to the client's re-minted ids
     // (#3752 upgrade turns), while the transcript rows keep fold-time ids.
     // The synthesized anchor above carries each block's summary instead.
-    const merged: BiliMessage[] = [];
+    const merged: TrillionMessage[] = [];
     let ai = 0;
     for (let i = 0; i < d; i++) {
         while (ai < anchors.length && anchors[ai].at === i) merged.push(anchors[ai++].msg);
@@ -312,7 +312,7 @@ function assembleView(rows: ViewRow[], blockSeeds: { blockId: string; seqs: Set<
     return merged;
 }
 
-function buildView(session: Session, clientMsgs: BiliMessage[]): ViewResult {
+function buildView(session: Session, clientMsgs: TrillionMessage[]): ViewResult {
     const activeBlocks = session.state.blocks.filter((b) => b.active);
     if (activeBlocks.length === 0) return { ok: false, reason: "no-active-blocks" };
     const base = loadTranscriptBase(session);
@@ -471,7 +471,7 @@ export function noteAnchoredRender(session: Session, log?: (level: string, msg: 
  * fallback error (never a guess). Unlike buildView there is NO active-block
  * requirement: with nothing folded yet the view is simply all rows + tail.
  */
-export function buildAnchoredView(session: Session, tailMsgs: BiliMessage[], probeSig: string | null): ViewResult {
+export function buildAnchoredView(session: Session, tailMsgs: TrillionMessage[], probeSig: string | null): ViewResult {
     if (probeSig === null) return { ok: false, reason: "anchor-probe-unavailable" };
     const base = loadTranscriptBase(session);
     if ("reason" in base) return { ok: false, reason: base.reason };
@@ -492,7 +492,7 @@ export function buildAnchoredView(session: Session, tailMsgs: BiliMessage[], pro
     return { ok: true, view: merged, tailStart: merged.length - tailMsgs.length };
 }
 
-export function maybeSnapshotView(session: Session, clientMsgs: BiliMessage[], deps: SnapshotRenderDeps): BiliMessage[] {
+export function maybeSnapshotView(session: Session, clientMsgs: TrillionMessage[], deps: SnapshotRenderDeps): TrillionMessage[] {
     // #4241: the judge reads this to know whether THIS turn's outbound prefix is
     // server-rendered. Clear unconditionally so presence ⟺ this call rendered a
     // live view — every early-return / degrade / shadow path leaves it unset,
@@ -527,8 +527,8 @@ function shadowLaneEnabled(): boolean {
 }
 
 interface ShadowClassifyInput {
-    view: BiliMessage[];
-    clientMsgs: BiliMessage[];
+    view: TrillionMessage[];
+    clientMsgs: TrillionMessage[];
     coveredClientIds: ReadonlySet<string>;
     prev?: { inputDigest?: string; viewDigest?: string };
 }
@@ -543,9 +543,9 @@ interface ShadowClassify {
 }
 
 export function classifyShadowForTest(x: ShadowClassifyInput): ShadowClassify {
-    const digest = (msgs: BiliMessage[]): string =>
+    const digest = (msgs: TrillionMessage[]): string =>
         createHash("sha256").update(msgs.map((m) => `${m.id}\u0000${identitySig(m)}`).join("\u0001")).digest("hex").slice(0, 16);
-    const isAnchor = (m: BiliMessage): boolean => typeof m.id === "string" && m.id.startsWith("acp_summary_");
+    const isAnchor = (m: TrillionMessage): boolean => typeof m.id === "string" && m.id.startsWith("acp_summary_");
     const viewIds = new Set<string>();
     const viewSigCount = new Map<string, number>();
     const idCount = new Map<string, number>();
@@ -585,7 +585,7 @@ interface ShadowBlob {
     lastLogged?: string;
 }
 
-function noteShadow(session: Session, deps: SnapshotRenderDeps, result: ViewResult, clientMsgs: BiliMessage[]): void {
+function noteShadow(session: Session, deps: SnapshotRenderDeps, result: ViewResult, clientMsgs: TrillionMessage[]): void {
     const prior = session.metadata["snapshotShadow"];
     const blob: ShadowBlob =
         prior && typeof prior === "object" && typeof (prior as ShadowBlob).turns === "number"

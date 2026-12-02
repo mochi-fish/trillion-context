@@ -105,7 +105,7 @@ function buildKernelGolden(): Record<string, unknown> {
     };
 }
 
-function buildBiliGolden(): Record<string, unknown> {
+function buildTrillionGolden(): Record<string, unknown> {
     return {
         base: {
             anthropic: TRILLION_ACP_TOOLS_ANTHROPIC,
@@ -154,7 +154,7 @@ function captureManifest(config: Parameters<typeof handlePluginManifest>[1]): Re
 export function buildGoldens(): GoldenSpec[] {
     return [
         { name: "kernel.json", layer: "acp-kernel exports (pinned)", build: buildKernelGolden },
-        { name: "bili.json", layer: "bili-built surfaces (compress-tool.ts)", build: buildBiliGolden },
+        { name: "bili.json", layer: "bili-built surfaces (compress-tool.ts)", build: buildTrillionGolden },
         { name: "manifest-default.json", layer: "plugin manifest, default config", build: () => captureManifest(defaultConfig(100_000)) },
         { name: "manifest-optin.json", layer: "plugin manifest, absorb+rules+ccr enabled", build: () => captureManifest({ ...defaultConfig(100_000), absorb: { ...K.DEFAULT_ABSORB_CONFIG, enabled: true }, rules: { enabled: true }, ccr: { ...K.DEFAULT_CCR_CONFIG, enabled: true } }) },
     ];

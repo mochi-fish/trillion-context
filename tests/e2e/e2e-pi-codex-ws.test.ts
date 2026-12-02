@@ -276,8 +276,8 @@ async function startCtx(transport: string, mockPort: number): Promise<Ctx> {
             data: path.join(work, "xdg-data"),
         },
     };
-    const biliCfgDir = path.join(ctx.xdg.config, "billion-context");
-    for (const d of [ctx.piAgentDir, biliCfgDir, ctx.xdg.cache, ctx.xdg.state, ctx.xdg.data]) fs.mkdirSync(d, { recursive: true });
+    const trillionCfgDir = path.join(ctx.xdg.config, "billion-context");
+    for (const d of [ctx.piAgentDir, trillionCfgDir, ctx.xdg.cache, ctx.xdg.state, ctx.xdg.data]) fs.mkdirSync(d, { recursive: true });
 
     // Benign host tool visible from call #1 of every process: primes the tool
     // loop before ACP tools land (they register from the 2nd request on). Same
@@ -322,7 +322,7 @@ async function startCtx(transport: string, mockPort: number): Promise<Ctx> {
     );
     // Loosen the kernel's recent-content protection so the scripted fold can
     // target the planted bulk (same seam the opencode WS suite uses).
-    fs.writeFileSync(path.join(biliCfgDir, "billion-context.json"), JSON.stringify({ compress: { preserveRecentTokens: 0 } }));
+    fs.writeFileSync(path.join(trillionCfgDir, "billion-context.json"), JSON.stringify({ compress: { preserveRecentTokens: 0 } }));
     return ctx;
 }
 
@@ -395,7 +395,7 @@ function teardownProxies(ctx: Ctx): void {
     } catch { /* no instances dir */ }
 }
 
-function biliLog(ctx: Ctx): string {
+function trillionLog(ctx: Ctx): string {
     try {
         return fs.readFileSync(path.join(ctx.xdg.state, "billion-context", "bili.log"), "utf8");
     } catch {
@@ -536,7 +536,7 @@ test("A: explicit websocket — intercepted, stamped, compress/decompress round 
     const final = mock.rows.filter((r) => r.transport === "ws").at(-1)!;
     assert.ok(JSON.stringify(final.full).includes(SENTINEL), "decompressed content is back in the rebuilt history");
 
-    const log = biliLog(ctx);
+    const log = trillionLog(ctx);
     assert.match(log, /forward WS/);
     assert.match(log, /tool compress executed via plugin/);
     assert.match(log, /acp-usage/);
@@ -608,7 +608,7 @@ test("B: auto — successful WS still routes, previous_response_id continuation 
     assert.ok(!JSON.stringify(final.full).includes(SENTINEL), "post-fold history lost the bulk");
     assert.ok(JSON.stringify(final.full).includes(SUMMARY), "post-fold history carries the summary");
 
-    assert.match(biliLog(ctx), /forward WS/);
+    assert.match(trillionLog(ctx), /forward WS/);
 });
 
 test("C: auto — upstream WS refusal falls back to HTTP egress; explicit sse unaffected", { skip: skipReason, timeout: 900_000 }, async (t) => {
@@ -639,7 +639,7 @@ test("C: auto — upstream WS refusal falls back to HTTP egress; explicit sse un
     assert.ok(r.stdout.includes("WS_E2E_OK"), "the turn's response returned through the HTTP fallback");
     assert.ok(mock.stats.wsConnections >= 1, "bili attempted the upstream WS connection before falling back");
     assert.ok(mock.rows.some((x) => x.transport === "http"), "bili served the turn over the upstream's HTTP/SSE leg");
-    assert.match(biliLog(ctx), /codex-responses-ws/, "client leg reached bili's WS bridge lane");
+    assert.match(trillionLog(ctx), /codex-responses-ws/, "client leg reached bili's WS bridge lane");
 
     // Explicit sse stays usable against the same WS-refusing upstream.
     ctxSse = await startCtx("sse", mock.port);
@@ -698,7 +698,7 @@ test("D: explicit sse — regression guard, full fold cycle over HTTP", { skip: 
     assert.ok(foldedSeen, "compress executed over the SSE leg");
     assert.ok(!JSON.stringify(final.full).includes(SENTINEL), "post-fold HTTP history lost the bulk");
     assert.ok(JSON.stringify(final.full).includes(SUMMARY), "post-fold HTTP history carries the summary");
-    assert.match(biliLog(ctx), /tool compress executed via plugin/);
+    assert.match(trillionLog(ctx), /tool compress executed via plugin/);
 });
 
 test("E: two subagent-style sessions share one proxy — distinct state, identical tool args, no cross-talk", { skip: skipReason, timeout: 900_000 }, async (t) => {

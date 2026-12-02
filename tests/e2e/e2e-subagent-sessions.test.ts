@@ -431,7 +431,7 @@ async function ocRun(
   });
 }
 
-function biliLog(ctx: Ctx): string {
+function trillionLog(ctx: Ctx): string {
   try {
     return fs.readFileSync(
       path.join(ctx.xdg.state, "billion-context", "bili.log"),
@@ -579,7 +579,7 @@ test(
       `compress receipt must name the captured child session id ${childSes}, got: ${compressResult}`,
     );
 
-    assert.match(biliLog(ctx), /tool compress executed via plugin/, "proxy must log the plugin-channel compress execution");
+    assert.match(trillionLog(ctx), /tool compress executed via plugin/, "proxy must log the plugin-channel compress execution");
 
     // — persisted state: sidecar entry per block, byte-clean summary.
     await stopProxiesGracefully(ctx);

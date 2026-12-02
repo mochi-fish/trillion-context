@@ -37,10 +37,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { applyEdits, modify as jsoncModify, parse as jsoncParse, type ParseError } from "jsonc-parser";
 import { resolveDshHome, resolveHermesHome, resolveKimiHome, resolvePiHome, readClaudeSettings } from "./client-config.js";
-import { stripBiliWrappers, vertexBaseUrlForLocation } from "./vertex.js";
+import { stripTrillionWrappers, vertexBaseUrlForLocation } from "./vertex.js";
 import { resolveClaudeNativePort } from "./config.js";
 import { lanePreferredPort, readProxyInstanceFile } from "./instance.js";
-import { DSH_PACKAGE, dshBundleInstalled, dshHasLegacyManagedBlock, dshProfileDependsOnBili, dshProfileDepSpec, dshProfileDirs, isRegistryDepSpec, planDshSpawn, refreshDshProfileBundles, runDshPlugin, stripLegacyManagedBlock } from "./dsh-channel.js";
+import { DSH_PACKAGE, dshBundleInstalled, dshHasLegacyManagedBlock, dshProfileDependsOnTrillion, dshProfileDepSpec, dshProfileDirs, isRegistryDepSpec, planDshSpawn, refreshDshProfileBundles, runDshPlugin, stripLegacyManagedBlock } from "./dsh-channel.js";
 import { piNpmCopyRoot } from "./pi-channel.js";
 import { clearOwnerLaneBackoff, fetchRegistryVersion } from "./update.js";
 import { restoreKimiBackup, unrouteKimi } from "./kimi/native.js";
@@ -196,7 +196,7 @@ export function isPiEntry(entry: string, root: string): boolean {
 // separate older package — usually not installed, and it self-disables under
 // TRILLION_CONTEXT_PROXY — so treating it as "installed" wrongly suppressed
 // the launcher's `-e` fallback and left pi with no plugin at all.
-export function isBiliPiEntry(entry: string, root: string): boolean {
+export function isTrillionPiEntry(entry: string, root: string): boolean {
     return entry === root
         || /^npm:@mochi-fish\/trillion-context(@|$)/.test(entry)
         || /(^|[/\\])node_modules[/\\]@mochi-fish[/\\]trillion-context([\/\\]|$)/.test(entry)
@@ -224,7 +224,7 @@ export function piPackageStrings(packages: unknown): string[] {
     return Array.isArray(packages) ? packages.filter((p): p is string => typeof p === "string") : [];
 }
 
-function isBiliPiString(p: unknown, root: string): boolean {
+function isTrillionPiString(p: unknown, root: string): boolean {
     return typeof p === "string" && isPiEntry(p, root);
 }
 
@@ -237,7 +237,7 @@ function piInstall(): string {
     const entry = piEntryFor(root);
     if (strings.includes(entry)) return `pi: already installed (${file})`;
     const removed = strings.filter((p) => isPiEntry(p, root));
-    const kept = rawPackages.filter((p) => !isBiliPiString(p, root));
+    const kept = rawPackages.filter((p) => !isTrillionPiString(p, root));
     kept.push(entry);
     settings.packages = kept;
     writeJson(file, settings);
@@ -261,7 +261,7 @@ function piRemove(): string {
     const rawPackages = Array.isArray(settings.packages) ? (settings.packages as unknown[]) : [];
     const removed = piPackageStrings(settings.packages).filter((p) => isPiEntry(p, root));
     if (removed.length === 0) return `pi: not installed (${file})`;
-    settings.packages = rawPackages.filter((p) => !isBiliPiString(p, root));
+    settings.packages = rawPackages.filter((p) => !isTrillionPiString(p, root));
     writeJson(file, settings);
     // #788: same visibility rule as install — removed entries are reported.
     return `pi: removed from ${file}\npi: removed entries: ${removed.join(", ")}`;
@@ -272,7 +272,7 @@ function piStatus(): string {
     const list = piPackageStrings(readJson(piSettingsFile()).packages);
     // Any entry that loads THIS package's plugin counts (npm: form or abs
     // root); the legacy billion-context-pi package deliberately does not.
-    return list.some((p) => isBiliPiEntry(p, root) || p === piEntryFor(root)) ? "installed" : "not installed";
+    return list.some((p) => isTrillionPiEntry(p, root) || p === piEntryFor(root)) ? "installed" : "not installed";
 }
 
 // — omp ———————————————————————————————————————————————————————————————
@@ -497,7 +497,7 @@ export function claudeAcpCacheCommandFile(env: NodeJS.ProcessEnv = process.env):
  *  /bili/-wrapped upstream. Any port matches — an older install's port differs
  *  from the current one, and both are ours to rewrite. The optional
  *  `<protocol>/` segment covers the Vertex form (/bili/anthropic/<url>). */
-export function isBiliClaudeBaseUrl(value: unknown): boolean {
+export function isTrillionClaudeBaseUrl(value: unknown): boolean {
     if (typeof value !== "string") return false;
     return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(?:[a-z][a-z0-9-]*\/)?https?:\/\//.test(value);
 }
@@ -563,7 +563,7 @@ export function claudeNativeVertexBaseUrl(origin: string, env: NodeJS.ProcessEnv
     }
     if (settings.vertexEnabled !== true) return undefined;
     const configured = typeof settings.vertexBaseUrl === "string" ? settings.vertexBaseUrl.trim() : "";
-    const upstream = vertexBaseUrlForLocation(settings.vertexRegion, configured.length > 0 ? stripBiliWrappers(configured) : undefined);
+    const upstream = vertexBaseUrlForLocation(settings.vertexRegion, configured.length > 0 ? stripTrillionWrappers(configured) : undefined);
     if (upstream === null) return undefined;
     return origin.replace(/\/+$/, "") + "/bili/anthropic/" + upstream.replace(/\/+$/, "");
 }
@@ -587,7 +587,7 @@ export function claudeNativeBaseUrlForOrigin(origin: string, upstream: string | 
 
 /** The inverse of the wrap: strip a bili wrapper (any loopback port) from a
  *  base URL. Returns undefined for anything not written by us. */
-export function unwrapBiliBaseUrl(value: string): string | undefined {
+export function unwrapTrillionBaseUrl(value: string): string | undefined {
     const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(https?:\/\/.+)$/.exec(value);
     return m ? m[1] : undefined;
 }
@@ -602,7 +602,7 @@ export function claudeInstallUpstream(existingBaseUrl: unknown, env: NodeJS.Proc
     if (relay !== undefined && relay.length > 0) return undefined;
     const raw = typeof existingBaseUrl === "string" ? existingBaseUrl.trim() : undefined;
     if (!raw) return undefined;
-    return unwrapBiliBaseUrl(raw) ?? (raw.startsWith("http") ? raw : undefined);
+    return unwrapTrillionBaseUrl(raw) ?? (raw.startsWith("http") ? raw : undefined);
 }
 
 /** #1660: SessionStart drift-repair — repin the managed block's
@@ -617,7 +617,7 @@ export function repinClaudeManagedBaseUrl(origin: string, env: NodeJS.ProcessEnv
     const file = claudeSettingsFile(env);
     const settings = readJson(file);
     const cur = (settings.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL;
-    const baseUrl = claudeNativeBaseUrlForOrigin(origin, typeof cur === "string" ? unwrapBiliBaseUrl(cur) : undefined, env);
+    const baseUrl = claudeNativeBaseUrlForOrigin(origin, typeof cur === "string" ? unwrapTrillionBaseUrl(cur) : undefined, env);
     // Drift repair covers the Vertex variable too: the block's port drifts the same
     // way, and under CLAUDE_CODE_USE_VERTEX=1 that is the variable the client reads.
     const vertexBaseUrl = claudeNativeVertexBaseUrl(origin, env);
@@ -637,7 +637,7 @@ export function repinClaudeManagedBaseUrl(origin: string, env: NodeJS.ProcessEnv
  *  settings file holds no bili-managed ANTHROPIC_BASE_URL (foreign or absent). */
 export function readClaudeManagedBaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
     const cur = (readJson(claudeSettingsFile(env)).env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL;
-    if (typeof cur !== "string" || !isBiliClaudeBaseUrl(cur)) return undefined;
+    if (typeof cur !== "string" || !isTrillionClaudeBaseUrl(cur)) return undefined;
     const i = findOwnTunnelPrefix(cur)?.index ?? -1;
     return i > 0 ? cur.slice(0, i) : undefined;
 }
@@ -653,8 +653,8 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
     const cur = env.ANTHROPIC_BASE_URL;
     const relay = process.env.TRILLION_CLAUDE_UPSTREAM?.trim();
     const isRelayMatch = relay !== undefined && relay.length > 0 && typeof cur === "string" && cur.replace(/\/+$/, "") === relay.replace(/\/+$/, "");
-    const isWrappingCur = typeof cur === "string" && unwrapBiliBaseUrl(opts.baseUrl) === cur.replace(/\/+$/, "");
-    if (cur === undefined || cur === null || isBiliClaudeBaseUrl(cur) || isRelayMatch || isWrappingCur) {
+    const isWrappingCur = typeof cur === "string" && unwrapTrillionBaseUrl(opts.baseUrl) === cur.replace(/\/+$/, "");
+    if (cur === undefined || cur === null || isTrillionClaudeBaseUrl(cur) || isRelayMatch || isWrappingCur) {
         if (cur !== opts.baseUrl) {
             env.ANTHROPIC_BASE_URL = opts.baseUrl;
             notes.push("env.ANTHROPIC_BASE_URL pinned to the trillion proxy");
@@ -666,7 +666,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
     // one (the lane is on Vertex); a foreign value is reported, never clobbered.
     if (opts.vertexBaseUrl !== undefined) {
         const curVertex = env.ANTHROPIC_VERTEX_BASE_URL;
-        if (curVertex === undefined || curVertex === null || isBiliClaudeBaseUrl(curVertex)) {
+        if (curVertex === undefined || curVertex === null || isTrillionClaudeBaseUrl(curVertex)) {
             if (curVertex !== opts.vertexBaseUrl) {
                 env.ANTHROPIC_VERTEX_BASE_URL = opts.vertexBaseUrl;
                 notes.push("env.ANTHROPIC_VERTEX_BASE_URL pinned to the trillion proxy (Vertex AI lane)");
@@ -676,8 +676,8 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
         }
     }
     const dac = env.DISABLE_AUTO_COMPACT;
-    const isBiliManaged = isBiliClaudeBaseUrl(env.ANTHROPIC_BASE_URL) || (opts.vertexBaseUrl !== undefined && isBiliClaudeBaseUrl(env.ANTHROPIC_VERTEX_BASE_URL));
-    if (isBiliManaged) {
+    const isTrillionManaged = isTrillionClaudeBaseUrl(env.ANTHROPIC_BASE_URL) || (opts.vertexBaseUrl !== undefined && isTrillionClaudeBaseUrl(env.ANTHROPIC_VERTEX_BASE_URL));
+    if (isTrillionManaged) {
         if (dac === undefined || dac === null || dac === "1") {
             if (dac !== "1") {
                 env.DISABLE_AUTO_COMPACT = "1";
@@ -788,7 +788,7 @@ export function stripClaudeManagedBlock(settings: Record<string, unknown>): { da
     const removed: string[] = [];
     const env = (data.env !== null && typeof data.env === "object" && !Array.isArray(data.env) ? data.env : undefined) as Record<string, unknown> | undefined;
     if (env !== undefined) {
-        if (isBiliClaudeBaseUrl(env.ANTHROPIC_BASE_URL)) {
+        if (isTrillionClaudeBaseUrl(env.ANTHROPIC_BASE_URL)) {
             delete env.ANTHROPIC_BASE_URL;
             removed.push("env.ANTHROPIC_BASE_URL");
         }
@@ -800,7 +800,7 @@ export function stripClaudeManagedBlock(settings: Record<string, unknown>): { da
         // removal has to take it back — otherwise `bili plugin remove claude`
         // leaves the client pointed at a /bili/ URL that no longer serves it. A
         // foreign endpoint is the user's and stays, same rule as install.
-        if (isBiliClaudeBaseUrl(env.ANTHROPIC_VERTEX_BASE_URL)) {
+        if (isTrillionClaudeBaseUrl(env.ANTHROPIC_VERTEX_BASE_URL)) {
             delete env.ANTHROPIC_VERTEX_BASE_URL;
             removed.push("env.ANTHROPIC_VERTEX_BASE_URL");
         }
@@ -836,7 +836,7 @@ export function stripClaudeManagedBlock(settings: Record<string, unknown>): { da
 export function claudeNativeInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
     try {
         const data = readJson(claudeSettingsFile(env));
-        return isBiliClaudeBaseUrl((data.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL);
+        return isTrillionClaudeBaseUrl((data.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL);
     } catch {
         return false;
     }
@@ -926,9 +926,9 @@ function claudeMcpFaceAction(entryJs: string, stableOrigin: string):
         return { kind: "fresh" };
     }
     const servers = typeof data.mcpServers === "object" && data.mcpServers !== null ? (data.mcpServers as Record<string, unknown>) : {};
-    const bili = servers.bili;
-    if (typeof bili !== "object" || bili === null) return { kind: "fresh" };
-    const entry = bili as { command?: unknown; args?: unknown; env?: unknown };
+    const trillion = servers.bili;
+    if (typeof trillion !== "object" || trillion === null) return { kind: "fresh" };
+    const entry = trillion as { command?: unknown; args?: unknown; env?: unknown };
     const isNodeCommand = typeof entry.command === "string" && /node(?:\.(?:exe|cmd))?$/i.test(path.basename(entry.command));
     const args = Array.isArray(entry.args) ? entry.args.filter((a): a is string => typeof a === "string") : [];
     const ours = isNodeCommand && args.some((a) => /dist[\\/]claude-mcp-entry\.(?:js|mjs)$/.test(a));
@@ -1092,7 +1092,7 @@ function claudeStatus(): string {
     let block = false;
     try {
         const data = readJson(claudeSettingsFile());
-        block = isBiliClaudeBaseUrl((data.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL);
+        block = isTrillionClaudeBaseUrl((data.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL);
     } catch {
         block = false;
     }
@@ -1477,14 +1477,14 @@ function opencodeInstall(withMcp = false): string {
             } else {
                 const mcp = (rawMcp as Record<string, unknown> | undefined) ?? {};
                 const explicit = process.env.TRILLION_MCP_PROXY?.trim();
-                const bili = mcp.bili;
-                if (bili !== null && typeof bili === "object" && !Array.isArray(bili)) {
-                    const env = (bili as Record<string, unknown>).environment;
+                const trillion = mcp.bili;
+                if (trillion !== null && typeof trillion === "object" && !Array.isArray(trillion)) {
+                    const env = (trillion as Record<string, unknown>).environment;
                     const envObj = env !== null && typeof env === "object" && !Array.isArray(env) ? (env as Record<string, unknown>) : undefined;
                     if ((envObj?.TRILLION_MCP_PROXY !== undefined || envObj?.BILI_MCP_PROXY !== undefined) && explicit === undefined) {
                         delete envObj.TRILLION_MCP_PROXY;
                         delete envObj.BILI_MCP_PROXY;
-                        if (Object.keys(envObj).length === 0) delete (bili as Record<string, unknown>).environment;
+                        if (Object.keys(envObj).length === 0) delete (trillion as Record<string, unknown>).environment;
                         touched.add("mcp");
                         notes.push("mcp.bili present (stale TRILLION_MCP_PROXY pin removed — live discovery takes over)");
                     } else {
@@ -1654,7 +1654,7 @@ function dshRemove(): string {
     const touched = new Set<string>();
     for (const dir of dshProfileDirs()) {
         const name = path.basename(dir);
-        if (dshProfileDependsOnBili(dir)) {
+        if (dshProfileDependsOnTrillion(dir)) {
             runDshPlugin(["plugin", "--profile", name, "remove", DSH_PACKAGE]);
             touched.add(name);
             notes.push(`${name}: uninstalled via the dsh plugin channel`);
@@ -2190,7 +2190,7 @@ export function inspectLanePresence(agent: PluginAgent): LanePresence {
     if (agent === "pi") {
         const root = selfPackageRoot();
         const list = piPackageStrings(readJson(piSettingsFile()).packages);
-        const entries = list.filter((p) => isBiliPiEntry(p, root) || p === piEntryFor(root));
+        const entries = list.filter((p) => isTrillionPiEntry(p, root) || p === piEntryFor(root));
         if (entries.length === 0) return laneAbsent();
         // #2850: every npm spec form (plain / @pinned / @latest) resolves to
         // the SAME pi-managed copy directory — the spec suffix never changes
@@ -2240,16 +2240,16 @@ export function inspectLanePresence(agent: PluginAgent): LanePresence {
         try {
             const data = readJson(claudeSettingsFile());
             const baseUrl = (data.env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL;
-            if (typeof baseUrl === "string" && isBiliClaudeBaseUrl(baseUrl)) {
+            if (typeof baseUrl === "string" && isTrillionClaudeBaseUrl(baseUrl)) {
                 out.installed = true;
                 out.pointers.push(`env.ANTHROPIC_BASE_URL=${baseUrl}`);
             }
         } catch {}
         try {
             const mcpData = readJson(claudeMcpJson()) as { mcpServers?: Record<string, unknown> };
-            const bili = mcpData.mcpServers?.bili;
-            if (bili !== null && typeof bili === "object" && !Array.isArray(bili)) {
-                const s = bili as Record<string, unknown>;
+            const trillion = mcpData.mcpServers?.bili;
+            if (trillion !== null && typeof trillion === "object" && !Array.isArray(trillion)) {
+                const s = trillion as Record<string, unknown>;
                 out.installed = true;
                 const args = Array.isArray(s.args) ? (s.args as unknown[]).map(String) : [];
                 out.pointers.push([s.command, ...args].filter((x) => typeof x === "string" && x.length > 0).join(" "));
@@ -2404,8 +2404,8 @@ export function inspectLanePresence(agent: PluginAgent): LanePresence {
     const doc = readJson(zcodeUserConfigFile());
     const sessionStart = zcodeAsPlain(zcodeAsPlain(doc.hooks)?.events)?.SessionStart;
     const hasHook = Array.isArray(sessionStart) && (sessionStart as unknown[]).some(isOursZcodeHookEntry);
-    const mcpBili = zcodeAsPlain(zcodeAsPlain(doc.mcp)?.servers)?.bili;
-    const hasMcp = isOursZcodeMcpServer(mcpBili);
+    const mcpTrillion = zcodeAsPlain(zcodeAsPlain(doc.mcp)?.servers)?.bili;
+    const hasMcp = isOursZcodeMcpServer(mcpTrillion);
     if (!hasHook && !hasMcp) return laneAbsent();
     const out: LanePresence = { installed: hasHook && hasMcp, pointers: [], targets: [], form: "managed-block" };
     if (!out.installed) out.pointers.push(hasHook ? "hook present, MCP face missing" : "MCP face present, hook missing");
@@ -2421,7 +2421,7 @@ export function inspectLanePresence(agent: PluginAgent): LanePresence {
             if (Array.isArray(hooks)) for (const h of hooks as unknown[]) collectArgs(zcodeAsPlain(h)?.args);
         }
     }
-    if (hasMcp) collectArgs(zcodeAsPlain(mcpBili)?.args);
+    if (hasMcp) collectArgs(zcodeAsPlain(mcpTrillion)?.args);
     const first = out.targets[0];
     if (first !== undefined) out.copyVersion = pkgVersionAt(rootFromDistFile(first));
     return out;
@@ -2649,7 +2649,7 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
         } catch {
             return ["dsh: never initialized on this machine — nothing to update"];
         }
-        const targets = dirs.filter((dir) => dshProfileDependsOnBili(dir));
+        const targets = dirs.filter((dir) => dshProfileDependsOnTrillion(dir));
         if (targets.length === 0) return ["dsh: no profile depends on trillion-context — nothing to update"];
         const latest = await fetchRegistryVersion(opts, opts.packageName);
         if (!latest) return ["dsh: could not resolve the latest version from npm — leaving profile bundles alone"];

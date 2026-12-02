@@ -305,7 +305,7 @@ function pruneRebaseMemo(memo: Record<string, number>): Record<string, number> {
 
 /** #5142: does this message carry inline image bytes in ANY known projection
  *  shape — the codec's bare "[image]" literal (anthropic image block), a data
- *  URL in text, or a BiliMessage sidecar (rawAnthropicBlock image /
+ *  URL in text, or a TrillionMessage sidecar (rawAnthropicBlock image /
  *  imageBase64 / openai|responses image parts). Deterministic byte-level
  *  check; the NEW side of an offload rewrite must NOT match it (plain text). */
 function storedMessageCarriesImage(m: unknown): boolean {

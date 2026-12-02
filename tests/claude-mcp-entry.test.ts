@@ -333,7 +333,7 @@ function mcpFaceSandbox(): { box: ReturnType<typeof sandbox>; cli: string; logFi
     };
 }
 
-function writeMcpBili(box: { mcpJson: string }, entry: Record<string, unknown>): void {
+function writeMcpTrillion(box: { mcpJson: string }, entry: Record<string, unknown>): void {
     fs.mkdirSync(path.dirname(box.mcpJson), { recursive: true });
     fs.writeFileSync(box.mcpJson, JSON.stringify({ mcpServers: { bili: entry } }, null, 2));
 }
@@ -356,7 +356,7 @@ test("installer: fresh machine registers the watchdog entry", () => {
 test("installer: legacy dist/mcp.js registration is migrated (remove + add)", () => {
     const { box, logFile, cleanup } = mcpFaceSandbox();
     try {
-        writeMcpBili(box, {
+        writeMcpTrillion(box, {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "mcp.js")],
@@ -376,7 +376,7 @@ test("installer: legacy dist/mcp.js registration is migrated (remove + add)", ()
 test("installer: current registration with matching pin is left alone", () => {
     const { box, logFile, cleanup } = mcpFaceSandbox();
     try {
-        writeMcpBili(box, {
+        writeMcpTrillion(box, {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
@@ -393,7 +393,7 @@ test("installer: current registration with matching pin is left alone", () => {
 test("installer: an entry registered before the rename (only BILI_MCP_PROXY) is re-pinned under both names", () => {
     const { box, logFile, cleanup } = mcpFaceSandbox();
     try {
-        writeMcpBili(box, {
+        writeMcpTrillion(box, {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
@@ -413,7 +413,7 @@ test("installer: an entry registered before the rename (only BILI_MCP_PROXY) is 
 test("installer: our entry with a stale port pin gets re-pinned", () => {
     const { box, logFile, cleanup } = mcpFaceSandbox();
     try {
-        writeMcpBili(box, {
+        writeMcpTrillion(box, {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
@@ -433,7 +433,7 @@ test("installer: our entry with a stale port pin gets re-pinned", () => {
 test("installer: a foreign bili server keeps its registration untouched", () => {
     const { box, logFile, cleanup } = mcpFaceSandbox();
     try {
-        writeMcpBili(box, { type: "stdio", command: "/usr/bin/python3", args: ["my-bili.py"] });
+        writeMcpTrillion(box, { type: "stdio", command: "/usr/bin/python3", args: ["my-bili.py"] });
         const before = fs.readFileSync(box.mcpJson, "utf8");
         const note = pluginInstall("claude");
         assert.match(note, /foreign bili server/);

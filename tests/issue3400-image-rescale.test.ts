@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { once } from "node:events";
 import { Jimp } from "jimp";
-import { type BiliMessage } from "acp-kernel/wire";
+import { type TrillionMessage } from "acp-kernel/wire";
 import type { ProxyOptions } from "../src/config.js";
 
 // #3400: egress image rescale (simplified re-do of #3295's removal). Contract:
@@ -70,7 +70,7 @@ const BIG = await makePng(2400, 1800);
 const SMALL = await makePng(400, 300);
 const BMP = await makeBmp(1601, 400);
 
-function anthropicImageMsg(id: string, b64: string, mediaType = "image/png"): BiliMessage {
+function anthropicImageMsg(id: string, b64: string, mediaType = "image/png"): TrillionMessage {
     return { id, role: "user", contentType: "text", text: "[image]", rawAnthropicBlock: { type: "image", source: { type: "base64", media_type: mediaType, data: b64 } } };
 }
 
@@ -126,7 +126,7 @@ test("hash cache: same content encodes once, cache hits log nothing", async () =
 });
 
 test("byte-stable: same history → identical outbound bytes across cache states", async () => {
-    const build = (): BiliMessage[] => [anthropicImageMsg("msg_x", BIG.b64), { id: "msg_t", role: "user", contentType: "text", text: "hi" }];
+    const build = (): TrillionMessage[] => [anthropicImageMsg("msg_x", BIG.b64), { id: "msg_t", role: "user", contentType: "text", text: "hi" }];
     const s1 = createSession("s-stab");
     const c1 = { session: s1, sessionId: "s-stab", log, maxDim: 1600, toolArmed: true };
     const out1 = JSON.stringify(await applyImageRescalePass(build(), c1));
@@ -143,7 +143,7 @@ for (const [firstDim, nextDim] of [[1600, 800], [800, 1600]]) {
         const input = [anthropicImageMsg("msg_dim", BIG.b64)];
         const first = await applyImageRescalePass(input, { ...ctx, maxDim: firstDim });
         const next = await applyImageRescalePass(input, { ...ctx, maxDim: nextDim });
-        const imageData = (messages: BiliMessage[]) => (messages[0].rawAnthropicBlock as { source: { data: string } }).source.data;
+        const imageData = (messages: TrillionMessage[]) => (messages[0].rawAnthropicBlock as { source: { data: string } }).source.data;
         const decoded = await Jimp.read(Buffer.from(imageData(next), "base64"));
         assert.equal(decoded.width, nextDim, "cached encodes must use the current policy");
         assert.notEqual(imageData(first), imageData(next));
@@ -165,7 +165,7 @@ test("a cached low-benefit result does not suppress a later stricter resize", as
 test("openai singular image_url converts to plural parts with inline note", async () => {
     const { session, ctx } = ctxFor("s-openai");
     session.state.messageRefs.byRaw["msg_o"] = "m20001";
-    const input: BiliMessage[] = [{
+    const input: TrillionMessage[] = [{
         id: "msg_o", role: "user", contentType: "text", text: "look",
         rawOpenaiContent: { type: "image_url", image_url: { url: `data:image/png;base64,${BIG.b64}` } },
         imageBase64: BIG.b64, imageMediaType: "image/png",
@@ -188,7 +188,7 @@ test("openai singular image_url converts to plural parts with inline note", asyn
 test("google inlineData shrunk, note appended to core text (never a raw text part)", async () => {
     const { session, ctx } = ctxFor("s-google");
     session.state.messageRefs.byRaw["msg_g"] = "m30001";
-    const input: BiliMessage[] = [{
+    const input: TrillionMessage[] = [{
         id: "msg_g", role: "user", contentType: "text", text: "hello",
         rawGoogleParts: [{ inlineData: { mimeType: "image/png", data: BIG.b64 } }],
     }];
@@ -203,7 +203,7 @@ test("google inlineData shrunk, note appended to core text (never a raw text par
 test("responses item: image url replaced, NO text part inside item, note rides separate message", async () => {
     const { session, ctx } = ctxFor("s-resp");
     session.state.messageRefs.byRaw["msg_r"] = "m40001";
-    const input: BiliMessage[] = [{
+    const input: TrillionMessage[] = [{
         id: "msg_r", role: "user", contentType: "text", text: "[image]",
         rawResponsesItem: {
             type: "message", role: "user",
@@ -245,7 +245,7 @@ test("items walker exemption: output answering acp_read_original_image passes ve
 
 test("structural loop guard: carrier message with toolName acp_read_original_image is never re-shrunk", async () => {
     const { session, ctx } = ctxFor("s-guard");
-    const input: BiliMessage[] = [{
+    const input: TrillionMessage[] = [{
         id: "acp_loop_r2_img_call_1", role: "user", contentType: "text",
         text: "[bili] 原图已读取,完整分辨率的原始图片如下。",
         toolName: "acp_read_original_image", imageBase64: BIG.b64, imageMediaType: "image/png",
@@ -393,7 +393,7 @@ test("persistence invariant: remembered session view keeps ORIGINAL image bytes 
         const stored = session.transient?.pluginMessages;
         assert.ok(stored, "rememberPluginMessages must have run for the forwarded turn");
         const originalKept = stored.processed.some((m) => {
-            const block = (m as BiliMessage).rawAnthropicBlock as { type?: string; source?: { data?: string } } | undefined;
+            const block = (m as TrillionMessage).rawAnthropicBlock as { type?: string; source?: { data?: string } } | undefined;
             return block?.type === "image" && block?.source?.data === BIG.b64;
         });
         assert.ok(originalKept, "remembered processed view must keep the ORIGINAL big-image bytes");
@@ -412,7 +412,7 @@ test("PTC original receipt: real restore survives an Anthropic ipython tool resu
     session.incomingImageIndex = new Map([["m12345", [{ mediaType: "image/png", bytes: buf.length, width: 2400, height: 1800, path: imgPath }]]]);
     const restored = await executeReadOriginalImage({ ref: "m12345" }, session, log);
     assert.ok(restored.image);
-    const input: BiliMessage[] = [{
+    const input: TrillionMessage[] = [{
         id: "ptc-result", role: "tool", contentType: "tool-result", toolName: "ipython", text: restored.text,
         rawAnthropicBlock: { type: "tool_result", tool_use_id: "ptc", content: [
             { type: "text", text: restored.text },
@@ -482,7 +482,7 @@ test("PTC original receipt: missing, malformed, mismatched and unrelated receipt
         const generic = await applyImageRescalePass(responsesToCoreWithToolImages({ input }).msgs, ctx);
         const rebuilt = coreToResponsesWithToolImages(generic) as typeof input;
         assert.ok(rebuilt[0].output[1].image_url !== responseImage(BIG.b64).image_url);
-        const anth: BiliMessage = { id: "negative", role: "tool", contentType: "tool-result", toolName: "run_code", text: receipt,
+        const anth: TrillionMessage = { id: "negative", role: "tool", contentType: "tool-result", toolName: "run_code", text: receipt,
             rawAnthropicBlock: { type: "tool_result", tool_use_id: "ptc", content: [
                 { type: "text", text: receipt }, { type: "image", source: { type: "base64", media_type: "image/png", data: BIG.b64 } },
             ] } };
@@ -511,7 +511,7 @@ test("PTC original receipt: missing, malformed, mismatched and unrelated receipt
 
 test("PTC original receipt: Google-wire tool results protect only matching images", async () => {
     const { ctx } = ctxFor("s-ptc-google");
-    const pos: BiliMessage = {
+    const pos: TrillionMessage = {
         id: "g-pos", role: "tool", contentType: "tool-result", toolName: "ipython", text: "",
         rawGoogleParts: [
             { text: RECEIPT },
@@ -525,7 +525,7 @@ test("PTC original receipt: Google-wire tool results protect only matching image
     const gp = out[0].rawGoogleParts as Array<{ inlineData?: { data?: string } }>;
     assert.equal(gp[1].inlineData?.data, BIG.b64, "receipt-bound original survives Google egress byte-identical");
     assert.notEqual(gp[2].inlineData?.data, OTHER, "unrelated PTC image still shrinks");
-    const neg: BiliMessage = {
+    const neg: TrillionMessage = {
         id: "g-neg", role: "tool", contentType: "tool-result", toolName: "ipython", text: "",
         rawGoogleParts: [
             { text: RECEIPT.replace("v1", "v2") },

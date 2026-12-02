@@ -24,7 +24,7 @@ import { WEB_CLIENT } from "../src/web/client.ts";
 import { MESSAGES } from "../src/web/i18n.ts";
 
 const DEP = "dsh-context";
-const BILI = "@mochi-fish/trillion-context";
+const TRILLION = "@mochi-fish/trillion-context";
 // trillion-context: upstream billion-context in the same profile is not our dsh lane (co-install, stage 1)
 const UPSTREAM = "billion-context";
 
@@ -52,7 +52,7 @@ function writeProfilePatch(root: string, profile: string, lines: string[]): void
     fs.writeFileSync(file, [...lines, ""].join("\n"));
 }
 function fullGatePkg(): Record<string, unknown> {
-    return { dependencies: { [DEP]: "^0.69.0", [BILI]: "^0.1.0" }, dsh: { profile: { bundles: [DEP] } } };
+    return { dependencies: { [DEP]: "^0.69.0", [TRILLION]: "^0.1.0" }, dsh: { profile: { bundles: [DEP] } } };
 }
 
 test("#2861: triple gate satisfied yields exactly one notice with profile attribution", () => {
@@ -70,14 +70,14 @@ test("#2861: triple gate satisfied yields exactly one notice with profile attrib
 test("#2861: missing direct dependency yields no notice (transitive dep alone is not evidence)", () => {
     _clearHostPluginNoticeCache();
     const root = tmp("bili-2861-nodep-");
-    writeProfilePkg(root, "main", { dependencies: { [BILI]: "^0.1.0" }, dsh: { profile: { bundles: [DEP] } } });
+    writeProfilePkg(root, "main", { dependencies: { [TRILLION]: "^0.1.0" }, dsh: { profile: { bundles: [DEP] } } });
     assert.deepEqual(detectHostPluginNotices(hermeticEnv(root)), []);
 });
 
 test("#2861: dependency installed but NOT selected in dsh.profile.bundles yields no notice", () => {
     _clearHostPluginNoticeCache();
     const root = tmp("bili-2861-unselected-");
-    writeProfilePkg(root, "main", { dependencies: { [DEP]: "^0.69.0", [BILI]: "^0.1.0" }, dsh: { profile: { bundles: ["some-other-bundle"] } } });
+    writeProfilePkg(root, "main", { dependencies: { [DEP]: "^0.69.0", [TRILLION]: "^0.1.0" }, dsh: { profile: { bundles: ["some-other-bundle"] } } });
     assert.deepEqual(detectHostPluginNotices(hermeticEnv(root)), []);
 });
 

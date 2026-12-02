@@ -1,4 +1,4 @@
-import type { BiliMessage } from "./bili-message.js";
+import type { TrillionMessage } from "./trillion-message.js";
 import {
   CANONICAL_IMAGE_TEXT,
   CANONICAL_REDACTED_THINKING_TEXT,
@@ -95,10 +95,10 @@ export function buildSystem(
   return text;
 }
 
-type Flat = { msgs: BiliMessage[]; cacheControls: Map<string, unknown> };
+type Flat = { msgs: TrillionMessage[]; cacheControls: Map<string, unknown> };
 
 export function anthropicToCore(body: AnthropicRequestBody): Flat {
-  const msgs: BiliMessage[] = [];
+  const msgs: TrillionMessage[] = [];
   const cacheControls = new Map<string, unknown>();
   const clusters = new ClusterCounter();
   // Backfill toolName onto tool-results from their paired tool_use: the wire
@@ -294,7 +294,7 @@ export function anthropicToCore(body: AnthropicRequestBody): Flat {
       }
     }
     for (let k = before; k < msgs.length; k++) {
-      (msgs[k] as BiliMessage).wireIndex = wireIndex;
+      (msgs[k] as TrillionMessage).wireIndex = wireIndex;
     }
   }
   return { msgs, cacheControls };
@@ -307,7 +307,7 @@ export function anthropicToCore(body: AnthropicRequestBody): Flat {
 function systemMessageCore(
   m: AnthropicSystemMessage,
   clusters: ClusterCounter,
-): BiliMessage {
+): TrillionMessage {
   const label = systemMessageText(m);
   // A single-text-block message keeps the legacy per-block id (zero churn
   // for Claude Code's trailing environment message).
@@ -343,7 +343,7 @@ function systemMessageMark(m: AnthropicSystemMessage): unknown {
 // a plain-text message) — re-emitting the original would undo it. A mark the
 // original lacks (host-stamped, #1637) lands on the last block.
 function rebuildSystemMessage(
-  m: BiliMessage,
+  m: TrillionMessage,
   mark: unknown,
 ): AnthropicSystemMessage {
   const raw = m.rawAnthropicMessage as AnthropicSystemMessage;
@@ -500,7 +500,7 @@ export function insertBeforeTrailingSystemRun(
 }
 
 export function coreToAnthropic(
-  messages: BiliMessage[],
+  messages: TrillionMessage[],
   cacheControls?: Map<string, unknown>,
 ): AnthropicWireMessage[] {
   const out: AnthropicWireMessage[] = [];

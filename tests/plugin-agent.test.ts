@@ -31,7 +31,7 @@ process.on("exit", () => {
 
 import { proxyBaseFromUrl, proxyBaseFromEnv, detectProxyBase, fetchManifest, forwardTool, fetchStatus, destinationRoutedThroughProxy } from "../src/agent/shared.ts";
 import { wrapCacheReport, wrapRuleReport } from "../src/acp-panel.ts";
-import biliPlugin, { createBiliPlugin } from "../src/agent/pi.ts";
+import trillionPlugin, { createTrillionPlugin } from "../src/agent/pi.ts";
 import ompPlugin from "../src/agent/omp.ts";
 import { pluginInstall, pluginRemove, pluginStatusAll, PLUGIN_AGENTS, selfPackageRoot, pickPluginKey, detectOpencodeMajor, piEntryFor, PI_NPM_ENTRY, isPiEntry, claudeNativeInstalled } from "../src/plugin-install.ts";
 import { resolveProxyOrigin, forwardTool as mcpForwardTool } from "../src/mcp.ts";
@@ -308,7 +308,7 @@ test("#535: provider URL rewrites from env manifest applied at load", () => {
     });
     try {
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         assert.deepEqual(Object.fromEntries(pi.providers), {
             glm: "http://127.0.0.1:8787/bili/http://127.0.0.1:8199/v1",
             other: "http://127.0.0.1:8787/bili/http://example.com",
@@ -324,7 +324,7 @@ test("#535: invalid TRILLION_PROVIDER_REWRITES JSON → no rewrites applied", ()
     process.env.TRILLION_PROVIDER_REWRITES = "{not json";
     try {
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         assert.equal(pi.providers.size, 0);
     } finally {
         if (prevRewrites === undefined) delete process.env.TRILLION_PROVIDER_REWRITES;
@@ -337,7 +337,7 @@ test("#535: non-http(s) manifest entries are dropped", () => {
     process.env.TRILLION_PROVIDER_REWRITES = JSON.stringify({ good: "http://x.example/v1", bad: "ftp://x.example", bad2: "not-a-url" });
     try {
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         assert.deepEqual(Object.fromEntries(pi.providers), { good: "http://x.example/v1" });
     } finally {
         if (prevRewrites === undefined) delete process.env.TRILLION_PROVIDER_REWRITES;
@@ -350,7 +350,7 @@ test("#535/#851: session_before_compact cancels only auto compaction under bili 
     process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
     try {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("session_before_compact");
         assert.ok(handler, "pi under bili launch: handler registered");
         assert.deepEqual(await handler({ reason: "threshold" }, undefined), { cancel: true });
@@ -362,7 +362,7 @@ test("#535/#851: session_before_compact cancels only auto compaction under bili 
         // the auto_compaction_start announcement instead — only announced
         // (auto) passes are cancelled, manual stays user-owned (#851).
         const omp = makeFakePi();
-        createBiliPlugin("omp")(omp as never);
+        createTrillionPlugin("omp")(omp as never);
         const ompHandler = omp.events.get("session_before_compact");
         assert.ok(ompHandler, "omp under bili launch: handler registered");
         assert.equal(await ompHandler({}, undefined), undefined, "unannounced (manual) compaction stays user-owned");
@@ -387,7 +387,7 @@ test("#535/#519: no proxy at factory time → cancel inert until a proxy appears
     delete process.env.TRILLION_CONTEXT_PROXY;
     try {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("session_before_compact");
         assert.ok(handler, "handler registered; arming decided at event time");
         assert.equal(await handler({ reason: "threshold" }, undefined), undefined, "no proxy → native compaction untouched");
@@ -398,8 +398,8 @@ test("#535/#519: no proxy at factory time → cancel inert until a proxy appears
         assert.equal(await handler({ reason: "manual" }, undefined), undefined, "manual /compact stays user-owned");
         // /bili/ baseUrl routing (no env at all) arms the cancel too
         delete process.env.TRILLION_CONTEXT_PROXY;
-        const biliCtx = { model: { baseUrl: "http://127.0.0.1:8787/bili/https://api.example.com/v1" } };
-        assert.deepEqual(await handler({ reason: "threshold" }, biliCtx), { cancel: true });
+        const trillionCtx = { model: { baseUrl: "http://127.0.0.1:8787/bili/https://api.example.com/v1" } };
+        assert.deepEqual(await handler({ reason: "threshold" }, trillionCtx), { cancel: true });
     } finally {
         if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
         else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
@@ -432,7 +432,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // such conversation → threshold/overflow must NOT be cancelled.
         await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, bridgeCtx), undefined, "non-http(s) provider + unknown conversation → native compaction proceeds");
             assert.equal(await handler({ reason: "overflow" }, bridgeCtx), undefined, "same for overflow");
@@ -444,7 +444,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // non-http(s) baseUrl means this turn's traffic cannot reach it.
         await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, bridgeCtx), undefined, "non-http(s) baseUrl vetoes even a confirming proxy");
         });
@@ -453,7 +453,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // (no local stamp), proxy confirms it carries the conversation → cancel.
         await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.deepEqual(await handler({ reason: "threshold" }, httpCtx("sess-carried")), { cancel: true }, "proxy confirms carriage → auto compaction cancelled");
         });
@@ -463,7 +463,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // stamp, proxy has no such conversation → native compaction proceeds.
         await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, httpCtx("sess-direct")), undefined, "proxy never saw this conversation → native compaction proceeds");
         });
@@ -480,7 +480,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: stampedProxy.origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const ctx = fakeCtx(stampedProxy, "sess-stamped");
             await pi.events.get("session_start")!({}, ctx);
             await waitForTools(pi, 2);
@@ -506,7 +506,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     });
     await withEnv({ TRILLION_CONTEXT_PROXY: `http://127.0.0.1:${probePort}` }, async () => {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("session_before_compact")!;
         assert.equal(await handler({ reason: "threshold" }, httpCtx("sess-down")), undefined, "unreachable proxy → no ownership evidence → native compaction proceeds");
     });
@@ -518,7 +518,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         try {
             await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
                 const omp = makeFakePi();
-                createBiliPlugin("omp")(omp as never);
+                createTrillionPlugin("omp")(omp as never);
                 const handler = omp.events.get("session_before_compact")!;
                 omp.events.get("auto_compaction_start")!({}, undefined);
                 const got = await handler({}, ompCtx);
@@ -537,7 +537,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: identityProxy.origin }, async () => {
             const omp = makeFakePi();
-            createBiliPlugin("omp")(omp as never);
+            createTrillionPlugin("omp")(omp as never);
             // #1403: pck stamping (the identity signal) only fires for
             // destinations bili actually processes — route through /bili/.
             const ctx = { ...httpCtx("sess-omp-id"), model: { contextWindow: 1000000, baseUrl: `${identityProxy.origin}/bili/https://api.example.com/v1` } };
@@ -569,7 +569,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
         // confirms carriage here, no opt-in means the non-http(s) veto still holds.
         await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: undefined }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, bridgeCtx), undefined, "non-opted-in non-http(s) provider stays vetoed even when the proxy confirms carriage");
         });
@@ -578,7 +578,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
         // local stamp + proxy reports unknown) → still no cancel. This IS the safety property.
         await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, bridgeCtx), undefined, "opted-in but unrouted → no carriage evidence → native compaction proceeds");
         });
@@ -587,7 +587,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
         // cancel now correctly fires (the whole point of the opt-in).
         await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.deepEqual(await handler({ reason: "threshold" }, bridgeCtx), { cancel: true }, "opted-in + proxy confirms carriage → compaction ownership claimed");
         });
@@ -596,7 +596,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
         // for this one — ids match exactly, so a typo cannot accidentally opt a provider in.
         await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "some-other-provider" }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
             assert.equal(await handler({ reason: "threshold" }, bridgeCtx), undefined, "allowlist naming a different provider does not opt this one in");
         });
@@ -643,7 +643,7 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
             let result: unknown;
             await withEnv(env, async () => {
                 const pi = makeFakePi();
-                createBiliPlugin("pi")(pi as never);
+                createTrillionPlugin("pi")(pi as never);
                 const handler = pi.events.get("session_before_compact")!;
                 const event: Record<string, unknown> = { reason: "threshold" };
                 if (eventBranchEntries !== undefined) event.branchEntries = eventBranchEntries;
@@ -712,7 +712,7 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
         try {
             await withEnv(noProxyEnv, async () => {
                 const pi = makeFakePi();
-                createBiliPlugin("pi")(pi as never);
+                createTrillionPlugin("pi")(pi as never);
                 const ctx = virtualCtx([assistantEntry("anthropic", "claude-x")], { modelRegistry: wrappedRegistry(stampedProxy.origin) });
                 await pi.events.get("session_start")!({}, ctx);
                 await waitForTools(pi, 2);
@@ -733,8 +733,8 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
             cwd: "/tmp",
         };
         assert.equal(await run(noProxyEnv, emptyPhysical), undefined, "physical model with empty baseUrl keeps today's behavior (no env → no proxy)");
-        const biliPhysical = { ...emptyPhysical, model: { contextWindow: 1000000, baseUrl: `${knownProxy.origin}/bili/https://api.example.com/v1` } };
-        assert.deepEqual(await run(noProxyEnv, biliPhysical), { cancel: true }, "/bili/-wrapped physical baseUrl still cancels");
+        const trillionPhysical = { ...emptyPhysical, model: { contextWindow: 1000000, baseUrl: `${knownProxy.origin}/bili/https://api.example.com/v1` } };
+        assert.deepEqual(await run(noProxyEnv, trillionPhysical), { cancel: true }, "/bili/-wrapped physical baseUrl still cancels");
 
         // (I) Kill switch wins over every virtual-model candidate.
         assert.equal(
@@ -752,7 +752,7 @@ test("pi extension registers manifest tools and stamps headers when proxied", as
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         // The header is only stamped once tools are registered, so register
         // first (a real session does this via session_start before the first
         // provider request; launcher-mode -p wins that race via the load-time
@@ -785,7 +785,7 @@ test("#2204: a business-failure receipt (ok:true + outcome:failure) reaches the 
     const proxy = await startFakeProxy({ decompressFailure: true });
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 3);
         const decompress = pi.tools.find((t) => t.name === "decompress");
@@ -820,7 +820,7 @@ test("#2416: registered tools track the respawned proxy origin — live re-read 
     process.env.TRILLION_CONTEXT_PROXY = oldProxy.origin;
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, ctx);
         await waitForTools(pi, 2);
         let out = await pi.tools[0]!.execute("call-1", { content: [] }, undefined, undefined, ctx);
@@ -847,7 +847,7 @@ test("#1214: before_provider_headers awaits tool registration — one-shot (-p) 
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         // The -p shape: NO session_start prewarm — the one and only request
         // dispatches at boot. pi's runner awaits async handlers, so awaiting
         // the handler mirrors the real host; the stamp must already carry
@@ -871,7 +871,7 @@ test("before_provider_headers stamps after a session_start prewarm too", async (
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         const late: Record<string, string> = {};
@@ -888,7 +888,7 @@ test("#2708: a mid-session registry rebuild that drops bili tools self-heals on 
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bc-plugin-agent-log-"));
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         assert.equal(pi.tools.length, 2, "baseline: both manifest tools registered");
@@ -930,7 +930,7 @@ test("#2708: the fast path skips re-registration when nothing was dropped", asyn
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         const before = pi.registerCalls;
@@ -961,7 +961,7 @@ test("#2708: a host without a registry query keeps the once-per-sid behavior", a
     try {
         const pi = makeFakePi();
         delete pi.getAllTools; // older pi / omp: no registry query surface
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         const before = pi.registerCalls;
@@ -982,7 +982,7 @@ test("#2708: a same-id session_start after a drop re-asserts during registration
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         // pi drops the tools, then a same-id session_start (resume/reload) fires.
@@ -1005,7 +1005,7 @@ test("#3542: a /tree rewind that resets the active loadout self-heals on session
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bc-plugin-agent-log-"));
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         pi.activeTools.splice(0, pi.activeTools.length, "bash", "read", "compress", "acp_status");
@@ -1037,7 +1037,7 @@ test("#3542: the re-assert is additive-only — names the host holds are never r
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         // Host keeps its own tools plus one of ours active; the rewind drops
@@ -1056,7 +1056,7 @@ test("#3542: the fast path leaves the loadout untouched when nothing was dropped
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         pi.activeTools.splice(0, pi.activeTools.length, "bash", "read", "compress", "acp_status");
@@ -1075,7 +1075,7 @@ test("#3542: a host without a loadout query/setter keeps working", async () => {
         const pi = makeFakePi();
         delete pi.getActiveTools;
         delete pi.setActiveTools; // older pi / omp: no loadout surface
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         pi.activeTools.splice(0, pi.activeTools.length, "bash", "read");
@@ -1091,7 +1091,7 @@ test("#3542: a throwing loadout query degrades to a no-op", async () => {
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         pi.getActiveTools = () => { throw new Error("ctx is stale"); };
@@ -1132,7 +1132,7 @@ test("#1217: launcher-mode manifest fetch is primed at extension load time", asy
         const ctx = { sessionManager: { getSessionId: () => "sess-42" }, model: { contextWindow: 1000000, baseUrl: "https://api.example.com/v1" } };
         await withEnv({ TRILLION_CONTEXT_PROXY: origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const deadline = Date.now() + 5000;
             while (manifestHits === 0 && Date.now() < deadline) await sleep(5);
             assert.ok(manifestHits >= 1, "manifest fetch must already be in flight before any event (load-time prime)");
@@ -1182,7 +1182,7 @@ test("#1217: a failed manifest prime falls back to the event-time fetch and retr
         const ctx = { sessionManager: { getSessionId: () => "sess-42" }, model: { contextWindow: 1000000, baseUrl: "https://api.example.com/v1" } };
         await withEnv({ TRILLION_CONTEXT_PROXY: origin }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi", { retryIntervalMs: 500 })(pi as never);
+            createTrillionPlugin("pi", { retryIntervalMs: 500 })(pi as never);
             // Request #1 = the failed load-time prime; request #2 = the
             // event-time fallback fetch kicked off by session_start. Wait
             // until BOTH are observed at the still-failing server, then drain.
@@ -1236,7 +1236,7 @@ test("#1217: kill switch suppresses the load-time manifest prime", async () => {
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: origin, TRILLION_CONTEXT_PLUGIN: "0" }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             await sleep(50);
             assert.equal(manifestHits, 0, "TRILLION_CONTEXT_PLUGIN=0 must keep the plugin fully inert at load time");
         });
@@ -1258,7 +1258,7 @@ test("before_provider_headers stays silent when the manifest fetch keeps failing
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(origin as unknown as FakeProxy));
         await flush();
         await flush();
@@ -1275,7 +1275,7 @@ test("pi extension survives hostile host shapes without throwing", async () => {
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         pi.events.get("before_provider_headers")!({}, {});
         pi.events.get("before_provider_headers")!({ headers: null }, fakeCtx(proxy));
         pi.events.get("before_provider_headers")!({ headers: [] }, { sessionManager: {}, model: { baseUrl: `${proxy.origin}/bili/https://api.example.com/v1` } });
@@ -1292,7 +1292,7 @@ test("registration retries are throttled and deduped", async () => {
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         assert.equal(pi.tools.length, 2);
@@ -1308,7 +1308,7 @@ test("registration retries are throttled and deduped", async () => {
 
 test("pi extension is inert without a proxy", async () => {
     const pi = makeFakePi();
-    biliPlugin(pi as never);
+    trillionPlugin(pi as never);
     const headers: Record<string, string> = {};
     pi.events.get("before_provider_headers")!({ headers }, fakeCtx(undefined));
     assert.deepEqual(headers, {});
@@ -1341,7 +1341,7 @@ test("/acp command is registered and renders proxy status", async () => {
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp");
         assert.ok(cmd, "acp command should be registered");
         assert.match(cmd!.description ?? "", /ACP/);
@@ -1367,7 +1367,7 @@ test("/acp command is registered and renders proxy status", async () => {
 test("/acp command warns when no proxy is detected", async () => {
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const notes: Array<{ msg: string; type?: string }> = [];
         const ctx = {
@@ -1423,7 +1423,7 @@ test("/acp command warns when the session is unknown", async () => {
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const notes: Array<{ msg: string; type?: string }> = [];
         const ctx = {
@@ -1460,7 +1460,7 @@ test("/acp shows armed info when the proxy is live but the session is unknown", 
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const notes: Array<{ msg: string; type?: string }> = [];
         const ctx = {
@@ -1495,7 +1495,7 @@ test("/acp emits a persistent custom message via pi.sendMessage when available (
         const sent: Array<{ customType: string; content: string; display: boolean }> = [];
         const notes: string[] = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string; display: boolean }) => sent.push(m) };
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-send" },
@@ -1514,9 +1514,9 @@ test("/acp emits a persistent custom message via pi.sendMessage when available (
 });
 
 test("/acp renderer collapses large reports and restores every block when expanded", () => {
-    type Renderer = NonNullable<Parameters<ReturnType<typeof createBiliPlugin>>[0]["registerMessageRenderer"]>;
+    type Renderer = NonNullable<Parameters<ReturnType<typeof createTrillionPlugin>>[0]["registerMessageRenderer"]>;
     let render: Parameters<Renderer>[1] | undefined;
-    biliPlugin({ on() {}, registerTool() {}, registerMessageRenderer: (name, renderer) => {
+    trillionPlugin({ on() {}, registerTool() {}, registerMessageRenderer: (name, renderer) => {
         assert.equal(name, "bili-acp-status");
         render = renderer;
     } });
@@ -1575,7 +1575,7 @@ test("/acp sends renderAcpStatus fallback content via sendMessage when no panel 
     try {
         const sent: Array<{ customType: string; content: string; display: boolean }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string; display: boolean }) => sent.push(m) };
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-send2" },
@@ -1607,7 +1607,7 @@ test("/acp falls back to notify when pi.sendMessage throws", async () => {
     try {
         const notes: string[] = [];
         const pi = { ...makeFakePi(), sendMessage: () => { throw new Error("host sendMessage failed"); } };
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-send3" },
@@ -1657,7 +1657,7 @@ test("/acp-cache forwards acp_cache and persists the wrapped report via sendMess
         const sent: Array<{ customType: string; content: string; display: boolean }> = [];
         const notes: string[] = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string; display: boolean }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-cache");
         assert.ok(cmd, "acp-cache command should be registered");
         const ctx = {
@@ -1683,7 +1683,7 @@ test("/acp-cache falls back to raw-text notify when the host has no sendMessage 
     try {
         const notes: Array<{ msg: string; type?: string }> = [];
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-cache")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-cache" },
@@ -1704,7 +1704,7 @@ test("/acp-cache falls back to raw-text notify when the host has no sendMessage 
 test("/acp-cache warns when no proxy is detected (#800)", async () => {
     await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-cache")!;
         const notes: Array<{ msg: string; type?: string }> = [];
         const ctx = {
@@ -1724,7 +1724,7 @@ test("/acp-cache reports a proxy-side failure via notify error (#800)", async ()
     try {
         const notes: Array<{ msg: string; type?: string }> = [];
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-cache")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-cache" },
@@ -1776,7 +1776,7 @@ test("/acp-rule forwards acp_rule with empty args and persists the wrapped list 
         const sent: Array<{ customType: string; content: string; display: boolean }> = [];
         const notes: string[] = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string; display: boolean }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule");
         assert.ok(cmd, "acp-rule command should be registered");
         const ctx = {
@@ -1801,7 +1801,7 @@ test("/acp-rule forwards the text as { rule } to record a rule (#1251)", async (
     try {
         const sent: Array<{ customType: string; content: string }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-add" },
@@ -1822,7 +1822,7 @@ test("/acp-rule falls back to raw-text notify when the host has no sendMessage (
     try {
         const notes: string[] = [];
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-notify" },
@@ -1843,7 +1843,7 @@ test("/acp-rule warns with an enablement hint when the proxy reports the feature
         const sent: Array<{ customType: string }> = [];
         const notes: Array<{ msg: string; type?: string }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-off" },
@@ -1865,7 +1865,7 @@ test("/acp-rule forwards `remove <id>` as { delete } to acp_rule (#1399)", async
     try {
         const sent: Array<{ customType: string; content: string }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-remove" },
@@ -1886,7 +1886,7 @@ test("/acp-rule forwards bare `clear` as { clear: true } to acp_rule (#1399)", a
     try {
         const sent: Array<{ customType: string; content: string }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string; content: string }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-clear" },
@@ -1906,7 +1906,7 @@ test("/acp-rule bare `remove` warns with usage instead of forwarding (#1399)", a
     try {
         const notes: Array<{ msg: string; type?: string }> = [];
         const pi = makeFakePi();
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-remove-usage" },
@@ -1928,7 +1928,7 @@ test("/acp-rule `clear <text>` records the text instead of wiping (#1399)", asyn
     try {
         const sent: Array<{ customType: string }> = [];
         const pi = { ...makeFakePi(), sendMessage: (m: { customType: string }) => sent.push(m) };
-        createBiliPlugin()(pi as never);
+        createTrillionPlugin()(pi as never);
         const cmd = pi.commands.get("acp-rule")!;
         const ctx = {
             sessionManager: { getSessionId: () => "sess-rules-clear-words" },
@@ -1957,7 +1957,7 @@ test("omp entry reports x-bili-plugin: omp without env vars", async () => {
         });
         await withEnv({ TRILLION_CONTEXT_PLUGIN_AGENT: "omp", TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             const pi = makeFakePi();
-            biliPlugin(pi as never);
+            trillionPlugin(pi as never);
             await pi.events.get("session_start")!({}, fakeCtx(undefined));
             await waitForTools(pi, 2);
             const headers: Record<string, string> = {};
@@ -1966,7 +1966,7 @@ test("omp entry reports x-bili-plugin: omp without env vars", async () => {
         });
         await withEnv({ TRILLION_CONTEXT_PLUGIN_AGENT: undefined }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("dsh")(pi as never);
+            createTrillionPlugin("dsh")(pi as never);
             const ctx = { sessionManager: { getSessionId: () => "s" }, model: { baseUrl: `${proxy.origin}/bili/https://x` } };
             await pi.events.get("session_start")!({}, ctx);
             await waitForTools(pi, 2);
@@ -2506,7 +2506,7 @@ test("registered tools declare loadMode essential so omp 17.x keeps them top-lev
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         // omp mounts extension tools that omit loadMode under xd:// devices —
@@ -2576,7 +2576,7 @@ test("pi plugin does not identity-register (it stamps headers instead)", async (
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        biliPlugin(pi as never);
+        trillionPlugin(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy));
         await waitForTools(pi, 2);
         await pi.events.get("before_provider_request")!({}, fakeCtx(proxy));
@@ -2591,7 +2591,7 @@ test("omp identity register failure throttles and retries later", async () => {
     const proxy = await startFakeProxy({ failRegister: 500 });
     try {
         const pi = makeFakePi();
-        createBiliPlugin("omp", { retryIntervalMs: 500 })(pi as never);
+        createTrillionPlugin("omp", { retryIntervalMs: 500 })(pi as never);
         await pi.events.get("session_start")!({}, fakeCtx(proxy, "omp-sess-9"));
         await waitForTools(pi, 2);
         const deadline = Date.now() + 15000;
@@ -2626,7 +2626,7 @@ test("#1362: omp child sessions report parentConversationId in the identity regi
     const proxy = await startFakeProxy();
     try {
         const pi = makeFakePi();
-        createBiliPlugin("omp")(pi as never);
+        createTrillionPlugin("omp")(pi as never);
         // omp fork() records the parent's BARE SESSION ID in the header.
         const headerCtx = { ...fakeCtx(proxy, "omp-sess-child"), sessionManager: { getSessionId: () => "omp-sess-child", getHeader: () => ({ type: "session", id: "omp-sess-child", parentSession: "omp-parent-bare-id" }) } };
         await pi.events.get("session_start")!({}, headerCtx);
@@ -2639,7 +2639,7 @@ test("#1362: omp child sessions report parentConversationId in the identity regi
 
         // A plain omp session (no parentSession) keeps today's exact payload shape.
         const pi2 = makeFakePi();
-        createBiliPlugin("omp")(pi2 as never);
+        createTrillionPlugin("omp")(pi2 as never);
         await pi2.events.get("session_start")!({}, fakeCtx(proxy, "omp-sess-plain"));
         await waitForTools(pi2, 2);
         const deadline2 = Date.now() + 15000;
@@ -2666,7 +2666,7 @@ test("omp before_provider_request stamps prompt_cache_key only for chat-completi
     const sid = "omp-uuid-abc";
     const mk = (): FakePi => {
         const pi = makeFakePi();
-        createBiliPlugin("omp")(pi as never);
+        createTrillionPlugin("omp")(pi as never);
         return pi;
     };
     // #1230: the handler is async (it awaits tool registration); fakeCtx
@@ -2775,7 +2775,7 @@ test("omp before_provider_request stamps prompt_cache_key only for chat-completi
 
 test("pi agent never stamps prompt_cache_key (it stamps headers instead)", async () => {
     const pi = makeFakePi();
-    createBiliPlugin("pi")(pi as never);
+    createTrillionPlugin("pi")(pi as never);
     const out = await pi.events.get("before_provider_request")!({ type: "before_provider_request", payload: { messages: [{ role: "user", content: "hi" }] } }, fakeCtx(undefined, "pi-uuid"));
     assert.equal(out, undefined, "pi agent never stamps the body");
 });
@@ -2841,7 +2841,7 @@ test("before_agent_start awaits tool registration so Turn 1 system prompt includ
     try {
         await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const pi = makeFakePi();
-            createBiliPlugin("pi")(pi as never);
+            createTrillionPlugin("pi")(pi as never);
             const ctx = fakeCtx(proxy, "sess-before-agent-start");
             assert.equal(pi.tools.length, 0, "no tools before before_agent_start when session_start was not awaited");
             const beforeAgentStart = pi.events.get("before_agent_start");

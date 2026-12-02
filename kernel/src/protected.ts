@@ -542,7 +542,7 @@ export function isMessageLatestProtected(
  *  `{type:"file"}`). Folding such a message into a summary destroys the
  *  payload permanently: hosts rebuild requests from their own history and the
  *  kernel holds no server-side archive (billion-context#1188). Typed
- *  structurally rather than as BiliMessage because core modules must not
+ *  structurally rather than as TrillionMessage because core modules must not
  *  import from src/wire/. */
 interface MediaSidecar {
   imageBase64?: string;

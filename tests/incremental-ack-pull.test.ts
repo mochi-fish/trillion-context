@@ -25,7 +25,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { __resetIncrementalLaneForTests } from "../src/incremental-lane.ts";
 import { __resetIncrementalClientForTests } from "../src/agent/incremental-client.ts";
-import { createBiliPlugin } from "../src/agent/pi.ts";
+import { createTrillionPlugin } from "../src/agent/pi.ts";
 
 process.env.NODE_ENV = "test";
 process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
@@ -97,7 +97,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>): Promise<void> {
     if (!(proxy as unknown as { listening?: boolean }).listening) await once(proxy, "listening");
     const proxyUrl = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
     const pi = makeFakePi();
-    createBiliPlugin("pi")(pi as never);
+    createTrillionPlugin("pi")(pi as never);
     const ctx = {
         sessionManager: { getSessionId: () => "conv-pi-1" },
         model: { id: "claude-test", contextWindow: 400000, api: "anthropic", baseUrl: `${proxyUrl}/bili/${upstreamUrl}/v1` },

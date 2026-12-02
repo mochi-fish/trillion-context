@@ -73,7 +73,7 @@ function startMockUpstream(): Promise<{ origin: string; hits: string[]; close: (
     });
 }
 
-async function makeBili(upstream: string): Promise<http.Server> {
+async function makeTrillion(upstream: string): Promise<http.Server> {
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -149,15 +149,15 @@ test("#3536/#4830: GET /favicon.ico answers with the bundled icon locally and ne
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-issue3536-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     const expected = Buffer.from(FAVICON_ICO_BASE64, "base64");
     const up = await startMockUpstream();
-    const bili = await makeBili(up.origin);
-    const port = (bili.address() as { port: number }).port;
+    const trillion = await makeTrillion(up.origin);
+    const port = (trillion.address() as { port: number }).port;
     try {
         await waitReady(port);
 
@@ -188,8 +188,8 @@ test("#3536/#4830: GET /favicon.ico answers with the bundled icon locally and ne
         assert.deepEqual(up.hits, ["POST /favicon.ico", "GET /definitely/not/an/admin/path"], "exactly the non-asset requests were relayed");
     } finally {
         process.env.TRILLION_CONFIG_FILE = prevConfig;
-        bili.closeAllConnections?.();
-        await close(bili);
+        trillion.closeAllConnections?.();
+        await close(trillion);
         await up.close();
         try { rmrf(root); } catch { /* best-effort */ }
     }

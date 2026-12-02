@@ -25,7 +25,7 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import {
     detectPiSubagentChildSignal,
-    exposesBiliInjectableTool,
+    exposesTrillionInjectableTool,
     piSubagentChannelFallback,
 } from "../src/server/pi-subagent-channel.ts";
 
@@ -125,40 +125,40 @@ test("detectPiSubagentChildSignal: unparseable or non-object bodies fail closed 
 
 // — exposure walker —
 
-test("exposesBiliInjectableTool: every injectable name in every wire shape", () => {
+test("exposesTrillionInjectableTool: every injectable name in every wire shape", () => {
     const names = ["compress", "decompress", "search_context", "acp_status", "acp_rule", "acp_retrieve", "absorb"];
     for (const n of names) {
-        assert.equal(exposesBiliInjectableTool([{ name: n }]), true, `top-level ${n}`);
-        assert.equal(exposesBiliInjectableTool([{ type: "function", function: { name: n } }]), true, `openai ${n}`);
-        assert.equal(exposesBiliInjectableTool([{ functionDeclarations: [{ name: n }] }]), true, `google ${n}`);
-        assert.equal(exposesBiliInjectableTool([{ type: "function", name: n, description: "" }]), true, `responses ${n}`);
+        assert.equal(exposesTrillionInjectableTool([{ name: n }]), true, `top-level ${n}`);
+        assert.equal(exposesTrillionInjectableTool([{ type: "function", function: { name: n } }]), true, `openai ${n}`);
+        assert.equal(exposesTrillionInjectableTool([{ functionDeclarations: [{ name: n }] }]), true, `google ${n}`);
+        assert.equal(exposesTrillionInjectableTool([{ type: "function", name: n, description: "" }]), true, `responses ${n}`);
     }
 });
 
-test("exposesBiliInjectableTool: role whitelists expose none; near-miss names do not match", () => {
-    assert.equal(exposesBiliInjectableTool(DELEGATE_TOOLS.map((name) => ({ name }))), false);
-    assert.equal(exposesBiliInjectableTool(ORACLE_TOOLS.map((name) => ({ type: "function", function: { name } }))), false);
+test("exposesTrillionInjectableTool: role whitelists expose none; near-miss names do not match", () => {
+    assert.equal(exposesTrillionInjectableTool(DELEGATE_TOOLS.map((name) => ({ name }))), false);
+    assert.equal(exposesTrillionInjectableTool(ORACLE_TOOLS.map((name) => ({ type: "function", function: { name } }))), false);
     for (const near of ["compress_x", "x_compress", "COMPRESS", "acp_statuses", "image-full"]) {
-        assert.equal(exposesBiliInjectableTool([{ name: near }]), false, near);
+        assert.equal(exposesTrillionInjectableTool([{ name: near }]), false, near);
     }
 });
 
-test("exposesBiliInjectableTool: malformed entries are skipped, never thrown", () => {
-    assert.equal(exposesBiliInjectableTool([null, 42, "str", { name: 5 }, { function: null }, { functionDeclarations: "nope" }, {}]), false);
-    assert.equal(exposesBiliInjectableTool(undefined), false);
-    assert.equal(exposesBiliInjectableTool(null), false);
-    assert.equal(exposesBiliInjectableTool([]), false);
+test("exposesTrillionInjectableTool: malformed entries are skipped, never thrown", () => {
+    assert.equal(exposesTrillionInjectableTool([null, 42, "str", { name: 5 }, { function: null }, { functionDeclarations: "nope" }, {}]), false);
+    assert.equal(exposesTrillionInjectableTool(undefined), false);
+    assert.equal(exposesTrillionInjectableTool(null), false);
+    assert.equal(exposesTrillionInjectableTool([]), false);
     // union across positions: a hidden function.name counts even when top-level differs
-    assert.equal(exposesBiliInjectableTool([{ name: "read", function: { name: "decompress" } }]), true);
+    assert.equal(exposesTrillionInjectableTool([{ name: "read", function: { name: "decompress" } }]), true);
 });
 
-test("exposesBiliInjectableTool: responses namespace wraps expose their members (#2694)", () => {
+test("exposesTrillionInjectableTool: responses namespace wraps expose their members (#2694)", () => {
     const ns = (name: string, members: unknown[]) => ({ type: "namespace", name, tools: members });
     const fn = (name: string) => ({ type: "function", name, description: "" });
-    assert.equal(exposesBiliInjectableTool([ns("bili", [fn("compress")])]), true);
-    assert.equal(exposesBiliInjectableTool([ns("bili", [{ type: "custom", name: "acp_status", format: {} }])]), true);
-    assert.equal(exposesBiliInjectableTool([ns("core", DELEGATE_TOOLS.map(fn))]), false);
-    assert.equal(exposesBiliInjectableTool([fn("read"), ns("bili", [fn("search_context")])]), true);
+    assert.equal(exposesTrillionInjectableTool([ns("bili", [fn("compress")])]), true);
+    assert.equal(exposesTrillionInjectableTool([ns("bili", [{ type: "custom", name: "acp_status", format: {} }])]), true);
+    assert.equal(exposesTrillionInjectableTool([ns("core", DELEGATE_TOOLS.map(fn))]), false);
+    assert.equal(exposesTrillionInjectableTool([fn("read"), ns("bili", [fn("search_context")])]), true);
 });
 
 // — composition gate —

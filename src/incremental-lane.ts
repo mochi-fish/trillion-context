@@ -26,7 +26,7 @@
  *         messages table (shadow | full); legacy-only lanes cannot serve it.
  *
  * Canonical history model:
- *   - Canonical form = kernel BiliMessage (core). The delta (anthropic wire)
+ *   - Canonical form = kernel TrillionMessage (core). The delta (anthropic wire)
  *     is converted with anthropicToCore; assembly back to wire uses
  *     coreToAnthropic with the persisted cache_control marks. ids derive
  *     deterministically from content (deriveMessageId), so the assembled
@@ -60,7 +60,7 @@
 import http from "node:http";
 import { createHash } from "node:crypto";
 import { Readable } from "node:stream";
-import { anthropicToCore, coreToAnthropic, type BiliMessage } from "acp-kernel/wire";
+import { anthropicToCore, coreToAnthropic, type TrillionMessage } from "acp-kernel/wire";
 import { getStore } from "./persist.js";
 import { peekSession } from "./session.js";
 import { pluginAgentHeader, pluginReportedModel } from "./plugin.js";
@@ -170,7 +170,7 @@ function warnDroppedRequestParams(conversationId: string, request: Record<string
 const CANONICAL_LIMIT = 16;
 export interface Canonical {
     sessionId: string;
-    msgs: BiliMessage[];
+    msgs: TrillionMessage[];
     marks: Map<string, unknown>;
     system: unknown;
     systemSet: boolean;
@@ -230,7 +230,7 @@ function laneSessionId(conversationId: string): string {
  *  means storage.unified is off (legacy-only lane → 503); `bad` means the
  *  rows exist but do not parse (→ 409 client resync, never a silently-
  *  truncated history). */
-function readCanonicalFromStore(sessionId: string): { kind: "ok"; msgs: BiliMessage[] } | { kind: "unavailable" } | { kind: "bad"; err: string } {
+function readCanonicalFromStore(sessionId: string): { kind: "ok"; msgs: TrillionMessage[] } | { kind: "unavailable" } | { kind: "bad"; err: string } {
     let rows: { seq: number; content: string; ts: number | null }[] | null;
     try {
         rows = getStore().unifiedRawMessages(sessionId);
@@ -269,8 +269,8 @@ function readCanonicalFromStore(sessionId: string): { kind: "ok"; msgs: BiliMess
     return msgs === null ? { kind: "bad", err: "malformed canonical rows" } : { kind: "ok", msgs };
 }
 
-function parseCanonicalRows(rows: { seq: number; content: string; ts?: number | null }[]): BiliMessage[] | null {
-    const msgs: BiliMessage[] = [];
+function parseCanonicalRows(rows: { seq: number; content: string; ts?: number | null }[]): TrillionMessage[] | null {
+    const msgs: TrillionMessage[] = [];
     for (const row of rows) {
         let parsed: unknown;
         try {
@@ -278,7 +278,7 @@ function parseCanonicalRows(rows: { seq: number; content: string; ts?: number | 
         } catch {
             return null;
         }
-        if (!parsed || typeof parsed !== "object" || typeof (parsed as BiliMessage).id !== "string" || typeof (parsed as BiliMessage).role !== "string") {
+        if (!parsed || typeof parsed !== "object" || typeof (parsed as TrillionMessage).id !== "string" || typeof (parsed as TrillionMessage).role !== "string") {
             return null;
         }
         // #4316 layer 3: stamp the unified-ledger seq (store rows are 0-based,
@@ -289,7 +289,7 @@ function parseCanonicalRows(rows: { seq: number; content: string; ts?: number | 
         // #4313: ts rides the column, never the stored bytes — hydrate it back
         // onto the message object (absent/NULL = pre-feature, tag stays
         // attribute-free).
-        msgs.push({ ...(parsed as BiliMessage), ledgerSeq: row.seq + 1, ...(typeof row.ts === "number" ? { ts: row.ts } : {}) });
+        msgs.push({ ...(parsed as TrillionMessage), ledgerSeq: row.seq + 1, ...(typeof row.ts === "number" ? { ts: row.ts } : {}) });
     }
     return msgs;
 }
@@ -331,13 +331,13 @@ function readBaseSeq(sessionId: string): number {
  *  message on either side, or a role change (runs would otherwise merge
  *  across the cut in the full render but not when the halves are rendered
  *  apart). */
-export function laneRenderBoundaryFlushes(msgs: BiliMessage[], i: number): boolean {
+export function laneRenderBoundaryFlushes(msgs: TrillionMessage[], i: number): boolean {
     if (i <= 0 || i >= msgs.length) return false;
     const a = msgs[i - 1]!;
     const b = msgs[i]!;
     if ((a as { rawAnthropicMessage?: unknown }).rawAnthropicMessage !== undefined) return true;
     if ((b as { rawAnthropicMessage?: unknown }).rawAnthropicMessage !== undefined) return true;
-    const target = (m: BiliMessage): "assistant" | "user" => (m.role === "assistant" ? "assistant" : "user");
+    const target = (m: TrillionMessage): "assistant" | "user" => (m.role === "assistant" ? "assistant" : "user");
     return target(a) !== target(b);
 }
 
@@ -422,7 +422,7 @@ function stableMessageKey(m: Record<string, unknown>): string {
  *  Any miss → leave the previous pointers untouched (never a partial list);
  *  with the debounced save this is the common case right after a turn — a
  *  later settled turn records them. */
-function recordCanonicalPointers(sessionId: string, msgs: BiliMessage[], log: (l: string, m: string) => void): void {
+function recordCanonicalPointers(sessionId: string, msgs: TrillionMessage[], log: (l: string, m: string) => void): void {
     try {
         const store = getStore();
         const prevPtrs = readCanonicalPointers(sessionId);
@@ -543,7 +543,7 @@ function withoutRawCacheControl(block: unknown): unknown {
 
 /** Compare both directions: deleting a signature/is_error is content drift,
  *  too. Exclude only fields the host enriches independently of the wire. */
-function sameWireContent(have: BiliMessage, fresh: BiliMessage): boolean {
+function sameWireContent(have: TrillionMessage, fresh: TrillionMessage): boolean {
     const h = have as unknown as Record<string, unknown>;
     const f = fresh as unknown as Record<string, unknown>;
     for (const k of new Set([...Object.keys(h), ...Object.keys(f)])) {
@@ -593,7 +593,7 @@ function applyTurn(
     // must map onto known wire spans with identical content (only the
     // cache_control decoration may differ); anything else is drift → 409 and
     // the client recovers with a full resync.
-    const retouchMarks: { ids: string[]; marks: Map<string, unknown>; rawBlocks: { message: BiliMessage; block: unknown }[] }[] = [];
+    const retouchMarks: { ids: string[]; marks: Map<string, unknown>; rawBlocks: { message: TrillionMessage; block: unknown }[] }[] = [];
     if (!resync && retouch.length > 0) {
         const spans = entry.wireSpans;
         if (spans === null || spans === undefined) return { ok: false, status: 409, error: "seq-mismatch", serverSeq, detail: "retouch without wire spans (cold canonical)" };
@@ -604,7 +604,7 @@ function applyTurn(
             const conv = anthropicToCore({ messages: [r.message] } as never);
             if (conv.msgs.length !== ids.length) return { ok: false, status: 409, error: "seq-mismatch", serverSeq, detail: `retouch index ${String(r.index)} span ${String(ids.length)} != ${String(conv.msgs.length)}` };
             const marks = new Map<string, unknown>();
-            const rawBlocks: { message: BiliMessage; block: unknown }[] = [];
+            const rawBlocks: { message: TrillionMessage; block: unknown }[] = [];
             for (let k = 0; k < ids.length; k++) {
                 const have = byId.get(ids[k]);
                 if (have === undefined || !sameWireContent(have, conv.msgs[k])) return { ok: false, status: 409, error: "seq-mismatch", serverSeq, detail: `retouch index ${String(r.index)} content differs` };

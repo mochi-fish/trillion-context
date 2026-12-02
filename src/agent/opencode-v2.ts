@@ -151,7 +151,7 @@ const TOOL_DELTA_RETRY_MS = 15000;
 // Kill switch = fully inert (same semantics as detectProxyBase): gates header stamping, tool forwarding, compaction reporting.
 const pluginDisabled = (): boolean => process.env.TRILLION_CONTEXT_PLUGIN === "0";
 
-const V2_BILI_TOOLS = [...ACP_TOOLS_OPENAI, ABSORB_TOOL_OPENAI].map((t) => ({
+const V2_TRILLION_TOOLS = [...ACP_TOOLS_OPENAI, ABSORB_TOOL_OPENAI].map((t) => ({
     name: t.function.name,
     description: t.function.description,
     input: t.function.parameters,
@@ -494,7 +494,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
             }
         };
 
-        const STATIC_TOOL_NAMES = new Set(V2_BILI_TOOLS.map((t) => t.name));
+        const STATIC_TOOL_NAMES = new Set(V2_TRILLION_TOOLS.map((t) => t.name));
 
         // #2443: the static list covers only the always-on core. The manifest is the host's authoritative declaration of the CONDITIONAL surface (acp_retrieve while CCR is armed, acp_rule while rules are on); without consulting it a CCR placeholder points at a tool the model can never call. The base is discovered lazily (native bootstrap / per-request routing), so register the delta on first routed request — single-flight, degrading inertly (tools stay unregistered) when the manifest is unreachable.
         const ensureConditionalTools = (): void => {
@@ -551,7 +551,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
         };
 
         const toolReg = await ctx.tool?.transform?.((editor) => {
-            for (const t of V2_BILI_TOOLS) {
+            for (const t of V2_TRILLION_TOOLS) {
                 editor.add({
                     name: t.name,
                     description: t.description,

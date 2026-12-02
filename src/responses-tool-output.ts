@@ -1,5 +1,5 @@
 import type { CoreMessage } from "acp-kernel";
-import { coreToResponses, patchResponsesInput, responsesToCore, type BiliMessage, type ResponseContentPart, type ResponseInputItem, type ResponsesProjection, type ResponsesRequestBody } from "acp-kernel/wire";
+import { coreToResponses, patchResponsesInput, responsesToCore, type TrillionMessage, type ResponseContentPart, type ResponseInputItem, type ResponsesProjection, type ResponsesRequestBody } from "acp-kernel/wire";
 import { isRenderedSummaryMessage } from "acp-kernel";
 import { systemToUser } from "./util.js";
 
@@ -38,7 +38,7 @@ export function responsesToCoreWithToolImages(body: ResponsesRequestBody): Respo
 
 function rebuildToolImages(message: CoreMessage): ResponseInputItem | undefined {
     if (message.role !== "tool" || message.contentType !== "tool-result") return undefined;
-    const raw = (message as BiliMessage).rawResponsesItem as ResponseInputItem | undefined;
+    const raw = (message as TrillionMessage).rawResponsesItem as ResponseInputItem | undefined;
     const parts = responsesToolImageParts(raw);
     if (!raw || !parts) return undefined;
     const text = message.text ?? "";
@@ -113,7 +113,7 @@ export function patchResponsesInputWithToolImages(projection: ResponsesProjectio
     for (const message of voiced) {
         const rebuilt = rebuildToolImages(message);
         if (!rebuilt) continue;
-        byOriginal.set((message as BiliMessage).rawResponsesItem, rebuilt);
+        byOriginal.set((message as TrillionMessage).rawResponsesItem, rebuilt);
         byCall.set(`${rebuilt.type}:${message.toolCallId ?? ""}`, rebuilt);
     }
     return mergeAdjacentConfigurationUpdates(input.map((item) => byOriginal.get(item) ?? byCall.get(`${item.type}:${item.call_id ?? ""}`) ?? item));

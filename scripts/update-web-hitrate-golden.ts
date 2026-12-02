@@ -12,8 +12,8 @@ const rejectFetch = async () => ({ ok: false, status: 503, json: async () => ({ 
 type HitSvgFn = (lines: unknown[], folds: unknown[], seams: unknown[]) => string;
 
 const h = runWebClient({ hash: "#/", fetchImpl: rejectFetch });
-const hitSvg = h.window.bili_hitSvg as HitSvgFn | undefined;
-if (typeof hitSvg !== "function") throw new Error("window.bili_hitSvg test seam missing in src/web/client.ts");
+const hitSvg = h.window.trillion_hitSvg as HitSvgFn | undefined;
+if (typeof hitSvg !== "function") throw new Error("window.trillion_hitSvg test seam missing in src/web/client.ts");
 
 const fx = smallFixture();
 const svg = hitSvg(fx.lines, fx.folds, seamEventsOf(fx.seam));

@@ -15,7 +15,7 @@ import { defaultConfig } from "acp-kernel";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { startServer } from "../src/server.ts";
-import { declaresMcpBiliToolsOnWire } from "../src/session-self-heal.ts";
+import { declaresMcpTrillionToolsOnWire } from "../src/session-self-heal.ts";
 import { queuePluginRegister, takePendingPluginRegister, _resetPluginStateForTest } from "../src/plugin.ts";
 import { peekSession } from "../src/session.ts";
 import { PROXY_TOOL_NAMES } from "../src/compress-tool.ts";
@@ -34,7 +34,7 @@ test("#3522: the MCP-lane detector recognizes both wire forms of the bili MCP se
         { tools: [{ type: "function", name: "exec_command", parameters: {} }, codexNamespace([{ type: "function", name: "acp_status", parameters: {} }])] },
         { tools: [{ tools: [{ tools: [{ name: "mcp__bili__x" }] }] }] },
     ];
-    for (const body of positives) assert.equal(declaresMcpBiliToolsOnWire(body), true, `expected MCP-lane: ${JSON.stringify(body)}`);
+    for (const body of positives) assert.equal(declaresMcpTrillionToolsOnWire(body), true, `expected MCP-lane: ${JSON.stringify(body)}`);
 
     const negatives = [
         {},
@@ -50,11 +50,11 @@ test("#3522: the MCP-lane detector recognizes both wire forms of the bili MCP se
         { tools: [{ type: "namespace", name: "mcp__bilibili", tools: [{ type: "function", name: "play", parameters: {} }] }] },
         { tools: [{ type: "namespace", name: "mcp__codebase_memory", tools: [{ type: "function", name: "search_code", parameters: {} }] }] },
     ];
-    for (const body of negatives) assert.equal(declaresMcpBiliToolsOnWire(body), false, `must stay non-MCP: ${JSON.stringify(body)}`);
+    for (const body of negatives) assert.equal(declaresMcpTrillionToolsOnWire(body), false, `must stay non-MCP: ${JSON.stringify(body)}`);
 
     let deep: Record<string, unknown> = { name: "mcp__bili__x" };
     for (let i = 0; i < 10; i++) deep = { tools: [deep] };
-    assert.equal(declaresMcpBiliToolsOnWire(deep), false, "the walk must stop at its depth cap");
+    assert.equal(declaresMcpTrillionToolsOnWire(deep), false, "the walk must stop at its depth cap");
 });
 
 test("#3522: a native request keeps wire injection and leaves the MCP registration pending; the codex-namespace request claims it", async () => {

@@ -7,29 +7,29 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createCore, createInitialState, defaultConfig, refForRaw, coveredMessageIds, type CoreMessage } from "acp-kernel";
 import { anthropicToCore, type AnthropicRequestBody } from "acp-kernel/wire";
-import { loadOptions, isMcpBiliHardProtected } from "../src/config.ts";
+import { loadOptions, isMcpTrillionHardProtected } from "../src/config.ts";
 import { resolveRequestConfig } from "../src/compress-settings.ts";
 import { createSession, effectiveConfig, storeEffectiveConfig } from "../src/session.ts";
 
 // --- Predicate unit behavior ----------------------------------------------
 
-test("isMcpBiliHardProtected recognizes exactly the MCP forms of the kernel hard-protected set", () => {
-    assert.equal(isMcpBiliHardProtected("mcp__bili__acp_rule"), true);
-    assert.equal(isMcpBiliHardProtected("mcp__bili__compress"), true);
+test("isMcpTrillionHardProtected recognizes exactly the MCP forms of the kernel hard-protected set", () => {
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__acp_rule"), true);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__compress"), true);
     // Bare names belong to the kernel's own always-protected list, not this hook.
-    assert.equal(isMcpBiliHardProtected("acp_rule"), false);
-    assert.equal(isMcpBiliHardProtected("compress"), false);
+    assert.equal(isMcpTrillionHardProtected("acp_rule"), false);
+    assert.equal(isMcpTrillionHardProtected("compress"), false);
     // Other bili MCP tools are NOT hard-protected (parity with their bare names).
-    assert.equal(isMcpBiliHardProtected("mcp__bili__decompress"), false);
-    assert.equal(isMcpBiliHardProtected("mcp__bili__search_context"), false);
-    assert.equal(isMcpBiliHardProtected("mcp__bili__acp_status"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__decompress"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__search_context"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__acp_status"), false);
     // Another server's identically-named tools must never be protected here.
-    assert.equal(isMcpBiliHardProtected("mcp__other__acp_rule"), false);
-    assert.equal(isMcpBiliHardProtected("mcp__other__compress"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__other__acp_rule"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__other__compress"), false);
     // Name-shape traps.
-    assert.equal(isMcpBiliHardProtected("mcp__bili__acp_rules"), false);
-    assert.equal(isMcpBiliHardProtected("mcp__bili__xcompress"), false);
-    assert.equal(isMcpBiliHardProtected("mcp__bili__"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__acp_rules"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__xcompress"), false);
+    assert.equal(isMcpTrillionHardProtected("mcp__bili__"), false);
 });
 
 // --- Config plumbing --------------------------------------------------------
@@ -43,7 +43,7 @@ test("loadOptions wires the MCP hard-protection hook into kernelConfig", () => {
 });
 
 test("resolveRequestConfig cascade keeps the hook on tuned configs", () => {
-    const base = { ...defaultConfig(200000), isToolProtected: isMcpBiliHardProtected };
+    const base = { ...defaultConfig(200000), isToolProtected: isMcpTrillionHardProtected };
     const tuned = resolveRequestConfig(base, {}, undefined, "kimi-test", 200000, { protectedTools: ["read"] });
     assert.equal(tuned.isToolProtected?.("mcp__bili__acp_rule"), true, "hook survives the per-request resolve");
 });

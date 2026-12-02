@@ -43,7 +43,7 @@ test("parseConfigDraft: genuinely malformed text still throws", () => {
     assert.throws(() => parseConfigDraft("// only a comment"));
     assert.throws(() => parseConfigDraft('{"a":1,,}'));
     // Documented tolerance beyond jsonc-parser: a lone stray comma before a
-    // closer ({,} / [x,]) is dropped too. Harmless — the server's parseBiliConfig
+    // closer ({,} / [x,]) is dropped too. Harmless — the server's parseTrillionConfig
     // stays authoritative on save and rejects the original text.
     assert.deepEqual(parseConfigDraft("{,}"), {});
 });

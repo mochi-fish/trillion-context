@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
 import { defaultConfig } from "acp-kernel";
-import { coreToGoogle, type BiliMessage } from "acp-kernel/wire";
+import { coreToGoogle, type TrillionMessage } from "acp-kernel/wire";
 import { startServer } from "../src/server.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import type { ProxyOptions } from "../src/config.ts";
@@ -138,7 +138,7 @@ test("must-fail: the pre-#1421 google append shape loses the carrier through bil
     const fused = coreToGoogle([
         { id: "m1", role: "user", contentType: "text", text: q },
         { id: "m2", role: "user", contentType: "text", text: t },
-    ] as BiliMessage[]);
+    ] as TrillionMessage[]);
     assert.deepEqual(fused, [{ role: "user", parts: [{ text: q }, { text: t }] }], "kernel fuses the same-side run");
     const wholePartOnly = (fused as { role?: string; parts: unknown[] }[])
         .filter((c) => c.role === "user" && Array.isArray(c.parts) && c.parts.length === 1 && Object.keys(c.parts[0] as object).length === 1)

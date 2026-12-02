@@ -13,7 +13,7 @@ const skipReason = !run ? "set ACP_TEST_E2E=1 (real codex + real upstream; costs
 const UPSTREAM_URL = process.env.E2E_UPSTREAM_URL ?? "http://127.0.0.1:8199/v1";
 const UPSTREAM_KEY = process.env.E2E_UPSTREAM_KEY ?? "bili-local-test";
 const CODEX_BIN = process.env.E2E_CODEX_BIN ?? "codex";
-const DIST = process.env.E2E_BILI_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
+const DIST = process.env.E2E_TRILLION_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
 const MODEL = process.env.E2E_MODEL ?? "qwen3.8-27b";
 const TMO = Number(process.env.E2E_TMO ?? 420_000);
 const FORGE = process.env.E2E_FORGE === "1";

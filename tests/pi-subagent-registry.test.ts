@@ -20,7 +20,7 @@ import {
     type SubagentRegistryRoot,
     type SubagentSelfRegState,
 } from "../src/agent/pi-subagent-registry.ts";
-import { createBiliPlugin } from "../src/agent/pi.ts";
+import { createTrillionPlugin } from "../src/agent/pi.ts";
 
 const REGISTRY_KEY = Symbol.for("pi-subagents.required-child-extensions.v1");
 type GlobalWithRegistry = Record<symbol, unknown>;
@@ -285,7 +285,7 @@ test("#2185: factory wiring — session_start self-registers, session_shutdown d
     const sid = uniqueSid();
     try {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const start = pi.events.get("session_start");
         const shutdown = pi.events.get("session_shutdown");
         assert.ok(start && start.length > 0 && shutdown && shutdown.length > 0, "both events must have handlers");
@@ -310,13 +310,13 @@ test("#2185: factory wiring — kill switch respected at session_start; omp neve
     try {
         process.env.TRILLION_CONTEXT_PLUGIN = "0";
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         await firePiEvent(pi, "session_start", { type: "session_start", reason: "startup" }, { sessionManager: { getSessionId: () => sid } });
         assert.ok(!registry()?.bySession.has(sid), "kill switch: no registration");
 
         delete process.env.TRILLION_CONTEXT_PLUGIN;
         const ompPi = makeFakePi();
-        createBiliPlugin("omp")(ompPi as never);
+        createTrillionPlugin("omp")(ompPi as never);
         await firePiEvent(ompPi, "session_start", { type: "session_start", reason: "startup" }, { sessionManager: { getSessionId: () => sid } });
         assert.ok(!registry()?.bySession.has(sid), "omp lane must not touch the pi-subagents registry");
     } finally {

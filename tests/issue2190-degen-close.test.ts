@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import {
     composeStreamFilters,
     containsEchoResidue,
-    createBiliArtifactFilter,
+    createTrillionArtifactFilter,
     createMarkerLineFilter,
     createTagEchoFilter,
     isOrphanMarkupText,
-    mayStartBiliInternal,
+    mayStartTrillionInternal,
     mayStartDegenerateRenderTag,
     mayStartMarkerLine,
     mayStartRenderTag,
@@ -22,11 +22,11 @@ const REF = "m05712";
 function streamThrough(chunks: string[]): string {
     const tagFilter = composeStreamFilters(
         composeStreamFilters(createTagEchoFilter(), createMarkerLineFilter()),
-        createBiliArtifactFilter(),
+        createTrillionArtifactFilter(),
     );
     let out = "";
     for (const delta of chunks) {
-        if (!mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartBiliInternal(delta) && !mayStartDegenerateRenderTag(delta) && !tagFilter.pending()) {
+        if (!mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartTrillionInternal(delta) && !mayStartDegenerateRenderTag(delta) && !tagFilter.pending()) {
             out += delta;
             continue;
         }
@@ -382,11 +382,11 @@ test("#2190 round 8 field replay: 71 real shards ending in degenerate close stri
     let drops = 0;
     const tagFilter = composeStreamFilters(
         composeStreamFilters(createTagEchoFilter(() => { drops++; }), createMarkerLineFilter()),
-        createBiliArtifactFilter(),
+        createTrillionArtifactFilter(),
     );
     let out = "";
     for (const delta of AK_SHARDS) {
-        if (!mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartBiliInternal(delta) && !mayStartDegenerateRenderTag(delta) && !tagFilter.pending()) {
+        if (!mayStartRenderTag(delta) && !mayStartMarkerLine(delta) && !mayStartTrillionInternal(delta) && !mayStartDegenerateRenderTag(delta) && !tagFilter.pending()) {
             out += delta;
             continue;
         }

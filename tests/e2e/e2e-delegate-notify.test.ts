@@ -229,7 +229,7 @@ function readOracle(file: string): any[] {
   } catch { return []; }
 }
 
-function killBiliInstances(ctx: Ctx): void {
+function killTrillionInstances(ctx: Ctx): void {
   const instancesDir = path.join(ctx.xdg.state, "billion-context", "instances");
   try {
     for (const f of fs.readdirSync(instancesDir)) {
@@ -358,7 +358,7 @@ async function runScenario(name: string, prompt: string, totalDirectives: number
   } catch (e) {
     failures.push(`scenario threw: ${e instanceof Error ? e.stack : String(e)}`);
   } finally {
-    try { killBiliInstances(ctx); } catch {}
+    try { killTrillionInstances(ctx); } catch {}
     try { fake.kill("SIGKILL"); } catch {}
     pi?.kill();
   }

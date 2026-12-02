@@ -892,8 +892,8 @@ export function createPiDirectSendGuard(): (url: string, input: string | URL | R
     };
 }
 
-export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalMs?: number }): (pi: ExtensionAPI) => void {
-    return function biliPlugin(pi: ExtensionAPI): void {
+export function createTrillionPlugin(agentOverride?: string, opts?: { retryIntervalMs?: number }): (pi: ExtensionAPI) => void {
+    return function trillionPlugin(pi: ExtensionAPI): void {
         const agent = agentName(agentOverride);
         const state: RegisterState = { retryIntervalMs: opts?.retryIntervalMs ?? RETRY_INTERVAL_MS };
         // #3066/#3516: tool-output guardrails (output cap / bash timeout /
@@ -1731,6 +1731,6 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
     };
 }
 
-export default createBiliPlugin();
+export default createTrillionPlugin();
 
 export { fetchStatus };

@@ -18,7 +18,7 @@
 // streaming-vs-settled disagreement.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createTagEchoFilter, createMarkerLineFilter, stripAcpTags, createBiliArtifactFilter } from "../src/loop/tag-echo-filter.ts";
+import { createTagEchoFilter, createMarkerLineFilter, stripAcpTags, createTrillionArtifactFilter } from "../src/loop/tag-echo-filter.ts";
 
 function mulberry32(seed: number): () => number {
     let a = seed >>> 0;
@@ -174,7 +174,7 @@ test("bili-artifact filter: chunk-boundary determinism (chain carrier)", () => {
     const carrier = "\x3cbili-chain v=\"1\" n=\"7\" fp=\"ab12cd34\"/\x3e";
     const text = `Answer.\n${carrier}\ntail.`;
     const run = (splits: number[]): string => {
-        const f = createBiliArtifactFilter();
+        const f = createTrillionArtifactFilter();
         let out = "";
         let pos = 0;
         for (const len of splits) {

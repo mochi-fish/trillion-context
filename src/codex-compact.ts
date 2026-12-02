@@ -157,7 +157,7 @@ export function carriesCodexLocalCompactionSummary(msgs: readonly { text?: unkno
 // Codex echoes it back in the next request; stripping it keeps the summary
 // sourced from state (no double-count). Real OpenAI blobs carry neither marker,
 // so they are left untouched.
-export function isBiliCompactionItem(item: unknown): boolean {
+export function isTrillionCompactionItem(item: unknown): boolean {
     const it = item as { type?: unknown; id?: unknown; encrypted_content?: unknown } | null;
     if (!it || it.type !== "compaction") return false;
     if (typeof it.id === "string" && (it.id.startsWith(CODEX_COMPACT_ID_PREFIX) || it.id.startsWith(CODEX_COMPACT_ID_PREFIX_TRILLION))) return true;
@@ -165,12 +165,12 @@ export function isBiliCompactionItem(item: unknown): boolean {
     return false;
 }
 
-export function stripBiliCompactionItems<T>(input: T[]): T[] {
-    return input.filter((item) => !isBiliCompactionItem(item));
+export function stripTrillionCompactionItems<T>(input: T[]): T[] {
+    return input.filter((item) => !isTrillionCompactionItem(item));
 }
 
 // The summary text a forged blob carries (sentinel-prefixed plaintext).
-function extractBiliSummary(item: unknown): string | undefined {
+function extractTrillionSummary(item: unknown): string | undefined {
     const it = item as { encrypted_content?: unknown } | null;
     if (!it || typeof it.encrypted_content !== "string") return undefined;
     const sentinel = it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL) ? CODEX_COMPACT_SENTINEL
@@ -193,16 +193,16 @@ export const CODEX_FORGED_HANDOFF_HEADER = "[bili] context summary after compact
 /** trillion-context: recognised spelling of the handoff header (not written by this release). */
 export const CODEX_FORGED_HANDOFF_HEADER_TRILLION = "[trillion] context summary after compaction:";
 
-export function replaceBiliCompactionItems<T>(input: T[]): { items: T[]; replaced: number; dropped: number } {
+export function replaceTrillionCompactionItems<T>(input: T[]): { items: T[]; replaced: number; dropped: number } {
     const items: T[] = [];
     let replaced = 0;
     let dropped = 0;
     for (const item of input) {
-        if (!isBiliCompactionItem(item)) {
+        if (!isTrillionCompactionItem(item)) {
             items.push(item);
             continue;
         }
-        const summary = extractBiliSummary(item);
+        const summary = extractTrillionSummary(item);
         if (summary === undefined) {
             dropped++;
             continue;

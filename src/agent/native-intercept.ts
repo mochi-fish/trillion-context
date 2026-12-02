@@ -351,7 +351,7 @@ export function inboundApigAccessKey(input: string | URL | Request, init?: Reque
  *  `/__acp/*`, or a `/bili/<protocol>/<url>` tunnel) — expected direct
  *  traffic, not an unrecognized endpoint (#1290): reporting it as "not a
  *  recognized model endpoint" would flag bili's own requests. */
-function isBiliControlUrl(url: string): boolean {
+function isTrillionControlUrl(url: string): boolean {
     if (containsOwnAdminPath(url)) return true;
     try {
         const segments = new URL(url).pathname.split("/").filter((s) => s.length > 0);
@@ -366,7 +366,7 @@ function isBiliControlUrl(url: string): boolean {
  *  is model-API shaped, else undefined. The launcher's settings overlay
  *  produces these; the patch does not rewrite them (routing is already
  *  done) but DOES stamp plugin headers on them. */
-export function routedBiliModelUrl(url: string): string | undefined {
+export function routedTrillionModelUrl(url: string): string | undefined {
     if (!/^https?:\/\//i.test(url) || containsOwnAdminPath(url)) return undefined;
     const m = /^https?:\/\/[^/]+\/(?:bili|trillion)\/(?:responses\/)?(https?:\/.+)$/i.exec(url);
     if (m === null) return undefined;
@@ -1479,7 +1479,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // readiness timeout, and each caller below already ran that wait.
             if (
                 state.origin === undefined &&
-                routedBiliModelUrl(dispatchUrl) === undefined &&
+                routedTrillionModelUrl(dispatchUrl) === undefined &&
                 fetchMethodOf(defaultInput, init) === "POST" &&
                 isModelApiUrl(dispatchUrl)
             ) {
@@ -1567,7 +1567,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
         // Already-routed `/bili/` model requests (launcher settings overlay):
         // routing is done, but plugin headers still decide wire vs plugin
         // mode — stamp and pass through untouched otherwise.
-        const routedTarget = routedBiliModelUrl(url);
+        const routedTarget = routedTrillionModelUrl(url);
         if (routedTarget !== undefined) {
             // #1117: routing already happened (settings overlay), so an
             // unattributed caller cannot be refused here — mark it for
@@ -1696,7 +1696,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // #1657: only POST can carry model traffic — npm registries,
             // catalog JSONs, git refs and the rest of the host's tooling are
             // GET and would otherwise fire the hook once per boot per endpoint.
-            if (!isBiliControlUrl(url) && fetchMethodOf(input, init) === "POST") state.onUnroutedModelUrl?.(url);
+            if (!isTrillionControlUrl(url) && fetchMethodOf(input, init) === "POST") state.onUnroutedModelUrl?.(url);
             return send(input, init);
         }
         // #1884/#2090 plan A + owner binary-contract ruling ("要么一定压缩，

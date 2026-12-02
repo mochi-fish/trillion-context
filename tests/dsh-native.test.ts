@@ -490,7 +490,7 @@ type NameCall = { conversationId: string; name: string };
 
 type MockAttributionCall = { agent: string; state: string; refusals: number; since: number; error?: string; endpoint?: string };
 
-function mockBiliHandler(toolCalls: Array<{ conversationId: string; tool: string; args: unknown; nativeCaller?: boolean }>, statusResponder?: (url: string) => unknown | undefined, nameCalls?: NameCall[], nameStatus?: number, turnEnabled?: boolean, attributionCalls?: MockAttributionCall[], holdManifest?: () => Promise<void> | void): (req: http.IncomingMessage, res: http.ServerResponse) => void {
+function mockTrillionHandler(toolCalls: Array<{ conversationId: string; tool: string; args: unknown; nativeCaller?: boolean }>, statusResponder?: (url: string) => unknown | undefined, nameCalls?: NameCall[], nameStatus?: number, turnEnabled?: boolean, attributionCalls?: MockAttributionCall[], holdManifest?: () => Promise<void> | void): (req: http.IncomingMessage, res: http.ServerResponse) => void {
     const manifestTools: MockTool[] = [
         {
             name: "compress",
@@ -586,7 +586,7 @@ function mockBiliHandler(toolCalls: Array<{ conversationId: string; tool: string
 }
 
 function startMockProxy(toolCalls: Array<{ conversationId: string; tool: string; args: unknown; nativeCaller?: boolean }>, statusResponder?: (url: string) => unknown | undefined, nameCalls?: NameCall[], nameStatus?: number, turnEnabled?: boolean, attributionCalls?: MockAttributionCall[], holdManifest?: () => Promise<void> | void): Promise<{ origin: string; close: () => void }> {
-    const server = http.createServer(mockBiliHandler(toolCalls, statusResponder, nameCalls, nameStatus, turnEnabled, attributionCalls, holdManifest));
+    const server = http.createServer(mockTrillionHandler(toolCalls, statusResponder, nameCalls, nameStatus, turnEnabled, attributionCalls, holdManifest));
     return new Promise((resolve) => {
         server.listen(0, "127.0.0.1", () => {
             const addr = server.address() as { port: number };
@@ -2867,7 +2867,7 @@ test("#1365 apply() attach mode: routed evidence pins the channel — a transien
     const toolCalls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
     const port = await reserveLoopbackPort();
     const origin = `http://127.0.0.1:${port}`;
-    const server = http.createServer(mockBiliHandler(toolCalls));
+    const server = http.createServer(mockTrillionHandler(toolCalls));
     let spawnCalls = 0;
     _setSpawnForTest(async () => {
         spawnCalls += 1;
@@ -2909,7 +2909,7 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
     const toolCalls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
     const port = await reserveLoopbackPort();
     const origin = `http://127.0.0.1:${port}`;
-    const server = http.createServer(mockBiliHandler(toolCalls));
+    const server = http.createServer(mockTrillionHandler(toolCalls));
     let spawnCalls = 0;
     _setSpawnForTest(async () => {
         spawnCalls += 1;
@@ -3325,7 +3325,7 @@ test("#1365 apply() attach mode: runtime death with routed evidence — waits th
     const toolCalls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
     const port = await reserveLoopbackPort();
     const origin = `http://127.0.0.1:${port}`;
-    const server = http.createServer(mockBiliHandler(toolCalls));
+    const server = http.createServer(mockTrillionHandler(toolCalls));
     await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", () => resolve()));
     let spawnCalls = 0;
     _setSpawnForTest(async () => {

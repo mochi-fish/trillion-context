@@ -663,7 +663,7 @@ interface Harness {
     reset(): void;
 }
 
-function writeBiliPackage(dir: string, version: string): void {
+function writeTrillionPackage(dir: string, version: string): void {
     mkdirSync(path.join(dir, "dist"), { recursive: true });
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({
         name: "billion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" },
@@ -674,7 +674,7 @@ function writeBiliPackage(dir: string, version: string): void {
 function makeHarness(): Harness {
     const root = mkdtempSync(path.join(tmpdir(), "bc-policy-e2e-"));
     const installDir = path.join(root, "install");
-    writeBiliPackage(installDir, "1.2.3");
+    writeTrillionPackage(installDir, "1.2.3");
     return {
         root,
         installDir,
@@ -682,7 +682,7 @@ function makeHarness(): Harness {
             return (JSON.parse(readFileSync(path.join(installDir, "package.json"), "utf-8")) as { version: string }).version;
         },
         reset() {
-            writeBiliPackage(installDir, "1.2.3");
+            writeTrillionPackage(installDir, "1.2.3");
         },
     };
 }

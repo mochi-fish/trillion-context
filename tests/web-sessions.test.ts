@@ -453,11 +453,11 @@ interface DetailBody {
 test("web endpoints serve overview, session list and per-session detail", async () => {
     const root = path.join(tmpdir(), `bili-web-sess-ep-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
     const prevSessions = process.env.TRILLION_SESSIONS_DIR;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     process.env.TRILLION_SESSIONS_DIR = root;
 
     const store = new SessionStore({ dir: root, debounceMs: 0, enabled: true });
@@ -538,11 +538,11 @@ test("web endpoints serve overview, session list and per-session detail", async 
 test("/__bili/stats rows carry decompress usage counters (#3671 direction 4)", async () => {
     const root = path.join(tmpdir(), `bili-web-sess-dec-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
     const prevSessions = process.env.TRILLION_SESSIONS_DIR;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     process.env.TRILLION_SESSIONS_DIR = root;
 
     setRegistryForTest({});
@@ -728,11 +728,11 @@ async function waitFor(predicate: () => boolean, message: string, timeoutMs = 30
 test("#1535: web UI stays aligned with the model-switch column", async () => {
     const root = path.join(tmpdir(), `bili-web-sess-ui-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
     const prevSessions = process.env.TRILLION_SESSIONS_DIR;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     process.env.TRILLION_SESSIONS_DIR = root;
 
     const store = new SessionStore({ dir: root, debounceMs: 0, enabled: true });

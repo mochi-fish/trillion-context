@@ -16,7 +16,7 @@ import { rmrf } from "./tmp-rm.ts";
 // #1982: the proxy-initiated post-response close must be graceful
 // (close_notify + FIN) instead of an abortive destroy that races unACKed bytes
 // into an RST. Asserted against a REAL bili server in a child process (see
-// tests/fixtures/graceful-close-bili.mts for why), with the connection
+// tests/fixtures/graceful-close-trillion.mts for why), with the connection
 // lifecycle ledger lines captured from its stderr.
 //
 // Single top-level test with explicit step sequencing: node:test's root
@@ -47,12 +47,12 @@ let caPath = "", rootPem = "";
 let leafCert = "", leafKey = "";
 let child: ChildProcess | undefined;
 let monTimer: ReturnType<typeof setInterval> | undefined;
-let biliPort = 0, tlsUpPort = 0, plainUpPort = 0;
+let trillionPort = 0, tlsUpPort = 0, plainUpPort = 0;
 let tlsUp: tls.Server | undefined, plainUp: http.Server | undefined;
 let stdoutBuf = "";
 const logLines: string[] = [];
 
-const FIXTURE = fileURLToPath(new URL("./fixtures/graceful-close-bili.mts", import.meta.url));
+const FIXTURE = fileURLToPath(new URL("./fixtures/graceful-close-trillion.mts", import.meta.url));
 
 // #3454 load-tolerant transport budgets (see header). The happy path completes
 // in milliseconds; these are abort backstops for a loaded runner, not pacing.
@@ -128,7 +128,7 @@ interface MitmResult { body: string; sawReset: boolean; sock: tls.TLSSocket; }
 async function mitmRequest(tag: string, conn: string | undefined): Promise<MitmResult> {
     phase(`mitmRequest(${tag}): connect`);
     const target = `localhost:${tlsUpPort}`;
-    const { statusLine, socket } = await rawConnectStatus(biliPort, target);
+    const { statusLine, socket } = await rawConnectStatus(trillionPort, target);
     phase(`mitmRequest(${tag}): CONNECT ok`);
     assert.match(statusLine, /^HTTP\/1\.1 200/, `CONNECT must be accepted: ${statusLine}`);
     const sock = tls.connect({ socket, ca: rootPem, servername: "localhost", allowHalfOpen: true } as tls.ConnectionOptions);
@@ -179,7 +179,7 @@ interface PlainResult { body: string; sawReset: boolean; sock: net.Socket; }
 async function plainRequest(tag: string, conn: string | undefined, halfOpen?: boolean): Promise<PlainResult> {
     phase(`plainRequest(${tag}): connect`);
     const target = `127.0.0.1:${plainUpPort}`;
-    const sock = net.connect({ host: "127.0.0.1", port: biliPort, allowHalfOpen: halfOpen ?? false });
+    const sock = net.connect({ host: "127.0.0.1", port: trillionPort, allowHalfOpen: halfOpen ?? false });
     await onceCap(sock, "connect", HANDSHAKE_TIMEOUT_MS, true);
     let sawReset = false;
     sock.once("error", (e: NodeJS.ErrnoException) => { if (e.code === "ECONNRESET") sawReset = true; });
@@ -223,7 +223,7 @@ async function runScenario(attempt: number): Promise<void> {
     stdoutBuf = "";
     logLines.length = 0;
     child = undefined; monTimer = undefined; tlsUp = undefined; plainUp = undefined;
-    biliPort = 0; tlsUpPort = 0; plainUpPort = 0;
+    trillionPort = 0; tlsUpPort = 0; plainUpPort = 0;
     stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-gc-state-"));
     homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-gc-home-"));
     const upstreamHandler = (req: http.IncomingMessage, res: http.ServerResponse) => {
@@ -282,14 +282,14 @@ async function runScenario(attempt: number): Promise<void> {
             if (Date.now() - readyT0 > READY_TIMEOUT_MS) throw new TransportTimeout(`child did not report READY within ${READY_TIMEOUT_MS}ms\n${logLines.slice(-30).join("\n")}`);
             await sleep(50);
         }
-        biliPort = Number(m[1]);
-        phase(`[${attempt}] child READY on ${biliPort}`);
+        trillionPort = Number(m[1]);
+        phase(`[${attempt}] child READY on ${trillionPort}`);
         // Liveness watchdog: silent while healthy, dumps state only when the child
         // stops accepting — the failure mode this suite guards against.
         monTimer = setInterval(() => {
             const c = child;
             if (!c) return;
-            const probe = net.connect(biliPort, "127.0.0.1");
+            const probe = net.connect(trillionPort, "127.0.0.1");
             const done = (res: string): void => {
                 try { probe.destroy(); } catch { /* already gone */ }
                 if (res !== "ok") phase(`[${attempt}][mon] exitCode=${c.exitCode} killed=${c.killed} port=${res}`);
@@ -351,7 +351,7 @@ async function runScenario(attempt: number): Promise<void> {
         phase(`[${attempt}] step4(pre-handshake): start`);
         {
             const m0 = mark();
-            const { statusLine, socket } = await rawConnectStatus(biliPort, `localhost:${tlsUpPort}`);
+            const { statusLine, socket } = await rawConnectStatus(trillionPort, `localhost:${tlsUpPort}`);
             assert.match(statusLine, /^HTTP\/1\.1 200/);
             // Never send a ClientHello — the slowloris pattern; the handshake timeout (600ms pin) destroys both legs.
             await waitFor(() => since(m0).some((l) => /TLS handshake timeout/.test(l)), 3_000, "handshake timeout line");

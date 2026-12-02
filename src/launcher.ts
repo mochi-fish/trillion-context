@@ -58,7 +58,7 @@ import {
 } from "./instance.js";
 import { TWIN_ADOPT_EXIT_CODE } from "./listen-policy.js";
 import { tcpConnectable } from "./liveness.js";
-import { selfPackageRoot, isBiliPiEntry, ompPluginLoadedFrom, dshNativeInstalled, claudeNativeInstalled, piPackageStrings } from "./plugin-install.js";
+import { selfPackageRoot, isTrillionPiEntry, ompPluginLoadedFrom, dshNativeInstalled, claudeNativeInstalled, piPackageStrings } from "./plugin-install.js";
 import { applyOmpFirstEventTimeout, envMillis } from "./agent/native-bootstrap.js";
 import { logHostEvent } from "./agent/host-log.js";
 import { compactionDisablePatchRows } from "./agent/dsh-compaction-disable.js";
@@ -84,7 +84,7 @@ import { loadRoutes, resolveConfiguredContextLimit, lookupContextLimit, resolveN
 import { discoverMitmDomains } from "./discover.js";
 import { contextFromRegistry } from "./registry.js";
 import { parseLauncherModelWindows, parseLauncherModelMaxOutputs } from "./server/context-window.js";
-import { normalizeVertexModelId, stripBiliWrappers, vertexBaseUrlForLocation, vertexBaseUrlLacksV1 } from "./vertex.js";
+import { normalizeVertexModelId, stripTrillionWrappers, vertexBaseUrlForLocation, vertexBaseUrlLacksV1 } from "./vertex.js";
 
 export {
     type ClaudeSettings,
@@ -386,12 +386,12 @@ export function healthUrl(origin: string): string {
  *  `:streamRawPredict` matches no arm, so the request would otherwise be relayed
  *  with no protocol: no session, no compression). */
 const TRILLION_URL_PROTOCOLS = ["responses", "anthropic", "openai", "google"] as const;
-type BiliUrlProtocol = (typeof TRILLION_URL_PROTOCOLS)[number];
+type TrillionUrlProtocol = (typeof TRILLION_URL_PROTOCOLS)[number];
 
 /** `<origin>/bili/<upstream>`, or `<origin>/bili/<protocol>/<upstream>` when a
  *  protocol is given. Protocol-less calls are byte-identical to the previous
  *  behaviour (all existing call sites). */
-export function wrapUpstream(origin: string, upstream: string, protocol?: BiliUrlProtocol): string {
+export function wrapUpstream(origin: string, upstream: string, protocol?: TrillionUrlProtocol): string {
     const u = upstream.replace(/\/+$/, "");
     const prefix = origin + "/bili/" + (protocol ? `${protocol}/` : "");
     if (u.startsWith(prefix)) return u;
@@ -431,7 +431,7 @@ export interface HttpRewrite {
     realUpstream: string;
     /** Wire to pin for this route, emitted as the /bili/<protocol>/ segment.
      *  Absent for every route the suffix ladder already classifies. */
-    protocol?: BiliUrlProtocol;
+    protocol?: TrillionUrlProtocol;
 }
 
 export interface DiscoveredRoutes {
@@ -503,7 +503,7 @@ function claudeVertexUpstream(settings: ClientConfig["claude"]): string | null {
     // detail:"self"). Unwrap first, then re-wrap against THIS origin: that is also
     // the drift repair, since the lane's port can move between launches.
     const configured = typeof settings.vertexBaseUrl === "string" ? settings.vertexBaseUrl.trim() : "";
-    return vertexBaseUrlForLocation(settings.vertexRegion, configured.length > 0 ? stripBiliWrappers(configured) : undefined);
+    return vertexBaseUrlForLocation(settings.vertexRegion, configured.length > 0 ? stripTrillionWrappers(configured) : undefined);
 }
 
 /** Family F1 — relay wrap for single-base-URL clients (claude, codebuddy's
@@ -516,7 +516,7 @@ function claudeVertexUpstream(settings: ClientConfig["claude"]): string | null {
  *  `protocol` is the one addition: an entry may pin the wire via the
  *  /bili/<protocol>/ segment (see TRILLION_URL_PROTOCOLS). Only claude's Vertex
  *  route passes it; every other caller keeps the protocol-less form. */
-function relayWrapRoute(acc: DiscoverAcc, cfgRaw: string | undefined, fallback: string, key: string, protocol?: BiliUrlProtocol): void {
+function relayWrapRoute(acc: DiscoverAcc, cfgRaw: string | undefined, fallback: string, key: string, protocol?: TrillionUrlProtocol): void {
     const raw = nonEmpty(cfgRaw) ? cfgRaw : fallback;
     const real = unwrapUpstream(raw);
     try {
@@ -2717,7 +2717,7 @@ export function piPluginInstalled(piHome: string): boolean {
         // #3131: string specs only — object entries ({source: "…"}) stringify
         // to "[object Object]" and can never match.
         const list = piPackageStrings(parsed.packages);
-        return list.some((p) => isBiliPiEntry(p, root) && piEntryLoadable(p));
+        return list.some((p) => isTrillionPiEntry(p, root) && piEntryLoadable(p));
     } catch {
         return false;
     }
@@ -3033,7 +3033,7 @@ export function finalizeGooseHome(overlay: GooseOverlay): void {
 /** Strip any existing [mcp_servers.bili] block from codex config text so the
  *  launcher can append a fresh one without duplicating the table. Table
  *  boundaries follow plugin-install.ts `codexRemove`. */
-function stripCodexBiliBlock(text: string): string {
+function stripCodexTrillionBlock(text: string): string {
     const m = /^[ \t]*\[mcp_servers\.bili\][ \t]*$/m.exec(text);
     if (m === null) return text;
     const start = m.index;
@@ -3051,14 +3051,14 @@ function stripCodexBiliBlock(text: string): string {
  *  TRILLION_CONVERSATION_ID the persistent install lacks. Values are
  *  JSON.stringify'd exactly like plugin-install.ts `codexBlock`, which yields
  *  valid TOML basic strings (both escape backslashes as \\). */
-function mergeCodexBiliBlock(text: string, origin: string, conversationId: string): string {
+function mergeCodexTrillionBlock(text: string, origin: string, conversationId: string): string {
     const script = selfDistFile("mcp.js");
     const block =
         "\n[mcp_servers.bili]\n" +
         `command = ${JSON.stringify(process.execPath)}\n` +
         `args = [${JSON.stringify(script)}]\n` +
         `env = { TRILLION_MCP_PROXY = ${JSON.stringify(origin)}, TRILLION_CONVERSATION_ID = ${JSON.stringify(conversationId)}, BILI_MCP_PROXY = ${JSON.stringify(origin)}, BILI_CONVERSATION_ID = ${JSON.stringify(conversationId)} }\n`;
-    const base = stripCodexBiliBlock(text);
+    const base = stripCodexTrillionBlock(text);
     return base + (base.endsWith("\n") || base.length === 0 ? "" : "\n") + block;
 }
 
@@ -3437,7 +3437,7 @@ export function prepareCodexHome(opts: {
         try {
             txt = fs.readFileSync(path.join(codexHome, "config.toml"), "utf8");
         } catch {}
-        writeOverlayFileAtomic(overlay, "config.toml", mergeCodexBiliBlock(txt, origin, conversationId));
+        writeOverlayFileAtomic(overlay, "config.toml", mergeCodexTrillionBlock(txt, origin, conversationId));
     } else {
         // Non-MCP launch: config.toml must end up SHARED with the real home
         // (or absent) — drop any owned residue from a previous MCP launch and
@@ -3867,7 +3867,7 @@ export function opencodeEffectiveCwd(clientArgs: readonly string[]): string {
     return process.cwd();
 }
 
-function isBiliRouted(baseURL: string, httpsDomains: ReadonlySet<string>): boolean {
+function isTrillionRouted(baseURL: string, httpsDomains: ReadonlySet<string>): boolean {
     if (unwrapUpstream(baseURL) !== baseURL) return true;
     let url: URL;
     try {
@@ -3888,7 +3888,7 @@ export function opencodeProjectBypassWarnings(
     const httpsDomains = new Set(routes.httpsDomains.map((d) => d.toLowerCase()));
     const rewrittenKeys = new Set([...routes.httpRewrites, ...routes.httpsRewrites].map((r) => r.key));
     for (const [name, view] of Object.entries(layer.providers)) {
-        if (!view.baseURL || isBiliRouted(view.baseURL, httpsDomains)) continue;
+        if (!view.baseURL || isTrillionRouted(view.baseURL, httpsDomains)) continue;
         if (rewrittenKeys.has(name)) {
             warnings.push(
                 `trillion: ${view.file} redefines provider "${name}" in opencode's project layer, which outranks the launcher's rewritten $OPENCODE_CONFIG — "${name}" traffic will NOT go through the proxy (no compression). Move the provider to your global opencode config to restore compression.`,
@@ -6615,7 +6615,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     }
     // bili's own route graph (same sources the spawned proxy child reads —
     // used to resolve the budget-alignment window, #321).
-    const biliRoutes = loadRoutes(process.env);
+    const trillionRoutes = loadRoutes(process.env);
     const domains = dedupeInOrder([...routes.httpsDomains, ...(params.mitmDomains ?? [])]);
     // #1403: mirror the proxy's EXACT MITM whitelist (built-in defaults ∪
     // config-file/TRILLION_MITM_DOMAINS tier as the spawned child will see it ∪
@@ -6955,7 +6955,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             model: nonEmpty(process.env[`${qoderPrefix}_MODEL`]) ? process.env[`${qoderPrefix}_MODEL`] : config.qoder?.model,
             userAutoCompactWindow: process.env[`${qoderPrefix}_AUTOCOMPACT_WINDOW`],
             windowKey: `${qoderPrefix}_AUTOCOMPACT_WINDOW`,
-            routes: biliRoutes,
+            routes: trillionRoutes,
             upstreamUrl: `https://${config.qoder?.modelServerHost ?? QODER_DEFAULT_MODEL_HOSTS[0]}`,
         });
         Object.assign(env, qoderBudget);
@@ -7116,7 +7116,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 model: config.codex?.model,
                 clientWindow: config.codex?.contextWindow,
                 clientAutoCompactLimit: config.codex?.autoCompactLimit,
-                routes: biliRoutes,
+                routes: trillionRoutes,
                 upstreamUrl: codexUpstreamUrl(config.codex),
             });
             if (budgetArgs.length > 0) {
@@ -7181,7 +7181,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             model: config.codebuddy?.model,
             userAutoCompactWindow: config.codebuddy?.autoCompactWindow,
             shellAutoCompactWindow: process.env.CODEBUDDY_AUTO_COMPACT_WINDOW,
-            routes: biliRoutes,
+            routes: trillionRoutes,
             upstreamUrl: config.codebuddy?.codebuddyBaseUrl ?? "https://tencent.sso.codebuddy.cn/v2",
         });
         Object.assign(env, codebuddyBudget);
@@ -7226,7 +7226,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             model: config.claude?.vertexEnabled && claudeModel ? normalizeVertexModelId(claudeModel) : claudeModel,
             userAutoCompactWindow: config.claude?.autoCompactWindow,
             shellAutoCompactWindow: process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW,
-            routes: biliRoutes,
+            routes: trillionRoutes,
             upstreamUrl: config.claude?.anthropicBaseUrl ?? "https://api.anthropic.com",
         });
         Object.assign(env, claudeBudget);

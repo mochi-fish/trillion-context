@@ -6,7 +6,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import factory, { ompTrafficRidesBili, shouldBootstrapNativeOmp, planNativeOmp, armNativeOmp, _resetNativeStateForTest, _setSpawnForTest, _stateRespawnForTest, _noteRoutedForTest } from "../src/agent/omp-native.ts";
+import factory, { ompTrafficRidesTrillion, shouldBootstrapNativeOmp, planNativeOmp, armNativeOmp, _resetNativeStateForTest, _setSpawnForTest, _stateRespawnForTest, _noteRoutedForTest } from "../src/agent/omp-native.ts";
 import { applyOmpFirstEventTimeout, nativeProxyScriptPath, ompFirstEventTimeoutValue, OMP_FIRST_EVENT_TIMEOUT_DEFAULT_MS, OMP_FIRST_EVENT_TIMEOUT_ENV } from "../src/agent/native-bootstrap.ts";
 import { pluginInstall, pluginRemove, pluginStatusAll, selfPackageRoot, ompPluginLoadedFrom } from "../src/plugin-install.ts";
 import { rmrf } from "./tmp-rm.ts";
@@ -44,13 +44,13 @@ test("shouldBootstrapNativeOmp: false when a bili launch already owns a proxy", 
     assert.equal(shouldBootstrapNativeOmp({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), false);
 });
 
-test("ompTrafficRidesBili: true for self-bootstrap, launcher proxy, /bili/ rewrites", () => {
-    assert.equal(ompTrafficRidesBili({}), true, "bare host: gate passes, self-bootstrap will own the proxy");
-    assert.equal(ompTrafficRidesBili({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher/MITM launch");
-    assert.equal(ompTrafficRidesBili({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), true, "/bili/-rewrite launch");
-    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "  " }), false, "opted out + blank proxy — traffic goes direct");
-    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0" }), false, "opted out — traffic goes direct");
-    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher wins over the native opt-out");
+test("ompTrafficRidesTrillion: true for self-bootstrap, launcher proxy, /bili/ rewrites", () => {
+    assert.equal(ompTrafficRidesTrillion({}), true, "bare host: gate passes, self-bootstrap will own the proxy");
+    assert.equal(ompTrafficRidesTrillion({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher/MITM launch");
+    assert.equal(ompTrafficRidesTrillion({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), true, "/bili/-rewrite launch");
+    assert.equal(ompTrafficRidesTrillion({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "  " }), false, "opted out + blank proxy — traffic goes direct");
+    assert.equal(ompTrafficRidesTrillion({ TRILLION_NATIVE_OMP: "0" }), false, "opted out — traffic goes direct");
+    assert.equal(ompTrafficRidesTrillion({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher wins over the native opt-out");
 });
 
 test("#1774 first-event timeout value: default when unset, user-pinned values (incl. 0) win", () => {

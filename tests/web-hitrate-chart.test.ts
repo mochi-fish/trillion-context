@@ -26,8 +26,8 @@ const rejectFetch = async () => ({ ok: false, status: 503, json: async () => ({ 
 
 test("#3484: golden — unzoomed hit-rate SVG is byte-stable", () => {
     const h = runWebClient({ hash: "#/", fetchImpl: rejectFetch });
-    const fn = h.window.bili_hitSvg;
-    assert.equal(typeof fn, "function", "window.bili_hitSvg test seam missing");
+    const fn = h.window.trillion_hitSvg;
+    assert.equal(typeof fn, "function", "window.trillion_hitSvg test seam missing");
     const fx = smallFixture();
     const svg = (fn as HitSvgFn)(fx.lines, fx.folds, seamEventsOf(fx.seam));
     const golden = readFileSync(join(import.meta.dirname, "golden", "web-hitrate", "small-full.svg"), "utf8");
@@ -36,10 +36,10 @@ test("#3484: golden — unzoomed hit-rate SVG is byte-stable", () => {
 
 test("#3484: hit-rate cause dots match the ledger classification and the trajectory bands", () => {
     const h = runWebClient({ hash: "#/", fetchImpl: rejectFetch });
-    const hitSvg = h.window.bili_hitSvg as HitSvgFn;
-    const trajSvg = h.window.bili_trajSvg as TrajSvgFn;
-    const causes = h.window.bili_causes as CausesFn;
-    assert.equal(typeof causes, "function", "window.bili_causes test seam missing");
+    const hitSvg = h.window.trillion_hitSvg as HitSvgFn;
+    const trajSvg = h.window.trillion_trajSvg as TrajSvgFn;
+    const causes = h.window.trillion_causes as CausesFn;
+    assert.equal(typeof causes, "function", "window.trillion_causes test seam missing");
     const fx = bigFixture();
     const seams = seamEventsOf(fx.seam);
     const list = causes(fx.lines, fx.folds);
@@ -69,7 +69,7 @@ test("#3484: hit-rate chart binds, zooms, and resets like the trajectory chart",
     });
     const chart = h.els.get("hit-chart");
     const status = h.els.get("hit-status");
-    const hitSvg = h.window.bili_hitSvg as HitSvgFn;
+    const hitSvg = h.window.trillion_hitSvg as HitSvgFn;
     assert.ok(chart && status, "chart/status elements created during detail binding");
     const fullSvg = chart.innerHTML;
     assert.equal(fullSvg, hitSvg(fx.lines, fx.folds, seamEventsOf(fx.seam)), "default view must equal a direct renderer call on the same inputs");

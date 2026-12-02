@@ -279,8 +279,8 @@ test("user-scope pi-subagents install stands acp_delegate down (#5637)", async (
 });
 
 test("forceEnable keeps acp_delegate registered despite a user-scope install (#5637)", async () => {
-    clearBiliConfig();
-    writeBiliConfig({ pi: { subagents: { forceEnable: true } } });
+    clearTrillionConfig();
+    writeTrillionConfig({ pi: { subagents: { forceEnable: true } } });
     const { pi, handlers, tools } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -291,24 +291,24 @@ test("forceEnable keeps acp_delegate registered despite a user-scope install (#5
         await handlers.get("session_start")!(undefined, ctx);
     } finally {
         restore();
-        clearBiliConfig();
+        clearTrillionConfig();
     }
     assert.deepEqual(tools.sort(), ["acp_delegate", "acp_delegate_cancel", "acp_delegate_wait"]);
 });
 
 // --- #2230 config-home: pi.subagents in billion-context.json ---
 
-function writeBiliConfig(value: unknown): void {
+function writeTrillionConfig(value: unknown): void {
     fs.writeFileSync(TRILLION_CONFIG_FILE, JSON.stringify(value));
 }
 
-function clearBiliConfig(): void {
+function clearTrillionConfig(): void {
     fs.rmSync(TRILLION_CONFIG_FILE, { force: true });
 }
 
 test("pi.subagents enabled:false drops the tools, prompt section and shortcut", async () => {
-    clearBiliConfig();
-    writeBiliConfig({ pi: { subagents: { enabled: false } } });
+    clearTrillionConfig();
+    writeTrillionConfig({ pi: { subagents: { enabled: false } } });
     const { pi, handlers, tools, shortcuts } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -322,7 +322,7 @@ test("pi.subagents enabled:false drops the tools, prompt section and shortcut", 
 });
 
 test("pi.subagents boolean shorthand false is equivalent", async () => {
-    writeBiliConfig({ pi: { subagents: false } });
+    writeTrillionConfig({ pi: { subagents: false } });
     const { pi, handlers, tools } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -332,7 +332,7 @@ test("pi.subagents boolean shorthand false is equivalent", async () => {
 });
 
 test("pi.subagents section owns the config: acp.json keys are ignored when both exist", async () => {
-    writeBiliConfig({ pi: { subagents: { enabled: true } } });
+    writeTrillionConfig({ pi: { subagents: { enabled: true } } });
     const { pi, handlers, tools } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -345,7 +345,7 @@ test("pi.subagents section owns the config: acp.json keys are ignored when both 
 });
 
 test("pi.subagents prompt rename replaces the delegate appendix", async () => {
-    writeBiliConfig({ pi: { subagents: { prompt: "CUSTOM-PROMPT-MARKER" } } });
+    writeTrillionConfig({ pi: { subagents: { prompt: "CUSTOM-PROMPT-MARKER" } } });
     const { pi, handlers } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -357,7 +357,7 @@ test("pi.subagents prompt rename replaces the delegate appendix", async () => {
 });
 
 test("pi.subagents section values flow through session_start without breaking registration", async () => {
-    writeBiliConfig({ pi: { subagents: { debug: true, maxConcurrent: 2 } } });
+    writeTrillionConfig({ pi: { subagents: { debug: true, maxConcurrent: 2 } } });
     const { pi, handlers, tools } = fakePi();
     (globalThis as Record<symbol, unknown>)[Symbol.for("acp-delegate.embedded")] = false;
     wirePiSubagents(pi, "pi");
@@ -403,7 +403,7 @@ test("PI_ACP_DELEGATE_* env beats pi.subagents file values, which beat defaults 
         }
     };
     try {
-        writeBiliConfig({ pi: { subagents: { maxDepth: 5, syncTimeoutMinutes: 7, forceEnable: false } } });
+        writeTrillionConfig({ pi: { subagents: { maxDepth: 5, syncTimeoutMinutes: 7, forceEnable: false } } });
         const adapter = piSubagentsAdapter(loadConfigFile().pi?.subagents ?? true);
 
         setEnv({ PI_ACP_DELEGATE_MAX_DEPTH: "3", PI_ACP_DELEGATE_SYNC_TIMEOUT_MINUTES: "2", PI_ACP_DELEGATE_FORCE_ENABLE: "true" });
@@ -418,7 +418,7 @@ test("PI_ACP_DELEGATE_* env beats pi.subagents file values, which beat defaults 
         assert.equal(fromFile.syncTimeoutMs, 7 * 60_000, "file sync timeout wins without env");
         assert.equal(fromFile.forceEnable, false, "file forceEnable=false holds without env");
 
-        clearBiliConfig();
+        clearTrillionConfig();
         const fromDefaults = resolveDelegate(piSubagentsAdapter(true));
         assert.equal(fromDefaults.maxDepth, DEFAULT_DELEGATE_POLICY.maxDepth, "package default when neither env nor file");
         assert.equal(fromDefaults.forceEnable, false);
@@ -427,6 +427,6 @@ test("PI_ACP_DELEGATE_* env beats pi.subagents file values, which beat defaults 
             if (saved[k] === undefined) delete process.env[k];
             else process.env[k] = saved[k];
         }
-        clearBiliConfig();
+        clearTrillionConfig();
     }
 });

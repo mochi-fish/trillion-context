@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 
 import { defaultConfig } from "acp-kernel";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { startServer } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
@@ -125,14 +125,14 @@ test("#3398: responses user-item custom parts are priced; codex control items (c
     // whole unknown item (flat pixels fallback under default-auto=pixels) put
     // ~32K tokens of reserve on a 304-byte side request → fail-closed 413.
     const userMedia = { type: "input_media", blob: "H".repeat(2048) };
-    const biliLocal = { type: "compaction", id: "fc_bili_local", encrypted_content: "bili:acp:summary retained" };
+    const trillionLocal = { type: "compaction", id: "fc_bili_local", encrypted_content: "bili:acp:summary retained" };
     const upstream = { type: "compaction", id: "cmp_upstream", encrypted_content: "opaque-upstream-blob" };
     const trigger = { type: "compaction_trigger" };
     const body = {
         input: [
             { type: "message", role: "user", content: [{ type: "input_text", text: "hi" }, userMedia] },
             { type: "message", role: "assistant", content: [{ type: "output_text", text: "ok" }, { type: "output_media", blob: "J".repeat(2048) }] },
-            biliLocal,
+            trillionLocal,
             upstream,
             trigger,
             { type: "message", role: "user", content: "plain string" },
@@ -151,9 +151,9 @@ test("#3398: the configured cap applies to opaque parts; both billing modes pric
 
 test("#3398: image-note renders distinct [media: …] placeholders for opaque payloads restorable only as a note", () => {
     const kb = Math.max(1, Math.round(JSON.stringify(CUSTOM_PART).length / 1024));
-    const mCustom: BiliMessage = { id: "m00001", role: "user", contentType: "text", rawOpenaiContentParts: [CUSTOM_PART] };
+    const mCustom: TrillionMessage = { id: "m00001", role: "user", contentType: "text", rawOpenaiContentParts: [CUSTOM_PART] };
     assert.deepEqual(imagePlaceholders(mCustom), [`[media: image ~${kb}KB]`]);
-    const mMixed: BiliMessage = {
+    const mMixed: TrillionMessage = {
         id: "m00002",
         role: "user",
         contentType: "text",
@@ -163,7 +163,7 @@ test("#3398: image-note renders distinct [media: …] placeholders for opaque pa
     assert.equal(mixed.length, 2);
     assert.equal(mixed[0], "[image: png 1x1]");
     assert.ok(mixed[1].startsWith("[media:"), `got ${mixed[1]}`);
-    const mToolResult: BiliMessage = {
+    const mToolResult: TrillionMessage = {
         id: "m00003",
         role: "user",
         contentType: "tool-result",

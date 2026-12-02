@@ -188,7 +188,7 @@ export function isUpstreamBillionEntry(entry: string): boolean {
     return /(^|[/\\])node_modules[/\\]billion-context([/\\]|$)/.test(entry.trim());
 }
 
-function isBiliSelf(entry: string): boolean {
+function isTrillionSelf(entry: string): boolean {
     if (isUpstreamBillionEntry(entry)) return false;
     const name = entryName(entry);
     if (name === "billion-context" || name === "trillion-context") return true;
@@ -252,7 +252,7 @@ function classifyOpencodeEntry(c: Collector, entry: string, source: string): voi
         add(c, { client: "opencode", entry, source, match: "known", knownId: "billion-context" });
         return;
     }
-    if (isBiliSelf(entry)) return;
+    if (isTrillionSelf(entry)) return;
     if (isKnownDisplayOnlyPlugin(entry)) return;
     if (isOpencodeAcpEntry(entry)) {
         add(c, { client: "opencode", entry, source, match: "known", knownId: "opencode-acp" });
@@ -340,7 +340,7 @@ function scanPi(env: NodeJS.ProcessEnv, cwd: string): ScanResult {
                 add(c, { client: "pi", entry: p, source: file, match: "known", knownId: "billion-context" });
                 continue;
             }
-            if (isBiliSelf(p)) continue;
+            if (isTrillionSelf(p)) continue;
             if (isLegacyBcpEntry(p)) {
                 add(c, { client: "pi", entry: p, source: file, match: "known", knownId: "billion-context-pi" });
                 continue;
@@ -376,7 +376,7 @@ function scanOmp(env: NodeJS.ProcessEnv): ScanResult {
                     add(c, { client: "omp", entry, source: file, match: "known", knownId: "billion-context" });
                     continue;
                 }
-                if (!entry || isBiliSelf(entry)) continue;
+                if (!entry || isTrillionSelf(entry)) continue;
                 if (isKnownDisplayOnlyPlugin(entry)) continue;
                 if (KEYWORD_RE.test(entryName(entry))) add(c, { client: "omp", entry, source: file, match: "keyword" });
                 continue;

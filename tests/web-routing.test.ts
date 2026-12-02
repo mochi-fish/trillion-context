@@ -26,14 +26,14 @@ test("Web UI exposes upstream controls without inline handlers", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-web-routing-${process.pid}-${Date.now()}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
 
     const previous = {
         config: process.env.TRILLION_CONFIG_FILE,
     };
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -114,10 +114,10 @@ test("PUT /__bili/config with providers takes effect without a separate reload c
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-put-providers-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -240,10 +240,10 @@ test("#154: PUT /__bili/config with compress hot-applies the global compress blo
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-put-compress-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -328,11 +328,11 @@ test("compress round-trip preserves injectTool/injectNudge injection toggles", a
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-put-toggles-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     const toggles = { injectTool: false, nudgeGrowthTokens: 4000 };
-    writeFileSync(biliConfig, JSON.stringify({ providers: {}, compress: toggles }) + "\n", "utf8");
+    writeFileSync(trillionConfig, JSON.stringify({ providers: {}, compress: toggles }) + "\n", "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -374,7 +374,7 @@ test("compress round-trip preserves injectTool/injectNudge injection toggles", a
             body: JSON.stringify({ compress: before.compress }),
         });
         assert.equal(put.status, 200);
-        const fileAfter = JSON.parse(readFileSync(biliConfig, "utf8")) as { compress: unknown };
+        const fileAfter = JSON.parse(readFileSync(trillionConfig, "utf8")) as { compress: unknown };
         assert.deepEqual(fileAfter.compress, toggles, "unchanged web save must not strip injectTool from the file");
         const after = await (await fetch(`${base}/__bili/config`)).json() as { compress: unknown };
         assert.deepEqual(after.compress, toggles);
@@ -390,14 +390,14 @@ test("PUT /__bili/config refuses to overwrite a config file that does not parse"
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-put-broken-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     // Hand-edited file with REAL corruption (a value cut off mid-key) — unparseable even as
     // JSONC, so the loader sees {}. A PUT must NOT rebuild from {} (that would silently drop
     // the user's modelContextLimit etc.); it must 409 until fixed by hand. (A bare trailing
     // comma is no longer such corruption: #3572 makes it valid JSONC that parses normally.)
-    writeFileSync(biliConfig, '{"providers":{},"modelContextLimit":\n', "utf8");
+    writeFileSync(trillionConfig, '{"providers":{},"modelContextLimit":\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -442,17 +442,17 @@ test("PUT /__bili/config refuses to overwrite a config file that does not parse"
         const err = await put.json() as { error: string };
         assert.match(err.error, /not valid JSON/);
         // File untouched on disk.
-        assert.match(readFileSync(biliConfig, "utf8"), /modelContextLimit/);
+        assert.match(readFileSync(trillionConfig, "utf8"), /modelContextLimit/);
 
         // User fixes the syntax by hand → PUT works again and preserves fields.
-        writeFileSync(biliConfig, '{"providers":{},"modelContextLimit":333000}\n', "utf8");
+        writeFileSync(trillionConfig, '{"providers":{},"modelContextLimit":333000}\n', "utf8");
         const put2 = await fetch(`${base}/__bili/config`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({ providers: { "https://api.example.com": {} } }),
         });
         assert.equal(put2.status, 200);
-        const after = readFileSync(biliConfig, "utf8");
+        const after = readFileSync(trillionConfig, "utf8");
         assert.match(after, /modelContextLimit/, "pre-existing fields survive the PUT");
         const get2 = await (await fetch(`${base}/__bili/config`)).json() as { parseError?: string; providers: Record<string, unknown> };
         assert.equal(get2.parseError, undefined);

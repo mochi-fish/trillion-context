@@ -113,7 +113,7 @@ function absoluteGet(port: number, targetUrl: string, hostHeader: string): Promi
     return promise;
 }
 
-async function makeBili(): Promise<http.Server> {
+async function makeTrillion(): Promise<http.Server> {
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -150,13 +150,13 @@ test("integration: absolute-form management probes answer with real health state
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-admin-probe-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
-    const p1 = await makeBili();
-    const p2 = await makeBili();
+    const p1 = await makeTrillion();
+    const p2 = await makeTrillion();
     const port1 = (p1.address() as { port: number }).port;
     const port2 = (p2.address() as { port: number }).port;
     try {

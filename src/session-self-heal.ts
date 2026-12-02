@@ -131,7 +131,7 @@ export function reductionKeyOf(session: Session): string {
 /** A bili-owned tool name as it can appear on the wire: the proxy-injected
  * bare ACP names (compress/…, also used by pi/omp extensions) or the
  * MCP-prefixed form (mcp__bili__compress, zcode/claude-code lanes). */
-function isBiliToolName(name: string): boolean {
+function isTrillionToolName(name: string): boolean {
     return name.startsWith("mcp__bili__") || name.startsWith("mcp__trillion__") || PROXY_TOOL_NAMES.has(name);
 }
 
@@ -141,27 +141,27 @@ const TOOL_WALK_MAX_DEPTH = 8;
 // callable_namespace = format!("mcp__{server_name}")); the flat
 // `mcp__bili__<tool>` spelling is the legacy/other-host form. Both declare the
 // same MCP lane (#3522). Exact match only — `mcp__bilibili` must not count.
-const MCP_BILI_NAMESPACE_NAME = "mcp__bili";
+const MCP_SHIM_NAMESPACE_NAME = "mcp__bili";
 // trillion-context: the same server registered under the name "trillion".
 const MCP_TRILLION_NAMESPACE_NAME = "mcp__trillion";
 function isOwnMcpToolName(name: string): boolean {
     return name.startsWith("mcp__bili__") || name.startsWith("mcp__trillion__");
 }
 
-function declaresMcpBiliInList(entries: unknown, depth: number): boolean {
+function declaresMcpTrillionInList(entries: unknown, depth: number): boolean {
     if (!Array.isArray(entries) || depth > TOOL_WALK_MAX_DEPTH) return false;
     for (const entry of entries) {
         if (entry === null || typeof entry !== "object") continue;
         const rec = entry as Record<string, unknown>;
         const name = rec["name"];
-        if (typeof name === "string" && (isOwnMcpToolName(name) || name === MCP_BILI_NAMESPACE_NAME || name === MCP_TRILLION_NAMESPACE_NAME)) return true;
+        if (typeof name === "string" && (isOwnMcpToolName(name) || name === MCP_SHIM_NAMESPACE_NAME || name === MCP_TRILLION_NAMESPACE_NAME)) return true;
         const fn = rec["function"];
         if (fn !== null && typeof fn === "object") {
             const name = (fn as Record<string, unknown>)["name"];
             if (typeof name === "string" && isOwnMcpToolName(name)) return true;
         }
-        if (declaresMcpBiliInList(rec["functionDeclarations"], depth + 1)) return true;
-        if (declaresMcpBiliInList(rec["tools"], depth + 1)) return true;
+        if (declaresMcpTrillionInList(rec["functionDeclarations"], depth + 1)) return true;
+        if (declaresMcpTrillionInList(rec["tools"], depth + 1)) return true;
     }
     return false;
 }
@@ -171,14 +171,14 @@ function declaresMcpBiliInList(entries: unknown, depth: number): boolean {
  *  as a Codex-style Responses namespace entry named exactly `mcp__bili`.
  *  Bare ACP names can also be wire-injected by the proxy, so they must not
  *  authorize a pending MCP registration (#3522). */
-export function declaresMcpBiliToolsOnWire(parsed: unknown): boolean {
+export function declaresMcpTrillionToolsOnWire(parsed: unknown): boolean {
     if (parsed === null || typeof parsed !== "object") return false;
-    return declaresMcpBiliInList((parsed as Record<string, unknown>)["tools"], 0);
+    return declaresMcpTrillionInList((parsed as Record<string, unknown>)["tools"], 0);
 }
 
-export function countBiliToolUses(messages: CoreMessage[]): number {
+export function countTrillionToolUses(messages: CoreMessage[]): number {
     let n = 0;
-    for (const m of messages) if (m.toolName !== undefined && isBiliToolName(m.toolName)) n += 1;
+    for (const m of messages) if (m.toolName !== undefined && isTrillionToolName(m.toolName)) n += 1;
     return n;
 }
 
@@ -186,12 +186,12 @@ type SelfHealRoundInputs = {
     /** x-bili-plugin header present on this request */
     pluginHeaderPresent: boolean;
     /** the request's own tools array declares bili tools (live MCP lane) */
-    biliToolsDeclared: boolean;
+    trillionToolsDeclared: boolean;
     /** a nudge was injected into this round's payload, or the round carried
      * admitted over-limit pressure held only by the #3461 backoff ("gated") */
     nudgeActive: boolean;
     /** bili tool_use entries in the re-sent history (plugin-mode evidence the agent is still compressing) */
-    biliToolUses: number;
+    trillionToolUses: number;
     /** wire tool injection is available for the degrade remedy */
     degradeAvailable: boolean;
 };
@@ -223,7 +223,7 @@ export function evaluateSelfHealRound(session: Session, inputs: SelfHealRoundInp
     // re-arm later if it goes idle again (streaks restart from this round).
     if (active !== undefined && selfHealOf(session) !== undefined) {
         if (active.action === "degrade-to-proxy" && inputs.pluginHeaderPresent) {
-            // NOTE: biliToolsDeclared is deliberately NOT a recovery signal
+            // NOTE: trillionToolsDeclared is deliberately NOT a recovery signal
             // here — after degrading, OUR OWN wire injection puts the ACP tools
             // on every request, so "tools on the wire" would clear the degrade
             // on the first degraded round and the session would oscillate
@@ -233,7 +233,7 @@ export function evaluateSelfHealRound(session: Session, inputs: SelfHealRoundInp
             st.zombieStreak = 0;
             st.idleStreak = 0;
             log("info", `[${session.id}] [self-heal] plugin lane is back (live marker on request) — session restored to plugin mode`);
-        } else if (active.action === "suppress-nudge" && (reduction || inputs.biliToolUses > 0)) {
+        } else if (active.action === "suppress-nudge" && (reduction || inputs.trillionToolUses > 0)) {
             clearSelfHeal(session);
             st.zombieStreak = 0;
             st.idleStreak = 0;
@@ -246,8 +246,8 @@ export function evaluateSelfHealRound(session: Session, inputs: SelfHealRoundInp
     // session (no traffic, side requests) must not accumulate zombie credit,
     // and a reduction or an agent-side tool use always resets both streaks.
     if (inputs.nudgeActive) {
-        const zombieSignal = pluginBound && !inputs.pluginHeaderPresent && !inputs.biliToolsDeclared;
-        if (reduction || inputs.biliToolUses > 0) {
+        const zombieSignal = pluginBound && !inputs.pluginHeaderPresent && !inputs.trillionToolsDeclared;
+        if (reduction || inputs.trillionToolUses > 0) {
             st.zombieStreak = 0;
             st.idleStreak = 0;
         } else {
@@ -287,7 +287,7 @@ export function evaluateSelfHealRound(session: Session, inputs: SelfHealRoundInp
  *     whose model can in fact call compress). Same family as the
  *     #3600/#3884 omnibus-name misses: the declaration exists, the observer
  *     just wasn't looking where it lives. Single source of truth for both
- *     consumers (#3417 discipline: biliToolsDeclaredOnWire +
+ *     consumers (#3417 discipline: trillionToolsDeclaredOnWire +
  *     observeDeclaredTools). */
 export function declaredToolEntries(parsed: unknown, protocol: string): Array<Record<string, unknown>> {
     if (parsed === null || typeof parsed !== "object") return [];
@@ -319,12 +319,12 @@ export function declaredToolEntries(parsed: unknown, protocol: string): Array<Re
  * design: unknown shapes answer false and the header signal still carries
  * the healthy-plugin case. Declarations are read from EVERY wire location
  * (#5527: declaredToolEntries), not only the top-level `tools` array. */
-export function biliToolsDeclaredOnWire(parsed: unknown, protocol: string, named?: string): boolean {
+export function trillionToolsDeclaredOnWire(parsed: unknown, protocol: string, named?: string): boolean {
     // #3417: with `named`, reachability is judged for the SPECIFIC tool the
     // caller is about to advertise (e.g. the nudge names "compress") — a lane
     // that only exposes acp_status must not arm the compress surface
     // (#3403 review follow-up). Without it, any bili tool counts (legacy use).
-    const wanted = (name: string): boolean => named === undefined ? isBiliToolName(name) : name === named;
+    const wanted = (name: string): boolean => named === undefined ? isTrillionToolName(name) : name === named;
     for (const rec of declaredToolEntries(parsed, protocol)) {
         // anthropic / responses: flat { name }.
         const flat = typeof rec["name"] === "string" ? (rec["name"] as string) : undefined;

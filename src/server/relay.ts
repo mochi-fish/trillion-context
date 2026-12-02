@@ -8,7 +8,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { type CompressionCore, type Config, type CoreMessage, defaultCountTokens, defaultPrompts, relocateCompressCarriers, resolveOutputSteeringConfig } from "acp-kernel";
-import { type BiliMessage } from "acp-kernel/wire";
+import { type TrillionMessage } from "acp-kernel/wire";
 import { absorbToolName, applyAbsorbView } from "../absorb.js";
 import { APIG_RESIGN_SCHEME, resignApig } from "../apig-resign.js";
 import { noteSuccessfulForward } from "../cache-keepalive.js";
@@ -1011,7 +1011,7 @@ async function forwardCaptured(
             // #2465/#5663: tag the classified transport envelope so the dispatch catch
             // logs it as ONE line — failure.message already carries
             // kind/code/errno/syscall/address/port/hint; the stack adds no signal.
-            throw withUpstreamFailure(Object.assign(new Error(`upstream request failed: ${failure.message}`, { cause: error }), { biliTransportFailure: true }), failure.detail);
+            throw withUpstreamFailure(Object.assign(new Error(`upstream request failed: ${failure.message}`, { cause: error }), { trillionTransportFailure: true }), failure.detail);
         }
         // #3701: close 1009 with ZERO events received is a verdict on our frame SIZE, not
         // on endpoint health — the same gateway answers smaller frames fine. Deliberately
@@ -2322,7 +2322,7 @@ async function forwardCaptured(
             // kernel drop predicate only when BOTH switches are set; strict-echo
             // and signed-thinking views yield none at all (#684/#1658).
             if (loopConfig.compressAtFoldPointClearThinking) {
-                loopConfig.reasoningDroppable = makeFoldPointReasoningDroppable(prepared.originalMessages as BiliMessage[], isStrictReasoningEcho(prepared.session, targetOrigin, modelIdOf({ model: prepared.model })));
+                loopConfig.reasoningDroppable = makeFoldPointReasoningDroppable(prepared.originalMessages as TrillionMessage[], isStrictReasoningEcho(prepared.session, targetOrigin, modelIdOf({ model: prepared.model })));
             }
             // Cache-seam: the compress<->absorb join must be byte-identical to
             // the steady prepare* paths. Every steady wire joins the absorb
@@ -2395,7 +2395,7 @@ async function forwardCaptured(
                     // it). Ephemeral acp_loop_* pairs are never re-sent by proxy-mode clients; stripping
                     // against them drops the only cross-turn summary carrier and breaks the byte-prefix
                     // at the fold anchor (post-fold cache floor reset to the stable head).
-                    const outBase = [...stripKernelSummaries(viewed as BiliMessage[], turn.state), ...(records as BiliMessage[])] as BiliMessage[];
+                    const outBase = [...stripKernelSummaries(viewed as TrillionMessage[], turn.state), ...(records as TrillionMessage[])] as TrillionMessage[];
                     // Fold-point carrier relocation round-2 mirror (switch A): with the
                     // switch on, pairs sit at their fold point instead of being
                     // tail-appended onto the re-request. Idempotent when processTurn's
@@ -2406,7 +2406,7 @@ async function forwardCaptured(
                             ...(loopConfig.compressAtFoldPointClearThinking && loopConfig.reasoningDroppable
                                 ? { clearThinking: true, reasoningDroppable: loopConfig.reasoningDroppable }
                                 : {}),
-                        }) as BiliMessage[]
+                        }) as TrillionMessage[]
                         : outBase;
                     // [#1592] Mirror the steady path's per-wire post-processing EXACTLY:
                     // the reasoning drop each prepare* applied, and — only on the

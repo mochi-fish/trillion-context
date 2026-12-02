@@ -64,7 +64,7 @@ import { decodeRequestBody } from "../content-encoding.js";
 import { dshContextTabEnabled, dshContextTabLabel, limitsDecodedBytes } from "../knobs.js";
 import { MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
-import { bodyOverWindowDetail as sharedBodyOverWindowDetail, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedBiliModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
+import { bodyOverWindowDetail as sharedBodyOverWindowDetail, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
 import { asciiHeaderValue, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
 import { bumpFishClientStat, FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER, fishRequestIdForRequest } from "../fish-request.js";
@@ -1899,16 +1899,16 @@ async function maybeNegotiatedClaim(url: string, init: RequestInit | undefined):
 
 /** #4109: the lane key both sides of the recall agree on. The takeover
  *  gate is handed the UNWRAPPED upstream target (native-intercept resolves
- *  `/bili/` overlay URLs via routedBiliModelUrl before calling the gate, and
+ *  `/bili/` overlay URLs via routedTrillionModelUrl before calling the gate, and
  *  maybeNegotiatedClaim keys on exactly that), while beforeSend receives the
- *  raw overlay URL. Normalizing through the SAME routedBiliModelUrl() makes
+ *  raw overlay URL. Normalizing through the SAME routedTrillionModelUrl() makes
  *  the learn key equal the claim key for one logical lane in BOTH forms:
  *  routed overlays collapse to the upstream URL, raw URLs pass through
  *  unchanged (the helper returns undefined for them). Applied on the LEARN
  *  side only — the claim already receives the once-unwrapped target, and a
  *  second unwrap there could split the key again. */
 function recallLaneKeyOf(url: string): string {
-    return recallLaneKey(routedBiliModelUrl(url) ?? url);
+    return recallLaneKey(routedTrillionModelUrl(url) ?? url);
 }
 
 function conversationRecallStatsLine(): string {

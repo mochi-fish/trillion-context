@@ -21,7 +21,7 @@ import { DecodedRequestAdmission, DecodedRequestBusyError } from "../request-bod
 import { hostIdForLog, maskHeadersForLog, maskUrlForLog, maskUrlsInText } from "../log-mask.js";
 import { bodyMightCarryImages, buildIncomingImageIndex, pruneRetrieveImgExports, refreshIncomingImageIndex, type IndexedImage } from "../image-restore.js";
 import { durableMessageToolPaths, withDurableProtection } from "../durable-message-guards.js";
-import { biliToolsDeclaredOnWire, countBiliToolUses, declaresMcpBiliToolsOnWire, evaluateSelfHealRound, pluginLaneDegraded, pluginLaneRestore } from "../session-self-heal.js";
+import { trillionToolsDeclaredOnWire, countTrillionToolUses, declaresMcpTrillionToolsOnWire, evaluateSelfHealRound, pluginLaneDegraded, pluginLaneRestore } from "../session-self-heal.js";
 import { acquireInFlight, getSessionAsync, hasProcessedState, markDirty, peekSession, releaseInFlight, storeEffectiveConfig, tickPostRebuildAnchor, withSessionLock, type Session } from "../session.js";
 import { buildCompressSystemPrompt } from "../compress-tool.js";
 import { storeEffectiveSearchPlanAware } from "../decompress-shared.js";
@@ -37,7 +37,7 @@ import { conflictScanEnabled, isDesignBenign, scanClientPlugins, sniffScanClient
 import { recordConflict } from "../conflict-watch.js";
 import { getStore } from "../persist.js";
 import { enterSessionContext, log as loggerLog } from "../logger.js";
-import { codexCompactGatePre, codexCompactMode, hasCompactionTrigger, isCodexHost, replaceBiliCompactionItems } from "../codex-compact.js";
+import { codexCompactGatePre, codexCompactMode, hasCompactionTrigger, isCodexHost, replaceTrillionCompactionItems } from "../codex-compact.js";
 import { emitPreflightError } from "../stream-error.js";
 import { agentProviderRecipes } from "../agent-providers.js";
 import { affinityToken, anthropicFirstUserFrag, claudeAnthropicPersonaOrderApplies, conversationHeaderSource, claudeSubagentAgentId, claudeSubagentSplit, claudeSubagentLaneTokenOf, clientConversationHeader, codexTurnIdentity, dshPersonaFingerprintApplies, instructionsFingerprintApplies, openaiSystemTextForPersona, preferPromptCacheKeyIdentity, zcodeMemoryConversation } from "../session-id.js";
@@ -74,7 +74,7 @@ import { buildForgeResponse, classifierForgeVariant, estimateCjkTokens, isAutoMo
 import { extractConversationId, isV1BackgroundSideRequest, isV1InternalRequest, unwrapV1Internal } from "../v1internal.js";
 import { anthropicBetaContextWindow, TRILLION_HOP_HEADER, capRegistryWindowByStandard, expandedContextSuffixWindow, launcherContextWindow, launcherMaxOutput, noteUnresolvedModelSession, UNRESOLVED_MODEL_SESSION_THRESHOLD, windowSourceLogged } from "./context-window.js";
 import { NO_IDENTITY_MESSAGE, safeSessionId } from "./headers.js";
-import { demoteGate, hasLeakedBiliToolsOnly, isClaudeCodeTitleRequest, isDshAutoReviewRequest, isDshSingleShotSidecar, isDshTitleRequest, isServerToolUtilityCall, isSideRequest, resolveSideLane, restoreOutputBudget, sideRequestGuard, stripLeakedBiliTools } from "./side-request.js";
+import { demoteGate, hasLeakedTrillionToolsOnly, isClaudeCodeTitleRequest, isDshAutoReviewRequest, isDshSingleShotSidecar, isDshTitleRequest, isServerToolUtilityCall, isSideRequest, resolveSideLane, restoreOutputBudget, sideRequestGuard, stripLeakedTrillionTools } from "./side-request.js";
 import { DSH_COMPACTION_SHAPE_MSGS, DSH_REFUSAL_STORM_LOG_EVERY, detectPassthroughDshCompactionCall, dshCompactionRefusal, dshPassthroughGuardStats, isDshCompactionCall } from "./dsh-compaction-guard.js";
 import { buildDshCompactionForgeBody, renderDshAuthoredCheckpoint } from "./dsh-authored-compaction.js";
 import { artifactSeedHit, detectAcpArtifacts } from "./chain-artifacts.js";
@@ -1155,7 +1155,7 @@ async function handleRequest(
                  || ccTitleSidecar
                  || (pluginAgentHeader(req.headers) !== undefined && sideAgent !== "main"
                      && req.headers["x-bili-ws-lane"] === undefined
-                     && hasLeakedBiliToolsOnly(parsed)
+                     && hasLeakedTrillionToolsOnly(parsed)
                      && detectAcpArtifacts(bodyBuffer, parsed) === null));
         // #1916/#1307/#1314: the dsh persona fingerprint — dsh stamps ONE
         // conversation id on every model request of a session, INCLUDING the
@@ -1821,7 +1821,7 @@ async function handleRequest(
             // an unrelated native wire session to plugin mode and suppress
             // tool injection. Other launcher registrations keep their
             // headless binding contract.
-            const pending = declaresMcpBiliToolsOnWire(parsed)
+            const pending = declaresMcpTrillionToolsOnWire(parsed)
                 ? takePendingPluginRegister((candidate) => candidate.agent === "mcp")
                 : takePendingPluginRegister((candidate) => candidate.agent !== "mcp");
             if (pending) {
@@ -2224,7 +2224,7 @@ async function handleRequest(
         // Explicit main intent and a verified public-fork prefix each veto heuristic demotion.
         const demotedSide = demoteGate({ countTokens, responsesCompact, protocol, pluginMode, requestAgent, wsLaneEnvelope, publicForkPrefix })
             && detectAcpArtifacts(bodyBuffer, parsed) === null
-            && stripLeakedBiliTools(parsed);
+            && stripLeakedTrillionTools(parsed);
         // #2500: Claude Code's WebSearch sub-request is a host-internal utility
         // call under the MAIN session id (single message, every tool a
         // server-executed web_search_/web_fetch_ version). It rides the #388
@@ -2243,7 +2243,7 @@ async function handleRequest(
         // utility call (omp titles at a fixed 1024), not a main turn, and seeding
         // outputBudgetHighWater from it would poison the first starved restore
         // (title requests arrive FIRST, at session start). Starved all-bili requests
-        // never reach here demoted: stripLeakedBiliTools vetoes them per #546.
+        // never reach here demoted: stripLeakedTrillionTools vetoes them per #546.
         if (!demotedSide && !serverToolUtility) {
             // #3438: the dsh host contract (pi-ai buildBaseOptions) stamps the model-declared
             // maxTokens on every main turn, so on this lane a below-ceiling tool-carrying
@@ -2483,7 +2483,7 @@ async function handleRequest(
             let sideBody = scrubAnthropicPck(protocol, demotedSide ? Buffer.from(JSON.stringify(parsed)) : bodyBuffer, log);
             const sideInput = (parsed as ResponsesRequestBody).input;
             if (protocol === "responses" && Array.isArray(sideInput)) {
-                const { items, replaced, dropped } = replaceBiliCompactionItems(sideInput);
+                const { items, replaced, dropped } = replaceTrillionCompactionItems(sideInput);
                 if (replaced + dropped > 0) {
                     sideBody = Buffer.from(JSON.stringify({ ...parsed, input: items }));
                     log("info", `[${session.id}] side request normalized trillion compaction handoffs (replaced=${replaced}, dropped=${dropped})`);
@@ -2982,7 +2982,7 @@ async function handleRequest(
                     // Normalize the original wire input only: fc_bili_* records
                     // are local summaries, not valid upstream compaction items.
                     const original = JSON.parse(bodyBuffer.toString("utf8")) as ResponsesRequestBody;
-                    const { items, replaced, dropped } = replaceBiliCompactionItems(Array.isArray(original.input) ? original.input : []);
+                    const { items, replaced, dropped } = replaceTrillionCompactionItems(Array.isArray(original.input) ? original.input : []);
                     const normalized = replaced + dropped > 0;
                     const forwardBody = normalized ? Buffer.from(JSON.stringify({ ...original, input: items })) : bodyBuffer;
                     const why = mode !== "intercept" ? "TRILLION_CODEX_COMPACT=pass" : !gatePre ? "gate preconditions not met" : "transform/forge failed";
@@ -3070,9 +3070,9 @@ async function handleRequest(
                     selfHealRoundDone = true;
                     evaluateSelfHealRound(session, {
                         pluginHeaderPresent: pluginAgentHeader(req.headers) !== undefined,
-                        biliToolsDeclared: biliToolsDeclaredOnWire(parsed, protocol),
+                        trillionToolsDeclared: trillionToolsDeclaredOnWire(parsed, protocol),
                         nudgeActive: prepared.nudgeOutcome === "injected" || prepared.nudgeOutcome === "gated",
-                        biliToolUses: countBiliToolUses(prepared.processedMessages),
+                        trillionToolUses: countTrillionToolUses(prepared.processedMessages),
                         degradeAvailable: opts.compress.injectTool && !knobNoInjectTool(),
                     }, log);
                 }

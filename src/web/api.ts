@@ -9,7 +9,7 @@ import {
     collectNamedProviders,
     isUrlLikeKey,
     loadNamedProviders,
-    parseBiliConfig,
+    parseTrillionConfig,
     parseCacheKeepaliveSettings,
     parseCompressSettings,
     parseNamedProviderRecipe,
@@ -34,7 +34,7 @@ type ConfigShape = Record<string, unknown> & {
 };
 
 // #3572: parse bili's own config file through the SAME tolerant parser the runtime
-// loader uses (loadConfigFile → parseBiliConfig), else a JSONC config that works at
+// loader uses (loadConfigFile → parseTrillionConfig), else a JSONC config that works at
 // runtime would show "not valid JSON" here and block every PUT. A genuinely malformed
 // file still throws — that is what keeps the PUT-block guard in configParseError honest.
 function readConfigRaw(): { value: unknown; error: string | null } {
@@ -42,7 +42,7 @@ function readConfigRaw(): { value: unknown; error: string | null } {
     let raw: string;
     try { raw = readFileSync(configFile(), "utf8").replace(/^\uFEFF/, ""); }
     catch { return { value: undefined, error: null }; }
-    try { return { value: parseBiliConfig(raw), error: null }; }
+    try { return { value: parseTrillionConfig(raw), error: null }; }
     catch (e) { return { value: undefined, error: String(e) }; }
 }
 
@@ -275,7 +275,7 @@ export async function handleConfigPut(
     req: IncomingMessage,
     res: ServerResponse,
     onChanged?: () => void,
-    biliPort: number = 8787,
+    trillionPort: number = 8787,
 ): Promise<void> {
     const raw = await readJsonBody(req);
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return sendError(res, 400, "expected JSON object");
@@ -303,7 +303,7 @@ export async function handleConfigPut(
         if (typeof body.file !== "string") return sendError(res, 400, "file must be a string (raw config JSON text)");
         let next: ConfigShape;
         try {
-            const p = parseBiliConfig(body.file);
+            const p = parseTrillionConfig(body.file);
             if (!p || typeof p !== "object" || Array.isArray(p)) throw new Error("top level must be a JSON object");
             // #3666: legacy dsh.* / top-level allowDshCompaction keys are no
             // longer relocated — whole-file saves preserve them verbatim (the
@@ -330,12 +330,12 @@ export async function handleConfigPut(
                         return sendError(res, 400, `invalid recipe on named provider "${url}": ${String(error)}`);
                     }
                 }
-                try { validateHttpProxy(route.proxy, biliPort); } catch (error) { return sendError(res, 400, `invalid provider proxy for ${url}: ${String(error)}`); }
+                try { validateHttpProxy(route.proxy, trillionPort); } catch (error) { return sendError(res, 400, `invalid provider proxy for ${url}: ${String(error)}`); }
             }
         }
         if (next.upstreamProxy !== undefined) {
             if (next.upstreamProxy !== null && typeof next.upstreamProxy !== "string") return sendError(res, 400, "upstreamProxy must be a string or null");
-            try { validateHttpProxy(typeof next.upstreamProxy === "string" ? next.upstreamProxy.trim() || undefined : undefined, biliPort); } catch (error) { return sendError(res, 400, String(error)); }
+            try { validateHttpProxy(typeof next.upstreamProxy === "string" ? next.upstreamProxy.trim() || undefined : undefined, trillionPort); } catch (error) { return sendError(res, 400, String(error)); }
         }
         if (next.upstreamProxyMode !== undefined && (typeof next.upstreamProxyMode !== "string" || !["auto", "manual", "direct"].includes(next.upstreamProxyMode))) return sendError(res, 400, "upstreamProxyMode must be auto, manual, or direct");
         if (next.compress !== undefined && next.compress !== null && parseCompressSettings(next.compress) === undefined) return sendError(res, 400, "invalid compress settings");
@@ -397,7 +397,7 @@ export async function handleConfigPut(
                 return sendError(res, 400, `invalid provider entry for ${url || "(empty)"}: ${String(error)}`);
             }
             if (!url || !route) return sendError(res, 400, `invalid provider entry: ${url || "(empty)"}`);
-            try { validateHttpProxy(route.proxy, biliPort); } catch (error) {
+            try { validateHttpProxy(route.proxy, trillionPort); } catch (error) {
                 return sendError(res, 400, `invalid provider proxy for ${url}: ${String(error)}`);
             }
             rawProviders[url] = value;
@@ -410,7 +410,7 @@ export async function handleConfigPut(
             return sendError(res, 400, "upstreamProxy must be a string or null");
         }
         proxy = typeof body.upstreamProxy === "string" ? body.upstreamProxy.trim() || undefined : undefined;
-        try { validateHttpProxy(proxy, biliPort); } catch (error) {
+        try { validateHttpProxy(proxy, trillionPort); } catch (error) {
             return sendError(res, 400, String(error));
         }
     }

@@ -238,7 +238,7 @@ async function runLane(agent, recipe) {
   }
   const xdgConfig = path.join(laneDir, "xdg/config");
   const xdgState = path.join(laneDir, "xdg/state");
-  const biliLog = path.join(xdgState, "trillion-context", "trillion.log");
+  const trillionLog = path.join(xdgState, "trillion-context", "trillion.log");
   const recOut = path.join(laneDir, "upstream.jsonl");
   const recPort = await freePort();
   const recUrl = `http://127.0.0.1:${recPort}`;
@@ -254,15 +254,15 @@ async function runLane(agent, recipe) {
   // no env needed): providers keyed by the recorder origin = wire truth.
   // NB: the config file is trillion-context.json in a fresh XDG tree (src/paths.ts configFile()) —
   // writing "bili.json" here silently no-ops (route=none configured=none).
-  const biliJson = path.join(xdgConfig, "trillion-context", "trillion-context.json");
-  fs.mkdirSync(path.dirname(biliJson), { recursive: true });
+  const trillionJson = path.join(xdgConfig, "trillion-context", "trillion-context.json");
+  fs.mkdirSync(path.dirname(trillionJson), { recursive: true });
   // Wire model aliases: hosts may send their OWN default model id (claude-code
   // sends "claude-opus-5") instead of MODEL1.model — the local sglang accepts
   // any name, but bili's window lookup is keyed by model id, so every alias
   // seen on the wire must carry the same window entry.
   const extraModels = [];
   const writeWindow = (w) =>
-    fs.writeFileSync(biliJson, JSON.stringify({
+    fs.writeFileSync(trillionJson, JSON.stringify({
       providers: {
         [recUrl]: {
           models: Object.fromEntries(
@@ -304,11 +304,11 @@ async function runLane(agent, recipe) {
 
   const ctx = {
     agent, laneDir, workDir: path.join(laneDir, "work"), cand, candV: candPkg.version,
-    recUrl, recPort, recOut, baseEnv, writeWindow, biliLog, biliJson, TMO,
+    recUrl, recPort, recOut, baseEnv, writeWindow, trillionLog, trillionJson, TMO,
     xdgState, proxy: null, proxyPort: null, extraModels,
-    readLog: () => { try { return fs.readFileSync(biliLog, "utf8"); } catch { return ""; } },
+    readLog: () => { try { return fs.readFileSync(trillionLog, "utf8"); } catch { return ""; } },
     harvestWireModels: () => {
-      for (const m of (fs.existsSync(biliLog) ? fs.readFileSync(biliLog, "utf8") : "").matchAll(/\[window\] model=([^\s]+) source=/g)) {
+      for (const m of (fs.existsSync(trillionLog) ? fs.readFileSync(trillionLog, "utf8") : "").matchAll(/\[window\] model=([^\s]+) source=/g)) {
         if (m[1] !== MODEL1.model && !extraModels.includes(m[1])) extraModels.push(m[1]);
       }
     },
@@ -657,7 +657,7 @@ function parseEvents(stdout) {
 //                                             the suffix must carry /v1beta itself.
 const DSH_WARMUP_PREFIX = "First run the bash tool with command `echo warmup`. Then ";
 
-async function dshProfileSetup(ctx, { api, baseURL, withBili }) {
+async function dshProfileSetup(ctx, { api, baseURL, withTrillion }) {
   // Lane-local dsh install: the system dsh may be too old for the
   // headless --json shape, and resolveBundleDir() tries the dsh install
   // anchor BEFORE the profile dir — a stale global billion-context on the
@@ -672,7 +672,7 @@ async function dshProfileSetup(ctx, { api, baseURL, withBili }) {
   fs.mkdirSync(path.join(ctx.laneDir, "tmp"), { recursive: true });
   const bundles = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless"];
   const deps = {};
-  if (withBili) {
+  if (withTrillion) {
     // candidate as a REAL copy in the profile (e2e-native-dsh.test.ts shape;
     // bundles @deepseek-ai/dsh-base/-headless resolve from the dsh install)
     fs.cpSync(ctx.cand, path.join(profile, "node_modules", "@mochi-fish", "trillion-context"), { recursive: true });
@@ -680,7 +680,7 @@ async function dshProfileSetup(ctx, { api, baseURL, withBili }) {
     bundles.push("@mochi-fish/trillion-context");
   }
   const pkg = {
-    name: withBili ? "dsh-profile-plugin-gate" : "dsh-profile-proxy-gate", private: true,
+    name: withTrillion ? "dsh-profile-plugin-gate" : "dsh-profile-proxy-gate", private: true,
     dependencies: deps,
     dsh: { profile: { bundles, patchReload: "startup" } },
   };
@@ -761,7 +761,7 @@ function dshRecipe(api) {
     // TRILLION_MODEL_INFO_RETRY_MS) gets a second request to stamp the window on
     warmupPrefix: DSH_WARMUP_PREFIX,
     async setup(ctx) {
-      await dshProfileSetup(ctx, { api, baseURL: `${ctx.recUrl}${baseSuffix}`, withBili: true });
+      await dshProfileSetup(ctx, { api, baseURL: `${ctx.recUrl}${baseSuffix}`, withTrillion: true });
     },
     setWindow: dshSetWindow,
     turn: dshTurn,
@@ -789,7 +789,7 @@ const RECIPES = {
     warmupPrefix: DSH_WARMUP_PREFIX,
     async setup(ctx) {
       const port = await freePort();
-      await dshProfileSetup(ctx, { api: "openai-completions", baseURL: `http://127.0.0.1:${port}/bili/${ctx.recUrl}/v1`, withBili: false });
+      await dshProfileSetup(ctx, { api: "openai-completions", baseURL: `http://127.0.0.1:${port}/bili/${ctx.recUrl}/v1`, withTrillion: false });
       ctx.proxyArgs = () => ({ port });
       await startManualProxy(ctx, { port });
     },

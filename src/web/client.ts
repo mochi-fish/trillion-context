@@ -1,7 +1,7 @@
 import { MESSAGES } from "./i18n.js";
 
 // #3572 (client half): the server accepts JSONC config files (comments +
-// trailing commas) since the parseBiliConfig fix, but the web editor still
+// trailing commas) since the parseTrillionConfig fix, but the web editor still
 // strict-parses the draft text in five places — so a user with a JSONC config
 // sees the quick-config panel vanish (#3488) and cannot save. These three pure
 // helpers implement the same tolerance client-side; they live in the TS module
@@ -99,7 +99,7 @@ export function stripJsoncTrailingCommas(text: string): string {
 
 // Strict JSON first so a valid file takes the exact same path as before;
 // fall back to the JSONC tolerance above; a genuinely malformed draft still
-// throws, and the server's parseBiliConfig remains the authoritative check on save.
+// throws, and the server's parseTrillionConfig remains the authoritative check on save.
 export function parseConfigDraft(text: string): unknown {
     try {
         return JSON.parse(text);
@@ -2369,11 +2369,11 @@ function changelogCatOf(rawLine) {
         const seam = detailSeam(ledger);
         hitZoom.bind({ lines, folds: ledger.folds || [], seams: detailSeamActive(seam) && seam ? seam.events : [] });
     }
-    window.bili_trajSvg = trajectorySvg;
-    window.bili_hitSvg = hitRateSvg;
-    window.bili_causes = classifyLineCauses;
-    window.bili_trajZoom = { minSamples: TRAJ_MIN_SAMPLES, idxFromX: chartIdxFromX, visible: () => trajZoom.visible(), range: () => trajZoom.range };
-    window.bili_hitZoom = { minSamples: TRAJ_MIN_SAMPLES, idxFromX: chartIdxFromX, visible: () => hitZoom.visible(), range: () => hitZoom.range };
+    window.trillion_trajSvg = trajectorySvg;
+    window.trillion_hitSvg = hitRateSvg;
+    window.trillion_causes = classifyLineCauses;
+    window.trillion_trajZoom = { minSamples: TRAJ_MIN_SAMPLES, idxFromX: chartIdxFromX, visible: () => trajZoom.visible(), range: () => trajZoom.range };
+    window.trillion_hitZoom = { minSamples: TRAJ_MIN_SAMPLES, idxFromX: chartIdxFromX, visible: () => hitZoom.visible(), range: () => hitZoom.range };
     function blockTopic(b) {
         // #1426: untitled blocks fall back to the lead line of their summary
         if (b.topic && String(b.topic).trim()) return String(b.topic).trim();
@@ -2541,7 +2541,7 @@ function changelogCatOf(rawLine) {
         }
         return html.join("");
     }
-    window.bili_renderHandoffMd = renderHandoffMd;
+    window.trillion_renderHandoffMd = renderHandoffMd;
     // #3917: compression-structure tree — nested by parentBlockId (an active
     // block's children are the blocks it folded); roots are blocks whose parent
     // is no longer folded. Nodes carry the kernel's own accounting:

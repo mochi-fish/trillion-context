@@ -240,10 +240,10 @@ test("#926 --with-mcp writes mcp.bili without an origin pin (live discovery)", (
     const { read } = withOcConfig(t, {});
     const out = pluginInstall("opencode", { withMcp: true });
     assert.match(out, /mcp\.bili written \(no origin pin/);
-    const bili = read().mcp?.bili;
-    assert.ok(bili, "mcp.bili written");
-    assert.equal(bili!.environment, undefined);
-    assert.equal(bili!.enabled, true);
+    const trillion = read().mcp?.bili;
+    assert.ok(trillion, "mcp.bili written");
+    assert.equal(trillion!.environment, undefined);
+    assert.equal(trillion!.enabled, true);
 });
 
 test("#926 --with-mcp pins the origin only when TRILLION_MCP_PROXY is explicit", (t) => {
@@ -256,8 +256,8 @@ test("#926 --with-mcp pins the origin only when TRILLION_MCP_PROXY is explicit",
     const { read } = withOcConfig(t, {});
     const out = pluginInstall("opencode", { withMcp: true });
     assert.match(out, /mcp\.bili written \(TRILLION_MCP_PROXY=http:\/\/127\.0\.0\.1:8787\)/);
-    const bili = read().mcp?.bili;
-    assert.deepEqual(bili!.environment, { TRILLION_MCP_PROXY: "http://127.0.0.1:8787", BILI_MCP_PROXY: "http://127.0.0.1:8787" });
+    const trillion = read().mcp?.bili;
+    assert.deepEqual(trillion!.environment, { TRILLION_MCP_PROXY: "http://127.0.0.1:8787", BILI_MCP_PROXY: "http://127.0.0.1:8787" });
 });
 
 test("#926 --with-mcp strips a stale pin written before the rename (BILI_MCP_PROXY) too", (t) => {
@@ -283,9 +283,9 @@ test("#926 --with-mcp strips a stale pin from an existing entry but keeps the en
     const { read } = withOcConfig(t, { mcp: { bili: MCP_PINNED } });
     const out = pluginInstall("opencode", { withMcp: true });
     assert.match(out, /mcp\.bili present \(stale TRILLION_MCP_PROXY pin removed/);
-    const bili = read().mcp?.bili;
-    assert.ok(bili, "entry kept");
-    assert.equal(bili!.environment, undefined);
-    assert.deepEqual(bili!.command, ["/usr/bin/node", "/opt/old/dist/mcp.js"]);
-    assert.equal(bili!.enabled, true);
+    const trillion = read().mcp?.bili;
+    assert.ok(trillion, "entry kept");
+    assert.equal(trillion!.environment, undefined);
+    assert.deepEqual(trillion!.command, ["/usr/bin/node", "/opt/old/dist/mcp.js"]);
+    assert.equal(trillion!.enabled, true);
 });

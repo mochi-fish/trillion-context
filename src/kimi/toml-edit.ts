@@ -134,7 +134,7 @@ export function kimiProxiedBaseUrl(port: number, upstream: string): string {
     return `http://127.0.0.1:${port}/bili/${upstream.replace(/\/+$/, "")}`;
 }
 
-export function extractBiliUpstream(baseUrl: string): string | undefined {
+export function extractTrillionUpstream(baseUrl: string): string | undefined {
     const m = /^https?:\/\/[^/]+\/(?:bili|trillion)\/(https?:\/\/.+)$/.exec(baseUrl);
     return m?.[1]?.replace(/\/+$/, "");
 }
@@ -400,7 +400,7 @@ export function resolveKimiRoute(text: string, env: NodeJS.ProcessEnv): KimiRout
         // own base_url plus the auth sub-table we cloned on first apply.
         const selfProv = scan.providers.get(KIMI_PROVIDER);
         const selfModel = scan.models.get(KIMI_ALIAS);
-        const upstream = selfProv?.baseUrl ? extractBiliUpstream(selfProv.baseUrl) : undefined;
+        const upstream = selfProv?.baseUrl ? extractTrillionUpstream(selfProv.baseUrl) : undefined;
         const auth = authLinesFor(selfProv);
         if (!auth) return { ok: false, reason: "managed block lost its credentials — run `trillion plugin remove kimi` and reinstall" };
         if (!upstream) return { ok: false, reason: "managed block base_url no longer embeds a trillion route — run `trillion plugin remove kimi` and reinstall" };

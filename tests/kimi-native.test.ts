@@ -14,7 +14,7 @@ import {
     KIMI_MANAGED_BEGIN,
     KIMI_PROVIDER,
     applyKimiManagedConfig,
-    extractBiliUpstream,
+    extractTrillionUpstream,
     kimiProxiedBaseUrl,
     resolveKimiRoute,
     scanKimiModelWindows,
@@ -202,10 +202,10 @@ test("stampKimiPluginHeader inserts then replaces in place, no-op without a bloc
     assert.equal(stampKimiPluginHeader(SAMPLE_CONFIG), SAMPLE_CONFIG);
 });
 
-test("kimiProxiedBaseUrl / extractBiliUpstream round-trip (#963)", () => {
-    assert.equal(extractBiliUpstream(kimiProxiedBaseUrl(8787, "https://api.kimi.com/coding/v1")), "https://api.kimi.com/coding/v1");
+test("kimiProxiedBaseUrl / extractTrillionUpstream round-trip (#963)", () => {
+    assert.equal(extractTrillionUpstream(kimiProxiedBaseUrl(8787, "https://api.kimi.com/coding/v1")), "https://api.kimi.com/coding/v1");
     assert.equal(kimiProxiedBaseUrl(8787, "https://x.example/"), "http://127.0.0.1:8787/bili/https://x.example");
-    assert.equal(extractBiliUpstream("https://api.kimi.com/coding/v1"), undefined);
+    assert.equal(extractTrillionUpstream("https://api.kimi.com/coding/v1"), undefined);
 });
 
 const THINKING_CONFIG = [
@@ -465,10 +465,10 @@ test("bootstrapKimiNative routes config.toml through a live proxy, stamps, repor
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = mkdtempSync(path.join(tmpdir(), "bili-kimi-native-"));
-    const biliCfg = path.join(root, "billion-context.json");
-    writeFileSync(biliCfg, '{"providers":{}}', "utf8");
+    const trillionCfg = path.join(root, "billion-context.json");
+    writeFileSync(trillionCfg, '{"providers":{}}', "utf8");
     const prevCfgFile = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliCfg;
+    process.env.TRILLION_CONFIG_FILE = trillionCfg;
     const home = path.join(root, "kimi-home");
     mkdirSync(home);
     const cfgPath = path.join(home, "config.toml");

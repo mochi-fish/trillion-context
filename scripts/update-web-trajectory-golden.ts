@@ -12,8 +12,8 @@ const rejectFetch = async () => ({ ok: false, status: 503, json: async () => ({ 
 type TrajSvgFn = (lines: unknown[], folds: unknown[], win: number, baseIn: number, seams: unknown[]) => string;
 
 const h = runWebClient({ hash: "#/", fetchImpl: rejectFetch });
-const trajSvg = h.window.bili_trajSvg as TrajSvgFn | undefined;
-if (typeof trajSvg !== "function") throw new Error("window.bili_trajSvg test seam missing in src/web/client.ts");
+const trajSvg = h.window.trillion_trajSvg as TrajSvgFn | undefined;
+if (typeof trajSvg !== "function") throw new Error("window.trillion_trajSvg test seam missing in src/web/client.ts");
 
 const fx = smallFixture();
 const svg = trajSvg(fx.lines, fx.folds, fx.win, fx.baseIn, seamEventsOf(fx.seam));

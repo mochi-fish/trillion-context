@@ -4,7 +4,7 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import * as path from "node:path";
 const { join } = path;
 import { StateStore, flatFileNameFor, type PersistedEnvelope, type StateStoreCodec } from "acp-kernel/persist";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { sessionsDir } from "./paths.js";
 import {
     persistEnabled as knobPersistEnabled,
@@ -4343,15 +4343,15 @@ function peekStoreForStamp(): SessionStore | null {
  *  half-readable view. Rows are the raw client view caliber (#2627 — what a
  *  live model request would have re-sent), persisted on every save via the
  *  raw-tail ingest. */
-export function peekStoredTailView(sessionId: string): BiliMessage[] | null {
+export function peekStoredTailView(sessionId: string): TrillionMessage[] | null {
     const store = peekStoreForStamp();
     if (!store) return null;
     const rows = store.unifiedTailViewRows(sessionId);
     if (!rows || rows.length === 0) return null;
-    const messages: BiliMessage[] = [];
+    const messages: TrillionMessage[] = [];
     for (const row of rows) {
         try {
-            const parsed = JSON.parse(row.content) as BiliMessage;
+            const parsed = JSON.parse(row.content) as TrillionMessage;
             if (typeof parsed?.id !== "string" || typeof parsed?.role !== "string") return null;
             messages.push(parsed);
         } catch {

@@ -33,7 +33,7 @@ type RegisteredTool = {
     execute: (args: Record<string, unknown>, exec: { agent?: { session?: { id?: unknown } }; signal?: AbortSignal }) => Promise<unknown>;
 };
 
-function mockBiliHandler(counters: { manifestRequests: number }, manifestDelayMs = 0): (req: http.IncomingMessage, res: http.ServerResponse) => void {
+function mockTrillionHandler(counters: { manifestRequests: number }, manifestDelayMs = 0): (req: http.IncomingMessage, res: http.ServerResponse) => void {
     const manifestTools: MockTool[] = [
         {
             name: "compress",
@@ -62,7 +62,7 @@ function mockBiliHandler(counters: { manifestRequests: number }, manifestDelayMs
 
 async function startMockProxy(manifestDelayMs = 0): Promise<{ origin: string; close: () => void; manifestRequests: () => number }> {
     const counters = { manifestRequests: 0 };
-    const server = http.createServer(mockBiliHandler(counters, manifestDelayMs));
+    const server = http.createServer(mockTrillionHandler(counters, manifestDelayMs));
     return new Promise((resolve) => {
         server.listen(0, "127.0.0.1", () => {
             const addr = server.address() as { port: number };

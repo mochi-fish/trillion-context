@@ -19,9 +19,9 @@ mkdirSync(root, { recursive: true });
 const prevCache = process.env.XDG_CACHE_HOME;
 const prevConfig = process.env.TRILLION_CONFIG_FILE;
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
-const biliConfig = path.join(root, "billion-context.json");
-writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-process.env.TRILLION_CONFIG_FILE = biliConfig;
+const trillionConfig = path.join(root, "billion-context.json");
+writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
+process.env.TRILLION_CONFIG_FILE = trillionConfig;
 // #4791: point the remote update policy at the in-process mock registry so the
 // check-only tests' policy fetch is a deterministic local 404 (fail-open), not
 // a real network call.

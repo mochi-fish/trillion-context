@@ -345,10 +345,10 @@ test("integration: tunnel cannot reach the proxy's own management plane (#409 Po
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-tunnel-self-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -399,10 +399,10 @@ test("integration: metadata destination never contacted (403 before any socket);
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-tunnel-meta-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
 
     // Echo upstream: captures headers, replies 200.
     let sawMarker: string | string[] | undefined;
@@ -463,10 +463,10 @@ test("integration: unresolvable /bili/ destination answers 502 transport-class, 
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-tunnel-dns-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
-    const biliConfig = path.join(root, "billion-context.json");
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    const trillionConfig = path.join(root, "billion-context.json");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",

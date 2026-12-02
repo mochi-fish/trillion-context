@@ -33,7 +33,7 @@ import {
     patchResponsesInput,
     type ResponseInputItem,
 } from "../kernel/src/wire/responses.js";
-import type { BiliMessage } from "../kernel/src/wire/bili-message.js";
+import type { TrillionMessage } from "../kernel/src/wire/trillion-message.js";
 
 // --- fixture: a realistic Codex-style responses input ---------------------
 
@@ -73,7 +73,7 @@ const coreIdsOf = (wireIndex: number): string[] => {
     return slot.coreIds ?? (slot.coreId ? [slot.coreId] : []);
 };
 
-const dropCores = (msgs: BiliMessage[], folded: string[]): BiliMessage[] => {
+const dropCores = (msgs: TrillionMessage[], folded: string[]): TrillionMessage[] => {
     const gone = new Set(folded);
     return msgs.filter((m) => !gone.has(m.id));
 };
@@ -158,7 +158,7 @@ describe("verif: wire responses stability (responsesToCore/coreToResponses/patch
     });
 
     it("P5 append locality: a fresh user core appends at the tail, survivors verbatim", () => {
-        const fresh: BiliMessage = { id: "fresh-1", role: "user", contentType: "text", text: "one more thing" };
+        const fresh: TrillionMessage = { id: "fresh-1", role: "user", contentType: "text", text: "one more thing" };
         const out = patchResponsesInput(proj, [...proj.msgs, fresh]) as ResponseInputItem[];
         assert.equal(out.length, INPUT.length + 1);
         verbatim(out.slice(0, -1), "P5 prefix");

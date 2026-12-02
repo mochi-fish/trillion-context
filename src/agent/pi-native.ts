@@ -30,7 +30,7 @@ import os from "node:os";
 import path from "node:path";
 import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST, SPAWN_BUDGET_MS } from "../launcher.js";
 import { piPackageStrings } from "../plugin-install.js";
-import { createBiliPlugin, createPiDirectSendGuard } from "./pi.js";
+import { createTrillionPlugin, createPiDirectSendGuard } from "./pi.js";
 import { isLegacyBcpEntry, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, setNativeOriginWaiter, singleFlight } from "./native-bootstrap.js";
 import { loadConfigFile } from "../config.js";
 import { getInlineEngine, INLINE_ORIGIN } from "../inline-engine.js";
@@ -386,6 +386,6 @@ export function _resetNativeStateForTest(): void {
 // after_provider_response) is inherited unchanged; pi-native only changes
 // HOW the proxy base is found (self-spawned handle vs external lane). No
 // incremental-specific code lives here by design (#3248 phase 2).
-export default createBiliPlugin();
+export default createTrillionPlugin();
 
 export { fetchStatus } from "./pi.js";

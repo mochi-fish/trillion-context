@@ -154,7 +154,7 @@ function forkStripRenderTags(text: string): string {
     return text.replace(FORK_RENDER_TAG_RE, "");
 }
 
-function forkIsBiliMessageId(id: unknown): id is string {
+function forkIsTrillionMessageId(id: unknown): id is string {
     return typeof id === "string"
         && (id.startsWith(FORK_PROXY_MESSAGE_ID_PREFIX) || id.startsWith(FORK_LEGACY_MARKER_MESSAGE_ID_PREFIX));
 }
@@ -187,7 +187,7 @@ function forkSanitizeResponsesInputIds(input: unknown): void {
         const rec = item as Record<string, unknown>;
         // Client-visible proxy ids are not upstream item identities; replay the full message instead.
         if (rec?.type === "message" && rec.role === "assistant"
-            && forkIsBiliMessageId(rec.id)
+            && forkIsTrillionMessageId(rec.id)
             && (typeof rec.content === "string" || Array.isArray(rec.content))) {
             delete rec.id;
             continue;
@@ -248,8 +248,8 @@ function forkDropWhitespaceResponsesMessages(input: unknown): number {
     return dropped;
 }
 
-/** Byte-for-byte replica of codex-compact isBiliCompactionItem. */
-function forkIsBiliCompactionItem(item: unknown): boolean {
+/** Byte-for-byte replica of codex-compact isTrillionCompactionItem. */
+function forkIsTrillionCompactionItem(item: unknown): boolean {
     const it = item as { type?: unknown; id?: unknown; encrypted_content?: unknown } | null;
     if (!it || it.type !== "compaction") return false;
     if (typeof it.id === "string" && (it.id.startsWith(FORK_CODEX_COMPACT_ID_PREFIX) || it.id.startsWith(FORK_CODEX_COMPACT_ID_PREFIX_TRILLION))) return true;
@@ -257,8 +257,8 @@ function forkIsBiliCompactionItem(item: unknown): boolean {
     return false;
 }
 
-/** Byte-for-byte replica of codex-compact extractBiliSummary. */
-function forkExtractBiliSummary(item: unknown): string | undefined {
+/** Byte-for-byte replica of codex-compact extractTrillionSummary. */
+function forkExtractTrillionSummary(item: unknown): string | undefined {
     const it = item as { encrypted_content?: unknown } | null;
     if (!it || typeof it.encrypted_content !== "string") return undefined;
     const sentinel = it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL) ? FORK_CODEX_COMPACT_SENTINEL
@@ -268,18 +268,18 @@ function forkExtractBiliSummary(item: unknown): string | undefined {
     return text.length > 0 ? text : undefined;
 }
 
-/** Byte-for-byte replica of codex-compact replaceBiliCompactionItems. An
+/** Byte-for-byte replica of codex-compact replaceTrillionCompactionItems. An
  *  echoed fc_bili_ compaction item is REPLACED (in place) by a plain user
  *  message carrying the extracted summary — a history-borne handoff the
  *  kernel can fold again. Marker items without an extractable blob are
  *  dropped; non-compaction items pass through untouched. */
-function forkReplaceBiliCompactionItems<T>(input: T[]): { items: T[]; replaced: number; dropped: number } {
+function forkReplaceTrillionCompactionItems<T>(input: T[]): { items: T[]; replaced: number; dropped: number } {
     const items: T[] = [];
     let replaced = 0;
     let dropped = 0;
     for (const item of input) {
-        if (!forkIsBiliCompactionItem(item)) { items.push(item); continue; }
-        const summary = forkExtractBiliSummary(item);
+        if (!forkIsTrillionCompactionItem(item)) { items.push(item); continue; }
+        const summary = forkExtractTrillionSummary(item);
         if (summary === undefined) { dropped++; continue; }
         items.push({ type: "message", role: "user", content: [{ type: "input_text", text: `${FORK_CODEX_FORGED_HANDOFF_HEADER}\n${summary}` }] } as T);
         replaced++;
@@ -298,7 +298,7 @@ export function responsesBodyToCore(body: unknown): CoreMessage[] | null {
     try {
         const clone = structuredClone(body) as Record<string, unknown>;
         if (!Array.isArray(clone.input)) return null;
-        const { items, replaced, dropped } = forkReplaceBiliCompactionItems(clone.input);
+        const { items, replaced, dropped } = forkReplaceTrillionCompactionItems(clone.input);
         if (replaced + dropped > 0) clone.input = items;
         forkNormalizeResponsesMessageItems(clone.input);
         forkSanitizeResponsesInputIds(clone.input);

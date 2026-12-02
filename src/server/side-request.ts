@@ -280,7 +280,7 @@ export function isClaudeCodeTitleRequest(protocol: string | null, parsed: unknow
 // #2170 measure 1: the two lane gates extracted from src/server.ts so they have
 // ONE home and an exhaustive truth-table test. They are PURE — the two effects
 // that guard demotion (detectAcpArtifacts' full-history re-encode and the
-// stripLeakedBiliTools mutation) stay in the caller and MUST stay lazily
+// stripLeakedTrillionTools mutation) stay in the caller and MUST stay lazily
 // evaluated after demoteGate (never hoisted — see the sideRequestLike note in
 // src/server.ts: the artifact scan may only run for the all-bili subset).
 export interface DemoteGateSignals {
@@ -307,7 +307,7 @@ export interface SideLaneSignals {
     countTokens: boolean;
     responsesCompact: boolean;
     protocol: WireProtocol | null;
-    // stripLeakedBiliTools() ran and stripped (only ever true when demoteGate
+    // stripLeakedTrillionTools() ran and stripped (only ever true when demoteGate
     // held and detectAcpArtifacts returned null — the caller's short-circuit).
     stripApplied: boolean;
     sideIntent: boolean;
@@ -358,7 +358,7 @@ export const TRILLION_TOOL_NAMES: ReadonlySet<string> = new Set([
  *  array is absent/empty or any entry is unparseable (a veto, not an error):
  *  openai `{type:"function",function:{name}}`, responses/anthropic `{name}`,
  *  google `{functionDeclarations:[{name}]}` (one entry may declare many). */
-function biliToolNamesIn(parsed: Record<string, unknown>): string[] | null {
+function trillionToolNamesIn(parsed: Record<string, unknown>): string[] | null {
     const tools = parsed.tools;
     if (!Array.isArray(tools) || tools.length === 0) return null;
     const names: string[] = [];
@@ -393,14 +393,14 @@ function biliToolNamesIn(parsed: Record<string, unknown>): string[] | null {
  *  starved tool-carrying request is the death-spiral rescue path —
  *  restoreOutputBudget must run so the model regains the output room to emit
  *  compress — so such requests stay main turns even when every tool is bili's. */
-/** #2156: READ-ONLY structural twin of stripLeakedBiliTools — same verdict,
+/** #2156: READ-ONLY structural twin of stripLeakedTrillionTools — same verdict,
  *  no mutation. Lets callers (the persona-anchor bypass in server.ts) ask
  *  "would this request be demoted via #1897?" before any decision point that
  *  must not pay the mutation or re-run the check. */
-export function hasLeakedBiliToolsOnly(parsed: unknown): boolean {
+export function hasLeakedTrillionToolsOnly(parsed: unknown): boolean {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
     const p = parsed as Record<string, unknown>;
-    const names = biliToolNamesIn(p);
+    const names = trillionToolNamesIn(p);
     if (names === null || !names.every((n) => TRILLION_TOOL_NAMES.has(n))) return false;
     const field = outputBudgetField(p);
     if (field) {
@@ -410,8 +410,8 @@ export function hasLeakedBiliToolsOnly(parsed: unknown): boolean {
     return true;
 }
 
-export function stripLeakedBiliTools(parsed: unknown): boolean {
-    if (!hasLeakedBiliToolsOnly(parsed)) return false;
+export function stripLeakedTrillionTools(parsed: unknown): boolean {
+    if (!hasLeakedTrillionToolsOnly(parsed)) return false;
     delete (parsed as Record<string, unknown>).tools;
     return true;
 }

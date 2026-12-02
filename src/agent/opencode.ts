@@ -20,7 +20,7 @@ import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first 
 import { LAUNCHER_DEFAULT_HOST, ensureProxyRunning } from "../launcher.js";
 import { createAcpCommandHooks } from "./opencode-acp-command.js";
 import { nativeProxyScriptPath, singleFlight } from "./native-bootstrap.js";
-import { createLiveOriginResolver, installNativeFetchIntercept, isModelApiUrl, replaceRequestTarget, routedBiliModelUrl, type NativeInterceptState } from "./native-intercept.js";
+import { createLiveOriginResolver, installNativeFetchIntercept, isModelApiUrl, replaceRequestTarget, routedTrillionModelUrl, type NativeInterceptState } from "./native-intercept.js";
 import { createOpencodeV2Setup, type V2HttpRequestEvent, type V2State } from "./opencode-v2.js";
 import { fetchProxyVersion } from "./shared.js";
 import { logHostEvent } from "./host-log.js";
@@ -145,7 +145,7 @@ const route = intercept === undefined ? undefined : (() => {
     return async (e: V2HttpRequestEvent, s: V2State): Promise<void> => {
         const url = typeof e.request?.url === "string" ? e.request.url : undefined;
         if (url === undefined) return;
-        const upstream = routedBiliModelUrl(url);
+        const upstream = routedTrillionModelUrl(url);
         if (upstream === undefined && !isModelApiUrl(url)) return;
         const live = await resolveLive();
         if (live === undefined) {

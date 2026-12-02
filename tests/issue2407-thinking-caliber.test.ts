@@ -8,7 +8,7 @@ import { projectThinkingMass, countSystemAndToolsTokens } from "../src/server.ts
 import { estimateCoreMessages } from "../src/preflight.ts";
 import { settleUsageReport } from "../src/cache-ledger.ts";
 import type { Session } from "../src/session.ts";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
 // #2407: signature-only thinking blocks bill upstream but project as empty
 // text (#1320); the projection attributes the residual to
@@ -21,11 +21,11 @@ import type { BiliMessage } from "acp-kernel/wire";
 // kernel's own meters use; acp_status's est-view total follows.
 
 let seq = 0;
-function sigOnly(sigLen: number): BiliMessage {
+function sigOnly(sigLen: number): TrillionMessage {
     seq++;
     return { id: `sig-${seq}`, role: "assistant", contentType: "reasoning", thinkingSignature: "s".repeat(sigLen) };
 }
-function textMsg(textLen: number): BiliMessage {
+function textMsg(textLen: number): TrillionMessage {
     seq++;
     return { id: `txt-${seq}`, role: "user", contentType: "text", text: "x".repeat(textLen) };
 }

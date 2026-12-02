@@ -2639,7 +2639,7 @@ export async function preflightCompress(deps: PreflightDeps, messages: CoreMessa
                         continue;
                     }
                     // Direct raw messages render host-side (#781 image notes live in
-                    // BiliMessage sidecars the kernel never sees); consumed child
+                    // TrillionMessage sidecars the kernel never sees); consumed child
                     // blocks render through the kernel from the original state.
                     // Byte-identical to the walk's renderer below.
                     const idxById = new Map(messages.map((m, i) => [m.id, i]));
@@ -2906,7 +2906,7 @@ export async function preflightCompress(deps: PreflightDeps, messages: CoreMessa
                     continue;
                 }
                 const targetKey = foldTargetKey(planned, deps.session.state);
-                // Direct raw messages render host-side: #781 image notes live in BiliMessage
+                // Direct raw messages render host-side: #781 image notes live in TrillionMessage
                 // sidecars the kernel never sees. Consumed child blocks render through the
                 // kernel from the original state so they stay summaries.
                 const idxById = new Map(messages.map((m, i) => [m.id, i]));

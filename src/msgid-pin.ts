@@ -8,7 +8,7 @@
 // is the kernel's synthetic-anchor namespace (rendered fold anchors carry
 // those ids; a client id claiming one would misattribute decompress lookups).
 
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 
 export const MSG_IDS_BODY_FIELD = "biliMsgIds";
 
@@ -40,7 +40,7 @@ export function validateMsgIds(raw: unknown, expectedLen: number): MsgIdValidati
     return { ok: true, ids: raw as string[] };
 }
 
-export function applyMsgIdPin(msgs: BiliMessage[], ids: string[]): BiliMessage[] {
+export function applyMsgIdPin(msgs: TrillionMessage[], ids: string[]): TrillionMessage[] {
     return msgs.map((m, i) => ({ ...m, id: ids[i] }));
 }
 
@@ -96,6 +96,6 @@ export function validateMsgSeqs(raw: unknown, expectedLen: number): SeqValidatio
     return { ok: true, seqs: raw as number[] };
 }
 
-export function applyMsgSeqStamps(msgs: BiliMessage[], seqs: number[]): BiliMessage[] {
+export function applyMsgSeqStamps(msgs: TrillionMessage[], seqs: number[]): TrillionMessage[] {
     return msgs.map((m, i) => ({ ...m, ledgerSeq: seqs[i] }));
 }

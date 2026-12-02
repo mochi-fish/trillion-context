@@ -18,17 +18,17 @@ function close(server: http.Server): Promise<void> {
 
 test("passthroughState resolves env over file over default", () => {
     const root = path.join(tmpdir(), `bili-passthrough-state-${process.pid}-${Date.now()}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     const previous = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const previousEnv = process.env.ACP_PASSTHROUGH;
     delete process.env.ACP_PASSTHROUGH;
     try {
-        writeFileSync(biliConfig, "{}\n", "utf8");
+        writeFileSync(trillionConfig, "{}\n", "utf8");
         assert.deepEqual(passthroughState(process.env), { enabled: false, source: null });
 
-        writeFileSync(biliConfig, '{"passthrough":true}\n', "utf8");
+        writeFileSync(trillionConfig, '{"passthrough":true}\n', "utf8");
         assert.deepEqual(passthroughState(process.env), { enabled: true, source: "file" });
 
         process.env.ACP_PASSTHROUGH = "1";
@@ -47,12 +47,12 @@ test("web config exposes and toggles passthrough (#405)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-passthrough-web-${process.pid}-${Date.now()}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
+    writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
 
     const previous = { config: process.env.TRILLION_CONFIG_FILE, env: process.env.ACP_PASSTHROUGH };
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     delete process.env.ACP_PASSTHROUGH;
     const opts: ProxyOptions = {
         port: 0,
@@ -98,7 +98,7 @@ test("web config exposes and toggles passthrough (#405)", async () => {
         });
         assert.equal(on.status, 200);
         assert.deepEqual((await getConfig()).passthrough, { enabled: true, source: "file" });
-        assert.match(readFileSync(biliConfig, "utf8"), /"passthrough":\s*true/);
+        assert.match(readFileSync(trillionConfig, "utf8"), /"passthrough":\s*true/);
         assert.equal(opts.passthrough, true, "hot-flip: live options updated without restart");
 
         // Clear via panel → file key removed, compression back on.
@@ -109,7 +109,7 @@ test("web config exposes and toggles passthrough (#405)", async () => {
         });
         assert.equal(off.status, 200);
         assert.deepEqual((await getConfig()).passthrough, { enabled: false, source: null });
-        assert.doesNotMatch(readFileSync(biliConfig, "utf8"), /"passthrough"/);
+        assert.doesNotMatch(readFileSync(trillionConfig, "utf8"), /"passthrough"/);
         assert.equal(opts.passthrough, false);
 
         // Invalid payload.

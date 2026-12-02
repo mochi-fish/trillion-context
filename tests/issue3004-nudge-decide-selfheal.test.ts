@@ -85,7 +85,7 @@ test("unit: stripDecisionReasoningFields removes each protocol's reasoning knobs
 
 function armSuppress(s: Session): void {
     for (let i = 0; i < SELF_HEAL_WINDOW; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, noop);
     }
 }
 
@@ -95,16 +95,16 @@ test("unit: suppress-nudge expires after the cap and re-arms only after a fresh 
     assert.equal(nudgeSuppressed(s), true);
     (s.metadata.selfHeal as { since: number }).since = Date.now() - SELF_HEAL_SUPPRESS_CAP_MS - 60_000;
     const logs: string[] = [];
-    evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: false, biliToolUses: 0, degradeAvailable: false }, (l, m) => logs.push(`${l}:${m}`));
+    evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: false, trillionToolUses: 0, degradeAvailable: false }, (l, m) => logs.push(`${l}:${m}`));
     assert.equal(nudgeSuppressed(s), false, "cap expired → suppression cleared unconditionally");
     assert.equal(s.metadata.selfHeal, undefined, "state cleared");
     assert.ok(logs.some((x) => x.includes("suppression expired")), "expiry is logged");
     // Bounded noise: re-arming costs a FRESH full window of injected idle rounds.
     for (let i = 0; i < SELF_HEAL_WINDOW - 1; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, noop);
         assert.equal(nudgeSuppressed(s), false, `round ${i + 1}: not yet re-armed`);
     }
-    evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, noop);
+    evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, noop);
     assert.equal(nudgeSuppressed(s), true, "re-armed after another full window");
 });
 
@@ -112,7 +112,7 @@ test("unit: a fresh suppression is untouched by the cap and survives extra round
     const s = mkSession();
     armSuppress(s);
     for (let i = 0; i < 3; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: true, nudgeActive: true, biliToolUses: 0, degradeAvailable: false }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: true, nudgeActive: true, trillionToolUses: 0, degradeAvailable: false }, noop);
     }
     assert.equal(nudgeSuppressed(s), true, "fresh latch holds");
     assert.ok((s.metadata.selfHeal as { since: number }).since > Date.now() - SELF_HEAL_SUPPRESS_CAP_MS);
@@ -122,11 +122,11 @@ test("unit: the cap applies to suppress-nudge only, never to degrade-to-proxy", 
     const s = mkSession();
     s.metadata.pluginAgent = "zcode";
     for (let i = 0; i < SELF_HEAL_WINDOW; i++) {
-        evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true }, noop);
+        evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true }, noop);
     }
     assert.equal(pluginLaneDegraded(s), true);
     (s.metadata.selfHeal as { since: number }).since = Date.now() - SELF_HEAL_SUPPRESS_CAP_MS - 60_000;
-    evaluateSelfHealRound(s, { pluginHeaderPresent: false, biliToolsDeclared: false, nudgeActive: true, biliToolUses: 0, degradeAvailable: true }, noop);
+    evaluateSelfHealRound(s, { pluginHeaderPresent: false, trillionToolsDeclared: false, nudgeActive: true, trillionToolUses: 0, degradeAvailable: true }, noop);
     assert.equal(pluginLaneDegraded(s), true, "degrade recovery is header-driven — no time cap");
 });
 

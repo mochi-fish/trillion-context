@@ -1,13 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { renderChainCheckpoint } from "../src/chain-checkpoint.ts";
-import { CODEX_FORGED_HANDOFF_HEADER, FORGED_SUMMARY_HEADER, renderForgedSummary, replaceBiliCompactionItems } from "../src/codex-compact.ts";
+import { CODEX_FORGED_HANDOFF_HEADER, FORGED_SUMMARY_HEADER, renderForgedSummary, replaceTrillionCompactionItems } from "../src/codex-compact.ts";
 import {
     stripAcpTags,
-    stripBiliArtifacts,
-    containsBiliInternalText,
-    mayStartBiliInternal,
-    createBiliArtifactFilter,
+    stripTrillionArtifacts,
+    containsTrillionInternalText,
+    mayStartTrillionInternal,
+    createTrillionArtifactFilter,
     type TagEchoFilter,
 } from "../src/loop/tag-echo-filter.ts";
 
@@ -27,35 +27,35 @@ const H1 = CODEX_FORGED_HANDOFF_HEADER;
 const H2 = FORGED_SUMMARY_HEADER;
 
 test("whole-text: well-formed chain carrier is stripped wherever it sits", () => {
-    assert.equal(stripBiliArtifacts(`before ${tag()} after`), "before  after");
-    assert.equal(stripBiliArtifacts(tag()), "");
-    assert.equal(stripBiliArtifacts(`${tag()}mid${tag()}`), "mid");
+    assert.equal(stripTrillionArtifacts(`before ${tag()} after`), "before  after");
+    assert.equal(stripTrillionArtifacts(tag()), "");
+    assert.equal(stripTrillionArtifacts(`${tag()}mid${tag()}`), "mid");
 });
 
 test("whole-text: well-formedness matrix (reorder strips, missing digest / truncation keep)", () => {
-    assert.equal(stripBiliArtifacts(`x ${REORDERED} y`), "x  y", "attr order is irrelevant to recognition");
-    assert.ok(stripBiliArtifacts(NO_DIGEST).includes("bili-chain"), "missing digest → prose preserved");
-    assert.ok(stripBiliArtifacts(TRUNCATED).includes("bili-chain"), "truncated opening → prose preserved");
-    assert.ok(stripBiliArtifacts(`${L}bili-chain v="99" processor="p" issued-at="${T0}" request-id="r" digest="${GOOD_DIGEST}"${R}`).includes("bili-chain"), "wrong self-close → prose preserved");
+    assert.equal(stripTrillionArtifacts(`x ${REORDERED} y`), "x  y", "attr order is irrelevant to recognition");
+    assert.ok(stripTrillionArtifacts(NO_DIGEST).includes("bili-chain"), "missing digest → prose preserved");
+    assert.ok(stripTrillionArtifacts(TRUNCATED).includes("bili-chain"), "truncated opening → prose preserved");
+    assert.ok(stripTrillionArtifacts(`${L}bili-chain v="99" processor="p" issued-at="${T0}" request-id="r" digest="${GOOD_DIGEST}"${R}`).includes("bili-chain"), "wrong self-close → prose preserved");
 });
 
 test("whole-text: \\u003c-escaped chain form is stripped after unescaping", () => {
-    assert.equal(stripBiliArtifacts(`pre ${escapedTag()} post`), "pre  post");
+    assert.equal(stripTrillionArtifacts(`pre ${escapedTag()} post`), "pre  post");
     const halfEscaped = tag().replace(L, ESC).replace(R, "\\u003e");
-    assert.equal(stripBiliArtifacts(halfEscaped), "", "escaped close handled too");
+    assert.equal(stripTrillionArtifacts(halfEscaped), "", "escaped close handled too");
 });
 
 test("whole-text: header blocks cut to end of text at position 0 or line start only", () => {
-    assert.equal(stripBiliArtifacts(`${H1}\nsummary body\nmore`), "");
-    assert.equal(stripBiliArtifacts(`intro\n${H2} — topic\nbody`), "intro\n");
-    assert.equal(stripBiliArtifacts(`${H2} — topic\nbody`), "");
+    assert.equal(stripTrillionArtifacts(`${H1}\nsummary body\nmore`), "");
+    assert.equal(stripTrillionArtifacts(`intro\n${H2} — topic\nbody`), "intro\n");
+    assert.equal(stripTrillionArtifacts(`${H2} — topic\nbody`), "");
     assert.equal(
-        stripBiliArtifacts(`the ${H2} covers old turns`),
+        stripTrillionArtifacts(`the ${H2} covers old turns`),
         `the ${H2} covers old turns`,
         "mid-line mention is prose",
     );
     assert.equal(
-        stripBiliArtifacts(`See ${H1} for details.`),
+        stripTrillionArtifacts(`See ${H1} for details.`),
         `See ${H1} for details.`,
         "mid-line mention is prose",
     );
@@ -63,16 +63,16 @@ test("whole-text: header blocks cut to end of text at position 0 or line start o
 
 test("whole-text: pure prose passes through byte-exact (incl. < tails and [b lines)", () => {
     const prose = `a ${L} b and c\n[bob] said hi\n[Compressed data export done\nend`;
-    assert.equal(stripBiliArtifacts(prose), prose);
+    assert.equal(stripTrillionArtifacts(prose), prose);
 });
 
 test("shared constants: every injector output is recognized by the stripper", () => {
-    assert.equal(stripBiliArtifacts(renderForgedSummary({ summary: "body", topic: "Topic X" })), "");
-    assert.equal(stripBiliArtifacts(`${H1}\n${H2} — t\nbody`), "");
-    const items = replaceBiliCompactionItems([{ type: "compaction", id: "fc_bili_x", encrypted_content: "bili:acp:summary payload" }] as never[]).items as Array<{ content?: Array<{ text?: string }> }>;
+    assert.equal(stripTrillionArtifacts(renderForgedSummary({ summary: "body", topic: "Topic X" })), "");
+    assert.equal(stripTrillionArtifacts(`${H1}\n${H2} — t\nbody`), "");
+    const items = replaceTrillionCompactionItems([{ type: "compaction", id: "fc_bili_x", encrypted_content: "bili:acp:summary payload" }] as never[]).items as Array<{ content?: Array<{ text?: string }> }>;
     const handoff = items[0]?.content?.[0]?.text ?? "";
     assert.ok(handoff.startsWith(H1), "handoff message starts with the shared header constant");
-    assert.equal(stripBiliArtifacts(handoff), "", "handoff message text is stripped as a header block");
+    assert.equal(stripTrillionArtifacts(handoff), "", "handoff message text is stripped as a header block");
 });
 
 test("directionality: request-side stamped carrier survives request-path normalization byte-exact", () => {
@@ -83,7 +83,7 @@ test("directionality: request-side stamped carrier survives request-path normali
     // only touches model output") survives future wire-shape changes.
     const inline = { type: "message", role: "user" as const, content: [{ type: "input_text" as const, text: `real question ${tag()}` }] };
     const solo = { type: "message", role: "user" as const, content: [{ type: "input_text" as const, text: tag() }] };
-    const { items, replaced, dropped } = replaceBiliCompactionItems([inline, solo] as never[]);
+    const { items, replaced, dropped } = replaceTrillionCompactionItems([inline, solo] as never[]);
     assert.equal(replaced, 0);
     assert.equal(dropped, 0);
     assert.equal(JSON.stringify(items), JSON.stringify([inline, solo]), "stamped request items pass through byte-exact");
@@ -99,20 +99,20 @@ test("stripAcpTags folds bili artifacts: render tag + marker + chain carrier tog
 });
 
 test("pre-checks: contains/mayStart agree with the stripper on edge inputs", () => {
-    assert.ok(containsBiliInternalText(tag()));
-    assert.ok(containsBiliInternalText(escapedTag()));
-    assert.ok(containsBiliInternalText(H1));
-    assert.ok(containsBiliInternalText(H2));
-    assert.ok(!containsBiliInternalText("plain prose with <brackets> and [brackets]"));
-    assert.ok(mayStartBiliInternal(`ends with open ${L}`));
-    assert.ok(mayStartBiliInternal(`ends mid escape ${ESC.slice(0, 4)}`));
-    assert.ok(mayStartBiliInternal("\n[Co"));
-    assert.ok(!mayStartBiliInternal("plain line ending in bracket ["));
-    assert.ok(!mayStartBiliInternal("[Code review notes]"));
+    assert.ok(containsTrillionInternalText(tag()));
+    assert.ok(containsTrillionInternalText(escapedTag()));
+    assert.ok(containsTrillionInternalText(H1));
+    assert.ok(containsTrillionInternalText(H2));
+    assert.ok(!containsTrillionInternalText("plain prose with <brackets> and [brackets]"));
+    assert.ok(mayStartTrillionInternal(`ends with open ${L}`));
+    assert.ok(mayStartTrillionInternal(`ends mid escape ${ESC.slice(0, 4)}`));
+    assert.ok(mayStartTrillionInternal("\n[Co"));
+    assert.ok(!mayStartTrillionInternal("plain line ending in bracket ["));
+    assert.ok(!mayStartTrillionInternal("[Code review notes]"));
 });
 
 function streamThrough(input: string, chunkSize: number, f?: TagEchoFilter): { out: string; filter: TagEchoFilter } {
-    const filter = f ?? createBiliArtifactFilter();
+    const filter = f ?? createTrillionArtifactFilter();
     let out = "";
     for (let i = 0; i < input.length; i += chunkSize) out += filter.push(input.slice(i, i + chunkSize));
     out += filter.flush();
@@ -150,7 +150,7 @@ test("streaming: pure prose passes byte-exact including tricky boundaries", () =
 });
 
 test("streaming: unterminated opening under budget is held then released as prose on flush", () => {
-    const filter = createBiliArtifactFilter();
+    const filter = createTrillionArtifactFilter();
     let out = filter.push(`hello ${L}bili-chain v=`);
     out += filter.push(`1"`);
     assert.equal(out, "hello ", "open tail withheld while decidable");
@@ -165,7 +165,7 @@ test("streaming: over-cap unterminated opening releases as prose (never drops)",
     // Real carriers are bounded far below CHAIN_TAIL_CAP and always terminate;
     // an over-cap unterminated tail is by definition not a carrier (truncated
     // echoes, code discussion) and must pass through byte-exact (#1039/#644).
-    const filter = createBiliArtifactFilter();
+    const filter = createTrillionArtifactFilter();
     const input = `lead ${L}bili-chain ` + "x".repeat(700);
     const out = filter.push(input) + filter.flush();
     assert.equal(out, input, "over-cap tail released as prose");

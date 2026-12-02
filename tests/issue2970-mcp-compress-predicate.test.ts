@@ -5,23 +5,23 @@
 // the #2578 isToolProtected wiring. Pins the predicate truth table + that wiring.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadOptions, isMcpBiliCompress } from "../src/config.ts";
+import { loadOptions, isMcpTrillionCompress } from "../src/config.ts";
 
-test("isMcpBiliCompress recognizes exactly the compress tool forms", () => {
+test("isMcpTrillionCompress recognizes exactly the compress tool forms", () => {
     // Bare name stays true so proxy / in-process lanes remain byte-identical.
-    assert.equal(isMcpBiliCompress("compress"), true);
-    assert.equal(isMcpBiliCompress("mcp__bili__compress"), true);
+    assert.equal(isMcpTrillionCompress("compress"), true);
+    assert.equal(isMcpTrillionCompress("mcp__bili__compress"), true);
     // acp_rule is also MCP-exposed but is NOT a compress tool: matching it would
     // make its calls eligible for summary/arg stripping. Must stay false.
-    assert.equal(isMcpBiliCompress("mcp__bili__acp_rule"), false);
-    assert.equal(isMcpBiliCompress("acp_rule"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__decompress"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__search_context"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__acp_status"), false);
-    assert.equal(isMcpBiliCompress("mcp__other__compress"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__xcompress"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__compresses"), false);
-    assert.equal(isMcpBiliCompress("mcp__bili__"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__acp_rule"), false);
+    assert.equal(isMcpTrillionCompress("acp_rule"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__decompress"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__search_context"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__acp_status"), false);
+    assert.equal(isMcpTrillionCompress("mcp__other__compress"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__xcompress"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__compresses"), false);
+    assert.equal(isMcpTrillionCompress("mcp__bili__"), false);
 });
 
 test("loadOptions wires the MCP compress predicate into kernelConfig", () => {

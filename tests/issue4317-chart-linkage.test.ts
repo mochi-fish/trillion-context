@@ -39,10 +39,10 @@ test("#4317: brushing either detail chart zooms BOTH over the same sample range"
     const trajStatus = h.els.get("traj-status");
     const hitStatus = h.els.get("hit-status");
     assert.ok(traj && hit && trajStatus && hitStatus, "both charts bound during detail load");
-    assert.equal(typeof h.window.bili_hitZoom, "object", "window.bili_hitZoom test seam missing");
-    const trajZoom = h.window.bili_trajZoom as ZoomApi;
-    const hitZoom = h.window.bili_hitZoom as ZoomApi;
-    const hitSvg = h.window.bili_hitSvg as HitSvgFn;
+    assert.equal(typeof h.window.trillion_hitZoom, "object", "window.trillion_hitZoom test seam missing");
+    const trajZoom = h.window.trillion_trajZoom as ZoomApi;
+    const hitZoom = h.window.trillion_hitZoom as ZoomApi;
+    const hitSvg = h.window.trillion_hitSvg as HitSvgFn;
     const fullTraj = traj.innerHTML;
     const fullHit = hit.innerHTML;
 
@@ -106,8 +106,8 @@ test("#4317: double-click reset on one chart resets the other", async () => {
     const traj = h.els.get("traj-chart");
     const hit = h.els.get("hit-chart");
     assert.ok(traj && hit, "both charts bound during detail load");
-    const trajZoom = h.window.bili_trajZoom as ZoomApi;
-    const hitZoom = h.window.bili_hitZoom as ZoomApi;
+    const trajZoom = h.window.trillion_trajZoom as ZoomApi;
+    const hitZoom = h.window.trillion_hitZoom as ZoomApi;
     const fullTraj = traj.innerHTML;
     const fullHit = hit.innerHTML;
 

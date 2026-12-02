@@ -10,7 +10,7 @@ import {
 } from "./identity.js";
 import type { ConversationIdentity } from "./util.js";
 import { hashId } from "./util.js";
-import { parseDataUrl, type BiliMessage } from "./bili-message.js";
+import { parseDataUrl, type TrillionMessage } from "./trillion-message.js";
 
 export type ResponseContentPart =
   | { type: "input_text"; text: string; [key: string]: unknown }
@@ -72,7 +72,7 @@ type ResponseLayoutSlot = {
 };
 
 export type ResponsesProjection = {
-  msgs: BiliMessage[];
+  msgs: TrillionMessage[];
   systemParts: string[];
   preamble: ResponseInputItem[];
   customToolCallIds: Set<string>;
@@ -218,7 +218,7 @@ function reasoningText(item: ResponseInputItem): string {
 export function responsesToCore(
   body: ResponsesRequestBody,
 ): ResponsesProjection {
-  const msgs: BiliMessage[] = [];
+  const msgs: TrillionMessage[] = [];
   const systemParts: string[] = [];
   const preamble: ResponseInputItem[] = [];
   const customToolCallIds = new Set<string>();
@@ -787,14 +787,14 @@ export function patchResponsesInput(
       const parts: ResponseContentPart[] = [];
       for (const entry of entries) {
         if (!entry.next) continue;
-        const bili = entry.next as BiliMessage;
+        const trillion = entry.next as TrillionMessage;
         // The SOURCE core decides image-ness: render/ref-tag injection may
         // rewrite the marker text, and a wire image part has no text slot.
-        if (entry.core?.imagePart || bili.text === CANONICAL_IMAGE_TEXT) {
+        if (entry.core?.imagePart || trillion.text === CANONICAL_IMAGE_TEXT) {
           const part = imageParts[img++];
           if (part) parts.push(part);
-        } else if (bili.text) {
-          parts.push({ type: "input_text", text: bili.text });
+        } else if (trillion.text) {
+          parts.push({ type: "input_text", text: trillion.text });
         }
       }
       if (parts.length > 0)
@@ -830,7 +830,7 @@ export function coreToResponses(
     if (run.length === 0) return;
     if (run.length === 1) {
       const message = run[0]!;
-      const raw = (message as BiliMessage)
+      const raw = (message as TrillionMessage)
         .rawResponsesItem as ResponseInputItem | undefined;
       const rawMessage =
         raw?.type === "message" ? (raw as ResponseInputMessage) : undefined;
@@ -843,8 +843,8 @@ export function coreToResponses(
       )
         out.push(rawMessage);
       else if (
-        ((message as BiliMessage).imagePart ||
-          (message as BiliMessage).text === CANONICAL_IMAGE_TEXT) &&
+        ((message as TrillionMessage).imagePart ||
+          (message as TrillionMessage).text === CANONICAL_IMAGE_TEXT) &&
         rawMessage &&
         Array.isArray(rawMessage.content)
       )
@@ -864,8 +864,8 @@ export function coreToResponses(
       return;
     }
     const rawCarrier = run.find(
-      (m) => (m as BiliMessage).rawResponsesItem !== undefined,
-    ) as BiliMessage | undefined;
+      (m) => (m as TrillionMessage).rawResponsesItem !== undefined,
+    ) as TrillionMessage | undefined;
     const rawItem = rawCarrier?.rawResponsesItem as
       | ResponseInputItem
       | undefined;
@@ -888,15 +888,15 @@ export function coreToResponses(
     let img = 0;
     const parts: ResponseContentPart[] = [];
     for (const message of run) {
-      const bili = message as BiliMessage;
+      const trillion = message as TrillionMessage;
       // Image-ness is structural (parse-time flag), never text equality:
       // render/ref-tag injection rewrites the marker, and image parts have
       // no text slot to carry a tag.
-      if (bili.imagePart && bili.rawResponsesItem) {
+      if (trillion.imagePart && trillion.rawResponsesItem) {
         const part = imageParts[img++];
         if (part) parts.push(part);
-      } else if (bili.text) {
-        parts.push({ type: "input_text", text: bili.text });
+      } else if (trillion.text) {
+        parts.push({ type: "input_text", text: trillion.text });
       }
     }
     out.push({
@@ -913,8 +913,8 @@ export function coreToResponses(
     }
     flushUserRun(userRun);
     userRun = [];
-    const biliMessage = message as BiliMessage;
-    const raw = biliMessage.rawResponsesItem as ResponseInputItem | undefined;
+    const trillionMessage = message as TrillionMessage;
+    const raw = trillionMessage.rawResponsesItem as ResponseInputItem | undefined;
     if (message.role === "system") {
       // #4166: a client mid-history system/developer item re-emits its raw
       // item byte-exact (position + structured parts). Kernel text rewrites

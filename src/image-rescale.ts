@@ -1,6 +1,6 @@
 // #3400: egress image rescale — the simplified re-do of the removed #3295
 // image pipeline. One shared pass over the decoded generic message structure
-// (BiliMessage[]) at every egress point AFTER the kernel fold and BEFORE
+// (TrillionMessage[]) at every egress point AFTER the kernel fold and BEFORE
 // protocol encoding: big images are re-encoded SMALLER on the outbound copy
 // only; session storage keeps the originals byte-exact (the wire received
 // them, the storage holds them — we never rewrite history). A stable
@@ -30,7 +30,7 @@
 
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { parseDataUrl, type BiliMessage } from "acp-kernel/wire";
+import { parseDataUrl, type TrillionMessage } from "acp-kernel/wire";
 import { decodeImageDims } from "./image-tokens.js";
 import { imageRescaleEnabled, imageRescaleMaxDim } from "./knobs.js";
 import { READ_ORIGINAL_IMAGE_TOOL_NAME } from "./compress-tool.js";
@@ -333,7 +333,7 @@ export function matchesOriginalImageReceipt(b64: string, parts: unknown[]): bool
     return hashes.has(createHash("sha256").update(Buffer.from(b64, "base64")).digest("hex"));
 }
 
-async function rescaleAnthropic(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessage[] | undefined> {
+async function rescaleAnthropic(m: TrillionMessage, ctx: RescaleCtx): Promise<TrillionMessage[] | undefined> {
     const block = asPart(m.rawAnthropicBlock);
     if (!block) return undefined;
     if (block.type === "image") {
@@ -343,11 +343,11 @@ async function rescaleAnthropic(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMe
         if (!r) return undefined;
         const ref = refFor(ctx.session, m.id);
         logCompression(ctx, ref, r);
-        const copy: BiliMessage = { ...m, rawAnthropicBlock: { ...block, source: { ...src, data: r.base64 } } };
+        const copy: TrillionMessage = { ...m, rawAnthropicBlock: { ...block, source: { ...src, data: r.base64 } } };
         // The codec drops m.text ("[image]") when rawAnthropicBlock is set, so
         // the annotation rides a SEPARATE adjacent core message: same role →
         // coreToAnthropic merges both into one wire message [image, text].
-        const noteMsg: BiliMessage = { id: `acp_imgnote_${m.id}`, role: m.role, contentType: "text", text: noteFor(ctx, ref, r) };
+        const noteMsg: TrillionMessage = { id: `acp_imgnote_${m.id}`, role: m.role, contentType: "text", text: noteFor(ctx, ref, r) };
         return [copy, noteMsg];
     }
     if (block.type === "tool_result" && Array.isArray(block.content)) {
@@ -378,7 +378,7 @@ async function rescaleAnthropic(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMe
     return undefined;
 }
 
-async function rescaleOpenaiParts(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessage[] | undefined> {
+async function rescaleOpenaiParts(m: TrillionMessage, ctx: RescaleCtx): Promise<TrillionMessage[] | undefined> {
     const ref = refFor(ctx.session, m.id);
     if (Array.isArray(m.rawOpenaiContentParts)) {
         const parts = m.rawOpenaiContentParts as unknown[];
@@ -420,7 +420,7 @@ async function rescaleOpenaiParts(m: BiliMessage, ctx: RescaleCtx): Promise<Bili
         // Convert the singular sidecar to the plural one carrying the note —
         // the codec prefers rawOpenaiContentParts when present, so the copy
         // drops the singular fields instead of double-rendering.
-        const copy: BiliMessage = {
+        const copy: TrillionMessage = {
             ...m,
             rawOpenaiContentParts: [
                 { ...p, image_url: { ...(asPart(p.image_url) ?? {}), url: `data:${d.mediaType};base64,${r.base64}` } },
@@ -435,7 +435,7 @@ async function rescaleOpenaiParts(m: BiliMessage, ctx: RescaleCtx): Promise<Bili
     return undefined;
 }
 
-async function rescaleGoogle(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessage[] | undefined> {
+async function rescaleGoogle(m: TrillionMessage, ctx: RescaleCtx): Promise<TrillionMessage[] | undefined> {
     if (!Array.isArray(m.rawGoogleParts)) return undefined;
     const parts = m.rawGoogleParts as unknown[];
     const changed: unknown[] = [];
@@ -466,7 +466,7 @@ async function rescaleGoogle(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessa
     return [{ ...m, rawGoogleParts: changed, text }];
 }
 
-async function rescaleResponsesItem(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessage[] | undefined> {
+async function rescaleResponsesItem(m: TrillionMessage, ctx: RescaleCtx): Promise<TrillionMessage[] | undefined> {
     const item = asPart(m.rawResponsesItem);
     if (!item) return undefined;
     const toolOutput = item.type === "function_call_output" || item.type === "custom_tool_call_output";
@@ -498,13 +498,13 @@ async function rescaleResponsesItem(m: BiliMessage, ctx: RescaleCtx): Promise<Bi
         changed.push(part);
     }
     if (!first) return undefined;
-    const copy: BiliMessage = { ...m, rawResponsesItem: { ...item, [partsKey]: changed } };
+    const copy: TrillionMessage = { ...m, rawResponsesItem: { ...item, [partsKey]: changed } };
     if (toolOutput) return [{ ...copy, text: `${m.text ?? ""}\n\n${noteFor(ctx, ref, first)}` }];
-    const noteMsg: BiliMessage = { id: `acp_imgnote_${m.id}`, role: "user", contentType: "text", text: noteFor(ctx, ref, first) };
+    const noteMsg: TrillionMessage = { id: `acp_imgnote_${m.id}`, role: "user", contentType: "text", text: noteFor(ctx, ref, first) };
     return [copy, noteMsg];
 }
 
-async function rescaleBareSidecar(m: BiliMessage, ctx: RescaleCtx): Promise<BiliMessage[] | undefined> {
+async function rescaleBareSidecar(m: TrillionMessage, ctx: RescaleCtx): Promise<TrillionMessage[] | undefined> {
     if (typeof m.imageBase64 !== "string" || m.imageBase64.length === 0) return undefined;
     const r = await rescaleImage(m.imageMediaType ?? "image/png", m.imageBase64, ctx.maxDim);
     if (!r) return undefined;
@@ -518,9 +518,9 @@ async function rescaleBareSidecar(m: BiliMessage, ctx: RescaleCtx): Promise<Bili
 /** The shared egress pass: walks the generic message structure once and
  *  returns a NEW array (untouched messages keep their object identity).
  *  No-op (same array) when the feature is disabled or nothing qualifies. */
-export async function applyImageRescalePass(messages: BiliMessage[], ctx: RescaleCtx): Promise<BiliMessage[]> {
+export async function applyImageRescalePass(messages: TrillionMessage[], ctx: RescaleCtx): Promise<TrillionMessage[]> {
     if (!imageRescaleEnabled()) return messages;
-    const out: BiliMessage[] = [];
+    const out: TrillionMessage[] = [];
     for (const m of messages) {
         // STRUCTURAL LOOP GUARD: a acp_read_original_image result carries the
         // original bytes by design — re-shrinking it would recreate the #3266
@@ -530,7 +530,7 @@ export async function applyImageRescalePass(messages: BiliMessage[], ctx: Rescal
             out.push(m);
             continue;
         }
-        let handled: BiliMessage[] | undefined;
+        let handled: TrillionMessage[] | undefined;
         if (m.rawAnthropicBlock !== undefined) handled = await rescaleAnthropic(m, ctx);
         else if (Array.isArray(m.rawGoogleParts)) handled = await rescaleGoogle(m, ctx);
         else if (m.rawResponsesItem !== undefined) handled = await rescaleResponsesItem(m, ctx);
@@ -545,7 +545,7 @@ export async function applyImageRescalePass(messages: BiliMessage[], ctx: Rescal
 // ---------------------------------------------------------------------------
 // Responses-API item-level walker (steady path only). patchResponsesInput
 // rebuilds wire items from the RAW parsed input (input_image parts always come
-// from slot.original), so the BiliMessage-level pass cannot reach the steady
+// from slot.original), so the TrillionMessage-level pass cannot reach the steady
 // responses egress — this walker applies the same engine to the final
 // ResponseInputItem[] instead. Annotations ride an input_text part directly
 // after each shrunk input_image part in the same item's content/output array.

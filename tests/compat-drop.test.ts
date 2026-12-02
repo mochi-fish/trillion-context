@@ -126,11 +126,11 @@ async function startProxy(upstream: http.Server, { configJson }: StartOpts): Pro
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-compat-drop-${process.pid}-${Date.now()}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    writeFileSync(biliConfig, configJson, "utf8");
+    writeFileSync(trillionConfig, configJson, "utf8");
     const previous = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const upstreamPort = (upstream.address() as { port: number }).port;
     const port = await freePort();
     const cfg = JSON.parse(configJson) as { compat?: { roles?: unknown; dropFields?: unknown } };

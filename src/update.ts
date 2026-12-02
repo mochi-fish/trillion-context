@@ -31,7 +31,7 @@ import { fileURLToPath } from "node:url";
 import { safeSuffix } from "./text-safe.js";
 import { cacheDir } from "./paths.js";
 import { log as loggerLog, type Logger } from "./logger.js";
-import { refreshDshProfileBundles, isDshProfileCopy, dshProfileDirs, dshProfileDependsOnBili, dshProfileDepSpec, isRegistryDepSpec, DSH_PACKAGE, DSH_DESKTOP_PROFILE } from "./dsh-channel.js";
+import { refreshDshProfileBundles, isDshProfileCopy, dshProfileDirs, dshProfileDependsOnTrillion, dshProfileDepSpec, isRegistryDepSpec, DSH_PACKAGE, DSH_DESKTOP_PROFILE } from "./dsh-channel.js";
 import { convergeDshLedger } from "./dsh-ledger.js";
 import { isPiNpmCopy, piNpmEntrySpec, runPiAsync, PI_NPM_SPEC } from "./pi-channel.js";
 import { resolveDshHome, resolveKimiHome, resolveOmpHome, resolvePiHome } from "./client-config.js";
@@ -775,7 +775,7 @@ export function dshDesktopCopyPathMatches(installDir: string, real: string, anch
     });
 }
 
-function isDshDesktopBiliCopy(installDir: string, real: string, env: NodeJS.ProcessEnv): boolean {
+function isDshDesktopTrillionCopy(installDir: string, real: string, env: NodeJS.ProcessEnv): boolean {
     const anchor = path.join(resolveDshHome(env), "profiles", DSH_DESKTOP_PROFILE).split(path.sep).join("/");
     return dshDesktopCopyPathMatches(installDir, real, anchor, `/node_modules/${DSH_PACKAGE}`, process.platform === "win32");
 }
@@ -790,7 +790,7 @@ function isDshDesktopBiliCopy(installDir: string, real: string, env: NodeJS.Proc
  *  owned IN PLACE and must NOT be classified as host-managed. The data-home
  *  plugin tree ($XDG_DATA_HOME/opencode) is a different tree and stays host-
  *  managed (returned by the homes loop below). */
-function isOpencodeCacheBiliCopy(installDir: string, real: string, env: NodeJS.ProcessEnv): boolean {
+function isOpencodeCacheTrillionCopy(installDir: string, real: string, env: NodeJS.ProcessEnv): boolean {
     const xdgCache = env.XDG_CACHE_HOME && env.XDG_CACHE_HOME.trim().length > 0 ? env.XDG_CACHE_HOME : path.join(os.homedir(), ".cache");
     const anchor = path.join(xdgCache, "opencode").split(path.sep).join("/");
     return [installDir, real].some((dir) => {
@@ -806,13 +806,13 @@ export function hostManagedInstall(installDir: string, env: NodeJS.ProcessEnv = 
     } catch {
         // nonexistent or unreadable — evaluate the literal path
     }
-    if (isDshDesktopBiliCopy(installDir, real, env)) return undefined;
+    if (isDshDesktopTrillionCopy(installDir, real, env)) return undefined;
     // #1234/#2199: the opencode CACHE copy is bili-owned in place (self-updates
     // via its own proxy) — recognized EXPLICITLY so the in-place exception does
     // not depend on the cache path accidentally missing every host home below.
     // Do NOT fold the cache path into `homes`: that would classify it host-
     // managed and silently re-close the #1234 auto-update.
-    if (isOpencodeCacheBiliCopy(installDir, real, env)) return undefined;
+    if (isOpencodeCacheTrillionCopy(installDir, real, env)) return undefined;
     for (const dir of [installDir, real]) {
         if (dir.split(path.sep).some((seg) => seg === ".pnpm")) {
             return {
@@ -1374,7 +1374,7 @@ async function staleDshProfileCopies(globalVersion: string, env: NodeJS.ProcessE
     }
     const out: string[] = [];
     for (const dir of dirs) {
-        if (!dshProfileDependsOnBili(dir)) continue;
+        if (!dshProfileDependsOnTrillion(dir)) continue;
         const spec = dshProfileDepSpec(dir);
         if (spec !== undefined && !isRegistryDepSpec(spec)) continue;
         const version = await readDiskVersion(path.join(dir, "node_modules", DSH_PACKAGE));
@@ -2155,7 +2155,7 @@ export async function installViaTarball(
     // lockfile record — to the version just installed, as one transaction.
     // Local pins stay respected; a ledger-sync failure logs but never fails
     // the install (the copy itself is verified and standing).
-    if (isDshDesktopBiliCopy(installDir, real, env)) {
+    if (isDshDesktopTrillionCopy(installDir, real, env)) {
         const profileDir = path.join(resolveDshHome(env), "profiles", DSH_DESKTOP_PROFILE);
         const conv = convergeDshLedger(profileDir, version);
         if (conv.error !== undefined) {

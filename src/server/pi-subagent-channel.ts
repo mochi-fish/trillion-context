@@ -125,7 +125,7 @@ function exposesInjectableInList(entries: unknown, depth: number): boolean {
  *  responses), `function.name` (openai), `functionDeclarations[].name` (google),
  *  plus nested `tools` arrays (responses namespace wraps, #2694). Malformed
  *  entries are skipped, never thrown on — bodies are client-supplied. */
-export function exposesBiliInjectableTool(tools: unknown): boolean {
+export function exposesTrillionInjectableTool(tools: unknown): boolean {
     return exposesInjectableInList(tools, 0);
 }
 
@@ -144,6 +144,6 @@ export function piSubagentChannelFallback(bodyBuffer: Buffer, parsed: unknown): 
         signal = detectPiSubagentChildSignal(bodyBuffer);
     }
     if (!signal.present) return signal;
-    if (exposesBiliInjectableTool(tools)) return { present: false };
+    if (exposesTrillionInjectableTool(tools)) return { present: false };
     return signal;
 }

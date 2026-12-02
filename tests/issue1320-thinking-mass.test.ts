@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 
 import { createCore, createInitialState, defaultConfig, defaultCountTokens, type CoreMessage } from "acp-kernel";
-import { anthropicToCore, coreToAnthropic, type AnthropicRequestBody, type BiliMessage } from "acp-kernel/wire";
+import { anthropicToCore, coreToAnthropic, type AnthropicRequestBody, type TrillionMessage } from "acp-kernel/wire";
 import { startServer, countSystemAndToolsTokens, projectThinkingMass } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { estimateCoreMessages } from "../src/preflight.ts";
@@ -25,15 +25,15 @@ import { _resetPluginStateForTest } from "../src/plugin.ts";
 // ---- unit: projection arithmetic -------------------------------------------
 
 let seq = 0;
-function sigOnly(sigLen: number): BiliMessage {
+function sigOnly(sigLen: number): TrillionMessage {
     seq++;
     return { id: `sig-${seq}`, role: "assistant", contentType: "reasoning", thinkingSignature: "s".repeat(sigLen) };
 }
-function visibleThinking(textLen: number): BiliMessage {
+function visibleThinking(textLen: number): TrillionMessage {
     seq++;
     return { id: `vis-${seq}`, role: "assistant", contentType: "reasoning", text: "t".repeat(textLen), thinkingSignature: "s".repeat(500) };
 }
-function textMsg(textLen: number): BiliMessage {
+function textMsg(textLen: number): TrillionMessage {
     seq++;
     return { id: `txt-${seq}`, role: "user", contentType: "text", text: "x".repeat(textLen) };
 }

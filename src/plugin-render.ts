@@ -11,8 +11,8 @@
 // live-visible — the safe direction) instead of failing the whole render.
 import http from "node:http";
 import { relocateCompressCarriers } from "acp-kernel";
-import { coreToAnthropic, type BiliMessage } from "acp-kernel/wire";
-import { loadConfigFile, isMcpBiliCompress } from "./config.js";
+import { coreToAnthropic, type TrillionMessage } from "acp-kernel/wire";
+import { loadConfigFile, isMcpTrillionCompress } from "./config.js";
 import { resolveCompressAtFoldPoint } from "./knobs.js";
 import { getStore } from "./persist.js";
 import { peekSession } from "./session.js";
@@ -72,7 +72,7 @@ export async function handlePluginRender(req: http.IncomingMessage, res: http.Se
     }
     const appliedSeq = viewRows.length;
 
-    const prefix: BiliMessage[] = [];
+    const prefix: TrillionMessage[] = [];
     const idToSeq = new Map<string, number>();
     for (const row of viewRows) {
         let parsed: unknown;
@@ -81,10 +81,10 @@ export async function handlePluginRender(req: http.IncomingMessage, res: http.Se
         } catch {
             return jsonReply(res, 503, { ok: false, error: "row-unparsable" });
         }
-        if (!parsed || typeof parsed !== "object" || typeof (parsed as BiliMessage).id !== "string" || typeof (parsed as BiliMessage).role !== "string") {
+        if (!parsed || typeof parsed !== "object" || typeof (parsed as TrillionMessage).id !== "string" || typeof (parsed as TrillionMessage).role !== "string") {
             return jsonReply(res, 503, { ok: false, error: "row-unparsable" });
         }
-        const m = parsed as BiliMessage & { ledgerSeq?: number };
+        const m = parsed as TrillionMessage & { ledgerSeq?: number };
         // store seqs are 0-based; ref display numbers are 1-based (#4346)
         m.ledgerSeq = row.seq + 1;
         // #4313: hydrate the stored wall-clock stamp onto the message object.
@@ -100,7 +100,7 @@ export async function handlePluginRender(req: http.IncomingMessage, res: http.Se
     if (!session) return jsonReply(res, 503, { ok: false, error: "session-cold" });
     const activeBlocks = session.state.blocks.filter((b) => b.active);
     const coveredSeqs = new Set<number>();
-    const anchors: { pos: number; msg: BiliMessage }[] = [];
+    const anchors: { pos: number; msg: TrillionMessage }[] = [];
     for (const block of activeBlocks) {
         const blockSeqs: number[] = [];
         for (const id of block.effectiveMessageIds) {
@@ -115,10 +115,10 @@ export async function handlePluginRender(req: http.IncomingMessage, res: http.Se
         // covered rows are suppressed below, so the anchor MUST still land
         // (at the tail) or the rendered prefix silently drops the whole fold
         // with no summary in its place.
-        anchors.push({ pos: pos === -1 ? viewRows.length : pos, msg: { id: `acp_summary_${block.blockId}`, role: "system", contentType: "text", text: "" } as BiliMessage });
+        anchors.push({ pos: pos === -1 ? viewRows.length : pos, msg: { id: `acp_summary_${block.blockId}`, role: "system", contentType: "text", text: "" } as TrillionMessage });
     }
     anchors.sort((a, b) => a.pos - b.pos);
-    let merged: BiliMessage[] = [];
+    let merged: TrillionMessage[] = [];
     let ai = 0;
     for (let i = 0; i < viewRows.length; i++) {
         while (ai < anchors.length && anchors[ai].pos === i) {
@@ -145,7 +145,7 @@ export async function handlePluginRender(req: http.IncomingMessage, res: http.Se
     // default and global-tier is the common case); wire the resolved value
     // through in a follow-up.
     if (resolveCompressAtFoldPoint(process.env, loadConfigFile().compress?.compressAtFoldPoint)) {
-        merged = relocateCompressCarriers(merged as unknown as Parameters<typeof relocateCompressCarriers>[0], session.state, { isCompressTool: isMcpBiliCompress }) as unknown as BiliMessage[];
+        merged = relocateCompressCarriers(merged as unknown as Parameters<typeof relocateCompressCarriers>[0], session.state, { isCompressTool: isMcpTrillionCompress }) as unknown as TrillionMessage[];
     }
 
     const system = loadSystem(sessionId);

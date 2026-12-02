@@ -7,7 +7,7 @@ import {
     decodeChildOutput,
     DSH_PACKAGE,
     dshProfileDepSpec,
-    dshProfileDependsOnBili,
+    dshProfileDependsOnTrillion,
     isRegistryDepSpec,
     planDshSpawn,
     refreshDshProfileBundles,
@@ -170,20 +170,20 @@ test("isRegistryDepSpec: registry forms yes, local pins no", () => {
     for (const s of ["link:/home/u/bc", "link:C:\\dev\\bc", "file:/tmp/bc.tgz", "workspace:*", "git+https://github.com/x/y.git", "github:ranxianglei/billion-context"]) assert.equal(isRegistryDepSpec(s), false, s);
 });
 
-test("dshProfileDepSpec / dshProfileDependsOnBili read the manifest dependency", () => {
+test("dshProfileDepSpec / dshProfileDependsOnTrillion read the manifest dependency", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-depspec-"));
     try {
         assert.equal(dshProfileDepSpec(dir), undefined);
-        assert.equal(dshProfileDependsOnBili(dir), false);
+        assert.equal(dshProfileDependsOnTrillion(dir), false);
         fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: {} }));
         assert.equal(dshProfileDepSpec(dir), undefined);
         // trillion-context: upstream billion-context in the manifest is not our dependency (co-install, stage 1)
         fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "^0.1.120" } }));
         assert.equal(dshProfileDepSpec(dir), undefined);
-        assert.equal(dshProfileDependsOnBili(dir), false);
+        assert.equal(dshProfileDependsOnTrillion(dir), false);
         fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { [DSH_PACKAGE]: "^0.1.120" } }));
         assert.equal(dshProfileDepSpec(dir), "^0.1.120");
-        assert.equal(dshProfileDependsOnBili(dir), true);
+        assert.equal(dshProfileDependsOnTrillion(dir), true);
     } finally {
         rmrf(dir);
     }

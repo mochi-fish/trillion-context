@@ -23,8 +23,8 @@ const rejectFetch = async () => ({ ok: false, status: 503, json: async () => ({ 
 
 test("#2489: golden — unzoomed trajectory SVG is byte-stable", () => {
     const h = runWebClient({ hash: "#/", fetchImpl: rejectFetch });
-    const seam = h.window.bili_trajSvg;
-    assert.equal(typeof seam, "function", "window.bili_trajSvg test seam missing");
+    const seam = h.window.trillion_trajSvg;
+    assert.equal(typeof seam, "function", "window.trillion_trajSvg test seam missing");
     const trajSvg = seam as TrajSvgFn;
     const fx = smallFixture();
     const svg = trajSvg(fx.lines, fx.folds, fx.win, fx.baseIn, seamEventsOf(fx.seam));
@@ -45,8 +45,8 @@ test("#2489: brush zoom-to-selection with reset paths", async () => {
     const status = h.els.get("traj-status");
     assert.ok(chart && status, "chart/status elements created during detail binding");
     const fullSvg = chart.innerHTML;
-    const trajSvg = h.window.bili_trajSvg as TrajSvgFn;
-    const zoom = h.window.bili_trajZoom as ZoomApi;
+    const trajSvg = h.window.trillion_trajSvg as TrajSvgFn;
+    const zoom = h.window.trillion_trajZoom as ZoomApi;
     // range() returns an array from the vm realm — copy into this realm for strict equality.
     const range = (): [number, number] | null => { const r = zoom.range(); return r ? [r[0], r[1]] : null; };
 
@@ -142,7 +142,7 @@ test("#2489: full view passes out-of-sample-range fold/seam marks through unfilt
     const chart = h.els.get("traj-chart");
     assert.ok(chart, "chart element created during detail binding");
     const svg = chart.innerHTML;
-    const trajSvg = h.window.bili_trajSvg as TrajSvgFn;
+    const trajSvg = h.window.trillion_trajSvg as TrajSvgFn;
     assert.equal(svg, trajSvg(fx.lines, folds, 0, fx.systemPromptTokens, seamEvents), "full view must hand every fold/seam to the renderer exactly as pre-#2489 did");
     assert.equal(foldCount(svg), 5, "the late fold still renders (clamped to the right edge)");
     assert.equal(seamCount(svg), 3, "the early seam still renders (clamped to the left edge)");

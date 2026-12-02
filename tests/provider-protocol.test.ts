@@ -141,11 +141,11 @@ async function startProxy(upstreamPort: number, providers: Record<string, unknow
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-provider-protocol-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    writeFileSync(biliConfig, JSON.stringify({ providers }), "utf8");
+    writeFileSync(trillionConfig, JSON.stringify({ providers }), "utf8");
     const previous = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",

@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { assertPortDead } from "../port-race.js";
 
 const CODEX_BIN = process.env.E2E_CODEX_BIN ?? "codex";
-const DIST = process.env.E2E_BILI_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
+const DIST = process.env.E2E_TRILLION_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
 const MODEL = process.env.E2E_MODEL ?? "qwen3.8-27b";
 const TMO = Number(process.env.E2E_TMO ?? 120_000);
 const FAKE_UPSTREAM = path.join(import.meta.dirname, "fake-upstream.mjs");
@@ -840,7 +840,7 @@ async function runProfileCase(
 	};
 }
 
-function assertRoutedThroughBili(oracle: OracleEntry[], label: string): void {
+function assertRoutedThroughTrillion(oracle: OracleEntry[], label: string): void {
 	assert.ok(oracle.length > 0, `${label}: fake upstream received no requests`);
 	assert.ok(
 		oracle.some((o) => !o.isSummary && allInputText(o.input).includes("\x3cacp ")),
@@ -886,7 +886,7 @@ test("#2197: a provider defined ONLY in the selected -p profile file must route 
 	});
 	assert.equal(r.code, 0, `bili codex exec -p review must succeed (code=${r.code})\nlauncher stderr:\n${r.launcherOut.slice(-4000)}`);
 	assert.match(r.last, /收到#7/, `the turn must have completed through the fake upstream (last="${r.last}")`);
-	assertRoutedThroughBili(r.oracles[0], "profile-only provider");
+	assertRoutedThroughTrillion(r.oracles[0], "profile-only provider");
 	assertThreadRecorded(r.codexHome);
 });
 
@@ -908,7 +908,7 @@ test("#2197: a CLI-selected provider (-c model_provider / model_providers.<id>.b
 	});
 	assert.equal(r.code, 0, `bili codex exec with -c provider selection must succeed (code=${r.code})\nlauncher stderr:\n${r.launcherOut.slice(-4000)}`);
 	assert.match(r.last, /收到#8/, `the turn must have completed through the fake upstream (last="${r.last}")`);
-	assertRoutedThroughBili(r.oracles[0], "CLI-selected provider");
+	assertRoutedThroughTrillion(r.oracles[0], "CLI-selected provider");
 	assertThreadRecorded(r.codexHome);
 });
 
@@ -936,7 +936,7 @@ test("#2197: a user -c base_url override selects the target AND still routes thr
 	assert.match(r.last, /收到#9/, `the turn must have completed through the overridden endpoint (last="${r.last}")`);
 	assert.ok(r.oracles[1].length > 0, "the CLI-overridden endpoint must be the one that served the request");
 	assert.equal(r.oracles[0].length, 0, "the base-config endpoint must stay untouched once the user overrides it");
-	assertRoutedThroughBili(r.oracles[1], "CLI-overridden endpoint");
+	assertRoutedThroughTrillion(r.oracles[1], "CLI-overridden endpoint");
 	assertThreadRecorded(r.codexHome);
 });
 

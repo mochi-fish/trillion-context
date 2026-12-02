@@ -34,7 +34,7 @@ import { test } from "node:test";
 import { assertPortDead } from "../port-race.js";
 
 const CODEX_BIN = process.env.E2E_CODEX_BIN ?? "codex";
-const DIST = process.env.E2E_BILI_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
+const DIST = process.env.E2E_TRILLION_DIST ?? path.resolve(import.meta.dirname, "../../dist/index.js");
 const MODEL = process.env.E2E_MODEL ?? "qwen3.8-27b";
 // Probe fact (0.147.0): a resume-time `-c model=<unknown family>` override is
 // IGNORED (the request rides the session's model) while known-family overrides

@@ -1,5 +1,5 @@
-import type { BiliMessage } from "acp-kernel/wire";
-import { isMcpBiliCompress } from "./config.js";
+import type { TrillionMessage } from "acp-kernel/wire";
+import { isMcpTrillionCompress } from "./config.js";
 
 /** [#651] Drop oversized reasoning (thinking) from closed-round `compress`
  *  tool calls at request time — the billion-context twin of
@@ -52,14 +52,14 @@ export function resolveReasoningDrop(cfg?: CompressReasoningConfig): Required<Co
  *     touched;
  *  2. selector: `contentType: "tool-call"` whose name counts as bili's
  *     compress tool — bare `compress` OR the MCP-prefixed form
- *     (`isMcpBiliCompress`, #2970/#3222: hosts that surface the tool through
+ *     (`isMcpTrillionCompress`, #2970/#3222: hosts that surface the tool through
  *     MCP re-sent `mcp__bili__compress`, which this pass used to miss);
  *  3. size: the run of reasoning messages immediately preceding the call
  *     (contiguous, as emitted by anthropicToCore/openaiToCore/responsesToCore)
  *     totals strictly more than `threshold` chars.
  *  Pure: never mutates the input; idempotent; fail-safe (any error returns
  *  an empty set / the input unchanged). */
-export function dropCompressReasoningIds(messages: BiliMessage[], cfg?: CompressReasoningConfig): Set<string> {
+export function dropCompressReasoningIds(messages: TrillionMessage[], cfg?: CompressReasoningConfig): Set<string> {
     const { drop, threshold } = resolveReasoningDrop(cfg);
     const ids = new Set<string>();
     if (!drop || messages.length === 0) return ids;
@@ -74,7 +74,7 @@ export function dropCompressReasoningIds(messages: BiliMessage[], cfg?: Compress
         }
         for (let i = 0; i <= last; i++) {
             const m = messages[i]!;
-            if (m.contentType !== "tool-call" || typeof m.toolName !== "string" || !isMcpBiliCompress(m.toolName)) continue;
+            if (m.contentType !== "tool-call" || typeof m.toolName !== "string" || !isMcpTrillionCompress(m.toolName)) continue;
             const ri = typeof m.toolCallId === "string" ? resultAt.get(m.toolCallId) : undefined;
             if (ri === undefined || ri <= i || ri >= last) continue;
             let total = 0;
@@ -93,7 +93,7 @@ export function dropCompressReasoningIds(messages: BiliMessage[], cfg?: Compress
     return ids;
 }
 
-export function dropCompressReasoning(messages: BiliMessage[], cfg?: CompressReasoningConfig): BiliMessage[] {
+export function dropCompressReasoning(messages: TrillionMessage[], cfg?: CompressReasoningConfig): TrillionMessage[] {
     const ids = dropCompressReasoningIds(messages, cfg);
     if (ids.size === 0) return messages;
     return messages.filter((m) => !ids.has(m.id));

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
 import { defaultConfig, createInitialState } from "acp-kernel";
-import { startServer, stripLeakedBiliTools, TRILLION_TOOL_NAMES } from "../src/server.ts";
+import { startServer, stripLeakedTrillionTools, TRILLION_TOOL_NAMES } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { PROXY_TOOL_NAMES, ABSORB_TOOL_NAME, RETRIEVE_TOOL_NAME, RULE_TOOL_NAME } from "../src/compress-tool.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
@@ -24,68 +24,68 @@ function openAiTool(name: string): Record<string, unknown> {
     return { type: "function", function: { name, description: `${name} tool`, parameters: { type: "object", properties: {} } } };
 }
 
-function biliCoreToolsOpenAi(): Record<string, unknown>[] {
+function trillionCoreToolsOpenAi(): Record<string, unknown>[] {
     return [...PROXY_TOOL_NAMES].map(openAiTool);
 }
 
-test("stripLeakedBiliTools: all-bili openai tools → demoted, tools key deleted", () => {
-    const body = { model: "m", max_tokens: 1024, messages: [{ role: "user", content: "hi" }], tools: biliCoreToolsOpenAi() };
-    assert.equal(stripLeakedBiliTools(body), true);
+test("stripLeakedTrillionTools: all-bili openai tools → demoted, tools key deleted", () => {
+    const body = { model: "m", max_tokens: 1024, messages: [{ role: "user", content: "hi" }], tools: trillionCoreToolsOpenAi() };
+    assert.equal(stripLeakedTrillionTools(body), true);
     assert.equal(body.tools, undefined, "leak stripped");
     assert.deepEqual(body.messages, [{ role: "user", content: "hi" }], "rest of the body untouched");
 });
 
-test("stripLeakedBiliTools: ANY host tool vetoes the demotion (#546 direction preserved)", () => {
-    const tools = [...biliCoreToolsOpenAi(), openAiTool("bash")];
+test("stripLeakedTrillionTools: ANY host tool vetoes the demotion (#546 direction preserved)", () => {
+    const tools = [...trillionCoreToolsOpenAi(), openAiTool("bash")];
     const body = { model: "m", max_tokens: 1024, tools };
-    assert.equal(stripLeakedBiliTools(body), false);
+    assert.equal(stripLeakedTrillionTools(body), false);
     assert.deepEqual(body.tools, tools, "body untouched when a host tool is present");
 });
 
-test("stripLeakedBiliTools: anthropic and responses shapes", () => {
+test("stripLeakedTrillionTools: anthropic and responses shapes", () => {
     const anthr = { model: "m", tools: [...PROXY_TOOL_NAMES].map((n) => ({ name: n })) };
-    assert.equal(stripLeakedBiliTools(anthr), true, "anthropic {name} shape");
+    assert.equal(stripLeakedTrillionTools(anthr), true, "anthropic {name} shape");
     const resp = { model: "m", tools: [...PROXY_TOOL_NAMES].map((n) => ({ type: "function", name: n })) };
-    assert.equal(stripLeakedBiliTools(resp), true, "responses {type,name} shape");
+    assert.equal(stripLeakedTrillionTools(resp), true, "responses {type,name} shape");
     const respMixed = { model: "m", tools: [{ type: "function", name: "compress" }, { type: "function", name: "shell" }] };
-    assert.equal(stripLeakedBiliTools(respMixed), false, "one non-bili name vetoes");
+    assert.equal(stripLeakedTrillionTools(respMixed), false, "one non-bili name vetoes");
 });
 
-test("stripLeakedBiliTools: google functionDeclarations (one entry may declare many)", () => {
+test("stripLeakedTrillionTools: google functionDeclarations (one entry may declare many)", () => {
     const all = { model: "m", tools: [{ functionDeclarations: [...PROXY_TOOL_NAMES].map((n) => ({ name: n })) }] };
-    assert.equal(stripLeakedBiliTools(all), true, "single entry declaring only bili tools");
+    assert.equal(stripLeakedTrillionTools(all), true, "single entry declaring only bili tools");
     const mixed = { model: "m", tools: [{ functionDeclarations: [{ name: "compress" }, { name: "exec" }] }] };
-    assert.equal(stripLeakedBiliTools(mixed), false, "any non-bili declaration vetoes");
+    assert.equal(stripLeakedTrillionTools(mixed), false, "any non-bili declaration vetoes");
 });
 
-test("stripLeakedBiliTools: opt-in bili extras count as bili-owned", () => {
+test("stripLeakedTrillionTools: opt-in bili extras count as bili-owned", () => {
     const body = { model: "m", tools: [openAiTool(ABSORB_TOOL_NAME), openAiTool(RULE_TOOL_NAME), openAiTool(RETRIEVE_TOOL_NAME)] };
-    assert.equal(stripLeakedBiliTools(body), true);
+    assert.equal(stripLeakedTrillionTools(body), true);
     for (const n of [ABSORB_TOOL_NAME, RULE_TOOL_NAME, RETRIEVE_TOOL_NAME]) {
         assert.ok(TRILLION_TOOL_NAMES.has(n), `${n} in the bili set`);
     }
 });
 
-test("stripLeakedBiliTools: starved budget vetoes — the #546 rescue path stays a main turn", () => {
-    const starved = { model: "m", max_tokens: 16, tools: biliCoreToolsOpenAi() };
-    assert.equal(stripLeakedBiliTools(starved), false, "starved budget (<=200) + all-bili tools must NOT demote");
+test("stripLeakedTrillionTools: starved budget vetoes — the #546 rescue path stays a main turn", () => {
+    const starved = { model: "m", max_tokens: 16, tools: trillionCoreToolsOpenAi() };
+    assert.equal(stripLeakedTrillionTools(starved), false, "starved budget (<=200) + all-bili tools must NOT demote");
     assert.ok(Array.isArray(starved.tools), "tools preserved so restoreOutputBudget can run");
-    const boundary = { model: "m", max_tokens: 200, tools: biliCoreToolsOpenAi() };
-    assert.equal(stripLeakedBiliTools(boundary), false, "boundary 200 still protects the rescue path");
-    const justAbove = { model: "m", max_tokens: 201, tools: biliCoreToolsOpenAi() };
-    assert.equal(stripLeakedBiliTools(justAbove), true, "201 is no longer starved → demoted");
-    const noBudget = { model: "m", tools: biliCoreToolsOpenAi() };
-    assert.equal(stripLeakedBiliTools(noBudget), true, "missing budget cannot veto (opencode v2 title-gen shape)");
+    const boundary = { model: "m", max_tokens: 200, tools: trillionCoreToolsOpenAi() };
+    assert.equal(stripLeakedTrillionTools(boundary), false, "boundary 200 still protects the rescue path");
+    const justAbove = { model: "m", max_tokens: 201, tools: trillionCoreToolsOpenAi() };
+    assert.equal(stripLeakedTrillionTools(justAbove), true, "201 is no longer starved → demoted");
+    const noBudget = { model: "m", tools: trillionCoreToolsOpenAi() };
+    assert.equal(stripLeakedTrillionTools(noBudget), true, "missing budget cannot veto (opencode v2 title-gen shape)");
 });
 
-test("stripLeakedBiliTools: absent/empty/malformed tools → inert", () => {
-    assert.equal(stripLeakedBiliTools({ model: "m" }), false, "no tools key");
-    assert.equal(stripLeakedBiliTools({ model: "m", tools: [] }), false, "empty array");
-    assert.equal(stripLeakedBiliTools({ model: "m", tools: [null] }), false, "malformed entry");
-    assert.equal(stripLeakedBiliTools({ model: "m", tools: [{ type: "function" }] }), false, "entry without a resolvable name");
-    assert.equal(stripLeakedBiliTools(null), false, "null body");
-    assert.equal(stripLeakedBiliTools([1, 2]), false, "array body");
-    assert.equal(stripLeakedBiliTools("x"), false, "string body");
+test("stripLeakedTrillionTools: absent/empty/malformed tools → inert", () => {
+    assert.equal(stripLeakedTrillionTools({ model: "m" }), false, "no tools key");
+    assert.equal(stripLeakedTrillionTools({ model: "m", tools: [] }), false, "empty array");
+    assert.equal(stripLeakedTrillionTools({ model: "m", tools: [null] }), false, "malformed entry");
+    assert.equal(stripLeakedTrillionTools({ model: "m", tools: [{ type: "function" }] }), false, "entry without a resolvable name");
+    assert.equal(stripLeakedTrillionTools(null), false, "null body");
+    assert.equal(stripLeakedTrillionTools([1, 2]), false, "array body");
+    assert.equal(stripLeakedTrillionTools("x"), false, "string body");
 });
 
 const MODEL = "claude-sonnet-4-5";
@@ -189,7 +189,7 @@ test("e2e: omp title-gen with leaked bili tools is demoted to side passthrough (
         // The exact reported shape: omp's online title-gen (max_tokens=1024,
         // verified in oh-my-pi source) with every registered extension tool
         // leaking in because omp includes them in all model requests.
-        const body = { model: MODEL, max_tokens: 1024, stream: true, tools: biliCoreToolsOpenAi(), messages: TITLE_MESSAGES };
+        const body = { model: MODEL, max_tokens: 1024, stream: true, tools: trillionCoreToolsOpenAi(), messages: TITLE_MESSAGES };
         const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
         assert.equal(r.status, 200);
         await r.text();
@@ -231,7 +231,7 @@ test("e2e: faithful omp lane — no plugin headers, identity register + prompt_c
 
         const url = `http://127.0.0.1:${rig.proxyPort}/bili/http://127.0.0.1:${rig.upstreamPort}/v1/chat/completions`;
         const headers: Record<string, string> = { "content-type": "application/json" };
-        const body = { model: MODEL, max_tokens: 1024, stream: true, prompt_cache_key: SESSION, tools: biliCoreToolsOpenAi(), messages: TITLE_MESSAGES };
+        const body = { model: MODEL, max_tokens: 1024, stream: true, prompt_cache_key: SESSION, tools: trillionCoreToolsOpenAi(), messages: TITLE_MESSAGES };
         const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
         assert.equal(r.status, 200);
         await r.text();
@@ -262,7 +262,7 @@ test("e2e: mixed host+bili tools stay a MAIN turn through the pipeline (#546 dir
             "x-bili-plugin": "omp",
             "x-bili-plugin-conversation": SESSION,
         };
-        const tools = [...biliCoreToolsOpenAi(), openAiTool("bash")];
+        const tools = [...trillionCoreToolsOpenAi(), openAiTool("bash")];
         const body = { model: MODEL, max_tokens: 1024, stream: true, tools, messages: mainConversation(4) };
         const r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
         assert.equal(r.status, 200);

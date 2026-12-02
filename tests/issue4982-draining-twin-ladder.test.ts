@@ -339,7 +339,7 @@ function readMarkers(stateHome: string, root = "trillion-context"): Array<Record
     return out;
 }
 
-function spawnBili(sandbox: string, port: number): { child: ChildProcess; out: { value: string } } {
+function spawnTrillion(sandbox: string, port: number): { child: ChildProcess; out: { value: string } } {
     const child = spawn(process.execPath, ["--import", "tsx", ENTRY, "start", "--host", "127.0.0.1", "--port", String(port)], {
         cwd: ROOT,
         env: makeEnv(sandbox),
@@ -374,13 +374,13 @@ test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders 
     const { stateHome } = sandboxDirs(sandbox);
     const port = await freePort();
     await assertPortDead(port, { label: "4982 drain-test port" });
-    let p1Ref: ReturnType<typeof spawnBili> | null = null;
-    let p2Ref: ReturnType<typeof spawnBili> | null = null;
+    let p1Ref: ReturnType<typeof spawnTrillion> | null = null;
+    let p2Ref: ReturnType<typeof spawnTrillion> | null = null;
     let heldRef: net.Socket | null = null;
     let squatterRef: Awaited<ReturnType<typeof silentTcpListener>> | null = null;
     try {
         // P1: the serving proxy that will enter graceful shutdown.
-        const p1 = spawnBili(sandbox, port);
+        const p1 = spawnTrillion(sandbox, port);
         p1Ref = p1;
         if (!(await waitForStatus(port, 90_000))) throw new Error(`P1 never became ready:\n${p1.out.value}`);
         const p1Marker = readMarkers(stateHome).find((m) => m.pid === p1.child.pid);
@@ -429,7 +429,7 @@ test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders 
         squatterRef = squatter;
 
         // P2: same lane, same requested port — the CI victim.
-        const p2 = spawnBili(sandbox, port);
+        const p2 = spawnTrillion(sandbox, port);
         p2Ref = p2;
         const result = await Promise.race([
             new Promise<"exited">((resolve) => p2.child.once("exit", () => resolve("exited"))),
@@ -463,7 +463,7 @@ test("#4982 e2e: unverified registry twin claim (unstamped marker) → pre-persi
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const port = await freePort();
     await assertPortDead(port, { label: "4982 unverified-twin port" });
-    let p2Ref: ReturnType<typeof spawnBili> | null = null;
+    let p2Ref: ReturnType<typeof spawnTrillion> | null = null;
     let squatterRef: Awaited<ReturnType<typeof silentTcpListener>> | null = null;
     try {
         // A registry marker claiming `port` with a LIVE pid and full identity
@@ -492,7 +492,7 @@ test("#4982 e2e: unverified registry twin claim (unstamped marker) → pre-persi
         const squatter = await silentTcpListener(port);
         squatterRef = squatter;
 
-        const p2 = spawnBili(sandbox, port);
+        const p2 = spawnTrillion(sandbox, port);
         p2Ref = p2;
         // #5018 option A (owner ruling 2026-10-31): for an UNVERIFIED unstamped
         // same-lane claim the early pre-persistence gate wins over #5016's

@@ -46,28 +46,28 @@ import {
     isOwnTunnelPath,
     isOwnTunnelSegment,
 } from "../src/own-route.ts";
-import { isModelApiUrl, routedBiliModelUrl } from "../src/agent/native-intercept.ts";
+import { isModelApiUrl, routedTrillionModelUrl } from "../src/agent/native-intercept.ts";
 import { codexResponsesWsTarget } from "../src/agent/native-ws-intercept.ts";
 import { proxyBaseFromUrl } from "../src/agent/shared.ts";
 import { parseAgentProviderReport } from "../src/agent-providers.ts";
 import { extractHttpsHosts } from "../src/discover.ts";
 import type { ClientConfig } from "../src/client-config.ts";
-import { extractBiliUpstream } from "../src/kimi/toml-edit.ts";
+import { extractTrillionUpstream } from "../src/kimi/toml-edit.ts";
 import { unpackDeadProxyUrlsInFile, unwrapUpstream } from "../src/launcher.ts";
-import { isBiliClaudeBaseUrl, readClaudeManagedBaseUrl, unwrapBiliBaseUrl } from "../src/plugin-install.ts";
-import { stripBiliWrappers } from "../src/vertex.ts";
+import { isTrillionClaudeBaseUrl, readClaudeManagedBaseUrl, unwrapTrillionBaseUrl } from "../src/plugin-install.ts";
+import { stripTrillionWrappers } from "../src/vertex.ts";
 import { isManagementPath } from "../src/server/admin.ts";
 import {
     CODEX_COMPACT_ID_PREFIX,
     CODEX_COMPACT_SENTINEL,
     CODEX_FORGED_HANDOFF_HEADER,
-    isBiliCompactionItem,
-    replaceBiliCompactionItems,
+    isTrillionCompactionItem,
+    replaceTrillionCompactionItems,
 } from "../src/codex-compact.ts";
 import { claudeLaneTokenIn, LANE_TOKEN_MARKER } from "../src/claude-lane-token.ts";
-import { SNAPSHOT_TAG_PREFIX, carriesBiliSnapshotCheckpoint } from "../src/server/dsh-authored-compaction.ts";
-import { declaresMcpBiliToolsOnWire } from "../src/session-self-heal.ts";
-import { isMcpBiliCompress } from "../src/config.ts";
+import { SNAPSHOT_TAG_PREFIX, carriesTrillionSnapshotCheckpoint } from "../src/server/dsh-authored-compaction.ts";
+import { declaresMcpTrillionToolsOnWire } from "../src/session-self-heal.ts";
+import { isMcpTrillionCompress } from "../src/config.ts";
 import { isNudgeEchoText, MARKER_INTEGRITY_NOTE, MARKER_INTEGRITY_NOTE_LEGACY } from "../src/marker/anchors.ts";
 import { PROJECT_ATTRIBUTION_LINE, PROJECT_URL_NOTE } from "../src/compress-tool.ts";
 import {
@@ -456,7 +456,7 @@ describe("own-address checks accept both spellings", () => {
         test(`/${seg}/: native intercept`, () => {
             assert.equal(isModelApiUrl(wrapped), false, "already routed — not re-intercepted");
             assert.equal(isModelApiUrl(`http://127.0.0.1:18787/__${seg}/v1/messages`), false, "management plane is never a model API");
-            assert.equal(routedBiliModelUrl(wrapped), up);
+            assert.equal(routedTrillionModelUrl(wrapped), up);
         });
         test(`/${seg}/: codex WS target`, () => {
             assert.equal(codexResponsesWsTarget(`ws://127.0.0.1:18787/${seg}/responses/wss://api.openai.com/v1/responses`), undefined);
@@ -464,14 +464,14 @@ describe("own-address checks accept both spellings", () => {
         });
         test(`/${seg}/: proxy base / unwrap helpers`, () => {
             assert.equal(proxyBaseFromUrl(wrapped), "http://127.0.0.1:18787");
-            assert.equal(extractBiliUpstream(`http://127.0.0.1:18787/${seg}/https://api.example.com/v1/`), "https://api.example.com/v1");
+            assert.equal(extractTrillionUpstream(`http://127.0.0.1:18787/${seg}/https://api.example.com/v1/`), "https://api.example.com/v1");
             assert.equal(unwrapUpstream(`http://127.0.0.1:18787/${seg}/anthropic/https://api.example.com`), "https://api.example.com");
             assert.deepEqual(extractHttpsHosts({ claude: { anthropicBaseUrl: wrapped } } as unknown as ClientConfig), ["api.example.com"]);
-            assert.equal(stripBiliWrappers(`http://127.0.0.1:1/${seg}/http://127.0.0.1:2/${seg}/anthropic/https://v.example.com`), "https://v.example.com");
+            assert.equal(stripTrillionWrappers(`http://127.0.0.1:1/${seg}/http://127.0.0.1:2/${seg}/anthropic/https://v.example.com`), "https://v.example.com");
         });
         test(`/${seg}/: claude managed base URL`, () => {
-            assert.equal(isBiliClaudeBaseUrl(wrapped), true);
-            assert.equal(unwrapBiliBaseUrl(wrapped), up);
+            assert.equal(isTrillionClaudeBaseUrl(wrapped), true);
+            assert.equal(unwrapTrillionBaseUrl(wrapped), up);
             const dir = tmp(`claude-${seg}`);
             try {
                 fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ env: { ANTHROPIC_BASE_URL: wrapped } }));
@@ -509,11 +509,11 @@ describe("own-address checks accept both spellings", () => {
 
 describe("markers", () => {
     test("codex compaction items: bili and trillion ids / sentinels are ours; the handoff keeps the inherited header", () => {
-        assert.equal(isBiliCompactionItem({ type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}1` }), true);
-        assert.equal(isBiliCompactionItem({ type: "compaction", id: "fc_trillion_1" }), true);
-        assert.equal(isBiliCompactionItem({ type: "compaction", encrypted_content: "trillion:acp:sum" }), true);
-        assert.equal(isBiliCompactionItem({ type: "compaction", id: "fc_openai_1", encrypted_content: "gAAAA" }), false);
-        const r = replaceBiliCompactionItems([
+        assert.equal(isTrillionCompactionItem({ type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}1` }), true);
+        assert.equal(isTrillionCompactionItem({ type: "compaction", id: "fc_trillion_1" }), true);
+        assert.equal(isTrillionCompactionItem({ type: "compaction", encrypted_content: "trillion:acp:sum" }), true);
+        assert.equal(isTrillionCompactionItem({ type: "compaction", id: "fc_openai_1", encrypted_content: "gAAAA" }), false);
+        const r = replaceTrillionCompactionItems([
             { type: "compaction", encrypted_content: `${CODEX_COMPACT_SENTINEL}old summary` },
             { type: "compaction", encrypted_content: "trillion:acp:new summary" },
         ]);
@@ -532,18 +532,18 @@ describe("markers", () => {
 
     test("DSH snapshot checkpoint: both tags recognised, the written tag unchanged", () => {
         assert.equal(SNAPSHOT_TAG_PREFIX, "<bili-snapshot v1 ");
-        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<bili-snapshot v1 conv="a">' }]), true);
-        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<trillion-snapshot v1 conv="a">' }]), true);
-        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "assistant", text: '<trillion-snapshot v1 conv="a">' }]), false);
+        assert.equal(carriesTrillionSnapshotCheckpoint([{ role: "user", text: '<bili-snapshot v1 conv="a">' }]), true);
+        assert.equal(carriesTrillionSnapshotCheckpoint([{ role: "user", text: '<trillion-snapshot v1 conv="a">' }]), true);
+        assert.equal(carriesTrillionSnapshotCheckpoint([{ role: "assistant", text: '<trillion-snapshot v1 conv="a">' }]), false);
     });
 
     test("MCP server name stays bili; a host that registered it as trillion is recognised", () => {
-        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__bili__compress" }] }), true);
-        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__trillion__compress" }] }), true);
-        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ type: "namespace", name: "mcp__trillion", tools: [{ name: "compress" }] }] }), true);
-        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__trillionx" }] }), false);
-        assert.equal(isMcpBiliCompress("mcp__trillion__compress"), true);
-        assert.equal(isMcpBiliCompress("mcp__bili__compress"), true);
+        assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "mcp__bili__compress" }] }), true);
+        assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "mcp__trillion__compress" }] }), true);
+        assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ type: "namespace", name: "mcp__trillion", tools: [{ name: "compress" }] }] }), true);
+        assert.equal(declaresMcpTrillionToolsOnWire({ tools: [{ name: "mcp__trillionx" }] }), false);
+        assert.equal(isMcpTrillionCompress("mcp__trillion__compress"), true);
+        assert.equal(isMcpTrillionCompress("mcp__bili__compress"), true);
     });
 
     test("integrity note: the fork's wording is written, the inherited wording is still recognised as an echo", () => {

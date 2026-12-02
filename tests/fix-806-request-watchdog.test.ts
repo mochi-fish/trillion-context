@@ -34,11 +34,11 @@ async function startProxy(upstream: http.Server | net.Server, passthrough: boole
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const root = path.join(tmpdir(), `bili-fix806-${process.pid}-${Date.now()}`);
-    const biliConfig = path.join(root, "billion-context.json");
+    const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    writeFileSync(biliConfig, "{}", "utf8");
+    writeFileSync(trillionConfig, "{}", "utf8");
     const previous = process.env.TRILLION_CONFIG_FILE;
-    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = trillionConfig;
     const upstreamPort = (upstream.address() as { port: number }).port;
     const opts: ProxyOptions = {
         port: 0,

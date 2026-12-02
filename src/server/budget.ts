@@ -1,5 +1,5 @@
 import { defaultCountTokens, type CoreMessage, type NudgeDecision } from "acp-kernel";
-import { googleSystemText, type BiliMessage, type GoogleRequestBody } from "acp-kernel/wire";
+import { googleSystemText, type TrillionMessage, type GoogleRequestBody } from "acp-kernel/wire";
 import { estimateCoreMessages } from "../preflight.js";
 import { SELF_HEAL_SUPPRESS_CAP_MS, reductionKeyOf } from "../session-self-heal.js";
 import type { Session } from "../session.js";
@@ -175,9 +175,9 @@ export interface ThinkingMassInput {
  *  Returns the total tokens projected (0 = nothing to do). Deterministic for a
  *  given (messages, inputs) pair; the shares sum exactly to the gap (floors go
  *  to earlier targets, remainder to the last one). */
-export function projectThinkingMass(msgs: BiliMessage[], input: ThinkingMassInput): number {
+export function projectThinkingMass(msgs: TrillionMessage[], input: ThinkingMassInput): number {
     if (!input.measured || !(input.providerInputTokens > 0)) return 0;
-    const targets: Array<{ msg: BiliMessage; sig: number }> = [];
+    const targets: Array<{ msg: TrillionMessage; sig: number }> = [];
     for (const m of msgs) {
         if (m.contentType !== "reasoning") continue;
         if (typeof m.thinkingSignature !== "string" || m.thinkingSignature.length === 0) continue;

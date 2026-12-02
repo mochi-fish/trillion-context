@@ -54,7 +54,7 @@ import { prepareGoogle, prepareGoogleCountTokens } from "./server/prepare-google
 import { prepareResponses, prepareResponsesCompact } from "./server/prepare-responses.js";
 import { FORCE_TEXT_PROTOCOL } from "./server/inject.js";
 export { isChatGptCodexUpstream, isCodexResponsesLite, resolvePromptCacheKey, shouldInjectPromptCacheKey } from "./server/prepare-responses.js";
-import { biliToolsDeclaredOnWire, countBiliToolUses, evaluateSelfHealRound, nudgeSuppressed, pluginLaneDegraded, pluginLaneRestore } from "./session-self-heal.js";
+import { trillionToolsDeclaredOnWire, countTrillionToolUses, evaluateSelfHealRound, nudgeSuppressed, pluginLaneDegraded, pluginLaneRestore } from "./session-self-heal.js";
 import { getSession, hasProcessedState, listSessions, peekSession, type PendingRetrieval, type Session, initSessions, markDirty, flushAllSessions, acquireInFlight, releaseInFlight, totalInFlight, snapshotMessages, ensureCanonicalId, storeEffectiveConfig, foldCoverage, postRebuildAnchorTokens, setPostRebuildAnchor, tickPostRebuildAnchor, splitSessionWarnings, usageAnchorCycleStale, staleSmallAnchorFallback, RESPONSES_TURN_SEPARATOR_ID_PREFIX } from "./session.js";
 import { detectStaleInstall, isVersionNewer } from "./update.js";
 import { decideEaddrinuse, eaddrinuseExitCode, isPortBusyError, postBindCanLadder, UPGRADE_REPLACEMENT_ENV, type FailFastReason } from "./listen-policy.js";
@@ -116,7 +116,7 @@ import { reconcileSystemAnchor } from "./system-anchor.js";
 import { isStrictReasoningEcho, modelIdOf, normalizeStrictEchoReasoning, normalizeStrictEchoResponsesInput } from "./strict-echo.js";
 export { isStrictReasoningEcho, normalizeStrictEchoReasoning, normalizeStrictEchoResponsesInput };
 import { sanitizeResponsesInputIds, dropWhitespaceResponsesMessages, normalizeResponsesMessageItems } from "./loop/adapter-responses.js";
-import { CODEX_COMPACT_HEALTH_RATIO, codexCompactMode, codexHealthBarApplies, hasCompactionTrigger, stripBiliCompactionItems, replaceBiliCompactionItems, codexCompactGate, codexCompactGatePre, buildTriggerForgeBody, mergeForgedSummaries } from "./codex-compact.js";
+import { CODEX_COMPACT_HEALTH_RATIO, codexCompactMode, codexHealthBarApplies, hasCompactionTrigger, stripTrillionCompactionItems, replaceTrillionCompactionItems, codexCompactGate, codexCompactGatePre, buildTriggerForgeBody, mergeForgedSummaries } from "./codex-compact.js";
 import { emitPreflightError } from "./stream-error.js";
 import { agentProviderRecipes } from "./agent-providers.js";
 import { affinityToken, claudeSubagentAgentId, claudeSubagentSplit, clientConversationHeader, codexTurnIdentity, conversationHeaderSource, dshPersonaFingerprintApplies, openaiSystemTextForPersona, preferPromptCacheKeyIdentity, type ConversationIdentity } from "./session-id.js";
@@ -128,7 +128,7 @@ import { setSimhashAdoptionEnabled } from "./prefix-affinity.js";
 import { consumePluginRegisterFor, flushConversations, handlePluginCompact, handlePluginManifest, handlePluginFork, handlePluginSnapshot, handlePluginRegister, handlePluginRuntimeInfo, handlePluginStatus, handlePluginTool, isPluginFoldCallId, loadConversations, pluginAgentHeader, pluginConversationHeader, pluginHeadersMatchModel, pluginReportedContextWindow, pluginReportedMaxOutput, pluginRequestAgentHeader, pluginRuntimeInfoFor, pluginRuntimeInfoForConversation, recordChainVerdict, recordPluginSession, rememberPluginMessages, resolveConversation, runtimeConversationId, takePendingPluginRegister } from "./plugin.js";
 import { setupMitm, readMitmUpstream, getBlindTunnelStats, liveBlindTunnels, MITM_RAW_SOCKET_KEY } from "./mitm.js";
 import { evaluateChain, extractChainCarriers, stripEmbeddedChainCarriers } from "./chain-checkpoint.js";
-import type { BiliMessage } from "acp-kernel/wire";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { appendSystemText, applyEstimateCalibration, currentCalibrationFactor, TRILLION_PASSTHROUGH_HEADER, TRILLION_PLUGIN_BYPASS_HEADER, hardenOpenaiAssistantContent, isLoopbackAddress, MIN_ASSUMED_WINDOW_TOKENS, normalizeUpstreamOrigin, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, systemToUser, strippedResponseIdWarning, type WireProtocol } from "./util.js";
 
 import { TRILLION_TUNNEL_HEADER, checkTunnelDestination, classifyIp, localMachineIps, normalizeIpLiteral, parseIpLiteral, tunnelAllowlistFromEnv } from "./tunnel-guard.js";
@@ -159,7 +159,7 @@ import { connectionNamedHeaders, NO_IDENTITY_MESSAGE, stripRemoteCompactionBetaF
 import { installWebSocketBridge } from "./ws-bridge.js";
 import { codexResponsesCodec, responsesCodec } from "./responses-ws.js";
 import { currentFetchTransport } from "./fetch-transport.js";
-import { demoteGate, hasLeakedBiliToolsOnly, isSideRequest, outputBudgetField, resolveSideLane, restoreOutputBudget, SIDE_REQUEST_MAX_TOKENS, sideRequestGuard, stripLeakedBiliTools, writeOutputBudget, type OutputBudgetField } from "./server/side-request.js";
+import { demoteGate, hasLeakedTrillionToolsOnly, isSideRequest, outputBudgetField, resolveSideLane, restoreOutputBudget, SIDE_REQUEST_MAX_TOKENS, sideRequestGuard, stripLeakedTrillionTools, writeOutputBudget, type OutputBudgetField } from "./server/side-request.js";
 import { DSH_COMPACTION_SHAPE_MSGS, dshCompactionRefusal, isDshCompactionCall } from "./server/dsh-compaction-guard.js";
 import { clampOutgoingOutput, clampOutputBudget, countSystemAndToolsTokens, emergencyNudge, estimateInputTokens, estimateWireOverhead, projectThinkingMass, readOutputBudget } from "./server/budget.js";
 import { pipeThrough } from "./server/stream-io.js";
@@ -774,7 +774,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
             // #2465/#5663: classified transport deaths are already fully described on
             // one line (kind/code/errno/syscall/address/hint) — stack frames were pure
             // noise in field EHOSTUNREACH storms (305 failures × 7).
-            else if (err instanceof Error && (err as Error & { biliTransportFailure?: boolean }).biliTransportFailure === true) log("error", msg);
+            else if (err instanceof Error && (err as Error & { trillionTransportFailure?: boolean }).trillionTransportFailure === true) log("error", msg);
             // #4254: a deliberate circuit-breaker fail-fast logs nothing here — the
             // throttled [warn] at the throw site is the canonical record, so one dead
             // upstream stops re-emitting a per-request [error]+stack on every round.
@@ -2033,7 +2033,7 @@ export type Prepared = {
      *  apply the SAME drop the steady path used, or the folded re-request and
      *  the next client turn render one history with two shapes (mid-history
      *  byte-prefix break on every fold). */
-    dropReasoning?: (msgs: BiliMessage[]) => BiliMessage[];
+    dropReasoning?: (msgs: TrillionMessage[]) => TrillionMessage[];
      /** Effective compression prompts for this request (three-level cascade,
       *  defaults to the kernel's defaultPrompts). Carried so the compress loop
       *  in forward() rebuilds the SAME system prompt the request was prepared
@@ -2350,7 +2350,7 @@ const ACP_TAG_MARK = "\x3cacp ";
 // their anchors) for strict backends (#377).
 /** True for a signed Anthropic thinking-family message: a reasoning message
  *  with a signature, or a verbatim redacted_thinking block sidecar. */
-function hasSignedThinkingBlock(m: BiliMessage): boolean {
+function hasSignedThinkingBlock(m: TrillionMessage): boolean {
     if (m.contentType === "reasoning") return typeof m.thinkingSignature === "string" && m.thinkingSignature.length > 0;
     const raw = m.rawAnthropicBlock as { type?: unknown } | undefined;
     return raw?.type === "redacted_thinking";
@@ -2365,7 +2365,7 @@ function hasSignedThinkingBlock(m: BiliMessage): boolean {
  *  view AND the relay round-2 re-render alike. Empty set = nothing to drop
  *  (disabled or no match) → applyReasoningDrop is a no-op. */
 export function planReasoningDrop(
-    msgs: BiliMessage[],
+    msgs: TrillionMessage[],
     reasoning: CompressReasoningConfig | undefined,
     strictEcho: boolean,
 ): Set<string> {
@@ -2394,11 +2394,11 @@ export function planReasoningDrop(
  *  history (steady post-turn view, relay round-2 re-render). Ops log line
  *  when anything was dropped. */
 export function applyReasoningDrop(
-    msgs: BiliMessage[],
+    msgs: TrillionMessage[],
     plan: Set<string>,
     log: (level: string, msg: string) => void,
     sessionId: string,
-): BiliMessage[] {
+): TrillionMessage[] {
     if (plan.size === 0) return msgs;
     const out = msgs.filter((m) => !plan.has(m.id));
     if (out.length !== msgs.length) {
@@ -2418,13 +2418,13 @@ export function applyReasoningDrop(
  *  planReasoningDrop), so a conservative misclassification can never break a
  *  signed session. Pure + cheap; install per request. */
 export function makeFoldPointReasoningDroppable(
-    msgs: BiliMessage[],
+    msgs: TrillionMessage[],
     strictEcho: boolean,
 ): ((m: import("acp-kernel").CoreMessage) => boolean) | undefined {
     if (strictEcho) return undefined;
     if (msgs.some(hasSignedThinkingBlock)) return undefined;
     return (m: import("acp-kernel").CoreMessage): boolean => {
-        const core = m as BiliMessage;
+        const core = m as TrillionMessage;
         if (core.contentType === "reasoning") {
             return !(typeof core.thinkingSignature === "string" && core.thinkingSignature.length > 0);
         }
@@ -2439,12 +2439,12 @@ export function makeFoldPointReasoningDroppable(
  *  views); the steady request path plans around core.processTurn via
  *  planReasoningDrop/applyReasoningDrop (#3222). */
 export function withReasoningDrop(
-    msgs: BiliMessage[],
+    msgs: TrillionMessage[],
     reasoning: CompressReasoningConfig | undefined,
     log: (level: string, msg: string) => void,
     sessionId: string,
     strictEcho: boolean,
-): BiliMessage[] {
+): TrillionMessage[] {
     return applyReasoningDrop(msgs, planReasoningDrop(msgs, reasoning, strictEcho), log, sessionId);
 }
 
@@ -2716,9 +2716,9 @@ export function warnResponsesReasoningPairs(
  *  block with recorded refs needs exact matching) and each call's args are
  *  parsed at most ONCE, whereas the old per-block scan reparsed them for
  *  every block. */
-function buildCarrierIndex(messages: BiliMessage[]): { callIds: Set<string>; compressCalls: BiliMessage[]; ensureRangePairs: () => Map<string, Set<string>> } {
+function buildCarrierIndex(messages: TrillionMessage[]): { callIds: Set<string>; compressCalls: TrillionMessage[]; ensureRangePairs: () => Map<string, Set<string>> } {
     const callIds = new Set<string>();
-    const compressCalls: BiliMessage[] = [];
+    const compressCalls: TrillionMessage[] = [];
     for (const m of messages) {
         if (m.contentType !== "tool-call") continue;
         if (m.toolCallId) callIds.add(m.toolCallId);
@@ -2750,7 +2750,7 @@ function buildCarrierIndex(messages: BiliMessage[]): { callIds: Set<string>; com
     return { callIds, compressCalls, ensureRangePairs };
 }
 
-export function stripKernelSummaries(messages: BiliMessage[], state: CompressionState): BiliMessage[] {
+export function stripKernelSummaries(messages: TrillionMessage[], state: CompressionState): TrillionMessage[] {
     const { callIds, compressCalls, ensureRangePairs } = buildCarrierIndex(messages);
     const carried = new Set<string>();
     for (const b of state.blocks) {
@@ -3085,7 +3085,7 @@ export function prepareCountTokens(
         const { msgs, cacheControls } = anthropicToCore(parsed);
         // Read-only preview: same policy as the google twin above.
         const turn = core.processTurn({ messages: msgs, state: session.state, config: ccrLoopConfig(session, config), tokenCount: usageGradeInputBaseline(session), renderTags: knobRenderNone() ? "none" : "text-only", contentStore: contentStoreOf(session) });
-        const stripped = stripKernelSummaries(turn.messages as BiliMessage[], turn.state);
+        const stripped = stripKernelSummaries(turn.messages as TrillionMessage[], turn.state);
         const rebuiltMessages = coreToAnthropic(stripped, cacheControls);
         log("info", `[${sessionId}] count_tokens pruned: ${msgs.length} → ${stripped.length} msgs`);
         const rebuilt: AnthropicRequestBody = { ...parsed, messages: rebuiltMessages };
@@ -3540,20 +3540,20 @@ export function beginStreamKeepalive(res: http.ServerResponse, sid: string, log:
     // wire when the interval fires. Injecting a comment there splices it into
     // the client's JSON. Track the last byte written and skip the beat while
     // mid-line; the 300s budget tolerates skips, corruption does not.
-    // `__biliKeepaliveBoundary` (on the res) is the live boundary state so a
+    // `__trillionKeepaliveBoundary` (on the res) is the live boundary state so a
     // second arming on the same res shares one truth; undefined = not yet patched.
-    const anyRes = res as unknown as { __biliKeepaliveBoundary?: boolean };
+    const anyRes = res as unknown as { __trillionKeepaliveBoundary?: boolean };
     let origWrite: typeof res.write;
-    if (anyRes.__biliKeepaliveBoundary === undefined) {
+    if (anyRes.__trillionKeepaliveBoundary === undefined) {
         origWrite = res.write.bind(res);
-        anyRes.__biliKeepaliveBoundary = true; // headers just committed — at a boundary
+        anyRes.__trillionKeepaliveBoundary = true; // headers just committed — at a boundary
         res.write = ((...args: Parameters<typeof origWrite>) => {
             const chunk = args[0];
             try {
                 if (typeof chunk === "string") {
-                    if (chunk.length > 0) anyRes.__biliKeepaliveBoundary = chunk.endsWith("\n");
+                    if (chunk.length > 0) anyRes.__trillionKeepaliveBoundary = chunk.endsWith("\n");
                 } else if (Buffer.isBuffer(chunk) || chunk instanceof Uint8Array) {
-                    if (chunk.length > 0) anyRes.__biliKeepaliveBoundary = chunk[chunk.length - 1] === 0x0a;
+                    if (chunk.length > 0) anyRes.__trillionKeepaliveBoundary = chunk[chunk.length - 1] === 0x0a;
                 }
             } catch { /* observation must never break the write */ }
             return origWrite(...args);
@@ -3586,7 +3586,7 @@ export function beginStreamKeepalive(res: http.ServerResponse, sid: string, log:
             // bumps bytesWritten, so the following tick sees "progress" and
             // skips — effective cadence ≈ 2×interval. Harmless vs the 300s
             // budget; noted here so the 2× isn't mistaken for a bug.)
-            if (anyRes.__biliKeepaliveBoundary === false) return;
+            if (anyRes.__trillionKeepaliveBoundary === false) return;
             res.write(": bili-keepalive\n\n");
             if (!warned) {
                 warned = true;
@@ -4884,5 +4884,5 @@ function logMsg(opts: ProxyOptions, level: string, msg: string): void {
 
 export { getUnrecognizedPathStats, logDumpFailure, logUnrecognizedPath } from "./server/observability.js";
 export { TRILLION_HOP_HEADER, parseLauncherModelWindows, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow } from "./server/context-window.js";
-export { TRILLION_TOOL_NAMES, isSideRequest, outputBudgetField, restoreOutputBudget, sideRequestGuard, stripLeakedBiliTools, _resetNoOutputCeilingWarningsForTest, _resetDshMidBandWarningsForTest, OUTPUT_RESTORE_ABSOLUTE_FLOOR, type OutputBudgetField } from "./server/side-request.js";
+export { TRILLION_TOOL_NAMES, isSideRequest, outputBudgetField, restoreOutputBudget, sideRequestGuard, stripLeakedTrillionTools, _resetNoOutputCeilingWarningsForTest, _resetDshMidBandWarningsForTest, OUTPUT_RESTORE_ABSOLUTE_FLOOR, type OutputBudgetField } from "./server/side-request.js";
 export { countSystemAndToolsTokens, estimateInputTokens, estimateWireOverhead, clampOutputBudget, emergencyNudge, projectThinkingMass, type ThinkingMassInput } from "./server/budget.js";

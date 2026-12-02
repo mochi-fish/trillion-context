@@ -16,7 +16,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { incomingCoreMessages } from "../src/fork-adoption.ts";
 import { anthropicBodyToCore, chatBodyToCore, createForkAdopter, forkIdentityHashOf, openaiBodyToCore, resetForkCapabilityCacheForTest, responsesBodyToCore, tryForkAdoption, type ForkAdoptInput } from "../src/agent/fork-adopt.ts";
-import { FORK_SEED_MIN_REPLAYED_MESSAGES, createBiliPlugin, replayedMessageCount } from "../src/agent/pi.ts";
+import { FORK_SEED_MIN_REPLAYED_MESSAGES, createTrillionPlugin, replayedMessageCount } from "../src/agent/pi.ts";
 import { closeServers } from "./server-close-guard.ts";
 
 process.env.NODE_ENV = "test";
@@ -373,7 +373,7 @@ test("full chain: omp lane adopts behind its own identity register (#2399 stage 
     try {
         await seedParent(h, "parent-sid");
         const pi = makeFakePi();
-        createBiliPlugin("omp")(pi as never);
+        createTrillionPlugin("omp")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler, "before_provider_request handler registered");
         const ctx = pluginCtx(h, "child-sid", "parent-sid");
@@ -415,7 +415,7 @@ test("full chain: pi lane resolves a path-shaped parentSession header and adopts
         const parentFile = join(h.dir, "parent-session.jsonl");
         writeFileSync(parentFile, JSON.stringify({ type: "session", id: "pi-parent" }) + "\n");
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler, "before_provider_request handler registered");
         const ctx = pluginCtx(h, "child-sid", parentFile);
@@ -442,7 +442,7 @@ test("full chain: pi lane skips adoption when no parent is declared", { timeout:
     const h = await harness();
     try {
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler);
         const ctx = pluginCtx(h, "plain-sid", "");
@@ -460,7 +460,7 @@ test("pi lane: lineage-only child is skipped before any snapshot/fork call (#246
     try {
         await seedParent(h, "lineage-parent");
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler);
         // A spawned subagent: parentSession is set (lineage) but its own branch
@@ -503,7 +503,7 @@ test("pi lane: seeded child at the branch-length boundary still adopts (#2469)",
     try {
         await seedParent(h, "seed-parent");
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler);
         // Exactly FORK_SEED_MIN_REPLAYED_MESSAGES conversation entries in the
@@ -541,7 +541,7 @@ test("pi lane: an exploding getBranch fails toward capability and still adopts (
     try {
         await seedParent(h, "throw-parent");
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler);
         const ctx: Record<string, unknown> = {
@@ -579,7 +579,7 @@ test("full chain: responses-wire child adopts an openai-seeded parent (#2469 sta
     try {
         await seedParent(h, "resp-parent");
         const pi = makeFakePi();
-        createBiliPlugin("pi")(pi as never);
+        createTrillionPlugin("pi")(pi as never);
         const handler = pi.events.get("before_provider_request");
         assert.ok(handler);
         // The reporter's exact shape (#2469): pi on codex-class providers sends

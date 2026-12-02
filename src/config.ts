@@ -1756,16 +1756,16 @@ function warnCcrPluginDivergences(routes: ProviderRoutes, globalCompress?: Compr
 // foldable by T1/T2/T3 compression while their bare-name twins were not.
 // Route the MCP forms through the kernel's host-side isToolProtected hook;
 // identity is the strict mcp__bili__ prefix (same convention as
-// session-self-heal's isBiliToolName), never a suffix match on arbitrary
+// session-self-heal's isTrillionToolName), never a suffix match on arbitrary
 // server names.
-const MCP_BILI_TOOL_PREFIX = "mcp__bili__";
+const MCP_SHIM_TOOL_PREFIX = "mcp__bili__";
 // trillion-context: the shim server keeps its fixed name "bili" (written form
 // unchanged); a host that registered it as "trillion" is recognised too.
 const MCP_TRILLION_TOOL_PREFIX = "mcp__trillion__";
 
 /** The bare ACP tool name behind an own-MCP-server name, or undefined. */
 function mcpOwnBareName(toolName: string): string | undefined {
-    if (toolName.startsWith(MCP_BILI_TOOL_PREFIX)) return toolName.slice(MCP_BILI_TOOL_PREFIX.length);
+    if (toolName.startsWith(MCP_SHIM_TOOL_PREFIX)) return toolName.slice(MCP_SHIM_TOOL_PREFIX.length);
     if (toolName.startsWith(MCP_TRILLION_TOOL_PREFIX)) return toolName.slice(MCP_TRILLION_TOOL_PREFIX.length);
     return undefined;
 }
@@ -1774,16 +1774,16 @@ function mcpOwnBareName(toolName: string): string | undefined {
 // kernel/src/protected.ts.
 const MCP_HARD_PROTECTED_BARE_NAMES = ["compress", "acp_rule"];
 
-export function isMcpBiliHardProtected(toolName: string): boolean {
+export function isMcpTrillionHardProtected(toolName: string): boolean {
     const bare = mcpOwnBareName(toolName);
     return bare !== undefined && MCP_HARD_PROTECTED_BARE_NAMES.includes(bare);
 }
 
 // Consumed-call lifecycle recognition for the kernel's hideConsumedCompressCalls
 // (#2970): the canonical bare form plus the MCP dialect form only. Unlike
-// isMcpBiliHardProtected this must NOT match acp_rule — it decides which tool
+// isMcpTrillionHardProtected this must NOT match acp_rule — it decides which tool
 // calls count as `compress` for inactive cleanup + live-range arg reduction.
-export function isMcpBiliCompress(toolName: string): boolean {
+export function isMcpTrillionCompress(toolName: string): boolean {
     return toolName === "compress" || mcpOwnBareName(toolName) === "compress";
 }
 
@@ -1824,7 +1824,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     warnCcrPluginDivergences(routes, fileConfig.compress);
     const passthrough = passthroughState(env);
     const modelContextLimit = parseInt(env.ACP_MODEL_CONTEXT_LIMIT ?? `${fileConfig.modelContextLimit ?? 200000}`, 10);
-    const biliProxy = nonEmpty(env.TRILLION_UPSTREAM_PROXY);
+    const trillionProxy = nonEmpty(env.TRILLION_UPSTREAM_PROXY);
     const webProxy = nonEmpty(fileConfig.upstreamProxy);
     const configProxy = nonEmpty(fileConfig.proxy);
     const rawProxyMode = env.TRILLION_UPSTREAM_PROXY_MODE ?? fileConfig.upstreamProxyMode ?? (webProxy ? "manual" : undefined);
@@ -1837,13 +1837,13 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     // explicit "direct" mode, but false when an explicit proxy (TRILLION_UPSTREAM_PROXY)
     // is set so that proxy still wins (globalProxy is non-empty, so the short-circuit
     // is skipped regardless).
-    const explicitDirect = proxyMode === "direct" && !biliProxy;
+    const explicitDirect = proxyMode === "direct" && !trillionProxy;
     // #2809: unset mode resolves to direct too, but means "no preference" —
     // this flag (unlike explicitDirect) never gates egress; it only lets
     // failure diagnostics name the proxy the auto chain would have picked.
-    const defaultDirect = rawProxyMode === undefined && !biliProxy;
-    const proxy = biliProxy ?? (proxyMode === "direct" ? "" : proxyMode === "manual" ? webProxy ?? configProxy : configProxy);
-    const proxySource: ProxyOptions["proxySource"] = biliProxy
+    const defaultDirect = rawProxyMode === undefined && !trillionProxy;
+    const proxy = trillionProxy ?? (proxyMode === "direct" ? "" : proxyMode === "manual" ? webProxy ?? configProxy : configProxy);
+    const proxySource: ProxyOptions["proxySource"] = trillionProxy
         ? "bili-env"
         : proxyMode === "direct"
           ? "direct"
@@ -1861,7 +1861,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         ...(httpsProxy ? { httpsProxy } : {}),
         ...(allProxy ? { allProxy } : {}),
         ...(noProxy ? { noProxy } : {}),
-        biliPort: port,
+        trillionPort: port,
         globalSource: proxySource,
         explicitDirect,
         defaultDirect,
@@ -1870,7 +1870,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     // TRILLION_INHERITED_* (the child's own env tier is intentionally empty —
     // e1c6c92). They feed ONLY the aux (blind-tunnel) fallback; explicit
     // routes / global config / explicitDirect keep outranking them, and the
-    // biliPort loop guard inside parseFallbackProxy still drops self-loops.
+    // trillionPort loop guard inside parseFallbackProxy still drops self-loops.
     const inheritedHttpProxy = nonEmpty(env.TRILLION_INHERITED_HTTP_PROXY);
     const inheritedHttpsProxy = nonEmpty(env.TRILLION_INHERITED_HTTPS_PROXY);
     const inheritedAllProxy = nonEmpty(env.TRILLION_INHERITED_ALL_PROXY);
@@ -1886,16 +1886,16 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         // defaultDirect inherits via the spread above: whenever it is true,
         // this explicitDirect is false, so the model-path short-circuit (and
         // the #2809 diagnostic peek inside it) can never fire for aux.
-        explicitDirect: rawProxyMode === "direct" && !biliProxy,
+        explicitDirect: rawProxyMode === "direct" && !trillionProxy,
         ...(httpProxy ? {} : inheritedHttpProxy ? { httpProxy: inheritedHttpProxy } : {}),
         ...(httpsProxy ? {} : inheritedHttpsProxy ? { httpsProxy: inheritedHttpsProxy } : {}),
         ...(allProxy ? {} : inheritedAllProxy ? { allProxy: inheritedAllProxy } : {}),
         ...(noProxy ? {} : inheritedNoProxy ? { noProxy: inheritedNoProxy } : {}),
     };
-    validateHttpProxy(proxy, proxyFallback.biliPort);
+    validateHttpProxy(proxy, proxyFallback.trillionPort);
     for (const [url, route] of Object.entries(routes)) {
         try {
-            validateHttpProxy(route.proxy, proxyFallback.biliPort);
+            validateHttpProxy(route.proxy, proxyFallback.trillionPort);
         } catch (error) {
             throw new Error(`[acp-config] invalid upstream proxy for ${url}: ${String(error)}`);
         }
@@ -1914,7 +1914,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         modelContextLimit,
         // #2578: host-side extension of the kernel's bare-name hard protection
         // to the MCP-prefixed forms of bili's own tools.
-        kernelConfig: { ...defaultConfig(modelContextLimit), isToolProtected: isMcpBiliHardProtected, isCompressTool: isMcpBiliCompress },
+        kernelConfig: { ...defaultConfig(modelContextLimit), isToolProtected: isMcpTrillionHardProtected, isCompressTool: isMcpTrillionCompress },
         compress: {
             ...(fileConfig.compress ?? {}),
             injectTool: (env.ACP_COMPRESS_TOOL ?? (fileConfig.compress?.injectTool === false ? "0" : "1")) !== "0",
@@ -2716,7 +2716,7 @@ let configFileCache: { raw: string; value: FileConfig } | null = null;
 // A genuinely malformed file still fails LOUDLY: jsonc-parser reports the first
 // error and we rethrow it as a SyntaxError, so the caller's catch logs + caches {}
 // exactly as it did for JSON.parse failures.
-export function parseBiliConfig(raw: string): unknown {
+export function parseTrillionConfig(raw: string): unknown {
     try {
         return JSON.parse(raw);
     } catch {
@@ -2745,7 +2745,7 @@ export function loadConfigFile(): FileConfig {
         raw = readFileSync(path, "utf8").replace(/^\uFEFF/, "");
         const cached = configFileCache;
         if (cached && cached.raw === raw) return cached.value;
-        const parsed: unknown = parseBiliConfig(raw);
+        const parsed: unknown = parseTrillionConfig(raw);
         if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
             const obj = parsed as Record<string, unknown>;
             warnRemovedDshAllowKey(obj);
