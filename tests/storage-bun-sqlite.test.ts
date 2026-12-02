@@ -166,7 +166,7 @@ test("bun probe is false on real Node, so the #2833 ladder stays authoritative t
         setSqliteProbeOverridesForTests(null);
         if (isBunRuntime()) {
             assert.equal(resolvedSqliteEngineInfo() === null || resolvedSqliteEngineInfo()?.name === "bun:sqlite", true);
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-bun-engine-"));
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-bun-engine-"));
             const { db, engine, source } = openSqliteDatabase(path.join(dir, "index.db"));
             assert.equal(engine, "bun:sqlite");
             assert.equal(source, "builtin");
@@ -189,7 +189,7 @@ test("bun probe is false on real Node, so the #2833 ladder stays authoritative t
 const notBun = !isBunRuntime() && "bun:sqlite exists only under bun";
 
 test("real bun:sqlite round-trips the store's SQL shapes", { skip: notBun }, () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-bun-real-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-bun-real-"));
     const { db, engine } = openSqliteDatabase(path.join(dir, "index.db"), "bun:sqlite");
     assert.equal(engine, "bun:sqlite");
     try {
@@ -213,7 +213,7 @@ test("real bun:sqlite round-trips the store's SQL shapes", { skip: notBun }, () 
 });
 
 test("real bun:sqlite: BEGIN really opens, rollback reverts nested writes, lock releases", { skip: notBun }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-bun-tx-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-bun-tx-"));
     const file = path.join(dir, "index.db");
     // bun ships no ambient types here (tsc runs on Node), and the dist external
     // gate only tolerates the specifier as an opaque variable — same shape the
@@ -294,7 +294,7 @@ function storeSession(id: string, tail: CoreMessage[]): LegacySessionLike {
 }
 
 test("the real UnifiedStore round-trips a session on bun:sqlite", { skip: notBun }, () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-bun-store-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-bun-store-"));
     const dbPath = path.join(dir, "index.db");
     const tail = ["a", "b", "c"].map(storeMsg);
     let store: UnifiedStore | undefined;

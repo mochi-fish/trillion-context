@@ -30,7 +30,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // then looks like FOREIGN content and the alarm tests drift. Pin both
 // storage tiers to a hermetic baseline.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-web-sess-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-web-sess-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -101,7 +101,7 @@ function setSavedAt(dir: string, id: string, ts: number): void {
 
 function withSessionsDir<T>(name: string, fn: (dir: string) => Promise<T>): void {
     test(name, async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-web-sess-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-web-sess-"));
         const prev = process.env.TRILLION_SESSIONS_DIR;
         process.env.TRILLION_SESSIONS_DIR = dir;
         try {
@@ -451,7 +451,7 @@ interface DetailBody {
 }
 
 test("web endpoints serve overview, session list and per-session detail", async () => {
-    const root = path.join(tmpdir(), `bili-web-sess-ep-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-web-sess-ep-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -536,7 +536,7 @@ test("web endpoints serve overview, session list and per-session detail", async 
 });
 
 test("/__bili/stats rows carry decompress usage counters (#3671 direction 4)", async () => {
-    const root = path.join(tmpdir(), `bili-web-sess-dec-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-web-sess-dec-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -726,7 +726,7 @@ async function waitFor(predicate: () => boolean, message: string, timeoutMs = 30
 }
 
 test("#1535: web UI stays aligned with the model-switch column", async () => {
-    const root = path.join(tmpdir(), `bili-web-sess-ui-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-web-sess-ui-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -959,7 +959,7 @@ withSessionsDir("#1937/#2180: vanished dir serves stale snapshot; explicit missi
 
 function withPristineEnv<T>(name: string, fn: (xdg: string) => Promise<T>): void {
     test(name, async () => {
-        const root = mkdtempSync(path.join(tmpdir(), "bili-web-pristine-"));
+        const root = mkdtempSync(path.join(tmpdir(), "trillion-web-pristine-"));
         const xdg = path.join(root, "xdg");
         mkdirSync(xdg);
         const prevEnv = process.env.TRILLION_SESSIONS_DIR;
@@ -1282,7 +1282,7 @@ test("会话列表忽略过期筛选响应，并在总页数缩减后返回有�
 });
 
 test("#1937: buildSessionPage filters stubs first so hiddenEmpty keeps its meaning", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-web-sess-page-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-web-sess-page-"));
     const prev = process.env.TRILLION_SESSIONS_DIR;
     process.env.TRILLION_SESSIONS_DIR = dir;
     try {

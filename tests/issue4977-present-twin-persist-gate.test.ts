@@ -217,7 +217,7 @@ test("present-unverified twin: drifted shape, foreign fingerprint, dead pid, wro
 });
 
 test("real CLI: silent twin exits before unified SQLite initialization", { timeout: 60_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4977-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4977-"));
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const instanceId = "zombie-twin-4977";
     // The zombie's exact #3654 signature: accepts TCP but never answers HTTP —
@@ -279,7 +279,7 @@ test("real CLI: silent twin exits before unified SQLite initialization", { timeo
 });
 
 test("real CLI: live marker for an unlistened port falls through to normal boot", { timeout: 90_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4977-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4977-"));
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const port = await freePort();
     const registryDir = path.join(stateHome, "billion-context", "instances");

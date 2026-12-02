@@ -27,7 +27,7 @@ import type { ProxyOptions } from "../src/config.ts";
 
 type Item = Record<string, unknown>;
 
-const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ws-shed-home-"));
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ws-shed-home-"));
 process.env.XDG_STATE_HOME = testHome;
 process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
@@ -359,7 +359,7 @@ interface ShedFixture {
 }
 
 async function shedProxyFixture(): Promise<ShedFixture> {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ws-shed-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ws-shed-"));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const frames: string[] = [];

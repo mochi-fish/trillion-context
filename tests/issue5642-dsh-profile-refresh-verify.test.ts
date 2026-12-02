@@ -20,7 +20,7 @@ import type { DshPlan } from "../src/dsh-channel.ts";
 import { rmrf } from "./tmp-rm.ts";
 import { cacheDir } from "../src/paths.ts";
 
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue5642-")));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue5642-")));
 const prevXdgCacheHome = process.env.XDG_CACHE_HOME;
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 

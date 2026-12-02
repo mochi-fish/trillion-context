@@ -22,7 +22,7 @@ import { LOG_FILE_NAME } from "../src/paths.ts";
 
 // Hermetic log capture: every host-side event in this file lands in a
 // throwaway trillion.log (node --test runs each file in its own process).
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4125-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4125-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 // trillion: a fresh state root has neither dir, so the new dir and log name are used.
@@ -99,7 +99,7 @@ async function deadLoopbackPort(): Promise<number> {
 }
 
 test("#4125 dsh give-up line names the unavailability reason (bare wording when none)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4125-dsh-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4125-dsh-"));
     const port = await deadLoopbackPort();
     try {
         await withEnv(

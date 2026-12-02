@@ -72,7 +72,7 @@ interface Handle {
 }
 
 function open(label: string): Handle {
-    const dir = mkdtempSync(path.join(tmpdir(), `bili-block-bounds-${label}-`));
+    const dir = mkdtempSync(path.join(tmpdir(), `trillion-block-bounds-${label}-`));
     const dbPath = path.join(dir, "index.db");
     const store = UnifiedStore.open(dbPath);
     // Engine unpinned on purpose: the store above opened this file through

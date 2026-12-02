@@ -100,7 +100,7 @@ async function startHarness(tmpRoot: string): Promise<{ proxy: http.Server; upst
 }
 
 test("#2421: Buffer passthrough lane (x-bili-plugin-bypass) gets a dumps/req-*.json when dumpBody is on", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2421-json-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2421-json-"));
     const prev = saveEnv();
     process.env.XDG_STATE_HOME = tmpRoot;
     process.env.ACP_DUMP_BODY = "1";
@@ -132,7 +132,7 @@ test("#2421: Buffer passthrough lane (x-bili-plugin-bypass) gets a dumps/req-*.j
 });
 
 test("#2421: non-JSON Buffer body stays skipped by dumps/ (valid-JSON-only contract preserved)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2421-nonjson-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2421-nonjson-"));
     const prev = saveEnv();
     process.env.XDG_STATE_HOME = tmpRoot;
     process.env.ACP_DUMP_BODY = "1";

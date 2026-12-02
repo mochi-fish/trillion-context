@@ -17,7 +17,7 @@ function close(server: http.Server): Promise<void> {
 }
 
 test("passthroughState resolves env over file over default", () => {
-    const root = path.join(tmpdir(), `bili-passthrough-state-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-passthrough-state-${process.pid}-${Date.now()}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     const previous = process.env.TRILLION_CONFIG_FILE;
@@ -46,7 +46,7 @@ test("passthroughState resolves env over file over default", () => {
 test("web config exposes and toggles passthrough (#405)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-passthrough-web-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-passthrough-web-${process.pid}-${Date.now()}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");

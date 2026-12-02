@@ -50,7 +50,7 @@ test("e2e: session requests are log-tagged; /__bili/logs serves ctx + win views"
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
 
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-weblogs-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-weblogs-"));
     const logFile = path.join(dir, "bili.log");
 
     _setStoreForTest(new SessionStore({ enabled: false }));

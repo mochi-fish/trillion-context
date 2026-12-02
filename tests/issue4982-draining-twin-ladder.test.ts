@@ -87,7 +87,7 @@ test("classifySameLanePeer: a draining marker (portReleasedAt) is never a twin o
 });
 
 test("markPortReleased: stamps only its own marker, idempotent, missing-file no-op", () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4982-mark-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4982-mark-"));
     const prevState = process.env.XDG_STATE_HOME;
     try {
         process.env.XDG_STATE_HOME = path.join(sandbox, "state");
@@ -370,7 +370,7 @@ async function waitUntilLadderedHealthy(stateHome: string, child: ChildProcess, 
 }
 
 test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders instead of dying", { timeout: 180_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4982a-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4982a-"));
     const { stateHome } = sandboxDirs(sandbox);
     const port = await freePort();
     await assertPortDead(port, { label: "4982 drain-test port" });
@@ -459,7 +459,7 @@ test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders 
 });
 
 test("#4982 e2e: unverified registry twin claim (unstamped marker) → pre-persistence adopt-exit, not two-writer window (#5018 option A)", { timeout: 180_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4982b-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4982b-"));
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const port = await freePort();
     await assertPortDead(port, { label: "4982 unverified-twin port" });

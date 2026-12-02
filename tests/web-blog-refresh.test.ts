@@ -95,7 +95,7 @@ function makeAllFail(): void {
 }
 
 beforeEach(() => {
-    outsideDir = mkdtempSync(join(tmpdir(), "bili-blogrefresh-"));
+    outsideDir = mkdtempSync(join(tmpdir(), "trillion-blogrefresh-"));
     pkgRoot = join(outsideDir, "pkg");
     const posts = join(pkgRoot, "website", "blog", "posts");
     mkdirSync(join(posts, "figures"), { recursive: true });

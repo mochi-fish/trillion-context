@@ -241,7 +241,7 @@ test("mayClobberPointer: stale record (responder pid ≠ recorded pid) → allow
 });
 
 test("mayClobberPointer: end-to-end through the real proxy-origin file", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-port-owner-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-port-owner-"));
     const prev = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = dir;
     try {

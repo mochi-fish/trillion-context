@@ -15,7 +15,7 @@ import { after, test } from "node:test";
 // has no window, and never outranks a stamped header. Hermetic like
 // issue4516-pi-direct-fallback.test.ts: XDG_STATE_HOME redirected so no event
 // reaches a real log file.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4894-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4894-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const CHAIN_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
@@ -88,7 +88,7 @@ test("#4894 not-ready + lane window + NO header → local 422, upstream never hi
     assert.equal(result.status, 422);
     assert.equal(result.gate, "oversize-refusal-fallback");
     assert.equal((result.body.error as { type: string }).type, "server_error");
-    assert.equal((result.body.error as { code: string }).code, "bili_gate_oversize_refusal_fallback");
+    assert.equal((result.body.error as { code: string }).code, "trillion_gate_oversize_refusal_fallback");
     assert.equal((result.body.error as { retryable: boolean }).retryable, true);
     // bootstrap-failed wording (no origin ever held) — distinguishes "proxy
     // not up yet" from "proxy died" for operators reading the message.

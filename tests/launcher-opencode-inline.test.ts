@@ -37,7 +37,7 @@ interface SpawnRecord {
 // the in-process engine), and load the bili plugin through an OPENCODE_CONFIG
 // clone (plugin injection only; 2.x directory wrapper when the host is 2.x).
 test("runLaunch opencode-inline: no proxy spawned, TRILLION_OPENCODE_INLINE=1, attach/proxy env stripped, plugin rides OPENCODE_CONFIG", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ocinline-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ocinline-"));
     const prevXdg = process.env.XDG_CONFIG_HOME;
     const prevOcConfig = process.env.OPENCODE_CONFIG;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -171,7 +171,7 @@ test("runLaunch opencode-inline: no proxy spawned, TRILLION_OPENCODE_INLINE=1, a
 // spawning anything: there is no wire-mode fallback when no proxy exists, so
 // a silent pass-through would run the whole session uncompressed.
 test("runLaunch opencode-inline: refuses (exit 2) when the bili opencode plugin entry cannot load", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ocinline2-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ocinline2-"));
     const prevHome = process.env.HOME;
     const prevXdg = process.env.XDG_CONFIG_HOME;
     const prevOcConfig = process.env.OPENCODE_CONFIG;

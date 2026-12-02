@@ -41,7 +41,7 @@ function fixture(requests = 1): IngestSessionInput {
 
 for (const engine of ["node:sqlite", "better-sqlite3"] as const) {
     test(`${engine}: selected rows, page boundaries and narrow reads preserve their contracts`, (t) => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-read-snapshot-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-read-snapshot-"));
         const file = join(dir, "index.db");
         let store: UnifiedStore | undefined;
         try {
@@ -85,7 +85,7 @@ for (const engine of ["node:sqlite", "better-sqlite3"] as const) {
     });
 
     test(`${engine}: sync snapshot permits another writer and keeps the earlier generation`, (t) => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-read-snapshot-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-read-snapshot-"));
         const file = join(dir, "index.db");
         let store: UnifiedStore | undefined;
         try {
@@ -117,7 +117,7 @@ for (const engine of ["node:sqlite", "better-sqlite3"] as const) {
 }
 
 test("async sqlite snapshot isolates normal writes across await and closes on callback failure", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-read-snapshot-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-read-snapshot-"));
     const backend = SqliteBackend.open(join(dir, "index.db"));
     try {
         await backend.ingestSession(fixture());

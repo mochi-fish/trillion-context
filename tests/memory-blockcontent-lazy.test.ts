@@ -14,7 +14,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-bc-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-bc-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -63,7 +63,7 @@ function readRecord(dir: string): Record<string, unknown> {
 }
 
 test("idle save folds block contents to a lazy shell; next touch re-materializes", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-1-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-1-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("bc-1");
@@ -97,7 +97,7 @@ test("idle save folds block contents to a lazy shell; next touch re-materializes
 });
 
 test("writes on a dropped map merge instead of erasing", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-2-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-2-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("bc-2");
@@ -119,7 +119,7 @@ test("writes on a dropped map merge instead of erasing", async () => {
 });
 
 test("mid-turn save keeps the resident set; unrecoverable drop refuses to go empty", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-3-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-3-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("bc-3");

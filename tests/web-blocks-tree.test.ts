@@ -15,8 +15,8 @@ import { WEB_STYLES } from "../src/web/styles.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
-process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-blocks-tree-sess-"));
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-blocks-tree-")), "no-config.json");
+process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "trillion-blocks-tree-sess-"));
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-blocks-tree-")), "no-config.json");
 
 // #3917: the compression-tree lane is read-only web diagnostics — no store, no
 // disk, every fixture is an in-memory live session.
@@ -243,9 +243,9 @@ test("#4608: the web client bundle stays parseable JS with the master-detail pan
     assert.match(WEB_CLIENT, /tchip/);
     // point hit-testing survives innerHTML swaps; the mode choice persists
     assert.match(WEB_CLIENT, /document\.elementFromPoint/);
-    assert.match(WEB_CLIENT, /sessionStorage\.setItem\("bili-tree-mode"/);
+    assert.match(WEB_CLIENT, /sessionStorage\.setItem\("trillion-tree-mode"/);
     assert.match(WEB_CLIENT, /let treeViewState = null;/);
-    assert.match(WEB_CLIENT, /window\.__biliDetailBlocks = blocks;/);
+    assert.match(WEB_CLIENT, /window\.__trillionDetailBlocks = blocks;/);
     // live lane repaints only the tree drawing from GET /sessions/<id>/tree
     assert.match(WEB_CLIENT, /function refreshTreeMap\(\)/);
     assert.match(WEB_CLIENT, /renderCollapSvg\(r\.blocks/);

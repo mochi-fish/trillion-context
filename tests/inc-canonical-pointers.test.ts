@@ -29,7 +29,7 @@ import { __resetIncrementalLaneForTests, __incrementalPtrChainForTests } from ".
  */
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-inc-ptrs-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-inc-ptrs-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 async function harness(): Promise<{

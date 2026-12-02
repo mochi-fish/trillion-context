@@ -15,7 +15,7 @@ import { credentialFingerprint, generationParamFp, getCacheLedger } from "../src
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 
-const testData = mkdtempSync(path.join(tmpdir(), "bili-capture-"));
+const testData = mkdtempSync(path.join(tmpdir(), "trillion-capture-"));
 const priorData = process.env.XDG_DATA_HOME;
 const priorStorage = process.env.TRILLION_STORAGE_UNIFIED;
 process.env.XDG_DATA_HOME = testData;

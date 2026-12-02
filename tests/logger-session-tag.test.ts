@@ -7,7 +7,7 @@ import { configureLogger, closeLogger, log, enterSessionContext, currentSessionC
 import { VERSION } from "../src/version.ts";
 
 function tmpLog(): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sesstag-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sesstag-"));
     return path.join(dir, "bili.log");
 }
 function fileLines(p: string): string[] {

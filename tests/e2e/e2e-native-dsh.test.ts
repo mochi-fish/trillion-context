@@ -64,7 +64,7 @@ const UPSTREAM_URL_HOST =
   (process.env.E2E_UPSTREAM_URL_HOST ?? (UPSTREAM_HOST === "0.0.0.0" ? "host.docker.internal" : UPSTREAM_HOST)).trim();
 // dsh walks up from cwd looking for workspace markers — keep the client cwd
 // OUTSIDE the repo so this project's own tree never leaks into the run.
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e-dsh-native");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e-dsh-native");
 const ACP_TOOLS = [
   "compress",
   "decompress",

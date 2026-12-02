@@ -1991,7 +1991,7 @@ function hintEnv(home: string, piAgentDir: string): Record<string, string> {
 }
 
 test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HOME", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-home-"));
     const piAgentDir = path.join(home, ".pi/agent");
     // #925 pi entry form: npm installs write the pi-managed npm spec
     // (auto-installed at pi startup, upgraded by `pi update`, survives node
@@ -2205,7 +2205,7 @@ test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HO
 });
 
 test("plugin install opencode without a live proxy: MCP shell skipped, native plugin still installed (#820)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-noproxy-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc-noproxy-"));
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     try {
         await withEnv({ OPENCODE_CONFIG: ocFile, TRILLION_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
@@ -2232,7 +2232,7 @@ test("plugin install opencode without a live proxy: MCP shell skipped, native pl
 });
 
 test("plugin install opencode replaces legacy opencode-acp entries — array and object shapes (#918)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-acp-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc-acp-"));
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     fs.mkdirSync(path.dirname(ocFile), { recursive: true });
     try {
@@ -2282,7 +2282,7 @@ test("plugin install opencode replaces legacy opencode-acp entries — array and
 });
 
 test("plugin install/remove/status survive a non-object mcp in opencode.json (#809/N4)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-badmcp-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc-badmcp-"));
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     fs.mkdirSync(path.dirname(ocFile), { recursive: true });
     try {
@@ -2308,7 +2308,7 @@ test("plugin install/remove/status survive a non-object mcp in opencode.json (#8
 });
 
 test("omp plugin: scoped matching, existence check, overlay redirect (issue #392)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-omp-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-omp-"));
     const root = selfPackageRoot();
     const ompDistFile = path.join(root, "dist", "agent", "omp-native.js");
     const createdOmpDist = !fs.existsSync(ompDistFile);
@@ -2380,7 +2380,7 @@ test("omp plugin: scoped matching, existence check, overlay redirect (issue #392
 });
 
 test("resolveProxyOrigin discovers the running proxy via the state file", async () => {
-    const state = fs.mkdtempSync(path.join(os.tmpdir(), "bili-state-"));
+    const state = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-state-"));
     await withEnv({ XDG_STATE_HOME: state, TRILLION_MCP_PROXY: undefined }, () => {
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
         fs.mkdirSync(path.join(state, "trillion-context"), { recursive: true });
@@ -2396,7 +2396,7 @@ test("resolveProxyOrigin discovers the running proxy via the state file", async 
 });
 
 test("plugin install refuses to touch broken or non-object configs", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-home-"));
     const piAgentDir = path.join(home, ".pi/agent");
     await withEnv(hintEnv(home, piAgentDir), async () => {
         fs.mkdirSync(piAgentDir, { recursive: true });
@@ -2423,7 +2423,7 @@ test("plugin install refuses to touch broken or non-object configs", async () =>
 // surfacing "error:" from status. All three opencode sites must degrade
 // gracefully instead of throwing.
 test("plugin opencode survives a non-object mcp (issue #836 / #809 N4)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-home-"));
     const piAgentDir = path.join(home, ".pi/agent");
     await withEnv(hintEnv(home, piAgentDir), async () => {
         const ocDir = path.join(home, ".config/opencode");
@@ -2458,7 +2458,7 @@ test("plugin opencode survives a non-object mcp (issue #836 / #809 N4)", async (
 // in claudeStatus(), crashing remove (which calls status first) and surfacing
 // "error:" from status.
 test("plugin claude survives a non-object mcpServers (issue #839)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-home-"));
     const piAgentDir = path.join(home, ".pi/agent");
     await withEnv(hintEnv(home, piAgentDir), async () => {
         const cFile = path.join(home, ".claude.json");
@@ -2474,7 +2474,7 @@ test("plugin claude survives a non-object mcpServers (issue #839)", async () => 
 });
 
 test("plugin list survives a broken host config (per-row error, no crash)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-plugin-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-plugin-home-"));
     const piAgentDir = path.join(home, ".pi/agent");
     await withEnv(hintEnv(home, piAgentDir), async () => {
         fs.writeFileSync(path.join(home, ".claude.json"), "{ broken json");

@@ -55,7 +55,7 @@ function storeIn(dir: string, logs: LogLine[]): SessionStore {
 }
 
 test("#3573: cold load carrying refs but NO persisted blocks warns loudly (the incident signature)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3573-coldload-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3573-coldload-"));
     try {
         // Persist a refs-only state: identity survived, every fold gone —
         // the on-disk end-state the incident left behind, whatever produced it.
@@ -94,7 +94,7 @@ test("#3573: cold load carrying refs but NO persisted blocks warns loudly (the i
 });
 
 test("#3573: a healthy cold load reports its counts without warning", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3573-coldload-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3573-coldload-"));
     try {
         const writerLogs: LogLine[] = [];
         const writer = storeIn(dir, writerLogs);
@@ -135,7 +135,7 @@ test("#3573: a healthy cold load reports its counts without warning", async () =
 });
 
 test("#3573: a fresh empty state logs its counts and does not false-positive the warning", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3573-coldload-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3573-coldload-"));
     try {
         const writerLogs: LogLine[] = [];
         const writer = storeIn(dir, writerLogs);

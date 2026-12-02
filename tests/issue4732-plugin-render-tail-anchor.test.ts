@@ -22,7 +22,7 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { __resetIncrementalLaneForTests } from "../src/incremental-lane.js";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-pr-tail-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-pr-tail-"));
 test.after(() => rmrf(testRoot));
 
 const userMsg = (n: number, text = "hello") => ({ role: "user", content: `${text} ${n}`.repeat(40) });

@@ -160,10 +160,10 @@ type Strs = { on: string; desc: string; hint: string };
 function bannerHtml(): (advs: Adv[], s: Strs) => string {
     const src = WEB_CLIENT;
     const s = src.indexOf("function escapeHtml");
-    const e = src.indexOf("window.bili_pluginAdvisoryBanner = bili_pluginAdvisoryBanner;");
+    const e = src.indexOf("window.trillion_pluginAdvisoryBanner = trillion_pluginAdvisoryBanner;");
     assert.ok(s >= 0 && e > s, "plugin-advisory banner helpers missing from WEB_CLIENT");
     (globalThis as { window?: Record<string, unknown> }).window = {};
-    const fn = new Function(src.slice(s, e) + "\nreturn bili_pluginAdvisoryBanner;");
+    const fn = new Function(src.slice(s, e) + "\nreturn trillion_pluginAdvisoryBanner;");
     return fn() as (advs: Adv[], s: Strs) => string;
 }
 
@@ -186,7 +186,7 @@ test("#2462: banner escapes HTML in plugin name and url", () => {
 });
 
 test("#2462: wiring drift guards (seam export, banner branch, i18n refs, payload field)", () => {
-    assert.ok(WEB_CLIENT.includes("window.bili_pluginAdvisoryBanner = bili_pluginAdvisoryBanner;"), "seam export present");
+    assert.ok(WEB_CLIENT.includes("window.trillion_pluginAdvisoryBanner = trillion_pluginAdvisoryBanner;"), "seam export present");
     assert.ok(WEB_CLIENT.includes('$("plugin-advisory-banner")'), "renderBanners reads the banner slot");
     for (const k of ['t("pluginadv.on")', 't("pluginadv.desc")', 't("pluginadv.hint")']) {
         assert.ok(WEB_CLIENT.includes(k), `i18n key ${k} referenced literally (dead-key lint)`);

@@ -36,7 +36,7 @@ const PI_NATIVE_ENTRY = path.join(REPO_ROOT, "dist/agent/pi-native.js");
 const TMO = Number(process.env.E2E_TMO ?? 180_000);
 const WORK_ROOT = path.join(process.cwd(), "tmp");
 fs.mkdirSync(WORK_ROOT, { recursive: true });
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e-pi-ws");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e-pi-ws");
 fs.mkdirSync(CWD_ROOT, { recursive: true });
 
 const run = process.env.ACP_TEST_E2E_PI_WS === "1";

@@ -71,7 +71,7 @@ import { resolveSqliteAutoDownload } from "../src/knobs.ts";
 
 // Same hermeticity contract as storage-engine-proofs.test.ts: a developer
 // machine's real config/cache/env must not leak into these tests.
-const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-hermetic-"));
+const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
 // Absent everywhere now resolves to the full DEFAULT (#3818 flip; before that the
 // #2815 rollout flip made shadow the default);
@@ -200,7 +200,7 @@ function sha512B64(buf: Buffer): string {
 
 /** Fresh isolated XDG cache dir; returns cleanup. */
 function isolateCache(): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-cache-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-cache-"));
     const prev = process.env.XDG_CACHE_HOME;
     process.env.XDG_CACHE_HOME = dir;
     return dir;
@@ -387,7 +387,7 @@ test("bootstrap: happy path downloads, verifies sha, extracts, registers loader;
 test("#3818 unloadable cached copy is removed and a pinned download is retried (#3135-5)", async () => {
     let reg: MockRegistry | undefined;
     const cachePrev = process.env.XDG_CACHE_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-cache-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-cache-"));
     process.env.XDG_CACHE_HOME = dir;
     try {
         resetAllSeams();
@@ -773,7 +773,7 @@ test("bootstrap: concurrent callers share one attempt (process-dedup)", async ()
 // ---------------------------------------------------------------------------
 
 test("extractor: rejects non-gzip input", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         await assert.rejects(
             () => extractTgzToDir(Buffer.from("definitely not gzip"), dest, platformTargetKey()),
@@ -785,7 +785,7 @@ test("extractor: rejects non-gzip input", async () => {
 });
 
 test("extractor: missing required prebuilt for the target fails loud", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         const entries: FakeTarEntry[] = [
             { name: "package/package.json", content: "{}" },
@@ -802,7 +802,7 @@ test("extractor: missing required prebuilt for the target fails loud", async () 
 });
 
 test("extractor: path traversal is rejected", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         const entries: FakeTarEntry[] = [
             { name: "package/package.json", content: "{}" },
@@ -820,7 +820,7 @@ test("extractor: path traversal is rejected", async () => {
 });
 
 test("extractor: symlink entries are rejected (fail loud, no half-extract)", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         const parts: Buffer[] = [];
         const linkName = "package/lib/link.js";
@@ -1143,7 +1143,7 @@ async function startMockBinaryMirror(body: Buffer, version: string, abi: string,
 }
 
 test("extractor: ABI prebuild tarball lands at prebuilds/<target>.node", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         const target = platformTargetKey();
         await extractPrebuildTgz(fakePrebuildTgz(), dest, target);
@@ -1154,7 +1154,7 @@ test("extractor: ABI prebuild tarball lands at prebuilds/<target>.node", async (
 });
 
 test("extractor: an ABI prebuild tarball with no .node binding fails loud", async () => {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-extract-"));
+    const dest = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-extract-"));
     try {
         const tgz = buildTgz([{ name: "build/Release/README.md", content: "no binding here" }]);
         await assert.rejects(() => extractPrebuildTgz(tgz, dest, platformTargetKey()), /missing a \.node binding/);

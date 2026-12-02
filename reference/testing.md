@@ -23,7 +23,7 @@ the tests. It does two things:
    the legacy storage baseline (the storage family pins and overrides its own
    modes; see the preload header, #2815).
 2. **Default-dir sandbox** — `XDG_DATA_HOME` / `XDG_STATE_HOME` /
-   `XDG_CACHE_HOME` are pointed at a per-run temp tree (`$TMPDIR/bili-test-dirs-*`)
+   `XDG_CACHE_HOME` are pointed at a per-run temp tree (`$TMPDIR/trillion-test-dirs-*`)
    unless already set. A suite that builds a store or server without pinning a
    directory otherwise resolves through the XDG defaults straight into your
    REAL `~/.local/{share,state,cache}/billion-context` — envelopes, index.db

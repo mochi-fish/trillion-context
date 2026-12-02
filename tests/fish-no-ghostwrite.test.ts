@@ -125,7 +125,7 @@ function args(ctx: RewriteCtx, summary?: string): Record<string, unknown> {
 
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void;
 async function fixture(run: (base: string, externalSummary: Record<string, unknown>) => Promise<void>, handler: Handler): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), "bili-no-ghostwrite-"));
+    const root = mkdtempSync(join(tmpdir(), "trillion-no-ghostwrite-"));
     const previous = process.env.TRILLION_CONFIG_FILE;
     process.env.TRILLION_CONFIG_FILE = join(root, "config.json");
     const server = http.createServer((req, res) => {

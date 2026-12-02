@@ -43,7 +43,7 @@ const foldGate = (store: SessionStore): { dropResidentMetadata(session: Session)
     store as unknown as { dropResidentMetadata(session: Session): void };
 
 test("metadata fold is refused while live metadata diverges from the last committed bytes (#5506)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-fpgate-neg-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-fpgate-neg-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
         const s = makeSession("fpgate-negative");
@@ -62,7 +62,7 @@ test("metadata fold is refused while live metadata diverges from the last commit
 });
 
 test("metadata fold proceeds once the divergent mutation has been committed (#5506 positive direction)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-fpgate-pos-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-fpgate-pos-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
         const s = makeSession("fpgate-positive");
@@ -85,7 +85,7 @@ test("metadata fold proceeds once the divergent mutation has been committed (#55
 });
 
 test("metadata fold stays closed for a session with no committed save yet (#5506 conservative default)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-fpgate-cold-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-fpgate-cold-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
         const s = makeSession("fpgate-cold");

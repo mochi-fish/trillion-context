@@ -28,7 +28,7 @@ import type { LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage, CompressionBlock } from "../kernel/src/types.js";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5744c-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5744c-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 

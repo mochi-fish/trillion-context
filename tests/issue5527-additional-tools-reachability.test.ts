@@ -25,7 +25,7 @@ import { trillionToolsDeclaredOnWire, declaredToolEntries } from "../src/session
 
 process.env.NODE_ENV = "test";
 
-const root = mkdtempSync(join(tmpdir(), "bili-5527-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-5527-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 for (const key of ["HOME", "APPHOME", "HERMES_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = root;
 

@@ -108,7 +108,7 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
                         : `trillion: cache report failed (${msg})`;
                     await showAcpText(ctx, sid, text);
                 }
-                throw new Error("__BILI_ACP_HANDLED__");
+                throw new Error("__TRILLION_ACP_HANDLED__");
             } else {
                 try {
                     const res = await fetch(`${proxyBase}/__bili/plugin/status?conversationId=${encodeURIComponent(sid)}&fallback=latest`);
@@ -134,7 +134,7 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
                 if (staleNotice !== undefined) text += `\n\n${staleNotice}`;
             }
             await showAcpText(ctx, sid, text);
-            throw new Error("__BILI_ACP_HANDLED__");
+            throw new Error("__TRILLION_ACP_HANDLED__");
         },
     };
 }

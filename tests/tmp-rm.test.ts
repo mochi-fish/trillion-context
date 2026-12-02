@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { _setRmImplForTest, rmrf } from "./tmp-rm.ts";
 
 function tmpRoot(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "bili-tmp-rm-"));
+    return fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tmp-rm-"));
 }
 
 function errno(code: string): NodeJS.ErrnoException {

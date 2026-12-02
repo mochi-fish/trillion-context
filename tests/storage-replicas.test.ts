@@ -26,7 +26,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // machine may set storage.unified in the real config or export the env; pin
 // BOTH tiers so every test below controls its own mode explicitly.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-replicas-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -77,7 +77,7 @@ function withShadowMode<T>(fn: () => Promise<T> | T): Promise<T> | T {
 
 test("replicas: create → list → detail round-trip (shadow mode, real persist path)", async () => {
     await withShadowMode(async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-replicas-"));
         try {
             const session = loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -107,7 +107,7 @@ test("replicas: create → list → detail round-trip (shadow mode, real persist
 
 test("replicas: restore materializes a NEW session with identical content, even after the original was deleted", async () => {
     await withShadowMode(async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-replicas-"));
         try {
             const session = loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -194,7 +194,7 @@ function loadLegacyViewCount(dir: string, id: string): number | undefined {
 
 test("replicas: pinned survives deleteSession GC, unpinned is swept with it", async () => {
     await withShadowMode(async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-replicas-"));
         try {
             const session = loadCorpusCase(dir, "tier2", "corpus-tier2", "chat");
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -224,7 +224,7 @@ test("replicas: pinned survives deleteSession GC, unpinned is swept with it", as
 });
 
 test("replicas: legacy mode fails fast (501-class), explicit delete overrides pinned", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-replicas-"));
     try {
         // legacy mode: no env, no config — replicas must be refused.
         const session = loadCorpusCase(dir, "deadrefs", "corpus-deadrefs", "anthropic");

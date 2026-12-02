@@ -766,7 +766,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
             // nothing to read. Say so instead of surfacing a raw 404.
             if (input.command === "acp-cache" && isLegacy(input.sessionID)) {
                 await showAcpText(ctx, input.sessionID, "trillion: /acp-cache is unavailable for this legacy DCP session (#920) — its traffic bypasses this proxy's compression state; start a new session for the cache report");
-                throw new Error("__BILI_ACP_HANDLED__");
+                throw new Error("__TRILLION_ACP_HANDLED__");
             }
             await acp["command.execute.before"]?.(input);
         },

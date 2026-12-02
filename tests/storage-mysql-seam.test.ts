@@ -38,7 +38,7 @@ import { sha256 } from "../src/storage/canonical.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-seam-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mysql-seam-hermetic-")),
     "no-config.json",
 );
 for (const k of ["TRILLION_STORAGE_BACKEND", "TRILLION_STORAGE_UNIFIED", "TRILLION_STORAGE_JSON_WRITER", "TRILLION_MYSQL_DSN"]) delete process.env[k];

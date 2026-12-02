@@ -32,7 +32,7 @@ process.env.TRILLION_PERSIST = "0";
 
 // Hermetic state dirs (same discipline as tests/dsh-persona-continuity.test.ts):
 // without these a rerun hydrates the previous run's persisted skeletons.
-const testRoot = mkdtempSync(join(tmpdir(), "bili-issue5719-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-issue5719-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

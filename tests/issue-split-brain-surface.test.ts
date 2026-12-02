@@ -189,7 +189,7 @@ test("#3959 D1: secondProcess stays while the foreign pid lives, self-clears onc
 
 test("#3959/#5082 D2: every live foreign pid is informational — cross-lane, same lane, registry miss alike", { skip: !(probeBuiltinSqlite() || probeHostBetterSqlite3()) && "no SQLite engine available on this host" }, async () => {
     const snap = saveEnv();
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3959-d2-"));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3959-d2-"));
     const logs: string[] = [];
     setLogCapture((level, msg) => logs.push(`${level} ${msg}`));
     try {
@@ -257,7 +257,7 @@ test("#3959/#5082 D2: every live foreign pid is informational — cross-lane, sa
 // ---- G1: split-brain contest carries identity ---------------------------------
 
 test("#3959 G1: contested commit names session title + both lanes in log and contest payload", () => {
-    const dir = writerMarkerDir(fs.mkdtempSync(path.join(os.tmpdir(), "bili-3959-g1-")));
+    const dir = writerMarkerDir(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3959-g1-")));
     const logs: Array<[string, string]> = [];
     const contests: Array<{ sessionId: string; title?: string; self: WriterIdentity; peer: WriterIdentity & { servedAt: number } }> = [];
     const SELF: WriterIdentity = { instanceId: "self-1", pid: process.pid, origin: "http://127.0.0.1:18802", version: "0.1.202", lane: "pi" };
@@ -289,7 +289,7 @@ test("#3959 G1: contested commit names session title + both lanes in log and con
     w.dispose();
 
     // negative: no peer marker → no contest surfaced
-    const dir2 = writerMarkerDir(fs.mkdtempSync(path.join(os.tmpdir(), "bili-3959-g1b-")));
+    const dir2 = writerMarkerDir(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3959-g1b-")));
     const logs2: Array<[string, string]> = [];
     const contests2: unknown[] = [];
     const w2 = createServedMarkerWriter(SELF, dir2, (level, msg) => logs2.push([level, msg]), { resolveTitle: () => "should not fire", onContest: (c) => contests2.push(c) });
@@ -335,7 +335,7 @@ test("#4626 G3: stored verdict persists while evidence holds, self-clears once t
     _resetStorageRuntimeStatusForTest();
     const logs: string[] = [];
     setLogCapture((level, msg) => logs.push(`${level} ${msg}`));
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4626-g3-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4626-g3-"));
     try {
         const dir = writerMarkerDir(tmp);
         const base: SplitBrainContestInput = {
@@ -387,7 +387,7 @@ test("#4626 G3-negative: without a registered check the stored verdict stands (l
     try {
         recordSplitBrainContest(base);
         assert.equal(storageStatusWire().splitBrain?.sessionId, "sess-legacy", "no registered check ⇒ stored entry replays as-is");
-        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4626-g3n-"));
+        const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4626-g3n-"));
         try {
             const dir = writerMarkerDir(tmp);
             writePeerMarker(dir, "peer-live", process.pid, { [base.sessionId]: Date.now() - 1000 });
@@ -408,7 +408,7 @@ test("#4626 G4: evidence check fails closed — unknown evidence keeps the notic
     _resetStorageRuntimeStatusForTest();
     const logs: string[] = [];
     setLogCapture((level, msg) => logs.push(`${level} ${msg}`));
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4626-g4-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4626-g4-"));
     try {
         const dir = writerMarkerDir(tmp);
         const base: SplitBrainContestInput = {
@@ -448,7 +448,7 @@ test("#4626 G4: evidence check fails closed — unknown evidence keeps the notic
 
 test("#3959 web: status carries secondProcess/splitBrain; ack endpoint clears; page/client/i18n wired", async () => {
     const snap = saveEnv();
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3959-web-"));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3959-web-"));
     let proxy: http.Server | undefined;
     try {
         isolate(base);

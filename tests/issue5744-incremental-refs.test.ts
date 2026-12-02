@@ -35,7 +35,7 @@ import type { CoreMessage } from "acp-kernel";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5744-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5744-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 

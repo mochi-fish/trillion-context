@@ -19,7 +19,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4739-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -77,7 +77,7 @@ function findEnvelope(root: string, id: string): string | null {
 test("full mode: viewFor decodes only pointer rows and matches the full-log decode", async () => {
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-view-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4739-view-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("big-1");
@@ -149,7 +149,7 @@ test("full mode: viewFor decodes only pointer rows and matches the full-log deco
 test("full mode: dropped metadata restores from the index alone (narrow read, no envelope)", async () => {
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-md-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4739-md-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("md-idx");
@@ -186,7 +186,7 @@ test("full mode: dropped metadata restores from the index alone (narrow read, no
 });
 
 test("store: getBlockContents/getSessionMetadata equal the loadLegacyView replay leg", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-narrow-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4739-narrow-"));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
     try {
         // Real folded corpus payload (one active block + contents + refs).
@@ -225,7 +225,7 @@ test("store: getBlockContents/getSessionMetadata equal the loadLegacyView replay
 });
 
 test("store: getMessagesAt returns exactly the requested live seqs, in order", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-at-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4739-at-"));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
     try {
         const N = 600;

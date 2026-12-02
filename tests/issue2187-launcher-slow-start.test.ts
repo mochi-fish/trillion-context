@@ -34,7 +34,7 @@ after(() => {
     rmrf(xdgRoot);
 });
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-2187-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-2187-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 

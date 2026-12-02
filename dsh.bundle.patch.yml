@@ -30,13 +30,13 @@
 # lists are REPLACED by patches, not concatenated; if a future dsh ships its
 # own inject list on these entries, merge manually in BOTH layers.
 - id: preset-standard
-  inject: [biliBasicCompactionPolicy]
+  inject: [trillionBasicCompactionPolicy]
 - id: preset-ptc
-  inject: [biliBasicCompactionPolicy]
+  inject: [trillionBasicCompactionPolicy]
 - id: preset-minimal
-  inject: [biliBasicCompactionPolicy]
+  inject: [trillionBasicCompactionPolicy]
 - id: preset-cordis
-  inject: [biliBasicCompactionPolicy]
+  inject: [trillionBasicCompactionPolicy]
 # #2605: DSH's default retry whitelist omits MALFORMED_RESPONSE, so one
 # sampling flake that breaks a tool-call argument JSON kills the whole turn
 # unretried. A patch replaces the targeted row's WHOLE config (no deep

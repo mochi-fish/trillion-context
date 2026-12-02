@@ -62,7 +62,7 @@ const NON_CONFLICT_LINES = [
 const DSH_LOG_LINE = "[ses_dsh1] dsh native compaction call identified (final user message = COMPACTION_INSTRUCTION, 42 msgs) — REFUSED, not forwarded (#1729)";
 
 test("#4649 codex conflict signatures are captured; unrelated and dsh behavior unchanged", (t) => {
-    const root = makeRoot("bili-diag-4649-log-");
+    const root = makeRoot("trillion-diag-4649-log-");
     t.after(() => rmSync(root, { recursive: true, force: true }));
     _resetClientUaRegistryForTest();
     writeFileSync(path.join(root, "state", "billion-context", "bili.log"),
@@ -83,7 +83,7 @@ test("#4649 codex conflict signatures are captured; unrelated and dsh behavior u
 });
 
 test("#4649 observed UA registry feeds the host client versions section", (t) => {
-    const root = makeRoot("bili-diag-4649-ua-");
+    const root = makeRoot("trillion-diag-4649-ua-");
     t.after(() => rmSync(root, { recursive: true, force: true }));
     _resetClientUaRegistryForTest();
     recordClientUa({ "user-agent": "codex_cli_rs/0.162.1" });
@@ -136,7 +136,7 @@ test("#4649 registry: display cap keeps the blob pasteable", (t) => {
         }
     }
     assert.equal(recentClientUas().length, 24, "registry holds all observations");
-    const root = makeRoot("bili-diag-4649-cap-");
+    const root = makeRoot("trillion-diag-4649-cap-");
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: path.join(root, "state"), XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root },
         () => buildDiagnostics()).blob;
@@ -169,7 +169,7 @@ test("#4649 registry: family cap bounds hostile churn", (t) => {
 });
 
 test("#4649 publish discipline: credential-shaped UA bytes never reach the blob", (t) => {
-    const root = makeRoot("bili-diag-4649-pub-");
+    const root = makeRoot("trillion-diag-4649-pub-");
     t.after(() => { rmSync(root, { recursive: true, force: true }); _resetClientUaRegistryForTest(); });
     _resetClientUaRegistryForTest();
     recordClientUa({ "user-agent": "codex_cli_rs/1.0.0 sk-live-abcdefgh123456789" });

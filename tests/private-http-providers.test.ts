@@ -15,7 +15,7 @@ import { reportAgentProviders, type Ctx } from "../src/agent/pi.ts";
 
 process.env.NODE_ENV = "test";
 
-const root = mkdtempSync(path.join(tmpdir(), "bili-private-http-"));
+const root = mkdtempSync(path.join(tmpdir(), "trillion-private-http-"));
 // #2831: pre-skip warns land in the shared bili.log via logHostEvent —
 // hermetic state-dir redirect so the pi gate case can read them back.
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;

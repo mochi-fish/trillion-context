@@ -39,7 +39,7 @@ function withMode(mode: "shadow" | "legacy", name: string, fn: (dir: string) => 
     return test(name, { timeout: 120_000 }, async () => {
         const prev = process.env.TRILLION_STORAGE_UNIFIED;
         process.env.TRILLION_STORAGE_UNIFIED = mode === "shadow" ? "1" : "legacy";
-        const dir = mkdtempSync(join(tmpdir(), `bili-guard-own-${mode}-`));
+        const dir = mkdtempSync(join(tmpdir(), `trillion-guard-own-${mode}-`));
         try {
             await fn(dir);
         } catch (err) {

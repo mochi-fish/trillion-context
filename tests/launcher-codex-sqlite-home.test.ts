@@ -12,7 +12,7 @@ import {
 } from "../src/launcher.js";
 
 function mkRoot(): string {
-    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "bili-codex-sqlite-home-"));
+    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "trillion-codex-sqlite-home-"));
 }
 
 function capturedErrors(fn: () => void): string[] {

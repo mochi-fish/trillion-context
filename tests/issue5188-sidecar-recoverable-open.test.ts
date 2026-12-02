@@ -37,7 +37,7 @@ import { setLogCapture } from "../src/logger.ts";
 import { createInitialState } from "acp-kernel";
 import type { Session } from "../src/session.js";
 
-const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5188-hermetic-"));
+const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5188-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
 delete process.env.TRILLION_STORAGE_UNIFIED;
 delete process.env.TRILLION_ENCRYPTION_KEY;

@@ -22,7 +22,7 @@ const ORIGIN = `http://127.0.0.1:${ZONE_PORT_BASE}`;
 const DRIFTED = `http://127.0.0.1:${ZONE_PORT_BASE + 1}`;
 
 function sandbox(): { dir: string; settings: string; mcpJson: string } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-mcp-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-mcp-"));
     process.env.CLAUDE_CONFIG_DIR = dir;
     process.env.XDG_STATE_HOME = path.join(dir, "state");
     return { dir, settings: path.join(dir, "settings.json"), mcpJson: path.join(dir, ".claude.json") };

@@ -16,7 +16,7 @@ function captureLogs(): { captured: Captured[]; stop: () => void } {
 }
 
 function withConfigFile(body: string, fn: () => void): void {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-strip-removal-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-strip-removal-"));
     const file = path.join(dir, "billion-context.json");
     fs.writeFileSync(file, body);
     const prev = process.env.TRILLION_CONFIG_FILE;

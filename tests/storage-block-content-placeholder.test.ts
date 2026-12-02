@@ -9,7 +9,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ph-repro-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ph-repro-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 

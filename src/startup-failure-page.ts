@@ -90,7 +90,7 @@ ${hint}
 <code>${escapeHtml(info.message)}</code>
 <p class="meta">${lane}<br>
 本页由 trillion 在启动失败后绑定代理端口提供,每 10 秒自动刷新;环境修复、trillion 成功启动后,本页会被正常面板自动替换。<br>
-详细日志见启动器写入的 bili-proxy-&lt;port&gt;.log(Windows %TEMP% 下)。</p>
+详细日志见启动器写入的 trillion-proxy-&lt;port&gt;.log(Windows %TEMP% 下)。</p>
 </div>
 </body>
 </html>`;

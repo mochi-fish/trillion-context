@@ -34,7 +34,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const sandboxRoot = mkdtempSync(path.join(tmpdir(), "bili-test-dirs-"));
+const sandboxRoot = mkdtempSync(path.join(tmpdir(), "trillion-test-dirs-"));
 process.env.XDG_DATA_HOME ||= path.join(sandboxRoot, "data");
 process.env.XDG_STATE_HOME ||= path.join(sandboxRoot, "state");
 process.env.XDG_CACHE_HOME ||= path.join(sandboxRoot, "cache");

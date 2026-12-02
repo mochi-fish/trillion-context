@@ -55,7 +55,7 @@ else process.exit(0);
 `;
 
 function mkRoot(): string {
-    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "bili-sqlite-overlay-"));
+    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "trillion-sqlite-overlay-"));
 }
 
 function buildDb(root: string, dir: string, name: string, seed: string, tail: string, clean: boolean): void {

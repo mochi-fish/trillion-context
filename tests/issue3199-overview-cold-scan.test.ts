@@ -31,7 +31,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // leak storage settings into this suite's tmp-dir stores (same discipline as
 // tests/web-sessions.test.ts).
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-3199-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-3199-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere resolves to the shadow DEFAULT (#2815 rollout flip); pin
@@ -103,7 +103,7 @@ const mkBlock = (blockId: string, compressedTokens: number, active: boolean, top
 
 function withSessionsDir<T>(name: string, fn: (dir: string) => Promise<T>): void {
     test(name, async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-3199-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-3199-"));
         const prev = process.env.TRILLION_SESSIONS_DIR;
         process.env.TRILLION_SESSIONS_DIR = dir;
         try {

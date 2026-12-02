@@ -17,7 +17,7 @@ import type { ProxyInstanceFile } from "../src/instance.ts";
 import { entryScriptFingerprint } from "../src/instance.ts";
 import { ensureProxyRunning, type SpawnChild, type SpawnFn } from "../src/launcher.ts";
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-3436-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-3436-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP = entryScriptFingerprint(FP_SCRIPT);
 assert.ok(FP !== undefined, "fixture script must fingerprint");
@@ -25,7 +25,7 @@ assert.ok(FP !== undefined, "fixture script must fingerprint");
 const ORIGIN = "http://127.0.0.1:18797";
 
 function tmpHome(): { dir: string; restore: () => void } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3436-home-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3436-home-"));
     const prevCfg = process.env.XDG_CONFIG_HOME;
     const prevState = process.env.XDG_STATE_HOME;
     process.env.XDG_CONFIG_HOME = dir;

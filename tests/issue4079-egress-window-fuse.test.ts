@@ -143,7 +143,7 @@ const post = (ctx: Ctx, messages: Array<{ role: string; content: string }>, with
     });
 
 test("e2e #4079: a body that provably cannot fit any window is stopped at the egress fuse, not forwarded", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-4079a-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-4079a-"));
     const { ctx, calls, close } = await setup();
     try {
         // No `model` in the body → preflight's `!model` early return skips its
@@ -171,7 +171,7 @@ test("e2e #4079: a body that provably cannot fit any window is stopped at the eg
 });
 
 test("e2e #4079 both-ways: bodies under the doom bars still forward — including a multi-MB one an estimator would call over-window", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-4079b-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-4079b-"));
     const { ctx, calls, close } = await setup();
     try {
         // Small, preflight-free (no model) request: forwards normally.

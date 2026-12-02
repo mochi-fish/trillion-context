@@ -65,7 +65,7 @@ test("#1870 web surface: /__bili/overview and /__bili/status share one updateRea
     const prevSessionsDir = process.env.TRILLION_SESSIONS_DIR;
     const prevStorageMode = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "legacy";
-    const sessionsDir = mkdtempSync(path.join(tmpdir(), "bili-update-banner-"));
+    const sessionsDir = mkdtempSync(path.join(tmpdir(), "trillion-update-banner-"));
     process.env.TRILLION_SESSIONS_DIR = sessionsDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});

@@ -26,7 +26,7 @@ const roots: string[] = [];
 const live: Set<ChildProcessWithoutNullStreams> = new Set();
 
 function freshRoot(): string {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcphost-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcphost-"));
   roots.push(dir);
   return dir;
 }

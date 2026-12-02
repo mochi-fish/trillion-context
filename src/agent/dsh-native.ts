@@ -36,11 +36,11 @@
 //      hosts degrade to the pre-#2604 labelless behavior, never block boot.
 // Native auto-compaction stands down on BOTH planes: the INSTALLER/LAUNCHER
 // patch file keeps the host-plane row at auto:false, and the always-on
-// bili-compaction-gate entry (dsh-compaction-gate.ts) disables the web-profile
+// trillion-context-compaction-gate entry (dsh-compaction-gate.ts) disables the web-profile
 // PRESET instances at load time (#3354, vendored from
 // deshark42/dsh-compaction-basic-disable — see dsh-compaction-disable.ts);
 // this module only DECLARES that the lane is owned, so a disabled or
-// kill-switched bili-native leaves the presets bootable with stock compaction
+// kill-switched trillion-context leaves the presets bootable with stock compaction
 // instead of pending on a service no one provides anymore (#3662).
 // dsh has no compaction event hook to observe a manual /compact, so its
 // boundary is left to the kernel's natural ingest diff (#395 gap, acceptable:
@@ -169,7 +169,7 @@ export type PluginContext = {
     effect?: (fn: () => void | (() => void), label?: string) => void;
     // #1590 host event bus + #2604 session bus (dsh-session Events): one
     // cordis ctx.on covers both shapes — webserver/index-inject gathers
-    // per-startup rows for the web index (__BILI__ global for the settings
+    // per-startup rows for the web index (__TRILLION__ global for the settings
     // entry), while session/created and session/event feed the title channel.
     on?: (event: string, listener: ((table: Array<{ kind: string; name?: string; value?: unknown }>) => void) | ((session: { id?: unknown }, event: { type?: unknown; data?: { title?: unknown } }) => void) | ((raw: unknown, next: () => unknown) => unknown) | ((options: { sessionId?: unknown }, next: () => AsyncIterable<unknown>) => AsyncIterable<unknown>), options?: { global?: boolean }) => void;
     // #3354: cordis service registry — the load-time compaction-disable overlay
@@ -1975,7 +1975,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // gate entry's load-time overlay (#3354) actually disables the web-profile
     // preset instances no patch layer can address by id (#1772/#2360). The
     // declaration — not the registration — is what's gated on plan.mode: a
-    // kill-switched or disabled bili-native never declares, and the gate then
+    // kill-switched or disabled trillion-context never declares, and the gate then
     // leaves every row stock while its service still lets the presets boot
     // (disabling the plugin must not brick session creation, #3662).
     declareDshCompactionActive();
@@ -2050,7 +2050,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         // readCtxTabFace() only needs contextTab/contextTabLabel. Mirrors the
         // /bili/origin route expression below so snapshot ≡ route at any instant.
         const origin = currentOrigin();
-        table.push({ kind: "global", name: "__BILI__", value: withCtxTabFace(origin !== undefined && adminRelayEnabled() ? { origin: null, relay: true } : { origin: origin ?? null }) });
+        table.push({ kind: "global", name: "__TRILLION__", value: withCtxTabFace(origin !== undefined && adminRelayEnabled() ? { origin: null, relay: true } : { origin: origin ?? null }) });
     });
 
     // #2604: follow the host session name (dsh-session-title service). Every
@@ -2892,7 +2892,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // compaction-basic instance sits inside an agent preset (preset-standard's
     // config.plugins) where no patch layer can address the NESTED row by id
     // (#1772/#2360). Since #3354 bili disables those preset rows at LOAD TIME
-    // (the always-on bili-compaction-gate entry, active while this module's
+    // (the always-on trillion-context-compaction-gate entry, active while this module's
     // verdict holds — #3662; vendored from
     // deshark42/dsh-compaction-basic-disable, MIT), so native auto-compaction
     // is off in these profiles too. The durable note confirms the stance and

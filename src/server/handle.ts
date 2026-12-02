@@ -43,7 +43,7 @@ import { agentProviderRecipes } from "../agent-providers.js";
 import { affinityToken, anthropicFirstUserFrag, claudeAnthropicPersonaOrderApplies, conversationHeaderSource, claudeSubagentAgentId, claudeSubagentSplit, claudeSubagentLaneTokenOf, clientConversationHeader, codexTurnIdentity, dshPersonaFingerprintApplies, instructionsFingerprintApplies, openaiSystemTextForPersona, preferPromptCacheKeyIdentity, zcodeMemoryConversation } from "../session-id.js";
 import { preferKiroConversationIdentity } from "../kiro.js";
 import { personaConversationOrder, type SessionOrderResolution } from "../session-resolve.js";
-import { canonicalRouteUrl } from "../own-route.js";
+import { canonicalOwnHeaders, canonicalRouteUrl } from "../own-route.js";
 
 /** #5686: fork/migration visibility on the server side. personaConversation
  *  used to throw away every outcome but the key, so a production fork
@@ -170,9 +170,11 @@ export async function handle(
     adminCtx: Parameters<typeof handleAdminRoute>[2],
 ): Promise<void> {
     // trillion-context: /__trillion/… and /trillion/<upstream> are aliases of the
-    // inherited /__bili/… and /bili/<upstream> routes — rewrite once here, before
-    // the admin dispatch and the management-plane gate, so every table matches one form.
+    // inherited /__bili/… and /bili/<upstream> routes, and x-trillion-* headers of
+    // x-bili-* — rewrite once here, before the admin dispatch and the
+    // management-plane gate, so every table matches one form.
     if (req.url !== undefined) req.url = canonicalRouteUrl(req.url);
+    canonicalOwnHeaders(req.headers);
     const admission = new DecodedRequestAdmission();
     const decodingAbort = new AbortController();
     const close = () => { if (!res.writableEnded) decodingAbort.abort(); };

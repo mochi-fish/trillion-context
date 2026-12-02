@@ -25,7 +25,7 @@ import type { Session } from "../src/session.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-identity-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-identity-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -60,7 +60,7 @@ function activeBlocks(s: Session): number {
 }
 
 test("full mode: provider switch keeps the fold ledger (unified-first, #2847)", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-switch-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-switch-"));
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
@@ -95,7 +95,7 @@ test("full mode: provider switch keeps the fold ledger (unified-first, #2847)", 
 });
 
 test("full mode: plugin lane namespaces the row (metadata.pluginAgent)", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-ns-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-ns-"));
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
@@ -143,7 +143,7 @@ test("full mode: plugin lane namespaces the row (metadata.pluginAgent)", async (
 });
 
 test("legacy mode: switched-origin lookup misses (the defect unified closes) + boot keeps freshest", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-legacy-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-legacy-"));
     let loader: SessionStore | null = null;
     try {
         const dir = corpusDir(tmp);
@@ -193,7 +193,7 @@ test("legacy mode: switched-origin lookup misses (the defect unified closes) + b
  */
 
 test("R2.1 identity index: ingest claims, first claimant wins, deleteSession sweeps", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-idx-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-idx-"));
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
@@ -225,7 +225,7 @@ test("R2.1 identity index: ingest claims, first claimant wins, deleteSession swe
 });
 
 test("R2.1 boot union: full mode keeps index rows whose legacy file disappeared", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-union-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-union-"));
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     try {
@@ -257,7 +257,7 @@ test("R2.1 boot union: full mode keeps index rows whose legacy file disappeared"
 });
 
 test("R2.1 list fast path: full-mode summaries match the legacy walk (parity)", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-fast-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-id-fast-"));
     const { listSessions } = await import("../src/export.ts");
     let loader: SessionStore | null = null;
     try {

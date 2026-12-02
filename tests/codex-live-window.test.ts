@@ -18,7 +18,7 @@ const model = "gpt-6.1-sol";
 const codex = { "user-agent": "Codex Desktop/0.162.0" };
 
 function fixture(t: { after(fn: () => void): void }): string {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-live-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-live-"));
     t.after(() => fs.rmSync(home, { recursive: true, force: true }));
     return home;
 }

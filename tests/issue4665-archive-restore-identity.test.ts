@@ -27,7 +27,7 @@ import { openBackend, type StorageBackend } from "../src/storage/backend.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue4665-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue4665-")),
     "no-config.json",
 );
 

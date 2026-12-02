@@ -29,7 +29,7 @@ async function withEnv(vars: Record<string, string | undefined>, fn: () => Promi
 }
 
 function isolatedHome(): { home: string; cfgDir: string; env: Record<string, string | undefined> } {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc1002-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc1002-"));
     const cfgDir = path.join(home, ".config/opencode");
     return {
         home,

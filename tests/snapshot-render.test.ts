@@ -30,7 +30,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // (or a config value) otherwise resolves mode to "legacy", where maybeOpen returns
 // null SILENTLY and every D-on test degrades to the legacy path (#3771).
 process.env.TRILLION_STORAGE_UNIFIED = "shadow";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-snap-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-snap-hermetic-")), "no-config.json");
 
 import { defaultConfig } from "acp-kernel";
 import { __setMessageIdSaltForTests } from "acp-kernel/wire";
@@ -121,7 +121,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>, storeEnabled: bool
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
 
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-snap-store-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-snap-store-"));
     const store = storeEnabled ? new SessionStore({ enabled: true, dir, debounceMs: 0 }) : new SessionStore({ enabled: false });
     _setStoreForTest(store);
     _resetSessionsForTest();

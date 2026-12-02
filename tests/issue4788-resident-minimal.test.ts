@@ -39,7 +39,7 @@ import { rmrf } from "./tmp-rm.ts";
 // store to unified-full and restores this value in its finally.
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-bc-4788-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-bc-4788-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -107,7 +107,7 @@ function findEnvelope(dir: string, protocol: string): string | null {
 }
 
 test("(a) between-turns drop: every landed request-end boundary discharges droppable fields", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-4788-a-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-4788-a-"));
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true });
     try {
         const s = makeHeavy("rt-a", 40);
@@ -144,7 +144,7 @@ test("(a) between-turns drop: every landed request-end boundary discharges dropp
 });
 
 test("(b) narrow-read reconstruction deepEquals the pre-drop reference", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-4788-b-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-4788-b-"));
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true });
     try {
         const s = makeHeavy("rt-b", 30);
@@ -179,7 +179,7 @@ test("(b) narrow-read reconstruction deepEquals the pre-drop reference", async (
 });
 
 test("(c) hard cap under sustained activity: boundaries drop, in-flight skips, warn throttled", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-4788-c-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-4788-c-"));
     const lines: string[] = [];
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true, log: (_l, m) => lines.push(m) });
     try {
@@ -219,7 +219,7 @@ test("(c) hard cap under sustained activity: boundaries drop, in-flight skips, w
 
 test("(d) envelope-frozen routing is unchanged AND gets equivalent drops", async () => {
     process.env.TRILLION_STORAGE_UNIFIED = "full";
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-4788-d-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-bc-4788-d-"));
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true });
     try {
         const s = makeHeavy("frz-d", 20);

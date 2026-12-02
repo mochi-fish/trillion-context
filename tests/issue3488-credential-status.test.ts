@@ -18,7 +18,7 @@ import { rmrf } from "./tmp-rm.ts";
 // unreadable". These pin each state, the startup audit, and the additive
 // config-GET field.
 
-const root = path.join(tmpdir(), `bili-issue3488-${process.pid}-${Date.now()}`);
+const root = path.join(tmpdir(), `trillion-issue3488-${process.pid}-${Date.now()}`);
 const trillionConfig = path.join(root, "billion-context.json");
 const storePath = `${trillionConfig}.summary-credentials.json`;
 const savedConfigFile = process.env.TRILLION_CONFIG_FILE;

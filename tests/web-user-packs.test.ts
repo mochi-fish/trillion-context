@@ -45,7 +45,7 @@ function request(method: string, port: number, reqPath: string, body?: string): 
 const packJson = (obj: unknown): string => JSON.stringify({ json: JSON.stringify(obj, null, 2) });
 
 test("#5328: user-dir pack management endpoints", async (t) => {
-    const root = path.join(tmpdir(), `bili-user-packs-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-user-packs-${process.pid}-${Date.now()}`);
     const cfgHome = path.join(root, "xdg-config");
     const packDir = path.join(cfgHome, "billion-context", "packs");
     mkdirSync(packDir, { recursive: true });

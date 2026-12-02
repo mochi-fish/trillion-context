@@ -124,7 +124,7 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 
 test("#2082 maybeRetry arms a fallback respawn when state.respawn was never armed, and the recovery timer drives retries with zero model traffic (#2082)", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-fallback-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2082-fallback-"));
     const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
@@ -168,7 +168,7 @@ test("#2082 maybeRetry arms a fallback respawn when state.respawn was never arme
 
 test("#2082 apply() clears register.dead: a re-activated context recovers after an inactive-context teardown (#2082)", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-dead-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2082-dead-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -200,7 +200,7 @@ test("#2082 apply() clears register.dead: a re-activated context recovers after 
 
 test("#2082 recovery timer retries through the LATEST context after re-activation — a stale capture would re-poison dead", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-staletimer-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2082-staletimer-"));
     const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
@@ -257,7 +257,7 @@ test("#2082 recovery timer retries through the LATEST context after re-activatio
 
 test("#2082 an in-flight registration lands on the LATEST context after a mid-fetch re-activation", async () => {
     const proxy = await startMockProxy(300);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-inflight-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2082-inflight-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);

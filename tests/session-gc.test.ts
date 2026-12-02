@@ -129,7 +129,7 @@ let gcStateRoot: string | undefined;
 let prevStateHome: string | undefined;
 before(() => {
     prevStateHome = process.env.XDG_STATE_HOME;
-    gcStateRoot = mkdtempSync(path.join(os.tmpdir(), "bili-gc-state-"));
+    gcStateRoot = mkdtempSync(path.join(os.tmpdir(), "trillion-gc-state-"));
     process.env.XDG_STATE_HOME = gcStateRoot;
 });
 

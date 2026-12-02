@@ -144,7 +144,7 @@ function warnRoutingBypass(): void {
         ? " In addition, the managed settings block sets DISABLE_AUTO_COMPACT=1, so native auto-compaction is OFF too — long sessions grow unbounded."
         : "";
     log(`WARNING: this Claude session will BYPASS trillion compression — ${check.reasons.join("; ")}.`);
-    log(`Model requests go direct to the upstream: trillion sees no traffic for this conversation (acp_status / acp_cache / the bili MCP tools report "unknown plugin conversation").${dacNote}`);
+    log(`Model requests go direct to the upstream: trillion sees no traffic for this conversation (acp_status / acp_cache / the trillion MCP tools report "unknown plugin conversation").${dacNote}`);
     log("Fix: terminal sessions route through trillion via settings.json as usual; use the `trillion claude` launcher when in doubt. If you ONLY use Claude Desktop, run `trillion plugin remove claude` to restore your original settings (.bili-bak) — native auto-compact returns. A documented desktop lane is tracked in #2290.");
     recordClaudeRoutingWarning(check.reasons);
 }

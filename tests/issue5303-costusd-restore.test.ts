@@ -51,7 +51,7 @@ function findRecordFile(dir: string): string {
 const LANE_LEDGER = { input: 0.0762, cacheRead: 0.0214, cacheWrite: 0.0084, output: 0.0 };
 
 test("costUsd ledger survives a reload round-trip (#5303)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5303-rt-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5303-rt-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i5303-rt");
@@ -72,7 +72,7 @@ test("costUsd ledger survives a reload round-trip (#5303)", async () => {
 });
 
 test("restored ledger keeps accumulating instead of resetting to zero (#5303)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5303-cont-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5303-cont-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i5303-cont");
@@ -94,7 +94,7 @@ test("restored ledger keeps accumulating instead of resetting to zero (#5303)", 
 });
 
 test("corrupt persisted costUsd blobs are rejected or sanitized at restore (#5303)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5303-corrupt-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5303-corrupt-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i5303-corrupt");
@@ -138,7 +138,7 @@ test("corrupt persisted costUsd blobs are rejected or sanitized at restore (#530
 });
 
 test("legacy files without costUsd stay ledger-less (#5303)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5303-legacy-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5303-legacy-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i5303-legacy");

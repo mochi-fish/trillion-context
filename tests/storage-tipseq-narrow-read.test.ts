@@ -19,7 +19,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-tipseq-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tipseq-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "full";
@@ -49,7 +49,7 @@ function rawTail(n: number): CoreMessage[] {
 }
 
 test("sessionTipSeq is max live seq + 1 and materializes zero message rows", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-tipseq-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tipseq-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("tip-1");

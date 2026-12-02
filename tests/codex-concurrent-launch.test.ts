@@ -44,7 +44,7 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const LAUNCHER_URL = pathToFileURL(path.join(repoRoot, "src", "launcher.ts")).href;
 
 function mkRoot(): string {
-    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "bili-3203-"));
+    return fs.mkdtempSync(path.join(process.env.TMPDIR || os.tmpdir(), "trillion-3203-"));
 }
 
 function cleanup(...dirs: string[]): void {

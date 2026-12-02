@@ -112,7 +112,7 @@ function tcC1(bodyText: string): Record<string, unknown> | undefined {
 test("#762: loop re-request carries the blank strict-echo repair", async () => {
     const captured: Captured[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-reloop-"));
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-reloop-"));
     process.env.XDG_STATE_HOME = stateDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     const seenBodies: string[] = [];

@@ -769,7 +769,7 @@ test("v2 /acp: a throwing command editor degrades to no-/acp without killing set
         },
     };
     // #2831: the registration-unavailable degradation moved from console.warn to bili.log.
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-v2-acp-state-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc-v2-acp-state-"));
     const termLines: string[] = [];
     const origWarn = console.warn;
     console.warn = (msg?: unknown) => { termLines.push(String(msg)); };

@@ -92,7 +92,7 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void): void
 }
 
 before(() => {
-    root = mkdtempSync(path.join(tmpdir(), "bili-5046-"));
+    root = mkdtempSync(path.join(tmpdir(), "trillion-5046-"));
     savedStateHome = process.env.XDG_STATE_HOME;
     savedLauncherLane = process.env.TRILLION_LAUNCHER_LANE;
     foreign = spawn(process.execPath, ["-e", "setTimeout(()=>{},300000)"], { stdio: "ignore" });

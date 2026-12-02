@@ -10,7 +10,7 @@ import { installNativeFetchIntercept, type NativeInterceptState } from "../src/a
 // of the terminal. Keep this whole suite hermetic: point XDG_STATE_HOME at a
 // throwaway dir for the life of the file (node --test runs each file in its
 // own process) so no test event ever reaches a developer's real log file.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-selfheal-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-selfheal-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const CHAIN_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");

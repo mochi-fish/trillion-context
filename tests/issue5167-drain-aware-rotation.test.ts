@@ -32,7 +32,7 @@ import { Agent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
 
 const CHILD_PID = 42_471;
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-5167-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-5167-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 

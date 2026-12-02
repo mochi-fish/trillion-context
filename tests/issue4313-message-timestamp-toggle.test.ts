@@ -29,7 +29,7 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { resolveMessageTimestamps } from "../src/config.ts";
 import { messageTimestampSections } from "../src/external-summary-surface.ts";
 
-const SANDBOX = mkdtempSync(path.join(tmpdir(), "bili-4313-toggle-"));
+const SANDBOX = mkdtempSync(path.join(tmpdir(), "trillion-4313-toggle-"));
 const ABSENT_CONFIG = path.join(SANDBOX, "absent.json"); // deliberately never created
 const LIVE_CONFIG = path.join(SANDBOX, "live.json");
 

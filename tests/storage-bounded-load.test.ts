@@ -76,7 +76,7 @@ function assertHistory(view: LegacySessionLike | null): asserts view is LegacySe
 }
 
 test("ordinary sync cold load reads only unique tail/snapshot seqs and bounded block pages", (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-bounded-load-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-bounded-load-"));
     const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;
@@ -111,7 +111,7 @@ test("ordinary sync cold load reads only unique tail/snapshot seqs and bounded b
 });
 
 test("ordinary async cold load uses the snapshot reader for each bounded page", async (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-bounded-async-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-bounded-async-"));
     const backend = SqliteBackend.open(join(dir, "index.db"));
     t.after(async () => { await backend.close(); rmSync(dir, { recursive: true, force: true }); });
     seed(backend.store);
@@ -149,7 +149,7 @@ test("ordinary async cold load uses the snapshot reader for each bounded page", 
 });
 
 test("a failed block page falls back and releases the read snapshot for the next load", (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-bounded-failure-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-bounded-failure-"));
     const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;
@@ -166,7 +166,7 @@ test("a failed block page falls back and releases the read snapshot for the next
 });
 
 test("resident field reads avoid unrelated JSON, messages, refs, and block payloads", (t) => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-resident-fields-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-resident-fields-"));
     const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;

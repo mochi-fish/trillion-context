@@ -54,7 +54,7 @@ function args(ctx: RewriteCtx, summary?: string): Record<string, unknown> {
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse, body: Record<string, unknown>) => void;
 type SummarySettings = Record<string, unknown>;
 async function fixture(run: (base: string, externalSummary: SummarySettings) => Promise<void>, handler: Handler): Promise<void> {
-    const root = mkdtempSync(join(tmpdir(), "bili-summary-runtime-"));
+    const root = mkdtempSync(join(tmpdir(), "trillion-summary-runtime-"));
     const path = join(root, "config.json");
     const previous = process.env.TRILLION_CONFIG_FILE;
     // TRILLION_CONFIG_FILE only anchors the private credential store; the chain

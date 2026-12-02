@@ -73,7 +73,7 @@ export function envMillis(env: NodeJS.ProcessEnv, name: string, fallback: number
 /** #1774: OMP's SSE watchdog aborts the turn when no PARSED model event arrives
  *  within PI_OPENAI_STREAM_FIRST_EVENT_TIMEOUT_MS (default 300s). A bili preflight
  *  over a large context holds the response for minutes before the first SSE event,
- *  and the `: bili-preflight` keep-alive comments (#568) are filtered by OMP's SSE
+ *  and the `: trillion-preflight` keep-alive comments (#568) are filtered by OMP's SSE
  *  parser before the iterator, so they cannot reset that timer. When bili owns the
  *  process's model traffic we therefore export a wider first-event budget; the
  *  post-first-event idle timeout stays at OMP's default. The cap stays finite so a

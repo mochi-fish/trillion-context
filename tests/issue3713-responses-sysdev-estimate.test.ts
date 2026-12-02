@@ -33,7 +33,7 @@ import { rmrf } from "./tmp-rm.ts";
 //     what it receives, k̂ must stay near 1 as mid-history items accumulate
 //     (pre-fix: samples inflate monotonically with the accumulation ratio).
 process.env.NODE_ENV = "test";
-const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-r3713-"));
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-r3713-"));
 test.after(() => rmrf(testRoot));
 
 type Item = Record<string, unknown>;

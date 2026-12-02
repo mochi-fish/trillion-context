@@ -12,7 +12,7 @@ import type { WireProtocol } from "../src/util.js";
 
 // Isolate stateDir() (image spill) under a throwaway dir. node --test gives each
 // file its own process, so the env mutation is safe.
-process.env.XDG_STATE_HOME = mkdtempSync(join(tmpdir(), "bili-issue2824-"));
+process.env.XDG_STATE_HOME = mkdtempSync(join(tmpdir(), "trillion-issue2824-"));
 
 /**
  * #2824: 0.1.193 per-request CPU regression from the #2791/#2807 wire-neutral

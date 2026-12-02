@@ -67,7 +67,7 @@ async function makeChild(dir: string, body: string[]): Promise<string> {
 }
 
 test("wiring: non-TTY + file leg → pipe goes silent after first DELIVERED byte (#5012)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5012-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5012-"));
     try {
         const logFile = path.join(dir, "bili.log");
         const script = await makeChild(dir, [
@@ -100,7 +100,7 @@ test("wiring: non-TTY + file leg → pipe goes silent after first DELIVERED byte
 });
 
 test("wiring: file leg OFF → tee survives end-to-end (crash fallback, ACP_LOG_FILE=off)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5012-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5012-"));
     try {
         const script = await makeChild(dir, [
             "configureLogger(process.env.ACP_LOG_FILE || undefined);",

@@ -10,7 +10,7 @@ import path from "node:path";
 // XDG_STATE_HOME isolates the legacy JSON fallback. Every gate asserts both
 // directions (triggers when it should, NOT when it should not — #3617).
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-noticestore-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-noticestore-"));
 // CI's storage-baseline preload forces TRILLION_STORAGE_UNIFIED=legacy for the
 // broad corpus; this suite pins its own carrier like the storage family does
 // (tests/bounded-storage.test.ts precedent) — it asserts kv_store semantics,

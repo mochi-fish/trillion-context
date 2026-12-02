@@ -187,7 +187,7 @@ test("#1403 T1: side request (max_tokens<=200) verbatim forward strips stamped p
 });
 
 test("#1403/#1357 T2: advisory processing of foreign ACP artifacts strips stamped prompt_cache_key", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-pck-chain-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-pck-chain-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();

@@ -83,7 +83,7 @@ test("isBenignSocketRaceError matches the #1574 signature and nothing else", () 
 // handler logged it through the logger, and the feedback loop spammed the log
 // file (77MB observed) until rotation wiped the forensic window.
 test("closed stderr pipe: no uncaughtException storm, file-only logging, one warn (#1233)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-epipe-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-epipe-"));
     const logFile = path.join(dir, "bili.log");
     const childScript = path.join(dir, "child.ts");
     const loggerPath = path.join(root, "src", "logger.ts");

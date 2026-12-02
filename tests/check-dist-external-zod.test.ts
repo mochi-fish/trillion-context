@@ -31,7 +31,7 @@ test("checkDistExternalZod reports per file", async () => {
     const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
-    const dir = path.join(tmpdir(), `bili-zod-guard-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-zod-guard-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     try {
         writeFileSync(path.join(dir, "good.js"), `const s="zod";await import(s);\n`, "utf8");

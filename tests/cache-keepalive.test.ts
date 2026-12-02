@@ -555,7 +555,7 @@ test("arm: the real scheduler unrefs its timer, so short-lived processes exit (#
     // exits on its own; without it the ref'd timer holds the loop open and the
     // child hangs until the (270 s) timer fires. Hermetic: no network (the ping
     // URL is never reached before the process is gone).
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ka-exit-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ka-exit-"));
     for (const d of ["cfg", "state", "data"]) fs.mkdirSync(path.join(tmp, d), { recursive: true });
     const env = {
         ...process.env,

@@ -48,7 +48,7 @@ async function startHarness(): Promise<Harness> {
     upstream.listen(0, "127.0.0.1");
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
-    _setStoreForTest(new SessionStore({ dir: path.join(os.tmpdir(), `bili-store-ccr3272-${Math.random().toString(36).slice(2)}`), debounceMs: 0 }));
+    _setStoreForTest(new SessionStore({ dir: path.join(os.tmpdir(), `trillion-store-ccr3272-${Math.random().toString(36).slice(2)}`), debounceMs: 0 }));
     setRegistryForTest({});
     const route: Record<string, unknown> = { models: { "gpt-test": { context: 400_000 } } };
     const proxy = await startServer({

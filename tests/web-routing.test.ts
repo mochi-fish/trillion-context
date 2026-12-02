@@ -25,7 +25,7 @@ test("embedded Web client is valid JavaScript", () => {
 test("Web UI exposes upstream controls without inline handlers", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-web-routing-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-web-routing-${process.pid}-${Date.now()}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -112,7 +112,7 @@ test("Web UI exposes upstream controls without inline handlers", async () => {
 test("PUT /__bili/config with providers takes effect without a separate reload call", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-put-providers-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-put-providers-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -238,7 +238,7 @@ test("parseCompressSettings accepts tuned fields and rejects malformed ones", ()
 test("#154: PUT /__bili/config with compress hot-applies the global compress block", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-put-compress-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-put-compress-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -326,7 +326,7 @@ test("#154: PUT /__bili/config with compress hot-applies the global compress blo
 test("compress round-trip preserves injectTool/injectNudge injection toggles", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-put-toggles-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-put-toggles-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     const toggles = { injectTool: false, nudgeGrowthTokens: 4000 };
@@ -388,7 +388,7 @@ test("compress round-trip preserves injectTool/injectNudge injection toggles", a
 test("PUT /__bili/config refuses to overwrite a config file that does not parse", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-put-broken-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-put-broken-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     // Hand-edited file with REAL corruption (a value cut off mid-key) — unparseable even as

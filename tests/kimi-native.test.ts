@@ -349,7 +349,7 @@ test("scanKimiModelWindows keys windows by model id across all sections (#2954)"
 });
 
 test("kimiConfigModelWindows hands both kimi proxy paths ONE windows source (#3436/#3557)", () => {
-    const home = path.join(tmpdir(), `bili-kimi-win-${process.pid}-${Date.now()}`);
+    const home = path.join(tmpdir(), `trillion-kimi-win-${process.pid}-${Date.now()}`);
     mkdirSync(home, { recursive: true });
     try {
         writeFileSync(path.join(home, "config.toml"), THINKING_CONFIG);
@@ -368,7 +368,7 @@ interface FakeHome { home: string; cleanup: () => void }
  *  a dir holding a `kimi --version` shim, so host-installed Kimi Code can't
  *  leak into these tests. */
 function fakeKimiHome(version: string | null): FakeHome {
-    const home = path.join(tmpdir(), `bili-kimi-home-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const home = path.join(tmpdir(), `trillion-kimi-home-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
     mkdirSync(home, { recursive: true });
     if (version !== null) {
         const bin = path.join(home, "fakebin");
@@ -464,7 +464,7 @@ test("pluginInstall kimi enforces the v2 engine floor and binary presence (#963)
 test("bootstrapKimiNative routes config.toml through a live proxy, stamps, reports, unreoutes (#963)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = mkdtempSync(path.join(tmpdir(), "bili-kimi-native-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-kimi-native-"));
     const trillionCfg = path.join(root, "billion-context.json");
     writeFileSync(trillionCfg, '{"providers":{}}', "utf8");
     const prevCfgFile = process.env.TRILLION_CONFIG_FILE;
@@ -551,7 +551,7 @@ test("bootstrapKimiNative routes config.toml through a live proxy, stamps, repor
 });
 
 test("TRILLION_NATIVE_KIMI=0 leaves everything untouched (#963)", async () => {
-    const home = mkdtempSync(path.join(tmpdir(), "bili-kimi-off-"));
+    const home = mkdtempSync(path.join(tmpdir(), "trillion-kimi-off-"));
     const cfgPath = path.join(home, "config.toml");
     writeFileSync(cfgPath, SAMPLE_CONFIG, "utf8");
     let spawned = false;
@@ -571,7 +571,7 @@ test("TRILLION_NATIVE_KIMI=0 leaves everything untouched (#963)", async () => {
 });
 
 test("bootstrapKimiNative attach waits for health and fails closed on a dead target (#963)", async () => {
-    const home = mkdtempSync(path.join(tmpdir(), "bili-kimi-attach-"));
+    const home = mkdtempSync(path.join(tmpdir(), "trillion-kimi-attach-"));
     const cfgPath = path.join(home, "config.toml");
     writeFileSync(cfgPath, SAMPLE_CONFIG, "utf8");
     try {

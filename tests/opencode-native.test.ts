@@ -17,7 +17,7 @@ process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "30";
 
 // #2831: route diagnostics now land in the shared bili.log instead of the
 // terminal the live TUI renders over — hermetic like native-intercept-selfheal.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-native-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc-native-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const NATIVE_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");

@@ -32,7 +32,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // machine may set storage.unified in the real config or export the env; pin
 // BOTH tiers so every test below controls its own mode explicitly.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-fix-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-review-fix-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -67,7 +67,7 @@ function rmBestEffort(dir: string) {
 
 test("review 1: renumbered refs re-ingest without PK conflicts and leave no ghost rows", async () => {
     await withMode("shadow", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-refs-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-review-refs-"));
         try {
             const session = loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -106,7 +106,7 @@ test("review 1: renumbered refs re-ingest without PK conflicts and leave no ghos
 
 test("review 2: destroyed-substrate blocks are deleted and cannot resurrect on a later save", async () => {
     await withMode("shadow", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-blocks-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-review-blocks-"));
         try {
             const session = loadCorpusCase(dir, "tier2", "corpus-tier2", "chat");
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -137,7 +137,7 @@ test("review 2: destroyed-substrate blocks are deleted and cannot resurrect on a
 });
 
 test("review 3: corrupt index.db alarms loudly — boots envelope-served, files untouched", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-corrupt-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-review-corrupt-"));
     try {
         const session = loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
         void session;
@@ -182,7 +182,7 @@ test("review 3: corrupt index.db alarms loudly — boots envelope-served, files 
 
 test("reviews 4+5: restore refuses live-id overwrite and materializes the CCR sidecar", async () => {
     await withMode("shadow", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-restore-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-review-restore-"));
         try {
             const session = loadCorpusCase(dir, "ccr", "corpus-ccr", "responses");
             // Graft a content store so the replica freezes real CCR payloads

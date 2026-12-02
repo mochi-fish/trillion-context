@@ -111,7 +111,7 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 
 test("#2101 a re-activation AFTER a healthy registration re-registers the tools into the new context", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2101-reactivation-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2101-reactivation-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -151,7 +151,7 @@ test("#2101 a re-activation AFTER a healthy registration re-registers the tools 
 
 test("#2101 same-context re-apply keeps the lane healthy — the stale-stamp clear is scoped to a context CHANGE", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2101-same-ctx-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2101-same-ctx-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);

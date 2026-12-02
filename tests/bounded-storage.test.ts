@@ -7,7 +7,7 @@ import { SessionStore, _setStoreForTest, relPathFor } from "../src/persist.ts";
 import { createSession, getSession, acquireInFlight, releaseInFlight, markDirty, listSessions, _resetSessionsForTest } from "../src/session.ts";
 
 async function fixture(run: (dir: string, store: SessionStore) => Promise<void>): Promise<void> {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-bounded-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-bounded-"));
     const dir = path.join(root, "sessions");
     const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
     _resetSessionsForTest(256, 512 * 1024 * 1024);

@@ -107,7 +107,7 @@ function tcC1(bodyText: string): Record<string, unknown> | undefined {
 test("#1027: gateway-hosted deepseek model gets proactive strict-echo repair, no learning", async () => {
     const captured: Captured[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-semc-"));
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-semc-"));
     process.env.XDG_STATE_HOME = stateDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     const seenBodies: string[] = [];

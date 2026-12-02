@@ -45,8 +45,8 @@ function resetSeams(): void {
 }
 
 test("e2e sqlite bootstrap: pinned artifact downloads, verifies, loads, and drives the unified store", { skip: skipReason }, async () => {
-    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-e2e-boot-cache-"));
-    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-e2e-boot-work-"));
+    const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-e2e-boot-cache-"));
+    const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-e2e-boot-work-"));
     const cfgFile = path.join(workDir, "no-config.json");
     const prevCache = process.env.XDG_CACHE_HOME;
     const prevCfg = process.env.TRILLION_CONFIG_FILE;

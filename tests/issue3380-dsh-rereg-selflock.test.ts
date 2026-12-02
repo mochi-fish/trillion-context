@@ -165,8 +165,8 @@ function logFileOf(home: string): string {
 test("#3380 incident repro: identity survives proxy death + respawn — no doomed re-registration ever runs", async () => {
     const proxyA = await startMockProxy(["compress", "decompress"]);
     const proxyB = await startMockProxy(["compress", "decompress"]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-incident-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-incident-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-incident-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-incident-state-"));
     try {
         // grace window shrunk so the dead-attach probe falls through to the
         // spawn seam quickly instead of waiting the production evidence grace
@@ -218,8 +218,8 @@ test("#3380 incident repro: identity survives proxy death + respawn — no doome
 
 test("#3380 idempotent adoption: a pre-existing registration is adopted, the rest still lands", async () => {
     const proxy = await startMockProxy(["compress", "decompress"]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-adopt-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-adopt-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-adopt-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-adopt-state-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
@@ -265,8 +265,8 @@ test("#3380 P2 back-off schedule: capped exponential, streak resets on success",
 
 test("#3380 P2 integration: failures escalate on the ladder, then heal clean", async () => {
     const proxy = await startMockProxy(["compress"]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-backoff-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-backoff-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-backoff-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-backoff-state-"));
     const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
@@ -308,8 +308,8 @@ test("#3380 P2 integration: failures escalate on the ladder, then heal clean", a
 
 test("#3380 P2 notice: exactly one loud restart hint across a long failure streak", async () => {
     const proxy = await startMockProxy(["compress"]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-notice-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-notice-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-notice-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-notice-state-"));
     const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
@@ -346,8 +346,8 @@ test("#3380 P2 notice: exactly one loud restart hint across a long failure strea
 
 test("#3380 P3 /acp: wire-mode identity loss is exposed, not silent", async () => {
     const proxy = await startMockProxy(["compress"]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-acp-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-acp-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-acp-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3380-acp-state-"));
     const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";

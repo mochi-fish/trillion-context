@@ -428,7 +428,7 @@ test("#1884 intercept: no credential → REFUSED locally (403), nothing hits the
     assert.equal(result.status, 403);
     assert.equal(result.headers.get("x-bili-resign"), "unavailable");
     const payload = JSON.parse(await result.text()) as { error: { code: string; message: string } };
-    assert.equal(payload.error.code, "bili_resign_unavailable");
+    assert.equal(payload.error.code, "trillion_resign_unavailable");
     assert.match(payload.error.message, /TRILLION_RESIGN_PASSTHROUGH=1/, "message tells the user how to opt in");
     assert.deepEqual(dispatches, ["refused"]);
 });
@@ -487,7 +487,7 @@ test("#2090 intercept: non-built-in scheme (AWS4) → REFUSED, and passthrough s
     assert.equal(result.status, 403);
     assert.equal(result.headers.get("x-bili-resign"), "unavailable");
     const payload = JSON.parse(await result.text()) as { error: { code: string; message: string } };
-    assert.equal(payload.error.code, "bili_resign_unavailable");
+    assert.equal(payload.error.code, "trillion_resign_unavailable");
     assert.match(payload.error.message, /aws4-hmac-sha256/, "names the offending scheme");
     assert.doesNotMatch(payload.error.message, /"passthrough":\s*true/, "no pass-through snippet offered — it would not work for this scheme");
     assert.match(payload.error.message, /no re-signer/i, "says the link waits for bili to ship the re-signer");
@@ -522,7 +522,7 @@ test("#2090 intercept: x-ofm-signature (the reported bug) → REFUSED; passthrou
         assert.equal(sink.length, 0, "plan A: refused locally — the pre-#2090 code let this ride the rewrite path into an upstream 401");
         assert.equal(result.status, 403);
         const payload = JSON.parse(await result.text()) as { error: { code: string; message: string } };
-        assert.equal(payload.error.code, "bili_resign_unavailable");
+        assert.equal(payload.error.code, "trillion_resign_unavailable");
         assert.match(payload.error.message, /x-ofm-signature/, "names the offending scheme");
         assert.deepEqual(dispatches, ["refused"]);
         assert.equal(pendingMap()["x-ofm-signature"]?.count, 1, "refusal remembered for the startup reminder");
@@ -753,7 +753,7 @@ test("e2e #1884: signed without the arm → REFUSED 403 by default (no silent pa
         assert.equal(r.status, 403, `refused locally, not forwarded: ${rBody}`);
         assert.equal(r.headers.get("x-bili-resign"), "unavailable");
         const payload = JSON.parse(rBody) as { error: { code: string; message: string } };
-        assert.equal(payload.error.code, "bili_resign_unavailable");
+        assert.equal(payload.error.code, "trillion_resign_unavailable");
         assert.match(payload.error.message, /TRILLION_RESIGN_PASSTHROUGH=1/);
         assert.equal(calls.length, 0, "upstream never saw the request");
     } finally {
@@ -829,7 +829,7 @@ test("e2e #2090: x-ofm-signature through /bili/ → REFUSED; level-2 passthrough
             });
             const payload = JSON.parse(await r.text()) as { error: { code: string; message: string } };
             assert.equal(r.status, 403, "plan A default: refuse locally instead of rewriting into an upstream 401");
-            assert.equal(payload.error.code, "bili_resign_unavailable");
+            assert.equal(payload.error.code, "trillion_resign_unavailable");
             assert.match(payload.error.message, /x-ofm-signature/, "names the offending scheme");
             assert.doesNotMatch(payload.error.message, /"passthrough":\s*true/, "no pass-through snippet offered for this scheme");
             assert.match(payload.error.message, /no re-signer/i, "the fix is bili shipping the re-signer, not user config");
@@ -918,7 +918,7 @@ test("e2e #1884 review: armed but credential marker undecodable → REFUSED 403 
         assert.equal(r.status, 403, `an arm whose credential does not decode is un-re-signable → refused, not forwarded into a guaranteed 401: ${rBody}`);
         assert.equal(r.headers.get("x-bili-resign"), "unavailable");
         const payload = JSON.parse(rBody) as { error: { code: string } };
-        assert.equal(payload.error.code, "bili_resign_unavailable");
+        assert.equal(payload.error.code, "trillion_resign_unavailable");
         assert.equal(calls.length, 0, "upstream never saw the request");
     } finally {
         proxy.close();

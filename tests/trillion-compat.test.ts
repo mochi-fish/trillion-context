@@ -10,7 +10,10 @@
 //     imports the copy first, and our own names written for a child carry
 //     their legacy twins;
 //   - /__trillion/ and /trillion/ are aliases at the request entry, and every
-//     own-address check accepts both spellings;
+//     own-address check accepts both spellings; x-trillion-* request headers
+//     are aliases of x-bili-* (our clients keep sending x-bili-*);
+//   - the web panel's browser-storage keys are trillion-*; an old bili-* value
+//     is carried over once and the old key is left in place;
 //   - markers: inherited written forms stay, the trillion forms are recognised;
 //     the A-class wording is the fork's;
 //   - upstream billion-context next to us: profile co-install detection, the
@@ -37,6 +40,8 @@ import {
 } from "../src/paths.ts";
 import { _resetStartupNoticesForTest, startupNoticeHistory, takeStartupNotices } from "../src/startup-notices.ts";
 import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, setOwnEnv, trillionEnvName, unsetOwnEnv, withLegacyEnvTwins } from "../src/env-compat.ts";
+import { canonicalOwnHeaders } from "../src/own-route.ts";
+import { migrateStorageKeys } from "../src/web/client.ts";
 import {
     canonicalRouteUrl,
     containsOwnAdminPath,
@@ -621,5 +626,37 @@ describe("upstream billion-context next to us", () => {
         for (const e of ["@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@0.1.213-fish.1202", "/home/u/.config/opencode/plugin/billion-context"]) {
             assert.equal(isUpstreamBillionEntry(e), false, e);
         }
+    });
+});
+
+describe("request headers and browser storage", () => {
+    test("x-trillion-* request headers are renamed to x-bili-* at the entry; the trillion value wins", () => {
+        const h: Record<string, string | string[] | undefined> = {
+            "x-trillion-plugin": "dsh",
+            "x-trillion-plugin-conversation": "c-new",
+            "x-bili-plugin-conversation": "c-old",
+            "x-bili-plugin-model": "m",
+            "x-trillion-": "bare prefix is not a header of ours",
+            "content-type": "application/json",
+        };
+        canonicalOwnHeaders(h);
+        assert.deepEqual(h, {
+            "x-bili-plugin": "dsh",
+            "x-bili-plugin-conversation": "c-new",
+            "x-bili-plugin-model": "m",
+            "x-trillion-": "bare prefix is not a header of ours",
+            "content-type": "application/json",
+        });
+    });
+
+    test("storage keys: an old value is carried over once, the old key stays, a set new key is not overwritten", () => {
+        const m = new Map<string, string>([["bili-language", "en"], ["trillion-tree-mode", "list"], ["bili-tree-mode", "tree"]]);
+        const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
+        const pairs = [["trillion-language", "bili-language"], ["trillion-tree-mode", "bili-tree-mode"], ["trillion-det-pane", "bili-det-pane"]] as const;
+        assert.equal(migrateStorageKeys(store, pairs), 1);
+        assert.deepEqual([...m].sort(), [["bili-language", "en"], ["bili-tree-mode", "tree"], ["trillion-language", "en"], ["trillion-tree-mode", "list"]]);
+        assert.equal(migrateStorageKeys(store, pairs), 0, "second run: nothing left to carry");
+        const broken = { getItem: (): string | null => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("SecurityError"); } };
+        assert.equal(migrateStorageKeys(broken, pairs), 0, "unavailable storage is not an error");
     });
 });

@@ -27,7 +27,7 @@ test.before(() => setMaskHostsEnabled(false));
 test.after(() => setMaskHostsEnabled(true));
 
 function withFile(t: test.TestContext, file: Record<string, unknown>): void {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-issue3632-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-issue3632-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, JSON.stringify(file, null, 2), "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;

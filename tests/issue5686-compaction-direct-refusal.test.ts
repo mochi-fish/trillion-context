@@ -75,7 +75,7 @@ test("#5686: decisive dsh compaction POST with dead proxy refuses LOCALLY (no up
         assert.equal(res.status, 422);
         assert.equal(res.headers.get("x-bili-gate"), "dsh-compaction-refused");
         const j = (await res.json()) as Record<string, unknown>;
-        assert.equal((j.error as Record<string, unknown>).code, "bili_gate_dsh_compaction_refused");
+        assert.equal((j.error as Record<string, unknown>).code, "trillion_gate_dsh_compaction_refused");
         assert.match(String((j.error as Record<string, unknown>).message), /dsh native-compaction summarize call/);
         return res;
     });

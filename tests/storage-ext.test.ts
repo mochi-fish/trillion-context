@@ -26,7 +26,7 @@ import type { Session } from "../src/session.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -59,7 +59,7 @@ async function seedSession(dir: string, id: string): Promise<Session> {
 }
 
 test("extension namespaces round-trip through SessionStore (shadow mode)", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-roundtrip-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-roundtrip-"));
     try {
         await seedSession(tmp + "/sessions", "ext-rt");
         withMode("shadow", () => {
@@ -110,7 +110,7 @@ test("extension namespaces round-trip through SessionStore (shadow mode)", async
 });
 
 test("session_ext dies with the session; kv_store survives deleteSession", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-sweep-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-sweep-"));
     try {
         await seedSession(tmp + "/sessions", "ext-sweep");
         withMode("1", () => { // full
@@ -136,7 +136,7 @@ test("session_ext dies with the session; kv_store survives deleteSession", async
 });
 
 test("guards reject hostile keys and oversize values", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-guards-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-guards-"));
     try {
         withMode("shadow", () => {
             const store = new SessionStore({ dir: tmp + "/sessions", enabled: true, debounceMs: 60000 });
@@ -156,7 +156,7 @@ test("guards reject hostile keys and oversize values", async () => {
 });
 
 test("v3 databases migrate to v11 in place, idempotently", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-migrate-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-migrate-"));
     try {
         const dbPath = path.join(tmp, "index.db");
         // Build a current (v11) database, then roll the extension tables and
@@ -192,7 +192,7 @@ test("v3 databases migrate to v11 in place, idempotently", async () => {
 });
 
 test("legacy-only instances fail fast with the 501-able message", async () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-legacy-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ext-legacy-"));
     try {
         withMode("legacy", () => {
             const store = new SessionStore({ dir: tmp + "/sessions", enabled: true, debounceMs: 60000 });

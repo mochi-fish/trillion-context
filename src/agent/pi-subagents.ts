@@ -203,7 +203,7 @@ export function wirePiSubagents(pi: ExtensionAPI, agent: string): void {
                 });
             }
         }
-        delegateStatusWidget.setContext(ctx as unknown as PiExtensionContext, runningRunsSnapshot, state.policy.fleetShortcut, "billion-context");
+        delegateStatusWidget.setContext(ctx as unknown as PiExtensionContext, runningRunsSnapshot, state.policy.fleetShortcut, "trillion-context");
     });
 
     pi.on("session_shutdown", () => {

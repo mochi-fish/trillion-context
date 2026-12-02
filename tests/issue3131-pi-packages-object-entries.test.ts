@@ -38,7 +38,7 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void | Prom
 // array through String() before writing it back, rewriting every object as
 // "[object Object]" and silently destroying users' local packages.
 test("pi install/remove preserve object-form packages entries (#3131)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue3131-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue3131-"));
     const agentDir = path.join(home, ".pi", "agent");
     fs.mkdirSync(agentDir, { recursive: true });
     const file = path.join(agentDir, "settings.json");

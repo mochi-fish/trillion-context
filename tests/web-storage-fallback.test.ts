@@ -12,8 +12,8 @@ import { _resetDiskCacheForTest, buildMessageContent, buildSessionDetail } from 
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
-process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-web-fallback-sess-"));
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-web-fallback-cfg-")), "no-config.json");
+process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "trillion-web-fallback-sess-"));
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-web-fallback-cfg-")), "no-config.json");
 
 function mkBlock(blockId: string, direct: string[], effective: string[]): CompressionBlock {
     return {

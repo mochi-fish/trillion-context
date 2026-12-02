@@ -17,7 +17,7 @@ const HERMES_SRC_DIR = path.join(ROOT, "hermes-plugin");
 const PKG_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8")).version as string;
 
 function makeTmp(label: string): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), `bili-hermes-${label}-`));
+    return fs.mkdtempSync(path.join(os.tmpdir(), `trillion-hermes-${label}-`));
 }
 
 const tmpDirs: string[] = [];
@@ -277,7 +277,7 @@ class _WarnCapture(logging.Handler):
         WARNINGS.append(record.getMessage())
 
 
-_warn_lg = logging.getLogger("billion_context.hermes")
+_warn_lg = logging.getLogger("trillion_context.hermes")
 _warn_lg.addHandler(_WarnCapture())
 _warn_lg.setLevel(logging.WARNING)
 
@@ -696,7 +696,7 @@ elif SCENARIO == "output-limits":
         context = dict(session_id=session, model=model, base_url=base)
         mod.on_llm_request(request=req, **context)
         for thread in threading.enumerate():
-            if thread.name.startswith("bili-"):
+            if thread.name.startswith("trillion-"):
                 thread.join(3)
         mod.on_pre_api_request(max_tokens=explicit, **context)
         headers = mod.on_llm_request(request=req, **context)["request"]["extra_headers"]

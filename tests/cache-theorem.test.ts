@@ -138,7 +138,7 @@ const CHECKS: Check[] = [
 
 function runCheck(kind: "cli" | "py", check: Check): { verdict: string; models: string[]; ms: number } {
   const src = check.parts.map((p) => readFileSync(path.join(SPEC_DIR, p), "utf8")).join("\n\n");
-  const tmp = mkdtempSync(path.join(os.tmpdir(), "bili-theorem-"));
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "trillion-theorem-"));
   const file = path.join(tmp, check.name + ".smt2");
   const wantModel = check.expect === "sat";
   // The spec files carry assertions only. As a z3 CLI script they execute no

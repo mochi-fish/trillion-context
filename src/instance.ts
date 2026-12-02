@@ -136,7 +136,7 @@ export function writeZonePort(lane: string, port: number, file: string = portZon
  *  (TRILLION_CLAUDE_NATIVE_PORT / TRILLION_ZCODE_PORT) are resolved separately by
  *  the lanes and imply strict-port launches. */
 /** #3654/#3116: append a diagnostic line to the spawner-owned per-port log
- *  (%TMPDIR%/bili-proxy-<port>.log) — the exact file a spawner failure message
+ *  (%TMPDIR%/trillion-proxy-<port>.log) — the exact file a spawner failure message
  *  points users at. Post-#2864 the child mutes its stderr leg into bili.log as
  *  soon as its logger is live, so a child that dies during listen setup leaves
  *  that file EMPTY (the "0 bytes" dead-end); this writes the child-side truth
@@ -146,7 +146,7 @@ export function writeZonePort(lane: string, port: number, file: string = portZon
  *  never affects the exit. */
 export function writeSpawnPortLog(preferredPort: number, line: string): void {
     try {
-        fs.appendFileSync(path.join(os.tmpdir(), `bili-proxy-${preferredPort}.log`), `${line}\n`, "utf8");
+        fs.appendFileSync(path.join(os.tmpdir(), `trillion-proxy-${preferredPort}.log`), `${line}\n`, "utf8");
     } catch {}
 }
 

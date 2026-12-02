@@ -21,7 +21,7 @@ test(`real OpenCode V2: native Responses WebSockets, fold and post-fold tools ($
     skip: !run ? "set ACP_TEST_E2E_OC_WS=1 (real OpenCode V2, local WS upstream, zero tokens)" : !/v?2\./.test(version) || !fs.existsSync(entry) ? "OpenCode V2 binary and built dist required" : false,
     timeout: 180000,
 }, async (t) => {
-    const root = fs.mkdtempSync(path.join(process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Temp/opencode") : os.tmpdir(), "bili-oc-ws-e2e-"));
+    const root = fs.mkdtempSync(path.join(process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, "Temp/opencode") : os.tmpdir(), "trillion-oc-ws-e2e-"));
     const snapshots = new Map<string, Item[]>();
     const rows: Array<{ transport: "ws" | "http"; body: Item; full: Item[]; headers: http.IncomingHttpHeaders }> = [];
     let serial = 0;

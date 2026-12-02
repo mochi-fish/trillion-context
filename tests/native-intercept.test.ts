@@ -636,7 +636,7 @@ test("the silent-direct ceiling defaults to 8 MiB and honors TRILLION_SILENT_DIR
 
 test("install: a missing live-state slot logs direct sends once per generation (#5405)", async () => {
     const saved = process.env.XDG_STATE_HOME;
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5405-state-log-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5405-state-log-"));
     process.env.XDG_STATE_HOME = root;
     const logFile = path.join(root, "trillion-context", "trillion.log");
     try {
@@ -1113,7 +1113,7 @@ test("#2924 takeoverGate `refuse-oversized`: local protocol-shaped 422, upstream
         const res2 = await fetch("http://127.0.0.1:8199/v1/chat/completions", { method: "POST", body: JSON.stringify({ prompt: "x".repeat(8000) }) });
         assert.equal(res2.status, 422);
         const body2 = (await res2.json()) as { error: { type: string; code: string; retryable: boolean } };
-        assert.equal(body2.error.code, "bili_gate_oversize_refusal");
+        assert.equal(body2.error.code, "trillion_gate_oversize_refusal");
         assert.equal(body2.error.retryable, false);
     });
     assert.deepEqual(sink, [], "an oversize refusal must never reach the network");
@@ -1480,7 +1480,7 @@ test("#1365 noteRoutedOrigin: records origin, sticky per origin, hook fires on t
 
 test("#3923 noteRoutedOrigin spawn-mode fallback: foreign origin warns once per origin, never rebinds", () => {
     const saved = process.env.XDG_STATE_HOME;
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3923-routed-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3923-routed-"));
     process.env.XDG_STATE_HOME = root;
     // XDG_STATE_HOME override replaces the base dir entirely — no .local/state
     const logFile = path.join(root, "trillion-context", "trillion.log");

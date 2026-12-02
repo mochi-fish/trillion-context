@@ -28,7 +28,7 @@ import { setLogCapture } from "../src/logger.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 function tmpStateDir(): { dir: string; restore: () => void } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-inst-state-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-inst-state-"));
     const prev = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = dir;
     return {
@@ -467,7 +467,7 @@ test("plugin-conversations: clean state does not rewrite the file; corrupt file 
 });
 
 test("unpackDeadProxyUrlsInFile: dead-origin wraps unpacked, live-origin wraps kept", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unpack-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unpack-"));
     const st = tmpStateDir();
     try {
         const models = path.join(dir, "models.yml");
@@ -498,7 +498,7 @@ test("unpackDeadProxyUrlsInFile: dead-origin wraps unpacked, live-origin wraps k
 });
 
 test("dsh overlay: nested generated settings.yaml is never promoted into the real home (#410)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-nest-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-nest-"));
     const overlay = `${home}-bili`;
     fs.writeFileSync(path.join(home, "settings.yaml"), ["llm-pi-ai:", "  providers:", "    a:", "      baseURL: http://example.com/v1"].join("\n"));
     fs.mkdirSync(path.join(home, "sessions"), { recursive: true });
@@ -524,7 +524,7 @@ test("plugin install: codex block bakes no origin — nothing to freeze when the
     const st = tmpStateDir();
     const prevCodex = process.env.CODEX_HOME;
     const prevEnv = process.env.TRILLION_MCP_PROXY;
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-home-"));
     process.env.CODEX_HOME = home;
     delete process.env.TRILLION_MCP_PROXY;
     try {

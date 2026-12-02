@@ -23,7 +23,7 @@ import { setLogCapture } from "../src/logger.ts";
 const BUDGET = 300_000;
 
 function fixture(run: () => Promise<void>): Promise<void> {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-5782-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-5782-"));
     const store = new SessionStore({ dir: path.join(root, "sessions"), enabled: true, debounceMs: 0 });
     _resetSessionsForTest(256, BUDGET);
     _setStoreForTest(store);

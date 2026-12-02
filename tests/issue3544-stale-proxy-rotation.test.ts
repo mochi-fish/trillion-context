@@ -33,7 +33,7 @@ import { rotatePinnedStaleProxy, verifyAttachAndRecover, _registerStateForTest, 
 const ORIGIN = "http://127.0.0.1:18787";
 const CHILD_PID = 42_471;
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-3544-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-3544-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 
@@ -390,8 +390,8 @@ async function withPinnedEnv<T>(set: Partial<Record<(typeof PINNED_ENV_KEYS)[num
 }
 
 test("#3544/#3617-E② pinned attach: a strictly older resident is rotated out and replaced by the current build", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3544pin-home-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3544pin-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-state-"));
     const resident = await startResident("0.0.1", true);
     let spawnCalls = 0;
     try {
@@ -421,8 +421,8 @@ test("#3544/#3617-E② pinned attach: a strictly older resident is rotated out a
 
 for (const [label, version] of [["equal", VERSION], ["newer", "999.0.0"], ["unparseable", "not-a-version"]] as const) {
     test(`#3544/#3617-E② pinned attach: a ${label}-version resident attaches untouched (no rotation)`, async () => {
-        const home = fs.mkdtempSync(path.join(os.tmpdir(), `bili-3544pin-${label}-home-`));
-        const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), `bili-3544pin-${label}-state-`));
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), `trillion-3544pin-${label}-home-`));
+        const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), `trillion-3544pin-${label}-state-`));
         const resident = await startResident(version, false);
         let spawnCalls = 0;
         try {

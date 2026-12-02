@@ -332,7 +332,7 @@ function writeConversationsFile(): void {
         // #406: the only state file that used to be written in place — a
         // torn write or a dying dual instance must not zero every route.
         const filePath = conversationsFile();
-        const draft = `${filePath}.${process.pid}.bili-tmp`;
+        const draft = `${filePath}.${process.pid}.trillion-tmp`;
         // fsync before rename: a crash between write and rename otherwise leaves
         // a size-correct, VDL=0 zero file (#3157).
         const fd = fs.openSync(draft, "w");

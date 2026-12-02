@@ -25,7 +25,7 @@ import type { LegacySessionLike } from "../src/storage/ingest.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-e2e-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mysql-e2e-hermetic-")),
     "no-config.json",
 );
 
@@ -77,7 +77,7 @@ async function untilRows(store: SessionStore, id: string, ms = 30_000): Promise<
 test("mysql hot path: saves land on the backend, envelopes keep being written, restart stays warm", { skip: DSN ? false : "TRILLION_MYSQL_TEST_DSN not set" }, async () => {
     const prevEnv = { ...process.env };
     Object.assign(process.env, mysqlEnv(DSN));
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-e2e-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mysql-e2e-"));
     const sid = `mysql-e2e-${Date.now().toString(36)}`;
     let store: SessionStore | undefined;
     let reopen: SessionStore | undefined;

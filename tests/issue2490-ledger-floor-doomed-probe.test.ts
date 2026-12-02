@@ -235,7 +235,7 @@ test("unit #2490: the floor only ever TIGHTENS — small floors, absent requests
 });
 
 test("e2e #2490 a: the guard records the refused replay SIZE on the session (high-water, counted)", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-2490-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-2490-"));
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;
@@ -331,7 +331,7 @@ async function runDoomedScenario(
     sessionId: string,
     messages: Array<{ role: string; content: string }>,
 ): Promise<{ status: number; profiles: string[] }> {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-4079-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-4079-"));
     const lines: string[] = [];
     setLogCapture((_level, msg) => lines.push(msg));
     try {

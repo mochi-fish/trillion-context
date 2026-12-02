@@ -180,7 +180,7 @@ test("collectNamedProviders only sees recipe-shaped named entries", () => {
 
 const roots: string[] = [];
 function root(): string {
-    const path = mkdtempSync(join(tmpdir(), "bili-summary-settings-"));
+    const path = mkdtempSync(join(tmpdir(), "trillion-summary-settings-"));
     roots.push(path);
     return path;
 }

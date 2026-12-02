@@ -22,7 +22,7 @@ import type { CompressionBlock } from "acp-kernel";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-reap-journal-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-reap-journal-")),
     "no-config.json",
 );
 

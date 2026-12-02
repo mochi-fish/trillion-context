@@ -64,7 +64,7 @@ function corruptSiblingsOf(file: string): string[] {
 }
 
 test("#5779: pre-existing older .corrupt-* copies are pruned to the cap on quarantine", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5779-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5779-"));
     const logs: LogLine[] = [];
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: (level, msg) => logs.push({ level, msg }) });
@@ -88,7 +88,7 @@ test("#5779: pre-existing older .corrupt-* copies are pruned to the cap on quara
 });
 
 test("#5779: repeated quarantine rounds never accumulate copies", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5779-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5779-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: () => {} });
         const file = filePath(dir, "s-loop");
@@ -105,7 +105,7 @@ test("#5779: repeated quarantine rounds never accumulate copies", async () => {
 });
 
 test("#5779: an allocation failure during decode does NOT quarantine the file", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5779-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5779-"));
     const logs: LogLine[] = [];
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: (level, msg) => logs.push({ level, msg }) });
@@ -129,7 +129,7 @@ test("#5779: an allocation failure during decode does NOT quarantine the file", 
 });
 
 test("#5779: a genuine decode error still quarantines (gate negative direction)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5779-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5779-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: () => {} });
         const file = filePath(dir, "s-synerr");
@@ -158,7 +158,7 @@ test("#5779: isAllocationFailureError classifies only V8 allocation failures", (
 });
 
 test("#5779: plugin-conversations.json quarantine copies are capped too", () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5779-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5779-"));
     const logged: string[] = [];
     const prev = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = dir;

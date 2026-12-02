@@ -69,7 +69,7 @@ interface Handle {
 }
 
 function open(label: string): Handle {
-    const dir = mkdtempSync(path.join(tmpdir(), `bili-clone-ref-${label}-`));
+    const dir = mkdtempSync(path.join(tmpdir(), `trillion-clone-ref-${label}-`));
     const dbPath = path.join(dir, "index.db");
     const store = UnifiedStore.open(dbPath);
     // Engine unpinned on purpose: the store above opened this file through

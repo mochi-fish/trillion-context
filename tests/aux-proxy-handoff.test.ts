@@ -38,7 +38,7 @@ function close(server: http.Server): Promise<void> {
 }
 
 async function healthOf(patch: Partial<ProxyOptions>): Promise<HealthWire> {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aux-handoff-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-aux-handoff-"));
     const prevXdg = process.env.XDG_STATE_HOME;
     const prevData = process.env.XDG_DATA_HOME;
     process.env.XDG_STATE_HOME = tmpRoot;

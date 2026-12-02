@@ -30,7 +30,7 @@ import { claudeTranscriptParent, resolveClaudeTranscriptLineage } from "../src/c
  */
 
 function mkConfigDir(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-cfg-"));
+    return fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-cfg-"));
 }
 
 function writeTranscript(configDir: string, project: string, sessionId: string, lines: unknown[], trailing = "\n"): string {
@@ -185,7 +185,7 @@ async function startRig(): Promise<Rig> {
     const upstreamPort = (upstream.address() as { port: number }).port;
 
     const prevXdg = process.env.XDG_STATE_HOME;
-    process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-lineage-"));
+    process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-lineage-"));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     _resetPluginStateForTest();

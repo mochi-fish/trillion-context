@@ -20,7 +20,7 @@ const PROXY_KEYS = ["https_proxy", "HTTPS_PROXY", "http_proxy", "HTTP_PROXY", "a
  *  cache or ambient proxy leaks into the loader under test. Returns the
  *  restore function (call it in finally). */
 async function isolateLoaderEnv(): Promise<() => Promise<void>> {
-    const cacheHome = await mkdtemp(path.join(tmpdir(), "bili-registry-test-"));
+    const cacheHome = await mkdtemp(path.join(tmpdir(), "trillion-registry-test-"));
     const saved = [...XDG_KEYS, ...PROXY_KEYS].map((k) => [k, process.env[k]] as const);
     for (const key of PROXY_KEYS) delete process.env[key];
     for (const key of XDG_KEYS) process.env[key] = cacheHome;

@@ -16,7 +16,7 @@ import { DEFAULT_DELEGATE_POLICY, resolveDelegate } from "billion-context-pi-sub
 // findPiSubagentsInstalls see an empty world, not the developer's real ~/.pi;
 // TRILLION_CONFIG_FILE likewise isolates the #2230 pi.subagents config-home read
 // from the developer's real billion-context.json.
-const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-subagents-home-"));
+const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pi-subagents-home-"));
 process.env.HOME = HOME;
 const TRILLION_CONFIG_FILE = path.join(HOME, "billion-context.json");
 process.env.TRILLION_CONFIG_FILE = TRILLION_CONFIG_FILE;

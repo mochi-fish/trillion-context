@@ -36,7 +36,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0"; // read path is codec-agnostic (magic d
 // tier at a missing tmp path and clear the env tier: corpus reads are legacy
 // by construction.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-corpus-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-corpus-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);

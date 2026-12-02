@@ -50,7 +50,7 @@ const SAMPLE_MS = 400;
 const WORK_ROOT = path.join(process.cwd(), "tmp");
 fs.mkdirSync(WORK_ROOT, { recursive: true });
 // pi walks up from its cwd for AGENTS.md too (#815): stay outside the repo.
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e-delegate");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e-delegate");
 fs.mkdirSync(CWD_ROOT, { recursive: true });
 
 function piAvailable(): boolean {

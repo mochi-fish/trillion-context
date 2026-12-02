@@ -53,7 +53,7 @@ async function settle(file: string, timeoutMs = 3000): Promise<void> {
 }
 
 test("muteStderrLeg: file leg live → stderr silent, file still written", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-mute-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-mute-"));
     const file = path.join(dir, "bili.log");
     const cap = captureStderr();
     configureLogger(file);
@@ -83,7 +83,7 @@ test("muteStderrLeg: file leg live → stderr silent, file still written", async
 });
 
 test("file-leg death un-mutes the stderr fallback (spawned child keeps durable output)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-mute-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-mute-"));
     const file = path.join(dir, "sub", "bili.log");
     fs.mkdirSync(path.join(dir, "sub"));
     const cap = captureStderr();

@@ -177,7 +177,7 @@ test("#747: responses wire — lean pack toolPrompts applied to injected ACP too
 });
 
 test("#747-sibling: anthropic wire — pack promptSections reach the system block via injectSystem", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-pack-e2e-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-pack-e2e-"));
     const prevCwd = process.cwd();
     try {
         mkdirSync(path.join(dir, ".billion-context", "packs"), { recursive: true });

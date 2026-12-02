@@ -74,7 +74,7 @@ function blockTextOf(sessionOrRecord: unknown): string {
 }
 
 test("#3399 production shape: degraded current-route twin loses to the richer old-route ledger (shadow default)", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-twin-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-twin-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -97,7 +97,7 @@ test("#3399 production shape: degraded current-route twin loses to the richer ol
 });
 
 test("#3399 convergence: save after cross-route restore lands under the requested route with full content", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-converge-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-converge-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -120,7 +120,7 @@ test("#3399 convergence: save after cross-route restore lands under the requeste
 });
 
 test("#3399 normal continuation: a successfully continued current-route branch is never rolled back by the stale old ledger", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-norollback-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-norollback-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -139,7 +139,7 @@ test("#3399 normal continuation: a successfully continued current-route branch i
 });
 
 test("#3399 pure miss: only the old route exists when the daemon reboots on the new route", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-puremiss-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-puremiss-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -157,7 +157,7 @@ test("#3399 pure miss: only the old route exists when the daemon reboots on the 
 });
 
 test("#3399 same-route control: unchanged behavior for the exact route", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-sameroute-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-sameroute-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -175,7 +175,7 @@ test("#3399 same-route control: unchanged behavior for the exact route", async (
 });
 
 test("#3399 fail-closed: corrupt richer sibling quarantines (#3157) and the degraded twin serves", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-corrupt-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-corrupt-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -198,7 +198,7 @@ test("#3399 fail-closed: corrupt richer sibling quarantines (#3157) and the degr
 });
 
 test("#3399 fail-closed: every candidate corrupt → honest fresh start (null)", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-allcorrupt-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-allcorrupt-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -219,7 +219,7 @@ test("#3399 fail-closed: every candidate corrupt → honest fresh start (null)",
 });
 
 test("#3399 tie-break: equal fold progress prefers the requested route deterministically", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-tie-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-tie-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -237,7 +237,7 @@ test("#3399 tie-break: equal fold progress prefers the requested route determini
 });
 
 test("#3399 cross-protocol isolation: the same id under another protocol dir is never picked", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-xproto-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-xproto-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -253,7 +253,7 @@ test("#3399 cross-protocol isolation: the same id under another protocol dir is 
 });
 
 test("#3399 CCR sidecar follows the restored source file (originals survive the route switch)", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-ccr-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-ccr-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -279,7 +279,7 @@ test("#3399 legacy storage mode: same recovery on the explicit legacy lane", asy
     const prevCfg = process.env.TRILLION_CONFIG_FILE;
     process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     delete process.env.TRILLION_CONFIG_FILE;
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3399-legacy-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3399-legacy-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -304,7 +304,7 @@ test("#3399 legacy storage mode: same recovery on the explicit legacy lane", asy
 // the lazy CCR load, so a degraded current-route twin with a valid-but-
 // incomplete CCR must not shadow the richer ledger's originals.
 test("#3765 CCR: degraded current-route twin's sidecar must not shadow the winning ledger's originals", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3765-ccr-shadow-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3765-ccr-shadow-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {
@@ -334,7 +334,7 @@ test("#3765 CCR: degraded current-route twin's sidecar must not shadow the winni
 // #3765 review (@darkness-A): a .fb.json fallback source keeps its canonical
 // <base>.content-store.json name — deriving *.fb.content-store.json would miss.
 test("#3765 CCR: a .fb.json fallback source resolves its canonical content-store, not *.fb.content-store.json", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3765-ccr-fb-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3765-ccr-fb-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
     try {

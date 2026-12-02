@@ -19,7 +19,7 @@ import { FUNCTION_ACP_TAGS_TIMESTAMPED, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRE
 import { loadConfigFile, resolveMessageTimestamps } from "../src/config.ts";
 import { messageTimestampSections } from "../src/external-summary-surface.ts";
 
-const SANDBOX = mkdtempSync(path.join(tmpdir(), "bili-4313-defaulton-"));
+const SANDBOX = mkdtempSync(path.join(tmpdir(), "trillion-4313-defaulton-"));
 // A believable user config: unrelated keys present, NO messageTimestamps key.
 const USER_CONFIG = path.join(SANDBOX, "billion-context.json");
 

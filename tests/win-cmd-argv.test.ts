@@ -218,7 +218,7 @@ function makeNpmLayout(root: string, opts: { name?: string; bin?: unknown; binFi
 }
 
 test("resolveCodexOfficialJsEntry: full trusted npm layout resolves the JS entry", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-layout-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-layout-"));
     try {
         const { shim, entry } = makeNpmLayout(root);
         assert.equal(resolveCodexOfficialJsEntry(shim), entry);
@@ -228,7 +228,7 @@ test("resolveCodexOfficialJsEntry: full trusted npm layout resolves the JS entry
 });
 
 test("resolveCodexOfficialJsEntry: string-form bin field also resolves", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-layout-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-layout-"));
     try {
         const { shim, entry } = makeNpmLayout(root, { bin: "bin/codex.js" });
         assert.equal(resolveCodexOfficialJsEntry(shim), entry);
@@ -251,7 +251,7 @@ test("resolveCodexOfficialJsEntry: anything off the trusted layout stays undefin
         }],
     ];
     for (const [label, build] of cases) {
-        const r = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-layout-"));
+        const r = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-layout-"));
         try {
             assert.equal(resolveCodexOfficialJsEntry(build(r)), undefined, label);
         } finally {
@@ -267,7 +267,7 @@ function makePathEnv(dirs: string[]): NodeJS.ProcessEnv {
 }
 
 test("resolveClientCommand codex win32: npm shim with trusted layout upgrades to node + official JS entry", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const { shim, entry } = makeNpmLayout(root);
         const resolved = resolveClientCommand("codex", makePathEnv([path.dirname(shim)]), "win32");
@@ -279,7 +279,7 @@ test("resolveClientCommand codex win32: npm shim with trusted layout upgrades to
 });
 
 test("resolveClientCommand codex win32: native codex.exe beats the shim in the same directory", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const { shim } = makeNpmLayout(root);
         const dir = path.dirname(shim);
@@ -294,7 +294,7 @@ test("resolveClientCommand codex win32: native codex.exe beats the shim in the s
 });
 
 test("resolveClientCommand codex win32: earlier PATH directory still wins overall (cmd there beats exe later)", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const dirA = path.join(root, "a");
         const dirB = path.join(root, "b");
@@ -312,7 +312,7 @@ test("resolveClientCommand codex win32: earlier PATH directory still wins overal
 });
 
 test("resolveClientCommand codex win32: shim without trusted layout keeps the legacy cmd path", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const dir = path.join(root, "bin");
         fs.mkdirSync(dir, { recursive: true });
@@ -327,7 +327,7 @@ test("resolveClientCommand codex win32: shim without trusted layout keeps the le
 });
 
 test("resolveClientCommand codex win32: no codex anywhere falls through to the bare-name fallback", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const resolved = resolveClientCommand("codex", makePathEnv([root]), "win32");
         assert.deepEqual(resolved, { command: "codex", prefixArgs: [] });
@@ -337,7 +337,7 @@ test("resolveClientCommand codex win32: no codex anywhere falls through to the b
 });
 
 test("resolveClientCommand: TRILLION_CLIENT_BIN override still wins over the codex branch", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const { entry } = makeNpmLayout(root);
         const env = makePathEnv([path.dirname(path.join(root, "npm-global", "codex.cmd"))]);
@@ -353,7 +353,7 @@ test("resolveClientCommand: TRILLION_CLIENT_BIN override still wins over the cod
 });
 
 test("resolveClientCommand: non-codex clients are untouched by the win32 branch", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-resolve-"));
     try {
         const dir = path.join(root, "bin");
         fs.mkdirSync(dir, { recursive: true });
@@ -398,7 +398,7 @@ async function roundTripVia(label: string, command: string, prefixArgs: string[]
 }
 
 test("#2196 real win32: node + official-wrapper-shaped entry carries the full corpus verbatim", { skip: process.platform !== "win32" }, async (t) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-rt-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-rt-"));
     try {
         // A fake @openai/codex whose bin/codex.js mirrors the real wrapper's
         // forwarding semantics (spawn/record process.argv.slice(2)): detection
@@ -418,7 +418,7 @@ test("#2196 real win32: node + official-wrapper-shaped entry carries the full co
 });
 
 test("#2196 real win32: the direct-spawn leg alone is lossless for the full corpus", { skip: process.platform !== "win32" }, async (t) => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-rt-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2196-rt-"));
     try {
         const script = path.join(root, "capture.cjs");
         fs.writeFileSync(script, CAPTURE_SCRIPT);

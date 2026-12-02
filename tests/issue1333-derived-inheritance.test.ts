@@ -642,7 +642,7 @@ function diskLineageId(dir: string, id: string): string | undefined {
 
 test("derivedFromSessionId is durable on disk within a tick, not the debounce window (#2986)", async () => {
     _reset_for_test();
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-lineage-persist-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-lineage-persist-"));
     // Huge debounce: if the link persisted ONLY via the debounced cadence it
     // would be ABSENT from disk for the whole poll window below. Only an
     // immediate write at link establishment can make it appear in time.

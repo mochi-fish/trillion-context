@@ -5,7 +5,7 @@
 // without registering" otherwise), and the factory's `require` resolves only
 // through dsh's module system, so react is the sole permitted external.
 // Origin discovery has two paths (#1809): the host half (dsh-native.ts)
-// injects globalThis.__BILI__ = {origin} into the web index at render time —
+// injects globalThis.__TRILLION__ = {origin} into the web index at render time —
 // a boot-time snapshot that a page loaded before spawn-mode bootstrap (or a
 // desktop boot payload, captured once per app launch) never carries — and it
 // serves the live origin at GET /bili/origin on the dsh webserver. The
@@ -74,7 +74,7 @@ type ClientContext = {
 
 export const inject = ["slots", "locale"];
 
-const NS = "bili";
+const NS = "trillion";
 
 // #1809/#2187/#2288: live-origin probe cadence — first attempt immediate,
 // then a retry every POLL_INTERVAL_MS for POLL_MAX_ATTEMPTS total (~30s),
@@ -542,8 +542,8 @@ const en: Dict = {
 };
 
 function readOrigin(): string | undefined {
-    const g = globalThis as { __BILI__?: { origin?: unknown; relay?: unknown } };
-    const snap = g.__BILI__;
+    const g = globalThis as { __TRILLION__?: { origin?: unknown; relay?: unknown } };
+    const snap = g.__TRILLION__;
     // #3373: relay snapshot — the entry serves the admin surface itself, so
     // the base is same-origin ("" = entry-relative paths). Prefix gateways
     // correct this to an absolute base on the first live probe.
@@ -552,7 +552,7 @@ function readOrigin(): string | undefined {
     return typeof origin === "string" && origin.length > 0 ? origin : undefined;
 }
 
-/** #4237: Context-tab face flags from the __BILI__ snapshot (host half,
+/** #4237: Context-tab face flags from the __TRILLION__ snapshot (host half,
  *  dsh.contextTab / dsh.contextTabLabel): `hidden` drops the conversation.view
  *  registration entirely (the top-bar entry only — compression is untouched),
  *  `label` overrides the built-in "上下文"/"Context" for machines where another
@@ -561,13 +561,13 @@ function readOrigin(): string | undefined {
 /** trillion-context: the host half saw upstream billion-context installed in
  *  the same profile (upstream-coinstall.ts) — the panel shows a warning row. */
 function readCoinstallUpstream(): boolean {
-    const g = globalThis as { __BILI__?: { coinstallUpstream?: unknown } };
-    return g.__BILI__?.coinstallUpstream === true;
+    const g = globalThis as { __TRILLION__?: { coinstallUpstream?: unknown } };
+    return g.__TRILLION__?.coinstallUpstream === true;
 }
 
 function readCtxTabFace(): { hidden: boolean; label: string | undefined } {
-    const g = globalThis as { __BILI__?: { contextTab?: unknown; contextTabLabel?: unknown } };
-    const snap = g.__BILI__;
+    const g = globalThis as { __TRILLION__?: { contextTab?: unknown; contextTabLabel?: unknown } };
+    const snap = g.__TRILLION__;
     const hidden = snap !== undefined && snap.contextTab === false;
     const raw = snap?.contextTabLabel;
     const label = typeof raw === "string" && raw.trim().length > 0 ? raw : undefined;
@@ -1117,7 +1117,7 @@ export function apply(ctx: ClientContext): void {
     };
     ctx.slots.inject(
         "settings.section",
-        () => ctx.slots.register({ name: "settings.section", id: "bili", order: 100, label: () => t("nav"), locale: NS }, panel(true)),
+        () => ctx.slots.register({ name: "settings.section", id: "trillion", order: 100, label: () => t("nav"), locale: NS }, panel(true)),
     );
     ctx.slots.inject(
         "plugins.bundle.config",
@@ -1136,7 +1136,7 @@ export function apply(ctx: ClientContext): void {
     if (!ctxGate.hidden) {
         ctx.slots.inject(
             "conversation.view",
-            () => ctx.slots.register({ name: "conversation.view", id: "bili-context", order: 30, label: () => ctxGate.label ?? t("tab_ctx"), locale: NS }, contextPanel()),
+            () => ctx.slots.register({ name: "conversation.view", id: "trillion-context-tab", order: 30, label: () => ctxGate.label ?? t("tab_ctx"), locale: NS }, contextPanel()),
         );
     }
     // #4254 defect ②: frame-level upstream-unavailable pill. Deferred injection
@@ -1144,6 +1144,6 @@ export function apply(ctx: ClientContext): void {
     // discipline as the session Context tab above).
     ctx.slots.inject(
         "shell.overlay",
-        () => ctx.slots.register({ name: "shell.overlay", id: "bili-upstreams", order: 100, label: () => t("upstreams_label"), locale: NS }, upstreamBanner()),
+        () => ctx.slots.register({ name: "shell.overlay", id: "trillion-upstreams", order: 100, label: () => t("upstreams_label"), locale: NS }, upstreamBanner()),
     );
 }

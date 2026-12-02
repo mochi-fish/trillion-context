@@ -29,7 +29,7 @@ import { createTrillionPlugin } from "../src/agent/pi.ts";
 
 process.env.NODE_ENV = "test";
 process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-ackpull-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-ackpull-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 function makeFakePi() {

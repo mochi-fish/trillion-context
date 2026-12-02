@@ -501,7 +501,7 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
     // first line (persist status) lands in the file too.
     const filePath = configureLogger(opts.logFile ?? defaultLogFile());
     // #2864: launcher-spawned children have stderr redirected to
-    // %TEMP%/bili-proxy-<port>.log (raw append fd, no rotation) — with the
+    // %TEMP%/trillion-proxy-<port>.log (raw append fd, no rotation) — with the
     // file leg live that pipe is a pure unbounded duplicate of bili.log
     // (31.7MB/5 days observed, other sessions' traces included). Mute it:
     // the port log degrades to a pre-logger crash sink only. #3857: the
@@ -3466,7 +3466,7 @@ export function resolveDoomProbeWindow(args: {
 
 /** #568: commit the response early so a long preflight cannot lose the client
  *  to its header timeout. Streaming clients get an SSE stream with keep-alive
- *  comment lines (`: bili-preflight` — a spec-mandated no-op for every SSE
+ *  comment lines (`: trillion-preflight` — a spec-mandated no-op for every SSE
  *  consumer, same pattern as OpenAI's SSE pings); non-streaming clients get
  *  chunked JSON padded with whitespace (valid JSON padding). Each byte resets
  *  undici's bodyTimeout (inactivity-based), holding the client for the whole
@@ -3476,7 +3476,7 @@ export function resolveDoomProbeWindow(args: {
 function beginPreflightHold(res: http.ServerResponse, prepared: Prepared, log: (level: string, msg: string) => void): (() => void) | undefined {
     if (res.headersSent || res.destroyed || res.writableEnded) return undefined;
     const sid = prepared.session.id;
-    const keepAlive = prepared.stream ? ": bili-preflight\n\n" : " ";
+    const keepAlive = prepared.stream ? ": trillion-preflight\n\n" : " ";
     try {
         if (prepared.stream) {
             res.writeHead(200, {
@@ -3587,7 +3587,7 @@ export function beginStreamKeepalive(res: http.ServerResponse, sid: string, log:
             // skips — effective cadence ≈ 2×interval. Harmless vs the 300s
             // budget; noted here so the 2× isn't mistaken for a bug.)
             if (anyRes.__trillionKeepaliveBoundary === false) return;
-            res.write(": bili-keepalive\n\n");
+            res.write(": trillion-keepalive\n\n");
             if (!warned) {
                 warned = true;
                 log("info", `[${sid}] stream silent ${idleMs}ms — holding client with SSE keep-alive comments past its undici body timeout (#1647)`);

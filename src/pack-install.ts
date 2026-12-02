@@ -119,7 +119,7 @@ export function installPackFromNpm(spec: string, options: PackInstallOptions = {
     if (!trimmed) throw new Error("spec is required (an npm package name, name@version, git URL, or .tgz path)");
     const destDir = packDirFor(options.project ?? false);
 
-    const tmp = mkdtempSync(path.join(os.tmpdir(), "bili-pack-"));
+    const tmp = mkdtempSync(path.join(os.tmpdir(), "trillion-pack-"));
     try {
         let stderr = "";
         try {

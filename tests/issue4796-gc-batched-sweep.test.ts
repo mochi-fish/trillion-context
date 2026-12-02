@@ -26,7 +26,7 @@ import { UnifiedStore } from "../src/storage/store.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-gc-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-gc-")),
     "no-config.json",
 );
 
@@ -74,7 +74,7 @@ function seedContentRows(db: DatabaseSync, n: number, refcount: number, tag: str
 }
 
 test("#4796 v9: fresh install carries idx_content_refcount and candidate selection uses it", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-fresh-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-fresh-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -105,7 +105,7 @@ test("#4796 v9: fresh install carries idx_content_refcount and candidate selecti
 });
 
 test("#4796 v9: reopening a v8-era db gains the index", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-upgrade-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-upgrade-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const first = UnifiedStore.open(dbPath);
@@ -132,7 +132,7 @@ test("#4796 v9: reopening a v8-era db gains the index", () => {
 });
 
 test("#4796 gc: batched sweep collects more than one batch size (multi-MB blobs included)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-batch-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-batch-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -159,7 +159,7 @@ test("#4796 gc: batched sweep collects more than one batch size (multi-MB blobs 
 });
 
 test("#4796 gc: an exact multiple of the batch size is fully collected", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-exact-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-exact-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -177,7 +177,7 @@ test("#4796 gc: an exact multiple of the batch size is fully collected", () => {
 });
 
 test("#4796 gc: sweep converges when a prior run died mid-sweep", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-resume-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-resume-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -202,7 +202,7 @@ test("#4796 gc: sweep converges when a prior run died mid-sweep", () => {
 });
 
 test("#4796 e2e: v8 identity backfill releases wireIndex twins -> gc collects them", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-backfill-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-backfill-"));
     const dbPath = path.join(dir, "index.db");
     const sessId = "sess-old";
     let twinSeq = 0;
@@ -275,7 +275,7 @@ test("#4796 e2e: v8 identity backfill releases wireIndex twins -> gc collects th
 });
 
 test("#4796 follow-up: lifecycle ops collect only within their own released hashes", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-scope-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-scope-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -325,7 +325,7 @@ test("#4796 follow-up: lifecycle ops collect only within their own released hash
 });
 
 test("#4796 follow-up: deleteCheckpoint scopes collection to the checkpoint's own state hash", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-cp-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4796-cp-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);

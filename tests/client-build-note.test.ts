@@ -21,7 +21,7 @@ test("DSH_BUILD_CHECK matches the CI e2e anchor identity", () => {
 });
 
 test("walkUpNodeModuleVersion finds the nearest package above startDir", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildnote-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildnote-"));
     try {
         fs.mkdirSync(path.join(root, "node_modules", "@deepseek-ai", "dsh"), { recursive: true });
         fs.writeFileSync(path.join(root, DSH_PKG), JSON.stringify({ name: "@deepseek-ai/dsh", version: "0.2.1-rc.2" }), "utf8");
@@ -36,7 +36,7 @@ test("walkUpNodeModuleVersion finds the nearest package above startDir", () => {
 });
 
 test("walkUpNodeModuleVersion respects the hop bound and skips unreadable levels", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildnote-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildnote-"));
     try {
         fs.mkdirSync(path.join(root, "node_modules", "@deepseek-ai", "dsh"), { recursive: true });
         fs.writeFileSync(path.join(root, DSH_PKG), JSON.stringify({ version: "0.2.1-rc.2" }), "utf8");
@@ -57,7 +57,7 @@ test("walkUpNodeModuleVersion respects the hop bound and skips unreadable levels
 });
 
 test("walkUpNodeModuleVersion returns undefined when nothing sits above", () => {
-    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildnote-empty-"));
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildnote-empty-"));
     try {
         const deep = path.join(empty, "a", "b");
         fs.mkdirSync(deep, { recursive: true });
@@ -115,7 +115,7 @@ test("newerClientBuildMessage: knob-off silences; raised cap re-baselines (bilin
 });
 
 test("walkUp: multiple candidate paths are tried at each level", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildnote-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildnote-"));
     try {
         // Second candidate only appears one level up from startDir; first absent.
         fs.mkdirSync(path.join(root, "node_modules", "only-second", "pkg-b"), { recursive: true });
@@ -135,7 +135,7 @@ test("walkUp: multiple candidate paths are tried at each level", () => {
 });
 
 test("emitNewerClientBuildNote: channels and tri-state outcomes", () => {
-    const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildnote-log-"));
+    const logDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildnote-log-"));
     const prevXdg = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = logDir;
     const origWarn = console.warn;

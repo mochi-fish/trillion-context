@@ -51,7 +51,7 @@ process.env.TRILLION_PERSIST = "0";
 // this file — whose deeper dshc-* chains make chainContinues reject the
 // shorter replay and fork instead of migrate, failing the second run while
 // the first (and CI, fresh container) passes.
-const testRoot = mkdtempSync(join(tmpdir(), "bili-dsh-cont-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-dsh-cont-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

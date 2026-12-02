@@ -18,7 +18,7 @@ import { setLogCapture } from "../src/logger.ts";
 // while a genuinely malformed file still fails LOUDLY (logged once + treated as
 // empty), exactly as before.
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-cfg-jsonc-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-cfg-jsonc-"));
 const savedConfigEnv = process.env.TRILLION_CONFIG_FILE;
 
 test.after(() => {

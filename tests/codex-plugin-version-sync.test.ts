@@ -30,7 +30,7 @@ interface Fixture {
 }
 
 function makeFixture(pkgVersion: string, manifestVersion: string): Fixture {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-syncgate-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-syncgate-"));
   fixtures.push(root);
   const write = (rel: string, data: unknown) => {
     const abs = path.join(root, rel);

@@ -147,7 +147,7 @@ test("#4830: the embedded favicon constant decodes to a structurally valid .ico 
 test("#3536/#4830: GET /favicon.ico answers with the bundled icon locally and never reaches the upstream; other unknown paths keep the relay fallthrough", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-issue3536-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-issue3536-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");

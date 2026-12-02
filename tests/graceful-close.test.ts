@@ -224,8 +224,8 @@ async function runScenario(attempt: number): Promise<void> {
     logLines.length = 0;
     child = undefined; monTimer = undefined; tlsUp = undefined; plainUp = undefined;
     trillionPort = 0; tlsUpPort = 0; plainUpPort = 0;
-    stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-gc-state-"));
-    homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-gc-home-"));
+    stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-gc-state-"));
+    homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-gc-home-"));
     const upstreamHandler = (req: http.IncomingMessage, res: http.ServerResponse) => {
         req.resume();
         req.on("end", () => {
@@ -393,7 +393,7 @@ function attemptsUsed(): number { return scenarioAttempts; }
 
 await test("#1982 graceful client-side close (MITM + plain-TCP legs)", async () => {
     phase("setup: ca");
-    caDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-gc-ca-"));
+    caDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-gc-ca-"));
     // Generate the test CA under an isolated XDG_DATA_HOME BEFORE spawning the
     // child, so the child's bili reuses it and NODE_EXTRA_CA_CERTS can point at it.
     const prevXdg = process.env.XDG_DATA_HOME;

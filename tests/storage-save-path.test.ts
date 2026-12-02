@@ -27,14 +27,14 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: pin BOTH tiers so every
 // leg controls its own mode explicitly (absent now defaults to full, #3818).
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-delta-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
 function loadCorpusCase(name: string, id: string, protocol: string): Session {
-    const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-seed-"));
+    const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-delta-seed-"));
     try {
         fs.cpSync(path.join(CORPUS_ROOT, name), path.join(seed, name), { recursive: true });
         const loader = new SessionStore({ dir: path.join(seed, name), debounceMs: 1, enabled: true });
@@ -96,7 +96,7 @@ test("sampled verification: first ingest + every 20th read back; injected CAS dr
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "shadow";
     const session = loadCorpusCase("folded", "corpus-folded", "anthropic");
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-shadow-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-delta-shadow-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
         try {
@@ -151,7 +151,7 @@ test("writerOff coalescing: a same-tick markDirty storm builds once per tick", a
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     const session = loadCorpusCase("folded", "corpus-folded", "anthropic");
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-writeroff-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-delta-writeroff-"));
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
     _setStoreForTest(store);
     try {

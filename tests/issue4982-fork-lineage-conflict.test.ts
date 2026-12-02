@@ -43,7 +43,7 @@ test("#4982: a mirror with an exhausted store still attempts the queued fork (ne
 // Actual SQLite storage, including content refcounts and zero-row clones.
 for (const populated of [false, true]) {
     test(`#4982: ${populated ? "populated" : "empty"} fork keeps its immutable pair across retries/conflicts/reopen`, () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-4982-lineage-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-4982-lineage-"));
         const filename = join(dir, "index.db");
         let store = UnifiedStore.open(filename);
         // Engine unpinned on purpose: the store above used auto-detect, and bun
@@ -130,7 +130,7 @@ for (const scenario of ["fresh", "same", "parent-conflict", "point-conflict", "o
 
 for (const fail of [false, true]) {
     test(`#4982: initial clone snapshot is atomic (${fail ? "ingest rollback" : "success"})`, () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-4982-atomic-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-4982-atomic-"));
         const filename = join(dir, "index.db");
         const store = UnifiedStore.open(filename);
         const raw = openSqliteDatabase(filename).db;

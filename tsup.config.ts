@@ -65,7 +65,7 @@ defineConfig({
         // ESM context where `require` is undefined. Provide a real require
         // (via createRequire) so the shim can load node built-ins. Only node
         // built-ins ever reach this path — node-forge is otherwise bundled.
-        js: "import { createRequire as __biliCreateRequire } from 'node:module';\nconst require = __biliCreateRequire(import.meta.url);",
+        js: "import { createRequire as __trillionCreateRequire } from 'node:module';\nconst require = __trillionCreateRequire(import.meta.url);",
     },
 }),
 // #1590: dsh web-profile settings entry (dsh.client browser half). Built as a

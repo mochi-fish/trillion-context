@@ -27,7 +27,7 @@ function makeSession(id: string, title: string, label: string | undefined): Sess
 }
 
 test("bili export lists sessions and renders a handoff doc with summaries and originals", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-export-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-export-"));
     const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
     const s = makeSession("abc123", "Fix auth bug", "ses_abc");
     s.state.blocks.push({
@@ -81,7 +81,7 @@ test("handoff preserves the latest tool call outside request pruning and across 
     try {
         for (const mode of ["legacy", "full"]) {
             process.env.TRILLION_STORAGE_UNIFIED = mode;
-            const dir = mkdtempSync(path.join(tmpdir(), "bili-handoff-reply-"));
+            const dir = mkdtempSync(path.join(tmpdir(), "trillion-handoff-reply-"));
             const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
             try {
                 const s = makeSession("latest-tool", "Latest reply", undefined);

@@ -120,7 +120,7 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 test("#4755 a given-up register (base-less + tools-ready) self-heals through the recovery timer with zero model traffic", async () => {
     const proxy1 = await startMockProxy();
     const proxy2 = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4755-giveup-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4755-giveup-"));
     try {
         await withEnv({
             DSH_HOME: home,

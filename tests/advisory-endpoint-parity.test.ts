@@ -59,7 +59,7 @@ test("#2152: /__bili/overview carries the same advisory field as /__bili/status 
     // dir rejects loudly by design (#1937) — on a fresh CI runner the ambient
     // default has never existed, so pin an existing temp dir (#2152 went red).
     const prevSessionsDir = process.env.TRILLION_SESSIONS_DIR;
-    const sessionsDir = mkdtempSync(path.join(tmpdir(), "bili-advisory-parity-"));
+    const sessionsDir = mkdtempSync(path.join(tmpdir(), "trillion-advisory-parity-"));
     process.env.TRILLION_SESSIONS_DIR = sessionsDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});

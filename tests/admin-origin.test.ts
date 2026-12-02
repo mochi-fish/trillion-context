@@ -44,7 +44,7 @@ function request(
 test("admin endpoints: DNS-rebinding Host is rejected with and without Origin (#115)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-admin-origin-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-admin-origin-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -111,7 +111,7 @@ test("admin endpoints: DNS-rebinding Host is rejected with and without Origin (#
 test("admin endpoints accept an SSH-forwarded local port that differs from the listen port (#1537)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-admin-forward-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-admin-forward-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -184,7 +184,7 @@ test("admin endpoints accept an SSH-forwarded local port that differs from the l
 test("admin endpoints work with port: 0 (dynamic port assignment)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-admin-port0-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-admin-port0-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -241,7 +241,7 @@ test("admin endpoints work with port: 0 (dynamic port assignment)", async () => 
 test("unknown /__bili/ path → 404 locally, not forwarded to upstream (#346)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-admin-404-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-admin-404-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");

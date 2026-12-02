@@ -17,7 +17,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-bc-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-bc-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -60,7 +60,7 @@ function seedStore(n: number): MessageContentStore {
 
 
 test("idle save folds the content store; first touch transparently re-materializes the full set", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-1-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-1-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-1");
@@ -91,7 +91,7 @@ test("idle save folds the content store; first touch transparently re-materializ
 });
 
 test("a save AFTER the fold persists the SAME full set — no thinned-record erase", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-2-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-2-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-2");
@@ -117,7 +117,7 @@ test("a save AFTER the fold persists the SAME full set — no thinned-record era
 });
 
 test("unsaved growth (contentStoreDirty) vetoes the fold — the new ref survives in RAM", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-3-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-3-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-3");
@@ -146,7 +146,7 @@ test("unsaved growth (contentStoreDirty) vetoes the fold — the new ref survive
 });
 
 test("once the grown set settles, the store folds AGAIN and reads back all 31 from disk", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-4-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-4-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-4");
@@ -172,7 +172,7 @@ test("once the grown set settles, the store folds AGAIN and reads back all 31 fr
 });
 
 test("an unrecoverable drop REFUSES the thinned view — it throws, it never serves empty", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-5-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-5-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-5");
@@ -195,7 +195,7 @@ test("an unrecoverable drop REFUSES the thinned view — it throws, it never ser
 });
 
 test("TRILLION_SESSION_CONTENT_STORE_PIN keeps the old always-resident behavior", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-6-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-6-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-6");
@@ -216,7 +216,7 @@ test("TRILLION_SESSION_CONTENT_STORE_PIN keeps the old always-resident behavior"
 });
 
 test("the unified ccr mirror is preferred over the legacy sidecar when both exist", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-7-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-7-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("cs-7");
@@ -238,7 +238,7 @@ test("the unified ccr mirror is preferred over the legacy sidecar when both exis
 });
 
 test("a fork-child store (copy only in the parent envelope, nothing of its own landed) stays resident", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-8-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-cs-8-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         // A fork child receives its content store through the PARENT'S

@@ -254,7 +254,7 @@ test("loadOptions keeps TRILLION_UPSTREAM_PROXY above config/environment fallbac
         NO_PROXY: "localhost,127.0.0.1",
     });
     assert.equal(opts.proxy, "https://explicit.example:9443");
-    assert.equal(opts.proxySource, "bili-env");
+    assert.equal(opts.proxySource, "trillion-env");
     // #2809: proxyFallback gained defaultDirect (false here — an explicit
     // TRILLION_UPSTREAM_PROXY is set, so the unset-mode diagnostic peek is off).
     assert.deepEqual(opts.proxyFallback, {
@@ -262,7 +262,7 @@ test("loadOptions keeps TRILLION_UPSTREAM_PROXY above config/environment fallbac
         allProxy: "http://all.example:8080",
         noProxy: "localhost,127.0.0.1",
         trillionPort: 9100,
-        globalSource: "bili-env",
+        globalSource: "trillion-env",
         explicitDirect: false,
         defaultDirect: false,
     });

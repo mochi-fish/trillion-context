@@ -38,7 +38,7 @@ function makeSession(id: string): Session {
 
 function withTempDir(name: string, fn: (dir: string) => Promise<void> | void): Promise<void> {
     return test(name, { timeout: 60_000 }, async () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-multiinst-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-multiinst-"));
         try {
             await fn(dir);
         } finally {

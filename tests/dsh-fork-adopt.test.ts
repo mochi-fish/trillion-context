@@ -18,7 +18,7 @@ import { forkIdentityHashOf, forkOrderHashOf, manifestForkCapable, matchForkPref
 import { sideShapedBody } from "../src/agent/dsh-native.ts";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-dsh-fork-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-dsh-fork-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");

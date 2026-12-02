@@ -33,7 +33,7 @@ import {
 } from "../src/storage/integrity-check.js";
 
 function tmpDir(): string {
-    return mkdtempSync(join(tmpdir(), "bili-integrity-"));
+    return mkdtempSync(join(tmpdir(), "trillion-integrity-"));
 }
 
 async function waitFor(predicate: () => boolean, ms: number): Promise<boolean> {

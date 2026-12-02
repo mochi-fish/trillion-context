@@ -14,7 +14,7 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 // empty list and stopped the timer) and at terminal states. On an idle TUI the
 // first async run therefore never rendered.
 
-const WIDGET_KEY = "billion-context-pi-delegates";
+const WIDGET_KEY = "trillion-context-pi-delegates";
 
 // Track live interval handles (the widget's 500ms refresh timer) so tests can
 // assert deterministically on timer liveness instead of sleeping.

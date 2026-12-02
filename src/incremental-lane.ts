@@ -373,7 +373,7 @@ export function laneItemsForTurn(entry: Canonical, cut: number): string {
  *  point; if the sentinel somehow collides with string values in the
  *  skeleton (forwarded passthrough fields), fall back to a plain full
  *  stringify — correct, just slower. */
-const LANE_RENDER_SENTINEL = "\u0000bili-splice-anchor\uE000";
+const LANE_RENDER_SENTINEL = "\u0000trillion-splice-anchor\uE000";
 
 export function laneBodyBuffer(skeleton: Record<string, unknown>, itemsStr: string): Buffer {
     const withSentinel = JSON.stringify({ ...skeleton, messages: [LANE_RENDER_SENTINEL] });

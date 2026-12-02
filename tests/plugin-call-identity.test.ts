@@ -9,7 +9,7 @@ import type { ResponseInputItem } from "acp-kernel/wire";
 import type { ProxyOptions } from "../src/config.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-call-identity-"));
+const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-call-identity-"));
 for (const key of ["XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) process.env[key] = path.join(home, key);
 process.env.TRILLION_CONFIG_FILE = path.join(home, "config.json");
 process.env.TRILLION_SESSIONS_DIR = path.join(home, "sessions");

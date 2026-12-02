@@ -114,7 +114,7 @@ interface StartOpts {
 async function startProxy(upstream: http.Server, { compatJson, bareWire }: StartOpts): Promise<{ port: number; opts: ProxyOptions; stop: () => Promise<void>; cleanup: () => void }> {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-compat-roles-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-compat-roles-${process.pid}-${Date.now()}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(trillionConfig, compatJson, "utf8");

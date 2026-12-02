@@ -134,6 +134,27 @@ export function blogCacheStale(cachedAt: number, now: number): boolean {
     return now - cachedAt >= 60 * 60 * 1000;
 }
 
+// trillion-context: the panel's browser-storage keys used to be spelled bili-*
+// (and biliConflictDismiss). Carry an old value over to its new key once — only
+// while the new key is still unset — and leave the old key in place, so an older
+// build served on the same origin keeps reading its own. Inlined into the
+// browser IIFE below via toString(), like the helpers above.
+export function migrateStorageKeys(store: { getItem(key: string): string | null; setItem(key: string, value: string): void }, pairs: ReadonlyArray<readonly [string, string]>): number {
+    let moved = 0;
+    for (const [key, legacy] of pairs) {
+        try {
+            if (store.getItem(key) !== null) continue;
+            const old = store.getItem(legacy);
+            if (old === null) continue;
+            store.setItem(key, old);
+            moved += 1;
+        } catch {
+            // storage unavailable (private mode, sandbox): nothing to carry over
+        }
+    }
+    return moved;
+}
+
 export const WEB_CLIENT = `(function () {
     "use strict";
     const stripJsoncComments = ${stripJsoncComments.toString()};
@@ -141,6 +162,9 @@ export const WEB_CLIENT = `(function () {
     const parseConfigDraft = ${parseConfigDraft.toString()};
     const adminRelayActiveInDraft = ${adminRelayActiveInDraft.toString()};
     const blogCacheStale = ${blogCacheStale.toString()};
+    const migrateStorageKeys = ${migrateStorageKeys.toString()};
+    try { migrateStorageKeys(localStorage, [["trillion-language", "bili-language"], ["trillion-alert-dismissed", "bili-alert-dismissed"], ["trillionConflictDismiss", "biliConflictDismiss"]]); } catch (e) {}
+    try { migrateStorageKeys(sessionStorage, [["trillion-det-pane", "bili-det-pane"], ["trillion-tree-mode", "bili-tree-mode"]]); } catch (e) {}
     const MESSAGES=${JSON.stringify(MESSAGES)};
     let locale = "zh-CN";
     try {
@@ -155,7 +179,7 @@ export const WEB_CLIENT = `(function () {
         if (pinned === "zh" || pinned === "zh-CN") locale = "zh-CN";
         else if (pinned === "en") locale = "en";
         else {
-            const saved = localStorage.getItem("bili-language");
+            const saved = localStorage.getItem("trillion-language");
             if (saved === "en" || saved === "zh-CN") locale = saved;
             else if (/^en([-_]|$)/i.test(navigator.language || "")) locale = "en";
         }
@@ -230,7 +254,7 @@ export const WEB_CLIENT = `(function () {
         const d = e.detail.length > 60 ? e.detail.slice(0, 57) + "..." : e.detail;
         return "[" + time + "]" + (sid ? " " + sid : "") + ": " + d;
     }
-    function bili_conflictLine(c) {
+    function trillion_conflictLine(c) {
         const kinds = Object.entries(c.kinds || {}).map((kv) => kv[0] + "×" + kv[1]).join(", ");
         const items = [];
         for (const e of c.latest || []) {
@@ -270,8 +294,8 @@ export const WEB_CLIENT = `(function () {
     // non-compressing plugins (read-only viewers, protocol adapters — #2324/#2545/#2969)
     // are NEUTRAL. Old payloads without c.suspected / c.displayOnly degrade to the
     // previous view; without c.activeConfirmed, liveness falls back to c.active.
-    // Pure (reads only c), exported for tests the same way bili_conflictLine is.
-    function bili_conflictSeverity(c) {
+    // Pure (reads only c), exported for tests the same way trillion_conflictLine is.
+    function trillion_conflictSeverity(c) {
         const kinds = c.kinds || {};
         const pluginN = kinds["third-party-plugin"] || 0;
         const siblingN = Math.max(0, Math.min(typeof c.sibling === "number" ? c.sibling : 0, pluginN));
@@ -340,22 +364,22 @@ export const WEB_CLIENT = `(function () {
     // event count) re-arms the banner the moment a newer landing is recorded.
     // Defined before the window exports so the Node test-extraction slice
     // (web-conflict-banner.test.ts) can reach it without a window global.
-    function bili_conflictDismissed(c, stored) {
+    function trillion_conflictDismissed(c, stored) {
         if (!stored || typeof stored !== "object") return false;
         if (typeof stored.lastAt !== "number" || typeof stored.events !== "number") return false;
         if (c.lastAt === null || c.lastAt === undefined) return c.events <= stored.events;
         return c.lastAt <= stored.lastAt && c.events <= stored.events;
     }
-    const CONFLICT_DISMISS_KEY = "biliConflictDismiss";
+    const CONFLICT_DISMISS_KEY = "trillionConflictDismiss";
     function loadConflictDismiss() {
         try { return JSON.parse(localStorage.getItem(CONFLICT_DISMISS_KEY) || "null"); } catch { return null; }
     }
     function saveConflictDismiss(c) {
         try { localStorage.setItem(CONFLICT_DISMISS_KEY, JSON.stringify({ lastAt: c.lastAt ?? 0, events: c.events, at: Date.now() })); } catch { /* private mode etc. — dismissal just won't persist */ }
     }
-    window.bili_conflictLine = bili_conflictLine;
-    window.bili_conflictSeverity = bili_conflictSeverity;
-    window.bili_conflictDismissed = bili_conflictDismissed;
+    window.trillion_conflictLine = trillion_conflictLine;
+    window.trillion_conflictSeverity = trillion_conflictSeverity;
+    window.trillion_conflictDismissed = trillion_conflictDismissed;
     // #2219: per-client remediation block for the conflict surfaces — one
     // actionable i18n line per resolved client (capped so the banner stays a
     // summary), unknown clients fall back to the generic hint, and every block
@@ -396,7 +420,7 @@ export const WEB_CLIENT = `(function () {
     // #2462: high-cost plugin notice (NOT a compression conflict). Pure builder
     // taking pre-translated strings so the test seam needs only escapeHtml;
     // name/url are user/plugin data -> escaped.
-    function bili_pluginAdvisoryBanner(advs, s) {
+    function trillion_pluginAdvisoryBanner(advs, s) {
         let html = '<div class="banner-title">' + escapeHtml(s.on) + "</div>";
         for (const a of advs) {
             const url = typeof a.issueUrl === "string" ? a.issueUrl : "";
@@ -407,10 +431,10 @@ export const WEB_CLIENT = `(function () {
         html += '<div class="dim small" style="margin-top:6px">' + escapeHtml(s.hint) + "</div>";
         return html;
     }
-    window.bili_pluginAdvisoryBanner = bili_pluginAdvisoryBanner;
+    window.trillion_pluginAdvisoryBanner = trillion_pluginAdvisoryBanner;
     // #2861: host-side metering plugin notice (pre-compression local caliber).
     // Pure builder taking pre-translated strings; name/id are data -> escaped.
-    function bili_hostPluginBanner(notices, s) {
+    function trillion_hostPluginBanner(notices, s) {
         let html = '<div class="banner-title">' + escapeHtml(s.on) + "</div>";
         for (const n of notices) {
             html += '<div class="alert-row"><span><strong>' + escapeHtml(n.name || n.id) + "</strong> " + escapeHtml(s.desc) + '</span><button class="btn sm host-plugin-dismiss" data-hpid="' + escapeHtml(n.id) + '">' + escapeHtml(s.dismiss) + "</button></div>";
@@ -418,13 +442,13 @@ export const WEB_CLIENT = `(function () {
         html += '<div class="dim small" style="margin-top:6px">' + escapeHtml(s.hint) + "</div>";
         return html;
     }
-    window.bili_hostPluginBanner = bili_hostPluginBanner;
+    window.trillion_hostPluginBanner = trillion_hostPluginBanner;
     // #5548: single renderer for every built-in notice — tone carries the
     // color (banner ok|warn); adding a notice never adds a builder again.
     // #5548 P2: local announcements ship their own localized copy on the wire
     // ({"zh-CN": …, "en": …} or a plain string) — pick the UI locale with the
     // same fallback chain t() uses.
-    function bili_pickLoc(v) {
+    function trillion_pickLoc(v) {
         if (typeof v === "string") return v;
         if (v && typeof v === "object") {
             if (v[locale] !== undefined && typeof v[locale] === "string") return v[locale];
@@ -436,7 +460,7 @@ export const WEB_CLIENT = `(function () {
         }
         return "";
     }
-    function bili_noticeBanner(s) {
+    function trillion_noticeBanner(s) {
         let html = '<div class="banner-title">' + escapeHtml(s.on) + "</div>";
         let row = '<div class="alert-row"><span>' + escapeHtml(s.desc) + "</span>";
         if (s.cta && s.cta.url) row += '<a class="btn sm notice-cta" href="' + escapeHtml(s.cta.url) + '" target="_blank" rel="noopener noreferrer">' + escapeHtml(s.cta.label) + "</a>";
@@ -445,7 +469,7 @@ export const WEB_CLIENT = `(function () {
         html += '<div class="dim small" style="margin-top:6px">' + escapeHtml(s.hint) + "</div>";
         return html;
     }
-    window.bili_noticeBanner = bili_noticeBanner;
+    window.trillion_noticeBanner = trillion_noticeBanner;
     function $(id) { return document.getElementById(id); }
     function toast(message, kind) {
         const host = $("toast-host");
@@ -653,10 +677,10 @@ export const WEB_CLIENT = `(function () {
     }
     function showDataError(msg) {
         lastErrMsg = msg;
-        let el = $("bili-data-error");
+        let el = $("trillion-data-error");
         if (!el) {
             el = document.createElement("div");
-            el.id = "bili-data-error";
+            el.id = "trillion-data-error";
             el.className = "banner err";
             const host = document.querySelector ? (document.querySelector("main") || document.body) : document.body;
             if (host && host.appendChild) host.prepend ? host.prepend(el) : host.appendChild(el);
@@ -665,7 +689,7 @@ export const WEB_CLIENT = `(function () {
         el.hidden = false;
     }
     function hideDataError() {
-        const el = $("bili-data-error");
+        const el = $("trillion-data-error");
         if (el) { el.hidden = true; el.textContent = ""; }
     }
 
@@ -1523,8 +1547,8 @@ function changelogCatOf(rawLine) {
             // #3235: the banner now requires LANDED-UNRECOVERED evidence (interception
             // actually failed) — suspected-tier stock alone no longer pops — and a persisted
             // dismissal (#3235) quiets it until a newer event re-arms the alarm.
-            const sev0 = c && c.events > 0 ? bili_conflictSeverity(c) : null;
-            const dismissed = c && c.events > 0 ? bili_conflictDismissed(c, loadConflictDismiss()) : false;
+            const sev0 = c && c.events > 0 ? trillion_conflictSeverity(c) : null;
+            const dismissed = c && c.events > 0 ? trillion_conflictDismissed(c, loadConflictDismiss()) : false;
             if (c && c.events > 0 && sev0 && sev0.landed && !dismissed) {
                 cb.hidden = false;
                 cb.classList.add("show");
@@ -1534,11 +1558,11 @@ function changelogCatOf(rawLine) {
                 // #2261: trillion's own siblings (billion-context-pi / opencode-acp) are NOT
                 // third-party plugins — the server counts them separately so the sentence
                 // never mislabels them or commands removal of something that stands down.
-                const sev = bili_conflictSeverity(c);
+                const sev = trillion_conflictSeverity(c);
                 // #2219: per-client remediation block between the summary line and the
                 // details pointer — clients[] comes from summarizeConflicts (server-side
                 // resolution); payloads without it degrade to the generic hint only.
-                cb.innerHTML = '<strong>' + sev.onText + "</strong>" + t("conflict.found") + escapeHtml(sev.what) + sev.riskText + '<span class="mono">(' + bili_conflictLine(c) + ")</span>" + (sev.showHints ? conflictHintBlock(c.clients) : "") + t("conflict.where") + '<button id="conflicts-clear-btn" class="btn sm">' + t("conflict.clear_btn") + "</button>" + '<button id="conflicts-dismiss-btn" class="btn sm">' + t("conflict.dismiss") + "</button>" + '<button id="report-copy-btn" class="btn sm">' + t("sys.report_copy") + "</button>" + '<a id="report-issue-link" class="btn sm" target="_blank" rel="noopener noreferrer" href="#">' + t("sys.report_issue") + "</a>";
+                cb.innerHTML = '<strong>' + sev.onText + "</strong>" + t("conflict.found") + escapeHtml(sev.what) + sev.riskText + '<span class="mono">(' + trillion_conflictLine(c) + ")</span>" + (sev.showHints ? conflictHintBlock(c.clients) : "") + t("conflict.where") + '<button id="conflicts-clear-btn" class="btn sm">' + t("conflict.clear_btn") + "</button>" + '<button id="conflicts-dismiss-btn" class="btn sm">' + t("conflict.dismiss") + "</button>" + '<button id="report-copy-btn" class="btn sm">' + t("sys.report_copy") + "</button>" + '<a id="report-issue-link" class="btn sm" target="_blank" rel="noopener noreferrer" href="#">' + t("sys.report_issue") + "</a>";
                 // #2545: red styling follows CONFIRMED liveness — a fresh unconfirmed
                 // signal beside a stale confirmed ledger renders as info, not warn.
                 cb.classList.toggle("info", !(sev.hasConfirmed && sev.activeConfirmed > 0));
@@ -1615,7 +1639,7 @@ function changelogCatOf(rawLine) {
             if (advs.length > 0) {
                 pb.hidden = false;
                 pb.classList.add("show");
-                pb.innerHTML = bili_pluginAdvisoryBanner(advs, { on: t("pluginadv.on"), desc: t("pluginadv.desc"), hint: t("pluginadv.hint") });
+                pb.innerHTML = trillion_pluginAdvisoryBanner(advs, { on: t("pluginadv.on"), desc: t("pluginadv.desc"), hint: t("pluginadv.hint") });
             } else {
                 pb.hidden = true;
                 pb.classList.remove("show");
@@ -1649,7 +1673,7 @@ function changelogCatOf(rawLine) {
             if (hns.length > 0) {
                 hb.hidden = false;
                 hb.classList.add("show");
-                hb.innerHTML = bili_hostPluginBanner(hns, { on: t("hostplug.on"), desc: t("hostplug.desc"), hint: t("hostplug.hint"), dismiss: t("hostplug.dismiss_btn") });
+                hb.innerHTML = trillion_hostPluginBanner(hns, { on: t("hostplug.on"), desc: t("hostplug.desc"), hint: t("hostplug.hint"), dismiss: t("hostplug.dismiss_btn") });
                 for (const btn of Array.from(hb.querySelectorAll(".host-plugin-dismiss"))) {
                     btn.addEventListener("click", async () => {
                         busy(btn, true);
@@ -1685,10 +1709,10 @@ function changelogCatOf(rawLine) {
                 el.dataset.id = n.id;
                 nr.appendChild(el);
                 if (n.source !== "builtin") {
-                    el.innerHTML = bili_noticeBanner({ on: bili_pickLoc(n.title), desc: bili_pickLoc(n.desc), hint: bili_pickLoc(n.hint), dismiss: t("notices.dismiss_btn"), cta: n.ctaUrl ? { label: n.ctaLabel ?? "", url: n.ctaUrl } : null, hideDismiss: !!n.suppressDismiss });
+                    el.innerHTML = trillion_noticeBanner({ on: trillion_pickLoc(n.title), desc: trillion_pickLoc(n.desc), hint: trillion_pickLoc(n.hint), dismiss: t("notices.dismiss_btn"), cta: n.ctaUrl ? { label: n.ctaLabel ?? "", url: n.ctaUrl } : null, hideDismiss: !!n.suppressDismiss });
                 } else {
                     const k = n.keys && typeof n.keys === "object" ? n.keys : {};
-                    el.innerHTML = bili_noticeBanner({ on: t(String(k.on)), desc: t(String(k.desc)), hint: t(String(k.hint)), dismiss: k.dismiss ? t(String(k.dismiss)) : t("notices.dismiss_btn"), cta: null, hideDismiss: false });
+                    el.innerHTML = trillion_noticeBanner({ on: t(String(k.on)), desc: t(String(k.desc)), hint: t(String(k.hint)), dismiss: k.dismiss ? t(String(k.dismiss)) : t("notices.dismiss_btn"), cta: null, hideDismiss: false });
                 }
             }
             for (const btn of Array.from(nr.querySelectorAll(".notice-dismiss"))) {
@@ -1714,7 +1738,7 @@ function changelogCatOf(rawLine) {
     }
     function readDismissedAlerts() {
         try {
-            const v = JSON.parse(localStorage.getItem("bili-alert-dismissed") || "[]");
+            const v = JSON.parse(localStorage.getItem("trillion-alert-dismissed") || "[]");
             return new Set(Array.isArray(v) ? v : []);
         } catch (e) { return new Set(); }
     }
@@ -1738,7 +1762,7 @@ function changelogCatOf(rawLine) {
         s.add(key);
         const arr = [...s];
         while (arr.length > 64) arr.shift();
-        try { localStorage.setItem("bili-alert-dismissed", JSON.stringify(arr)); } catch (e) {}
+        try { localStorage.setItem("trillion-alert-dismissed", JSON.stringify(arr)); } catch (e) {}
     }
     function renderAlertBanner() {
         const el = $("alerts-banner");
@@ -2803,7 +2827,7 @@ function changelogCatOf(rawLine) {
             parts.push('<div class="dim small" style="padding:8px 0">' + t("det.blocks_empty") + "</div></div></div>");
             return parts.join("");
         }
-        window.__biliDetailBlocks = blocks; // consumed by bindTreeModeActions() after insertion
+        window.__trillionDetailBlocks = blocks; // consumed by bindTreeModeActions() after insertion
         const stats = blockTreeStats(blocks);
         const tierBits = Object.keys(stats.tiers).sort(function (a, b) { return Number(a) - Number(b); }).map(function (k) { return "T" + k + " ×" + stats.tiers[k]; });
         parts.push('<div class="tree-stats mono small">'
@@ -3461,11 +3485,11 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             btn.addEventListener("click", () => {
                 const want = btn.getAttribute("data-pane") || "overview";
                 show(want);
-                try { sessionStorage.setItem("bili-det-pane", want); } catch (e) {}
+                try { sessionStorage.setItem("trillion-det-pane", want); } catch (e) {}
             });
         });
         let saved = "overview";
-        try { saved = sessionStorage.getItem("bili-det-pane") || "overview"; } catch (e) {}
+        try { saved = sessionStorage.getItem("trillion-det-pane") || "overview"; } catch (e) {}
         show(saved === "blocks" || saved === "handoff" ? saved : "overview");
     }
     // #3917: lazy raw-content loader per block — the tree ships summary + numbers
@@ -3573,7 +3597,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const graphView = $("tree-graph");
         const listView = $("tree-list");
         if (!graphView || !listView) return;
-        const blocks = window.__biliDetailBlocks || [];
+        const blocks = window.__trillionDetailBlocks || [];
         const btns = Array.prototype.slice.call(document.querySelectorAll(".tree-mode"));
         const expBtn = $("tm-expand-all");
         const colBtn = $("tm-collapse-all");
@@ -3581,7 +3605,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const sideEl = gridEl ? gridEl.querySelector(".fd-side") : null;
         const hintEl = $("tree-hint");
         let mode = "tree";
-        try { mode = sessionStorage.getItem("bili-tree-mode") === "list" ? "list" : "tree"; } catch (e) {}
+        try { mode = sessionStorage.getItem("trillion-tree-mode") === "list" ? "list" : "tree"; } catch (e) {}
         const st = { mode: mode, selected: "", expanded: {} };
         treeViewState = st;
         function renderTree() {
@@ -3614,7 +3638,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         }
         function setMode(m) {
             st.mode = m;
-            try { sessionStorage.setItem("bili-tree-mode", m); } catch (e) {}
+            try { sessionStorage.setItem("trillion-tree-mode", m); } catch (e) {}
             graphView.hidden = m !== "tree";
             listView.hidden = m !== "list";
             if (expBtn) expBtn.hidden = m !== "tree";
@@ -3661,8 +3685,8 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         // and renderer resolve at keypress time, so a re-rendered detail
         // pane (hash navigation) stays reachable instead of closing over
         // the first pane's detached nodes.
-        if (!window.__biliTreeEscBound) {
-            window.__biliTreeEscBound = true;
+        if (!window.__trillionTreeEscBound) {
+            window.__trillionTreeEscBound = true;
             window.addEventListener("keydown", function (e) {
                 const gv = $("tree-graph");
                 if (e.key !== "Escape" || !treeViewState || !gv || gv.hidden) return;
@@ -5127,7 +5151,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const tog = $("language-toggle");
         if (tog) tog.addEventListener("click", () => {
             locale = locale === "zh-CN" ? "en" : "zh-CN";
-            try { localStorage.setItem("bili-language", locale); } catch (e) {}
+            try { localStorage.setItem("trillion-language", locale); } catch (e) {}
             // #2321: a ?lang= pin would silently re-force the old language on a
             // plain reload — drop it so the manual choice sticks.
             if (/[?&]lang=[^&]*/i.test(location.search)) {

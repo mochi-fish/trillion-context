@@ -16,7 +16,7 @@ import { setLogCapture } from "../src/logger.js";
 import { rmrf } from "./tmp-rm.ts";
 
 function withConfigFile(t: test.TestContext, providers: unknown): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-named-bind-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-named-bind-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, JSON.stringify({ providers }, null, 2), "utf8");
     const prev = process.env.TRILLION_CONFIG_FILE;

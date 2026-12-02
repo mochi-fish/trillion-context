@@ -20,7 +20,7 @@ import type { SpawnChild, SpawnFn } from "../src/launcher.ts";
 // GLOBAL file per state dir, so any concurrent launcher activity in the shared
 // dir (other suites, other processes) makes this file wait behind it and burn
 // its budget ticks past the assertions below.
-const xdgRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue4947-env-"));
+const xdgRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue4947-env-"));
 process.env.XDG_CACHE_HOME = path.join(xdgRoot, "cache");
 process.env.XDG_CONFIG_HOME = path.join(xdgRoot, "config");
 process.env.XDG_DATA_HOME = path.join(xdgRoot, "data");
@@ -60,7 +60,7 @@ test("the resolved env budget is consumed by the wait loop, not just exported", 
     const spawnImpl: SpawnFn = () => makeFakeChild(42470);
     await assert.rejects(
         ensureProxyRunning(
-            // Private port: the port log (.tmp/bili-proxy-<port>.log) is shared
+            // Private port: the port log (.tmp/trillion-proxy-<port>.log) is shared
             // per port across processes and rotates under writers (#4811).
             { host: "127.0.0.1", port: 39787, passthrough: false, debug: false },
             {

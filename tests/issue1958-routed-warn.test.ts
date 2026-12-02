@@ -23,7 +23,7 @@ process.env.NODE_TEST_CONTEXT = "1";
 // #2831: the conflict warning now lands in the shared bili.log instead of the
 // host terminal (a mid-session console.* lands on the live TUI). Keep this
 // suite hermetic like native-intercept-selfheal.test.ts (#2827/#2829).
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1958-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1958-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const CONFLICT_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");

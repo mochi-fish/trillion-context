@@ -35,7 +35,7 @@ interface SpawnRecord {
 // — planNativePi would otherwise attach instead of arming the in-process
 // engine), and follow the same single-load rule as the proxy lane for `-e`.
 test("runLaunch pi-inline: no proxy spawned, TRILLION_PI_INLINE=1, attach/proxy env stripped, -e only when plugin not installed", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-piinline-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-piinline-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
@@ -151,7 +151,7 @@ test("runLaunch pi-inline: no proxy spawned, TRILLION_PI_INLINE=1, attach/proxy 
 // anything: there is no wire-mode fallback when no proxy exists, so a silent
 // pass-through would run the whole session uncompressed.
 test("runLaunch pi-inline: refuses (exit 2) when the bili extension cannot load", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-piinlineref-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-piinlineref-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;

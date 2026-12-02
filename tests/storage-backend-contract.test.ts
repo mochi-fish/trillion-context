@@ -62,7 +62,7 @@ const mkSession = (id: string, msgs: CoreMsg[]): LegacySessionLike => ({
 } as unknown as LegacySessionLike);
 
 function scratch(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "bili-backend-contract-"));
+    return fs.mkdtempSync(path.join(os.tmpdir(), "trillion-backend-contract-"));
 }
 
 test("registry: sqlite resolves through the registry; names are advertised", async () => {
@@ -401,7 +401,7 @@ test("mysql lane: contract surface against MySQL 8.0", { skip: MYSQL_DSN.length 
     await backend.reapBlocks(sid, new Set(["b2"]), new Map(), );
 
     // archive → restore + gc
-    const archiveDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-backend-mysql-archive-"));
+    const archiveDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-backend-mysql-archive-"));
     try {
         const archived = await backend.archiveSession(sid, { archiveDir });
         assert.ok(archived.ok && archived.exportPath, `archive ok (${archived.reason ?? ""})`);

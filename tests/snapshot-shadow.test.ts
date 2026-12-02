@@ -34,7 +34,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "shadow";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-shadow-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-shadow-hermetic-")), "no-config.json");
 delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER; // render stays OFF — shadow must observe via the legacy outbound
 
 import { defaultConfig } from "acp-kernel";
@@ -105,7 +105,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>, storeEnabled: bool
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
 
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-shadow-store-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-shadow-store-"));
     const store = storeEnabled ? new SessionStore({ enabled: true, dir, debounceMs: 0 }) : new SessionStore({ enabled: false });
     _setStoreForTest(store);
     _resetSessionsForTest();

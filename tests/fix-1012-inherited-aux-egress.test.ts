@@ -16,7 +16,7 @@ import { resolveProxyDecision } from "../src/upstream-proxy.ts";
 
 // Hermetic state dir — the proxy-starting marker (#707) must never touch the
 // developer's real one.
-process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1012-state-"));
+process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1012-state-"));
 
 function makeFakeChild(pid: number): SpawnChild {
     const handlers = new Map<string, ((...args: unknown[]) => void)[]>();
@@ -37,7 +37,7 @@ function makeFakeChild(pid: number): SpawnChild {
 
 function withSandboxEnv(mutate: (env: NodeJS.ProcessEnv) => void, run: () => void): void {
     const prev = { ...process.env };
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1012-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1012-home-"));
     process.env.HOME = home;
     process.env.XDG_CONFIG_HOME = path.join(home, ".config");
     process.env.XDG_CACHE_HOME = path.join(home, ".cache");

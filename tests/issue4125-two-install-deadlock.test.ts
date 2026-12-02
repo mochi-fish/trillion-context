@@ -36,7 +36,7 @@ import { VERSION } from "../src/version.ts";
 
 // ---------- fixtures ----------
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-4125-fp-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-4125-fp-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// #4125 fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 
@@ -173,7 +173,7 @@ async function findUpward(depsVersion: string, over: Partial<InstanceFile> = {})
 }
 
 test("findLiveAttachableInstance: a strictly-newer same-lane holder attaches despite fingerprint drift (#4125)", async () => {
-    const prev = sandboxHome("bili-4125-a-");
+    const prev = sandboxHome("trillion-4125-a-");
     try {
         const { inst, diag } = await findUpward(NEWER_VERSION);
         assert.ok(inst, "the newer holder must be attachable");
@@ -185,7 +185,7 @@ test("findLiveAttachableInstance: a strictly-newer same-lane holder attaches des
 });
 
 test("findLiveAttachableInstance: same-or-older versions keep the fingerprint rejection (#4125)", async () => {
-    const prev = sandboxHome("bili-4125-b-");
+    const prev = sandboxHome("trillion-4125-b-");
     try {
         for (const version of [VERSION, "0.0.1"]) {
             const { inst, diag } = await findUpward(version);
@@ -198,7 +198,7 @@ test("findLiveAttachableInstance: same-or-older versions keep the fingerprint re
 });
 
 test("findLiveAttachableInstance: cross-lane or user-zone holders stay rejected even when newer (#4125)", async () => {
-    const prev = sandboxHome("bili-4125-c-");
+    const prev = sandboxHome("trillion-4125-c-");
     try {
         const crossLane = await findUpward(NEWER_VERSION, { lane: "opencode" });
         assert.equal(crossLane.inst, undefined, "cross-lane stays forbidden (#2905)");
@@ -211,7 +211,7 @@ test("findLiveAttachableInstance: cross-lane or user-zone holders stay rejected 
 });
 
 test("findLiveAttachableInstance: a strictly-newer holder with a drifted config shape stays rejected (#4125)", async () => {
-    const prev = sandboxHome("bili-4125-d-");
+    const prev = sandboxHome("trillion-4125-d-");
     try {
         // Newer AND same-lane, but the holder recorded a model window our
         // launch doesn't want — upward adoption lifts ONLY the fingerprint
@@ -228,7 +228,7 @@ test("findLiveAttachableInstance: a strictly-newer holder with a drifted config 
 // ---------- P2: the adopt-signal round trip (child exit 3 → parent adopts) ----------
 
 test("ensureProxyRunning: a twin-collision exit against a PROVEN newer holder is adopted, not failed (#4125)", async () => {
-    const prev = sandboxHome("bili-4125-d-");
+    const prev = sandboxHome("trillion-4125-d-");
     const diag: string[] = [];
     let spawnCalls = 0;
     let t = 0;
@@ -286,7 +286,7 @@ function makeAliveChild(pid: number) {
 test("ensureProxyRunning: own code fingerprint is passed to the child; ambient copies never leak (#4125/#2195)", async () => {
     const prevEnv = process.env[SPAWN_FINGERPRINT_ENV];
     process.env[SPAWN_FINGERPRINT_ENV] = FOREIGN_FP; // stale copy in the launcher's own env
-    const prevHome = sandboxHome("bili-4125-e-");
+    const prevHome = sandboxHome("trillion-4125-e-");
     try {
         let spawnEnv: NodeJS.ProcessEnv | undefined;
         const healthyDeps = (scriptPath: string): LauncherDeps => ({
@@ -315,7 +315,7 @@ test("ensureProxyRunning: own code fingerprint is passed to the child; ambient c
         // launcher→child channel (#2195).
         await ensureProxyRunning(
             { host: "127.0.0.1", port: 8788, passthrough: false, debug: false, lane: "codex" },
-            healthyDeps(path.join(os.tmpdir(), "bili-4125-missing.js")),
+            healthyDeps(path.join(os.tmpdir(), "trillion-4125-missing.js")),
         );
         assert.equal(spawnEnv?.[SPAWN_FINGERPRINT_ENV], undefined, "an unresolvable fingerprint sends nothing — no ambient leak");
     } finally {

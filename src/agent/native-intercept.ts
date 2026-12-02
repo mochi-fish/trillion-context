@@ -668,7 +668,7 @@ function oversizeRefusal(url: string): Response {
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_oversize_refusal", message, retryable: false } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_oversize_refusal", message, retryable: false } }), { status: 422, headers });
 }
 
 /** #4068/#4079: local refusal for an UNATTRIBUTED body the gate proved cannot
@@ -688,7 +688,7 @@ function unattributedOversizeRefusal(url: string): Response {
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_oversize_refusal_unattributed", message, retryable: false } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_oversize_refusal_unattributed", message, retryable: false } }), { status: 422, headers });
 }
 
 /** #5686: local refusal for a MARKER-DECISIVE dsh native-compaction summarize
@@ -708,7 +708,7 @@ function compactionDirectRefusal(url: string): Response {
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_dsh_compaction_refused", message, retryable: false } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_dsh_compaction_refused", message, retryable: false } }), { status: 422, headers });
 }
 
 /** #5405: the empty-slot branch has no attribution and no window knowledge.
@@ -725,7 +725,7 @@ function emptySlotOversizeRefusal(url: string): Response {
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message, retryable: true } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_oversize_refusal_no_live_state", message, retryable: true } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_oversize_refusal_no_live_state", message, retryable: true } }), { status: 422, headers });
 }
 
 /** #5405: same byte ceiling for an unattributed gate verdict. This is not a
@@ -739,7 +739,7 @@ function unattributedByteOversizeRefusal(url: string): Response {
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message, retryable: true } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_oversize_refusal_unattributed_bytes", message, retryable: true } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_oversize_refusal_unattributed_bytes", message, retryable: true } }), { status: 422, headers });
 }
 
 // ———— Oversized doom math (#2924/#4068, media-aware since #4111) ——————
@@ -896,7 +896,7 @@ function fallbackOversizeRefusal(
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
     }
-    return new Response(JSON.stringify({ error: { type: "server_error", code: "bili_gate_oversize_refusal_fallback", message, retryable: true } }), { status: 422, headers });
+    return new Response(JSON.stringify({ error: { type: "server_error", code: "trillion_gate_oversize_refusal_fallback", message, retryable: true } }), { status: 422, headers });
 }
 
 async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined> {

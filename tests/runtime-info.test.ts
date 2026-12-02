@@ -261,7 +261,7 @@ interface Harness {
 async function startHarness(): Promise<Harness> {
     // isolate the state dir: prefix-affinity hydration reattaches anonymous
     // sessions from disk, which would defeat the "no session yet" preconditions
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ri-state-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ri-state-"));
     const prevStateHome = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = stateHome;
     const upstream = http.createServer((req, res) => {

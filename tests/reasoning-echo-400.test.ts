@@ -100,7 +100,7 @@ async function postChat(proxyPort: number, upstreamPort: number): Promise<Respon
 
 test("#762: main-path 400 learns strict-echo, next request is normalized, rejected body is persisted", async () => {
     const captured: Captured[] = [];
-    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-re400-dump-"));
+    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-re400-dump-"));
     const seenBodies: string[] = [];
     let n = 0;
     try {
@@ -188,7 +188,7 @@ test("#762: main-path 400 learns strict-echo, next request is normalized, reject
 
 test("#762: dump stays off by default even on 4xx", async () => {
     const captured: Captured[] = [];
-    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-re400-off-"));
+    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-re400-off-"));
     delete process.env.TRILLION_DUMP_4XX;
     try {
         process.env.ACP_DUMP_DIR = dumpDir;

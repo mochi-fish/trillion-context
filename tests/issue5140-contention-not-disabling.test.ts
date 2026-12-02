@@ -31,7 +31,7 @@ import { UnifiedShadow } from "../src/storage/shadow.ts";
 import { setLogCapture } from "../src/logger.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 
-const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5140-hermetic-"));
+const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5140-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
 delete process.env.TRILLION_STORAGE_UNIFIED;
 delete process.env.TRILLION_ENCRYPTION_KEY;

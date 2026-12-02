@@ -18,7 +18,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // #2671 hermeticity: pin the config file + legacy baseline; per-test legs
 // override TRILLION_STORAGE_UNIFIED explicitly.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-ccr-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-ccr-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -55,7 +55,7 @@ function sidecarPath(dir: string, id: string, origin = "http://up:1"): string {
 }
 
 test("ccr: full mode ingests the LIVE store and serves it after the sidecar is gone (#2960 ③)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-full-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-full-"));
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
@@ -110,7 +110,7 @@ test("ccr: full mode ingests the LIVE store and serves it after the sidecar is g
 });
 
 test("ccr: shadow parity — live store ingest keeps both digest legs equal (#2960 ③)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-shadow-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-shadow-"));
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "shadow";
     try {
@@ -155,7 +155,7 @@ test("ccr: shadow parity — live store ingest keeps both digest legs equal (#29
 });
 
 test("ccr: legacy mode keeps the file as the read of record (#2960 ③ control)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-legacy-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-legacy-"));
     try {
         const session = makeSession("ccr-legacy-1");
         session.contentStore = makeCcr();

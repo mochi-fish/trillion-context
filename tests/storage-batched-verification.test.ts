@@ -10,7 +10,7 @@ import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
 import { UnifiedShadow } from "../src/storage/shadow.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-batched-verify-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-batched-verify-"));
 process.env.TRILLION_CONFIG_FILE = path.join(root, "no-config.json");
 process.env.TRILLION_PERSIST_ZSTD = "0";
 after(() => fs.rmSync(root, { recursive: true, force: true }));

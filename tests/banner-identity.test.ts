@@ -21,7 +21,7 @@ import { rmrf } from "./tmp-rm.ts";
 interface Captured { level: string; msg: string }
 
 async function startBare(opts: Partial<ProxyOptions>, captured: Captured[]): Promise<{ proxy: http.Server; dir: string }> {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-banner-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-banner-"));
     setLogCapture((level, msg) => captured.push({ level, msg }));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});

@@ -19,9 +19,9 @@ import type { AddressInfo } from "node:net";
 // All THREE XDG homes: sessions live under XDG_DATA_HOME, the conversation
 // routing table under XDG_STATE_HOME — a missing one leaks debounced writes
 // into the real store after env restore.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-inline-state-"));
-const DATA_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-inline-data-"));
-const CONFIG_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-inline-config-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pi-inline-state-"));
+const DATA_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pi-inline-data-"));
+const CONFIG_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pi-inline-config-"));
 const PREV_STATE = process.env.XDG_STATE_HOME;
 const PREV_DATA = process.env.XDG_DATA_HOME;
 const PREV_CONFIG = process.env.XDG_CONFIG_HOME;

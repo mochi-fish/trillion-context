@@ -143,7 +143,7 @@ export function signedRefusal(scheme: string, protocol: "anthropic" | "openai"):
     if (protocol === "anthropic") {
         return { status: 403, contentType: "application/json", body: JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }) };
     }
-    return { status: 403, contentType: "application/json", body: JSON.stringify({ error: { type: "signed_request_requires_resign", code: "bili_resign_unavailable", message, retryable: false } }) };
+    return { status: 403, contentType: "application/json", body: JSON.stringify({ error: { type: "signed_request_requires_resign", code: "trillion_resign_unavailable", message, retryable: false } }) };
 }
 
 function sha256Hex(data: Uint8Array): string {

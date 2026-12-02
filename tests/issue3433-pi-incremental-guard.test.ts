@@ -23,7 +23,7 @@ import { createTrillionPlugin } from "../src/agent/pi.ts";
 import { __resetIncrementalClientForTests } from "../src/agent/incremental-client.js";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-incr3433-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-incr3433-"));
 after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 type FakePi = { events: Map<string, (event: unknown, ctx: unknown) => unknown>; tools: Array<{ name: string }>; on: (event: string, handler: (event: never, ctx: never) => unknown) => void; registerTool: (tool: { name: string }) => void };

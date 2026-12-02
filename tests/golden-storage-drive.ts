@@ -96,7 +96,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // wire drives into unified mode (index.db sidecars inside the golden tmp
 // dirs, digest-compare noise).
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-drive-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-drive-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);

@@ -19,7 +19,7 @@ import { rmrf } from "./tmp-rm.ts";
 // developer's real state dir.
 
 function zoneFile(): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-port-zone-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-port-zone-"));
     return path.join(dir, "port-zone.json");
 }
 
@@ -118,7 +118,7 @@ test("portZoneFilePath: lives in the state dir", () => {
 // (#707) and probes <state>/instances — point the state dir at a throwaway so
 // these tests never touch the real one (same posture as launcher.test.ts).
 const prevZoneTestXdgState = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = mkdtempSync(path.join(tmpdir(), "bili-zone-test-state-"));
+process.env.XDG_STATE_HOME = mkdtempSync(path.join(tmpdir(), "trillion-zone-test-state-"));
 after(() => {
     if (prevZoneTestXdgState === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = prevZoneTestXdgState;
@@ -126,7 +126,7 @@ after(() => {
 
 // A script fixture whose content hash matches the instances the sim records —
 // instanceCompatible demands the spawn script's fingerprint to match.
-const ZONE_FP_SCRIPT = path.join(tmpdir(), `bili-zone-fp-${process.pid}.js`);
+const ZONE_FP_SCRIPT = path.join(tmpdir(), `trillion-zone-fp-${process.pid}.js`);
 writeFileSync(ZONE_FP_SCRIPT, "// zone sequence fingerprint fixture\n");
 const ZONE_FP_HASH = createHash("sha256").update(readFileSync(ZONE_FP_SCRIPT)).digest("hex");
 
@@ -214,7 +214,7 @@ function makeZoneSim(zoneFile: string, lane: string) {
 const spawnPortArg = (spawn: { args: string[] }): string => spawn.args[spawn.args.indexOf("--port") + 1];
 
 function zoneDir(): { dir: string; zoneFile: string } {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-zone-seq-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-zone-seq-"));
     return { dir, zoneFile: path.join(dir, "port-zone.json") };
 }
 

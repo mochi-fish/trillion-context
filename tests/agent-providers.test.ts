@@ -28,7 +28,7 @@ process.env.NODE_ENV = "test";
 
 // #2831: agent-provider skip diagnostics now land in the shared bili.log
 // instead of the terminal the live TUI renders over — hermetic redirect.
-const STATE_ROOT = mkdtempSync(path.join(tmpdir(), "bili-agent-providers-state-"));
+const STATE_ROOT = mkdtempSync(path.join(tmpdir(), "trillion-agent-providers-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const PROVIDERS_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
@@ -144,7 +144,7 @@ function request(port: number, method: string, reqPath: string, payload?: unknow
 }
 
 test("#2336 endpoint + web GET/PUT contract through a real server", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-agent-providers-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-agent-providers-"));
     const file = path.join(dir, "billion-context.json");
     writeFileSync(file, JSON.stringify({ providers: { glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "GLM_KEY", models: { "glm-5-file": {} } } }, compress: { externalSummary: { enabled: false, targets: ["glm/glm-5-file"] } } }), "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;

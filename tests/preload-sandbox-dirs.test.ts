@@ -39,7 +39,7 @@ test("preload redirects default XDG dirs into a per-run temp tree", () => {
             path.resolve(dir).startsWith(path.resolve(tmpdir()) + path.sep),
             `expected under tmpdir, got ${dir}`,
         );
-        assert.ok(dir.includes(path.join("bili-test-dirs-")), `expected sandbox root, got ${dir}`);
+        assert.ok(dir.includes(path.join("trillion-test-dirs-")), `expected sandbox root, got ${dir}`);
     }
     assert.notEqual(data, state);
     assert.notEqual(state, cache);

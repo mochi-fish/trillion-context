@@ -31,7 +31,7 @@ import { runStorageGcCommand } from "../src/storage-maintenance.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-gc-guard-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4612-gc-guard-")),
     "no-config.json",
 );
 
@@ -92,7 +92,7 @@ function seedDb(dir: string, entries: Array<[string, CoreMsg[], number]>): void 
 }
 
 test("#4612: full gc refuses while an open-time foreign holder is live; incremental proceeds; refusal lifts on exit", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-guard-open-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4612-guard-open-"));
     const dbPath = path.join(dir, "index.db");
     const dummy = spawnDummyWriter();
     try {
@@ -128,7 +128,7 @@ test("#4612: full gc refuses while an open-time foreign holder is live; incremen
 });
 
 test("#4612: detects a writer that started AFTER us via the lockfile fresh-read path", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-guard-late-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4612-guard-late-"));
     const dbPath = path.join(dir, "index.db");
     const store = UnifiedStore.open(dbPath);
     const dummy = spawnDummyWriter();
@@ -156,7 +156,7 @@ test("#4612: detects a writer that started AFTER us via the lockfile fresh-read 
 });
 
 test("#4612: zero-ref sweep deletes every garbage row in batches with progress lines", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-sweep-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4612-sweep-"));
     const dbPath = path.join(dir, "index.db");
     const store = UnifiedStore.open(dbPath);
     try {
@@ -197,7 +197,7 @@ test("#4612: zero-ref sweep deletes every garbage row in batches with progress l
 });
 
 test("#4612: CLI 'storage gc --vacuum full' exits 1 with actionable refusal while a writer is live", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-cli-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4612-cli-"));
     seedDb(dir, [["sess-1", [mkMsg("m1", "cli guard body ".repeat(20))], Date.now()]]);
     const dummy = spawnDummyWriter();
     // Each CLI invocation is its own process that reads whatever the peer last

@@ -45,7 +45,7 @@ async function reload(dir: string, id: string): Promise<Session> {
 }
 
 test("writeNow: concurrent immediate writes on one session both land (no lost update, #3406 item 5)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3406-wn-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3406-wn-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
         const s = makeSession("concurrent-writenow");
@@ -69,7 +69,7 @@ test("writeNow: concurrent immediate writes on one session both land (no lost up
 });
 
 test("writeNow: a write issued after an earlier one fully settled still supersedes it (folded-tail re-armed)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3406-wn2-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3406-wn2-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
         const s = makeSession("sequential-writenow");

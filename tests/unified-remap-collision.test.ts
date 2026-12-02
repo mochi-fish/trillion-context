@@ -12,7 +12,7 @@ const sha256Hex = (s: string): string => createHash("sha256").update(s).digest("
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "legacy"; // hermetic tier baseline; tests drive UnifiedStore directly
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-4793-cfg-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-4793-cfg-")), "no-config.json");
 
 /**
  * #4793: UNIQUE(session_id, msg_id, content_hash) spans ALL rows including
@@ -90,7 +90,7 @@ interface Fixture {
 }
 
 function openFixture(sessionId: string): Fixture {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-4793-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-4793-"));
     const dbPath = path.join(dir, "index.db");
     // Seed generation 1 through the normal path so the session row + seq 0
     // exist exactly as a first save would have left them.

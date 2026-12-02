@@ -35,7 +35,7 @@ function close(server: http.Server): Promise<void> {
 const SUMMARY_MARKER = "E2E-HANDOFF-SUMMARY";
 
 test("e2e export: real proxy compresses via real tool call, block persists, bili export renders it", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-e2e-export-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-e2e-export-"));
     const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
     _setStoreForTest(store);
     setRegistryForTest({});

@@ -1,7 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { initFooterStatus, updateFooterStatus, disposeFooterStatus } from "./footer-status.js";
 
-const DELEGATE_WIDGET_KEY = "billion-context-pi-delegates";
+const DELEGATE_WIDGET_KEY = "trillion-context-pi-delegates";
 const REFRESH_MS = 500;
 const MAX_TASK_LEN = 48;
 // Silence this long on a running run warrants a warning before the idle

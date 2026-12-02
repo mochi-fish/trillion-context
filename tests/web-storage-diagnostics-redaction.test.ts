@@ -87,8 +87,8 @@ test("#4427 redactForPublish composes secret scrub + host mask + home-path strip
 });
 
 test("#4427 storage-legacy-only blob leaks no credentials, private hosts, or home paths (unconditional)", () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-store-root-"));
-    const home = mkdtempSync(path.join(os.tmpdir(), "bili-diag-store-home-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-store-root-"));
+    const home = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-store-home-"));
     const stateHome = path.join(root, "state");
     mkdirSync(path.join(stateHome, "billion-context"), { recursive: true });
     const logFile = path.join(stateHome, "billion-context", "bili.log");
@@ -130,7 +130,7 @@ test("#4427 storage-legacy-only blob leaks no credentials, private hosts, or hom
 });
 
 test("#4427 publish redaction holds even when local host-masking is disabled", () => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-store-off-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-store-off-"));
     const stateHome = path.join(root, "state");
     mkdirSync(path.join(stateHome, "billion-context"), { recursive: true });
     writeFileSync(path.join(stateHome, "billion-context", "bili.log"),
@@ -149,7 +149,7 @@ test("#4427 publish redaction holds even when local host-masking is disabled", (
 });
 
 test("#4427 force-retry marker path keeps actionability while shedding the username", () => {
-    const home = mkdtempSync(path.join(os.tmpdir(), "bili-diag-marker-home-"));
+    const home = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-marker-home-"));
     try {
         // cache root under $HOME → the absolute marker carries the user's home
         // prefix; both the resolve and the redaction must run under the same

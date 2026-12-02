@@ -8,12 +8,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { WEB_CLIENT } from "../src/web/client.ts";
 
-// #2324: bili_conflictLine now localizes its age labels via t(), so the extracted
+// #2324: trillion_conflictLine now localizes its age labels via t(), so the extracted
 // slice must reach back to the IIFE top ("use strict") to capture MESSAGES/locale/t.
 // In the Node test env localStorage/navigator throw inside the guarded try/catch, so
 // locale deterministically defaults to "zh-CN" — assertions below expect zh labels.
 const START_MARK = '"use strict";';
-const END_MARK = "window.bili_conflictLine = bili_conflictLine;";
+const END_MARK = "window.trillion_conflictLine = trillion_conflictLine;";
 
 type LatestEntry = { kind: string; detail?: string; at?: number; sessionId?: string };
 type BannerInput = { events?: number; sessions?: number; active?: number; historical?: number; kinds?: Record<string, number>; latest?: LatestEntry[] };
@@ -27,7 +27,7 @@ function _extract(): { line: (c: BannerInput) => string; severity: (c: SeverityI
     const s = WEB_CLIENT.indexOf(START_MARK);
     const e = WEB_CLIENT.indexOf(END_MARK);
     assert.ok(s >= 0 && e > s, "conflict-banner helpers missing from WEB_CLIENT");
-    const src = WEB_CLIENT.slice(s, e) + "\nreturn { line: bili_conflictLine, severity: bili_conflictSeverity, dismissed: bili_conflictDismissed };";
+    const src = WEB_CLIENT.slice(s, e) + "\nreturn { line: trillion_conflictLine, severity: trillion_conflictSeverity, dismissed: trillion_conflictDismissed };";
     return new Function(src)() as { line: (c: BannerInput) => string; severity: (c: SeverityInput) => Severity; dismissed: (c: { events: number; lastAt?: number | null }, stored: unknown) => boolean };
 }
 function bannerLine(): (c: BannerInput) => string { return _extract().line; }
@@ -269,11 +269,11 @@ test("#2545 old payload without displayOnly degrades: stock suspected records ke
     assert.ok(!r.neutralOnly, "without displayOnly data the pre-#2545 soft behavior holds");
 });
 
-test("banner wiring: conflicts-banner branch renders bili_conflictLine (drift guard)", () => {
-    assert.ok(WEB_CLIENT.includes("window.bili_conflictLine = bili_conflictLine;"), "test seam export present");
-    assert.ok(WEB_CLIENT.includes("bili_conflictLine(c)"), "banner branch calls the helper");
+test("banner wiring: conflicts-banner branch renders trillion_conflictLine (drift guard)", () => {
+    assert.ok(WEB_CLIENT.includes("window.trillion_conflictLine = trillion_conflictLine;"), "test seam export present");
+    assert.ok(WEB_CLIENT.includes("trillion_conflictLine(c)"), "banner branch calls the helper");
     const occurrences = WEB_CLIENT.split(" event(s) in ").length - 1;
-    assert.equal(occurrences, 1, "'event(s) in' phrasing lives only inside bili_conflictLine");
+    assert.equal(occurrences, 1, "'event(s) in' phrasing lives only inside trillion_conflictLine");
 });
 
 test("#2709 inferred native-compaction landing counts as CONFIRMED, not an unconfirmed signal", () => {
@@ -345,7 +345,7 @@ test("#3235 banner gate + dismiss + report buttons wired in the client source", 
     assert.ok(WEB_CLIENT.includes('id="conflicts-dismiss-btn"'), "dismiss button rendered on the banner");
     assert.ok(WEB_CLIENT.includes('t("conflict.dismiss")'), "dismiss button localized");
     assert.ok(WEB_CLIENT.includes('attachReportButtons("conflict-banner", cb)'), "banner rides the #3040 report wiring");
-    assert.ok(WEB_CLIENT.includes("biliConflictDismiss"), "dismissal watermark persisted in localStorage");
+    assert.ok(WEB_CLIENT.includes("trillionConflictDismiss"), "dismissal watermark persisted in localStorage");
 });
 
 test("#3235 dismissal watermark: hides only while no newer event exists", () => {

@@ -218,7 +218,7 @@ test("#1569 A5: every seam empty → header unstamped + exactly ONE degradation 
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     // #2831: this degradation line moved from console.warn to bili.log (host-safe channel).
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1569a5-state-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1569a5-state-"));
     const termLines: string[] = [];
     const origWarn = console.warn;
     console.warn = (...args: unknown[]) => { termLines.push(args.map(String).join(" ")); };

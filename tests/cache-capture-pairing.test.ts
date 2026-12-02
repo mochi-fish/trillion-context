@@ -10,7 +10,7 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import type { Session } from "../src/session.ts";
 import { buildSessionCacheReport, getCacheLedger, lastForwardedBody, noteForwardedBody, noteForwardedImageFacts, noteInboundMessages, settleUsageReport, withCacheCapture } from "../src/cache-ledger.ts";
 
-const testData = mkdtempSync(path.join(tmpdir(), "bili-capture-"));
+const testData = mkdtempSync(path.join(tmpdir(), "trillion-capture-"));
 const priorData = process.env.XDG_DATA_HOME;
 const priorStorage = process.env.TRILLION_STORAGE_UNIFIED;
 process.env.XDG_DATA_HOME = testData;

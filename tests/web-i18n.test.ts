@@ -265,7 +265,7 @@ test("#2559: renderPage pins an explicit theme on <html> only when given", () =>
 
 test("#1024: embedded client parses and persists the language choice", () => {
     assert.doesNotThrow(() => new Function(WEB_CLIENT));
-    assert.match(WEB_CLIENT, /bili-language/);
+    assert.match(WEB_CLIENT, /trillion-language/);
     assert.match(WEB_CLIENT, /language-toggle/);
     assert.match(WEB_CLIENT, /MESSAGES=/);
 });
@@ -297,7 +297,7 @@ const mkHarnessEl = (): HarnessEl => ({
     querySelectorAll: () => [], querySelector: () => null,
 });
 
-async function runClient(search: string | undefined, navLang: string, stored: string | null): Promise<{ lang: string; els: Map<string, HarnessEl>; location: Record<string, unknown>; storageSet: Array<[string, string]> }> {
+async function runClient(search: string | undefined, navLang: string, stored: string | null, storedKey = "trillion-language"): Promise<{ lang: string; els: Map<string, HarnessEl>; location: Record<string, unknown>; storageSet: Array<[string, string]> }> {
     const unhandled: unknown[] = [];
     const onRej = (r: unknown) => unhandled.push(r);
     process.on("unhandledRejection", onRej);
@@ -328,7 +328,7 @@ async function runClient(search: string | undefined, navLang: string, stored: st
                 ? { hash: "#/overview", pathname: "/__bili/", reload() { } }
                 : { hash: "#/overview", pathname: "/__bili/", search, reload() { } },
             navigator: { language: navLang },
-            localStorage: { getItem: (k: string) => (k === "bili-language" ? stored : null), setItem: (k: string, v: string) => storageSet.push([k, v]) },
+            localStorage: { getItem: (k: string) => (k === storedKey ? stored : storageSet.find(([sk]) => sk === k)?.[1] ?? null), setItem: (k: string, v: string) => storageSet.push([k, v]) },
         };
         vm.createContext(sandbox);
         vm.runInNewContext(WEB_CLIENT, sandbox, { timeout: 5000 });
@@ -348,6 +348,12 @@ test("#2321: ?lang= pin outranks stored choice and browser default (real client)
     assert.equal((await runClient(undefined, "zh-CN", null)).lang, "zh-CN", "no pin: nothing stored falls back to zh-CN");
 });
 
+test("trillion-context: a language stored under the old bili-language key is carried over once and still honoured", async () => {
+    const r = await runClient(undefined, "zh-CN", "en", "bili-language");
+    assert.equal(r.lang, "en", "old key still decides the locale");
+    assert.deepEqual(r.storageSet, [["trillion-language", "en"]], "copied to the new key, nothing else written");
+});
+
 test("#2321: language toggle drops the ?lang= pin so the manual choice sticks", async () => {
     const r = await runClient("?embed=1&lang=en", "zh-CN", null);
     assert.equal(r.lang, "en");
@@ -355,6 +361,6 @@ test("#2321: language toggle drops the ?lang= pin so the manual choice sticks", 
     assert.ok(tog, "language toggle rendered");
     assert.ok(tog!.handlers.click, "toggle has a click handler");
     tog!.handlers.click!();
-    assert.deepEqual(r.storageSet, [["bili-language", "zh-CN"]], "manual choice persisted");
+    assert.deepEqual(r.storageSet, [["trillion-language", "zh-CN"]], "manual choice persisted");
     assert.equal(r.location.href, "/__bili/?embed=1#/overview", "navigation keeps other params but strips the lang pin");
 });

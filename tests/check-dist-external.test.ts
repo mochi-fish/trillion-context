@@ -24,7 +24,7 @@ test("dynamic (lazy) loads of allowlisted externals pass the checker", async () 
     const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
-    const dir = path.join(tmpdir(), `bili-ext-guard-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-ext-guard-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     try {
         const text = 'const d=await import("mysql2/promise");const j=await import("jimp").catch(()=>null);\n';
@@ -82,7 +82,7 @@ test("a STATIC form of an allowlisted dynamic-only entry still fails", async () 
     const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
-    const dir = path.join(tmpdir(), `bili-ext-guard-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-ext-guard-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     try {
         writeFileSync(path.join(dir, "index.js"), 'import Jimp from"jimp";\n', "utf8");
@@ -100,7 +100,7 @@ test("react is confined to the dsh browser bundle", async () => {
     const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
-    const dir = path.join(tmpdir(), `bili-ext-guard-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-ext-guard-${process.pid}-${Date.now()}`);
     mkdirSync(path.join(dir, "agent"), { recursive: true });
     try {
         writeFileSync(path.join(dir, "agent", "dsh-native-client.js"), 'var r=require("react");\n', "utf8");
@@ -119,7 +119,7 @@ test("checkDistExternal reports per file and passes a clean tree", async () => {
     const { mkdirSync, writeFileSync, rmSync } = await import("node:fs");
     const { tmpdir } = await import("node:os");
     const path = await import("node:path");
-    const dir = path.join(tmpdir(), `bili-ext-guard-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-ext-guard-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     try {
         writeFileSync(path.join(dir, "good.js"), 'const s="zod";await import(s);\n', "utf8");

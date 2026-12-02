@@ -20,7 +20,7 @@ const UPSTREAM_URL_HOST =
 fs.mkdirSync(WORK_ROOT, { recursive: true });
 // codex discovers AGENTS.md by walking UP from its spawn cwd (#815): keep the
 // cwd outside the repo tree or the whole repo doc leaks into every request.
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e");
 fs.mkdirSync(CWD_ROOT, { recursive: true });
 
 function repoDocLeak(dir: string): string | null {

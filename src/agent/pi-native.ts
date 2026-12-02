@@ -209,20 +209,20 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         if (back !== undefined) {
             state.origin = back;
             setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", back);
-            logHostEvent("info", "[native-client]", `bili-native(pi): attach target ${pinned} is healthy again — attached, no second instance spawned`);
+            logHostEvent("info", "[native-client]", `trillion-native(pi): attach target ${pinned} is healthy again — attached, no second instance spawned`);
             return back;
         }
         logHostEvent(
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
-                : `bili-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
+                ? `trillion-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `trillion-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
     }
-    logHostEvent("error", "[native-client]", `bili-native(pi): attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
+    logHostEvent("error", "[native-client]", `trillion-native(pi): attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
     unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     state.attach = false;
     state.origin = undefined;
@@ -277,7 +277,7 @@ export function armNativePi(p: typeof plan): void {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
                     setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
-                    logHostEvent("warn", "[native-client]", `bili-native(pi): model channel pinned to ${origin} — rebinding trillion tools there`);
+                    logHostEvent("warn", "[native-client]", `trillion-native(pi): model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
             state.ready = start();
@@ -293,7 +293,7 @@ export function armNativePi(p: typeof plan): void {
         state.origin = INLINE_ORIGIN;
         setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", INLINE_ORIGIN);
         warnLegacyBcpCoResident();
-        logHostEvent("info", "[native-client]", "bili-native(pi): inline mode — compression runs in-process, no proxy server will be started");
+        logHostEvent("info", "[native-client]", "trillion-native(pi): inline mode — compression runs in-process, no proxy server will be started");
         const start = singleFlight(async () => {
             await getInlineEngine();
             return INLINE_ORIGIN;

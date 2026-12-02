@@ -34,7 +34,7 @@ async function settle(file: string, timeoutMs = 3000): Promise<void> {
 }
 
 test("external rename: subsequent lines land in the new file, .old frozen", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-"));
     const file = path.join(dir, "bili.log");
     configureLogger(file);
     try {
@@ -63,7 +63,7 @@ test("external rename: subsequent lines land in the new file, .old frozen", asyn
 });
 
 test("reopen failure: degrades to stderr-only with one [warn], no crash", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-"));
     const file = path.join(dir, "sub", "bili.log");
     fs.mkdirSync(path.join(dir, "sub"));
     configureLogger(file);
@@ -95,7 +95,7 @@ test("reopen failure: degrades to stderr-only with one [warn], no crash", async 
 });
 
 test("internal 10MB rotation: post-rotation line lands in the fresh file", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-"));
     const file = path.join(dir, "bili.log");
     const stderrSink = fs.createWriteStream(path.join(dir, "stderr.txt"));
     const origStderr = process.stderr;

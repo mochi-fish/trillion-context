@@ -15,11 +15,11 @@
 // nested rows no patch layer can address by id (#1772/#2360) — this module is
 // what reaches them.
 // #3662: the overlay lives in its OWN always-on entry (dsh-compaction-gate.ts)
-// rather than in bili-native — disabling or kill-switching bili-native must
+// rather than in trillion-context — disabling or kill-switching trillion-context must
 // leave the gate service alive so the presets fall back to STOCK dsh
 // compaction instead of pending forever (the old wiring bricked session
 // creation on exactly that path). The transform honors the process verdict
-// declared by bili-native's apply(); an absent declaration means bili-native
+// declared by trillion-context's apply(); an absent declaration means trillion-context
 // never ran and every row passes through stock.
 // #4147: the transform matches STRUCTURALLY — any entry whose resolved config
 // nests compaction-basic/command-compact rows in a plugins tree gets them
@@ -29,7 +29,7 @@
 // the row-name match is the only coverage that does not rot when a profile
 // ships ids the bundle patch never knew about (#3962).
 // #3962: every rewrite is recorded in a process-global telemetry record so
-// bili-native can surface which entries the overlay actually covered (the
+// trillion-context can surface which entries the overlay actually covered (the
 // bundle-patch gate rows may target ids a profile does not ship — their miss
 // is otherwise visible only in the host loader log).
 
@@ -43,13 +43,13 @@ const DSH_AGENT_PRESET_PACKAGE = "@deepseek-ai/dsh-agent-preset";
  *  register until this service is provided, so the middleware below is
  *  guaranteed registered before any protected preset resolves its config even
  *  when sibling imports finish out of order. #3662: the provider is the
- *  always-on gate entry (dsh-compaction-gate.ts), NOT bili-native — disabling
- *  or kill-switching bili-native must keep the latch satisfiable so the
+ *  always-on gate entry (dsh-compaction-gate.ts), NOT trillion-context — disabling
+ *  or kill-switching trillion-context must keep the latch satisfiable so the
  *  presets fall back to stock instead of pending forever; only disabling the
  *  gate entry itself leaves them pending (see the bundle patch header).
  *  Coexistence with the upstream plugin is safe: its service name differs and
  *  both overlays are idempotent (disabled:true twice = disabled:true). */
-export const TRILLION_COMPACTION_DISABLE_SERVICE = "biliBasicCompactionPolicy";
+export const TRILLION_COMPACTION_DISABLE_SERVICE = "trillionBasicCompactionPolicy";
 /** The four Web agent presets the overlay must reach (dsh-web-app roster;
  *  preset-minimal ships no compaction group today — the row is a no-op there
  *  and future-proofs it if one lands). */
@@ -67,16 +67,16 @@ export function compactionDisablePatchRows(): string {
 
 // #3662: process-level verdict between the two entries. They are SEPARATE
 // bundles in the dsh host (separate module instances — module state cannot
-// cross them), and globalThis is the only surface both share. bili-native's
+// cross them), and globalThis is the only surface both share. trillion-context's
 // apply() declares active once its plan says bili owns the lane; an ABSENT
-// declaration means bili-native never ran in this process (entry disabled,
+// declaration means trillion-context never ran in this process (entry disabled,
 // kill-switched before the declaration, or its module failed to load) and the
 // transform leaves every row stock. Availability over fail-safe-brick: a dead
-// bili-native hands the lane back to stock dsh compaction, with the wire-level
+// trillion-context hands the lane back to stock dsh compaction, with the wire-level
 // refusal guard (#1729) as backstop.
-const DSH_COMPACTION_VERDICT_KEY = "__BILI_DSH_COMPACTION_VERDICT__";
+const DSH_COMPACTION_VERDICT_KEY = "__TRILLION_DSH_COMPACTION_VERDICT__";
 
-/** bili-native calls this from apply() when its plan keeps the lane owned. */
+/** trillion-context calls this from apply() when its plan keeps the lane owned. */
 export function declareDshCompactionActive(): void {
     (globalThis as Record<string, unknown>)[DSH_COMPACTION_VERDICT_KEY] = "active";
 }
@@ -85,17 +85,17 @@ export function isDshCompactionActive(): boolean {
     return (globalThis as Record<string, unknown>)[DSH_COMPACTION_VERDICT_KEY] === "active";
 }
 
-/** Test hook: forget any declaration (back to "bili-native never ran"). */
+/** Test hook: forget any declaration (back to "trillion-context never ran"). */
 export function _resetDshCompactionVerdictForTest(): void {
     delete (globalThis as Record<string, unknown>)[DSH_COMPACTION_VERDICT_KEY];
 }
 
-// #3962: the gate entry and bili-native are SEPARATE bundles (module state
+// #3962: the gate entry and trillion-context are SEPARATE bundles (module state
 // cannot cross them), so the rewrite telemetry rides the same globalThis
-// channel as the verdict. bili-native reads it when composing its durable
+// channel as the verdict. trillion-context reads it when composing its durable
 // coverage note; an absent record means the transform has not rewritten
 // anything yet in this process.
-const DSH_COMPACTION_GATE_TELEMETRY_KEY = "__BILI_DSH_COMPACTION_GATE_TELEMETRY__";
+const DSH_COMPACTION_GATE_TELEMETRY_KEY = "__TRILLION_DSH_COMPACTION_GATE_TELEMETRY__";
 
 export type DshCompactionGateTelemetry = {
     /** Entry option names whose resolved config the transform rewrote, with
@@ -173,7 +173,7 @@ export type CompactionDisableHost = {
 type MiddlewareSelf = { entry?: { options?: { name?: unknown } } | undefined };
 
 /** Register the load-time overlay + publish the gate. Runs from the always-on
- *  gate entry's apply() (dsh-compaction-gate.ts, #3662) — NOT from bili-native,
+ *  gate entry's apply() (dsh-compaction-gate.ts, #3662) — NOT from trillion-context,
  *  whose disable/kill-switch must not take the service with it. The provide
  *  happens AFTER the middleware registers so the inject gate can never be
  *  satisfied before the transform is live. Degradation is per-layer and
@@ -186,7 +186,7 @@ export function registerCompactionDisable(ctx: CompactionDisableHost): void {
         ctx.on("internal/config", function (this: MiddlewareSelf, _raw: unknown, next: () => unknown): unknown {
             const resolved = next();
             // #3662: honor the process verdict — without an active declaration
-            // from bili-native every row passes through stock.
+            // from trillion-context every row passes through stock.
             if (!isDshCompactionActive()) return resolved;
             // #4147: match STRUCTURALLY, not by entry name — custom presets run
             // their compaction inside nested rows under their own entry, and a

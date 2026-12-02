@@ -14,7 +14,7 @@ import { rmrf } from "./tmp-rm.ts";
 // identically AND that the data-safety guard (a genuinely broken file still blocks PUT) is
 // preserved — tolerance loosened formatting, never the guard.
 function withRawConfig(t: test.TestContext, rawText: string): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-web-jsonc-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-web-jsonc-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, rawText, "utf8");
     const prev = process.env.TRILLION_CONFIG_FILE;

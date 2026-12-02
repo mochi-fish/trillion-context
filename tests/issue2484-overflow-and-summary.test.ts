@@ -125,7 +125,7 @@ test("#2484 D2: a 5xx carrying an overflow marker keeps the overflow-arm (not de
 test("#2484 D4: an unresolvable summary credential warns once with the reference named", async () => {
     const logs: string[] = [];
     setLogCapture((level, msg) => { logs.push(`${level} ${msg}`); });
-    const rootPath = mkdtempSync(join(tmpdir(), "bili-issue2484-"));
+    const rootPath = mkdtempSync(join(tmpdir(), "trillion-issue2484-"));
     const store = new SummaryCredentialStore(join(rootPath, "keys.json"));
     const recipes: Record<string, NamedProviderRecipe> = {
         glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "TRILLION_TEST_MISSING_KEY", models: { "glm-x": {} } },

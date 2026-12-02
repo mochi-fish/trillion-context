@@ -18,7 +18,7 @@ import { __resetIncrementalClientForTests, planIncrementalTurn, type Incremental
 import { setLogCapture } from "../src/logger.ts";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-3406-drop-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-3406-drop-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 // #3406 item 6: the REQUEST_PARAM_KEYS allowlist silently dropped unknown

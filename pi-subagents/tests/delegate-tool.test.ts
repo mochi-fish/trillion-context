@@ -1266,7 +1266,7 @@ test("emitInlineUsageNote does not mark delivery when the send throws", () => {
 // points at a sleeper script) and the minimum 1s wait timeout — no real model.
 
 test("acp_delegate_wait timeout on a running run reports neutral text and leaves the run untouched", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "bili-wait-timeout-"));
+  const dir = await mkdtemp(join(tmpdir(), "trillion-wait-timeout-"));
   const sleeper = join(dir, "sleeper.mjs");
   await writeFile(sleeper, "setTimeout(() => {}, 5000);", "utf8");
   const prevCliPath = process.env.PI_CLI_PATH;

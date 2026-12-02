@@ -8,7 +8,7 @@ import path from "node:path";
 
 process.env.NODE_ENV = "test";
 const originalHome = process.env.CODEX_HOME;
-const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-align-"));
+const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-align-"));
 process.env.CODEX_HOME = codexHome;
 after(() => {
     if (originalHome === undefined) delete process.env.CODEX_HOME;

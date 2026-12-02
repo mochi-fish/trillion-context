@@ -29,7 +29,7 @@ import { DSH_TITLE_SYSTEM_PREFIX } from "../src/server/side-request.ts";
 // byte-verbatim forwarding, zero kernel-state impact, and no ghost minted at
 // any point. Delete either disjunct in src/server/handle.ts and this goes red.
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-dsh-title-side-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-dsh-title-side-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

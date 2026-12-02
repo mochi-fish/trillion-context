@@ -31,7 +31,7 @@ import { isDeclaredForkHost, isPiHost } from "./host.js";
 declare const CURRENT_VERSION: string;
 
 const UNSUPPORTED_HOST_MESSAGE = [
-  "[billion-context-pi-subagents] unsupported host: acp_delegate requires Pi's buildContextEntries() session API.",
+  "[trillion-context-pi-subagents] unsupported host: acp_delegate requires Pi's buildContextEntries() session API.",
   "Tools are not registered for this session. Pi-compatible forks can opt in with PI_ACP_FORK_HOST=1.",
 ].join("\n");
 
@@ -142,7 +142,7 @@ export function createSubagentsExtension(inline?: SubagentsAdapterConfig): Exten
           const install = scopes.project[0] ?? scopes.user[0];
           if (install !== undefined) {
             state.stoodDown = true;
-            logWarn("delegate", { event: "delegate-auto-disabled", sid, install, scope: scopes.project[0] !== undefined ? "project" : "user", hint: "run /acp-subagents (billion-context-pi) to give its agents ACP compression tools; delegate.forceEnable=true keeps acp_delegate" });
+            logWarn("delegate", { event: "delegate-auto-disabled", sid, install, scope: scopes.project[0] !== undefined ? "project" : "user", hint: "run /acp-subagents (trillion-context) to give its agents ACP compression tools; delegate.forceEnable=true keeps acp_delegate" });
             if (!standDownWarned) {
               standDownWarned = true;
               if (ctx.hasUI) ctx.ui.notify(DELEGATE_STAND_DOWN_MESSAGE, "warning");

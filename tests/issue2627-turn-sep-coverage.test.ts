@@ -201,7 +201,7 @@ describe("#2627 persisted-state heal (persist.ts hydration)", () => {
         block.directMessageIds.push("acp_turn_sep_1");
         block.effectiveMessageIds.push("acp_turn_sep_1", "acp_turn_sep_2");
 
-        const dir = mkdtempSync(join(tmpdir(), "bili-2627-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-2627-"));
         const session: Session = {
             id: "issue2627-persist",
             meta: {},

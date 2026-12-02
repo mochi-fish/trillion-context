@@ -49,7 +49,7 @@ const HAS_ENGINE = probeBuiltinSqlite() || probeHostBetterSqlite3();
 const SKIP_NO_ENGINE = HAS_ENGINE ? undefined : "no SQLite engine available on this host";
 
 function tmpDir(): string {
-    return mkdtempSync(join(tmpdir(), "bili-issue4816-"));
+    return mkdtempSync(join(tmpdir(), "trillion-issue4816-"));
 }
 
 async function waitFor(pred: () => boolean, ms: number): Promise<void> {

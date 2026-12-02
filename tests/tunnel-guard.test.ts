@@ -343,7 +343,7 @@ function get(port: number, reqPath: string, headers: Record<string, string> = {}
 test("integration: tunnel cannot reach the proxy's own management plane (#409 PoC)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-tunnel-self-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-tunnel-self-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -397,7 +397,7 @@ test("integration: tunnel cannot reach the proxy's own management plane (#409 Po
 test("integration: metadata destination never contacted (403 before any socket); local upstream still proxied + marker stamped", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-tunnel-meta-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-tunnel-meta-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");
@@ -461,7 +461,7 @@ test("integration: metadata destination never contacted (403 before any socket);
 test("integration: unresolvable /bili/ destination answers 502 transport-class, not 403 (#1686)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-tunnel-dns-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-tunnel-dns-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");

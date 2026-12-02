@@ -1,5 +1,5 @@
-// #3662: disabling or kill-switching bili-native used to remove the ONLY
-// provider of biliBasicCompactionPolicy while the bundle patch kept gating all
+// #3662: disabling or kill-switching trillion-context used to remove the ONLY
+// provider of trillionBasicCompactionPolicy while the bundle patch kept gating all
 // four web-profile presets on it — dsh then booted with every preset pending
 // forever and session creation bricked (new + resume + preset list). The gate
 // now lives in its own always-on entry; these tests pin both trigger paths
@@ -58,7 +58,7 @@ function presetPlugins(): Array<Record<string, unknown>> {
 test("#3662: the gate entry exposes its own minimal surface", () => {
     assert.equal(gate.name, "trillion-context-compaction-gate");
     // no inject of its own: it must activate whenever the patch layer mounts it,
-    // independently of bili-native's state
+    // independently of trillion-context's state
     assert.deepEqual(gate.inject, []);
     assert.equal(typeof gate.apply, "function");
 });
@@ -66,7 +66,7 @@ test("#3662: the gate entry exposes its own minimal surface", () => {
 test("#3662: verdict channel semantics (absent ⇒ stock)", () => {
     try {
         _resetDshCompactionVerdictForTest();
-        assert.equal(isDshCompactionActive(), false, "absent declaration means bili-native never ran");
+        assert.equal(isDshCompactionActive(), false, "absent declaration means trillion-context never ran");
         declareDshCompactionActive();
         assert.equal(isDshCompactionActive(), true);
     } finally {
@@ -74,13 +74,13 @@ test("#3662: verdict channel semantics (absent ⇒ stock)", () => {
     }
 });
 
-test("#3662: bili-native absent (disabled / kill-switched) — service still provided, presets boot STOCK", () => {
+test("#3662: trillion-context absent (disabled / kill-switched) — service still provided, presets boot STOCK", () => {
     try {
         _resetDshCompactionVerdictForTest();
         assert.ok(!isDshCompactionActive());
         const m = mockGateHost();
         gate.apply(m.host);
-        // the latch stays satisfiable even though bili-native never ran
+        // the latch stays satisfiable even though trillion-context never ran
         assert.deepEqual(m.provided.map((p) => p.name), [TRILLION_COMPACTION_DISABLE_SERVICE]);
         // transform registered BEFORE the service publishes (the #3354 ordering guarantee survives the split)
         const iOn = m.order.indexOf("on:internal/config");
@@ -134,8 +134,8 @@ test("#3662: normal boot (verdict active) — the gate entry disables the compac
     }
 });
 
-test("#3662: both patch carriers mount the gate entry alongside bili-native", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3662-carrier-"));
+test("#3662: both patch carriers mount the gate entry alongside trillion-context", () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3662-carrier-"));
     try {
         const bundle = fs.readFileSync(path.join(TESTS_DIR, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
         assert.ok(bundle.includes(GATE_INSERT), "bundle patch must insert the always-on gate entry after the trillion-context entry");

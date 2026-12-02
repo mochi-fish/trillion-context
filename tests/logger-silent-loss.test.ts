@@ -44,7 +44,7 @@ async function waitFor(cond: () => boolean, what: string, timeoutMs = 3000): Pro
 }
 
 test("#3857: undeliverable file leg warns once and restores the muted stderr fallback", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-silent-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-silent-"));
     fs.mkdirSync(path.join(dir, "bili.log")); // a DIRECTORY: undeliverable on every platform (POSIX: open fails; win32: writes fail)
     const cap = captureStderr();
     const warns: string[] = [];
@@ -73,7 +73,7 @@ test("#3857: undeliverable file leg warns once and restores the muted stderr fal
 });
 
 test("#3857: onFileLegLive fires exactly once, only after a proven delivery", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-silent-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-silent-"));
     const file = path.join(dir, "bili.log");
     let fires = 0;
     onFileLegLive(() => { fires++; });
@@ -96,7 +96,7 @@ test("#3857: onFileLegLive fires exactly once, only after a proven delivery", as
 });
 
 test("#3857: onFileLegLive never fires when the leg cannot deliver", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-silent-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-silent-"));
     fs.mkdirSync(path.join(dir, "bili.log")); // a DIRECTORY: undeliverable on every platform (POSIX: open fails; win32: writes fail)
     let fires = 0;
     onFileLegLive(() => { fires++; });
@@ -119,7 +119,7 @@ test("#3857: onFileLegLive never fires when the leg cannot deliver", async () =>
 });
 
 test("#3857: late registration observes an already-proven-live stream immediately", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logger-silent-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logger-silent-"));
     const file = path.join(dir, "bili.log");
     configureLogger(file);
     try {

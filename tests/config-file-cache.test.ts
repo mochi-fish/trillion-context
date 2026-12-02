@@ -20,7 +20,7 @@ const T0 = new Date("2026-01-01T00:00:00Z");
 const T1 = new Date("2026-01-02T00:00:00Z");
 const T2 = new Date("2026-01-03T00:00:00Z");
 
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-cfg-cache-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-cfg-cache-"));
 const savedConfigEnv = process.env.TRILLION_CONFIG_FILE;
 
 test.after(() => {

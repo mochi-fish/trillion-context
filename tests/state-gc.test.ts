@@ -30,7 +30,7 @@ function names(dir: string): string[] {
 }
 
 test("empty policy deletes nothing; missing dir is a no-op", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-off-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-off-"));
     try {
         makeFile(dir, "a.txt", 5 * KB, HOUR);
         assert.equal(gcDebugDir(dir, {}, NOW), 0);
@@ -40,7 +40,7 @@ test("empty policy deletes nothing; missing dir is a no-op", () => {
 });
 
 test("byte cap trims oldest-first until under the bound", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-bytes-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-bytes-"));
     try {
         makeFile(dir, "f-d.txt", 100 * KB, 1 * HOUR);
         makeFile(dir, "f-c.txt", 100 * KB, 2 * HOUR);
@@ -54,7 +54,7 @@ test("byte cap trims oldest-first until under the bound", () => {
 });
 
 test("age bound drops everything older than the cutoff regardless of bytes", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-age-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-age-"));
     try {
         makeFile(dir, "young.txt", KB, 30 * 60_000);
         makeFile(dir, "mid.txt", KB, 2 * HOUR);
@@ -65,7 +65,7 @@ test("age bound drops everything older than the cutoff regardless of bytes", () 
 });
 
 test("combined policy: age pass first, then byte pass on survivors", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-combined-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-combined-"));
     try {
         makeFile(dir, "old-big.txt", 90 * KB, 2 * 24 * HOUR);
         makeFile(dir, "mid.txt", 60 * KB, 2 * HOUR);
@@ -77,7 +77,7 @@ test("combined policy: age pass first, then byte pass on survivors", () => {
 });
 
 test("err-* and summary-err-* incident dumps are never deleted", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-protected-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-protected-"));
     try {
         makeFile(dir, "err-111-sid-400.json", 90 * KB, 5 * 24 * HOUR);
         makeFile(dir, "summary-err-222-sid-400.json", 90 * KB, 4 * 24 * HOUR);
@@ -91,7 +91,7 @@ test("err-* and summary-err-* incident dumps are never deleted", () => {
 });
 
 test("per-dir throttle skips re-sweeps within 30 s", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-throttle-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-throttle-"));
     try {
         makeFile(dir, "a.txt", 100 * KB, 4 * HOUR);
         makeFile(dir, "b.txt", 100 * KB, 3 * HOUR);
@@ -108,7 +108,7 @@ test("per-dir throttle skips re-sweeps within 30 s", () => {
 });
 
 test("equal mtimes break ties by name (deterministic)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-tie-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-tie-"));
     try {
         makeFile(dir, "b.txt", 60 * KB, HOUR);
         makeFile(dir, "a.txt", 60 * KB, HOUR);
@@ -119,7 +119,7 @@ test("equal mtimes break ties by name (deterministic)", () => {
 });
 
 test("subdirectories are ignored (dump dirs are flat-file)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-stategc-subdir-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-stategc-subdir-"));
     try {
         const sub = path.join(dir, "nested");
         mkdirSync(sub);

@@ -51,7 +51,7 @@ test("updateFooterStatus renders cumulative delegate usage and dedupes", () => {
   addDelegateUsage(USAGE);
   initFooterStatus(mock.ctx);
   updateFooterStatus();
-  assert.deepEqual(mock.calls, [["billion-context-pi-subagents", "sub-agents \u219112k \u219331 ($0.0016)"]]);
+  assert.deepEqual(mock.calls, [["trillion-context-pi-subagents", "sub-agents \u219112k \u219331 ($0.0016)"]]);
   updateFooterStatus();
   assert.equal(mock.calls.length, 1, "unchanged text does not re-set status");
   disposeFooterStatus();
@@ -62,7 +62,7 @@ test("updateFooterStatus clears the status when there is no usage", () => {
   resetDelegateUsage();
   initFooterStatus(mock.ctx);
   updateFooterStatus();
-  assert.deepEqual(mock.calls, [["billion-context-pi-subagents", undefined]]);
+  assert.deepEqual(mock.calls, [["trillion-context-pi-subagents", undefined]]);
   disposeFooterStatus();
 });
 
@@ -72,7 +72,7 @@ test("updateFooterStatus clears the status when totalTokens is zero", () => {
   addDelegateUsage({ ...USAGE, totalTokens: 0 });
   initFooterStatus(mock.ctx);
   updateFooterStatus();
-  assert.deepEqual(mock.calls, [["billion-context-pi-subagents", undefined]]);
+  assert.deepEqual(mock.calls, [["trillion-context-pi-subagents", undefined]]);
   disposeFooterStatus();
 });
 
@@ -82,7 +82,7 @@ test("disposeFooterStatus clears the status and detaches ui", () => {
   addDelegateUsage(USAGE);
   initFooterStatus(mock.ctx);
   disposeFooterStatus();
-  assert.deepEqual(mock.calls, [["billion-context-pi-subagents", undefined]], "dispose clears the status");
+  assert.deepEqual(mock.calls, [["trillion-context-pi-subagents", undefined]], "dispose clears the status");
   updateFooterStatus();
   assert.equal(mock.calls.length, 1, "no setStatus after dispose");
 });
@@ -95,12 +95,12 @@ test("updateFooterStatus does not churn setStatus across repeated empty ticks", 
   updateFooterStatus();
   updateFooterStatus();
   assert.equal(mock.calls.length, 1, "repeated empty ticks setStatus once (dedup)");
-  assert.deepEqual(mock.calls[0], ["billion-context-pi-subagents", undefined]);
+  assert.deepEqual(mock.calls[0], ["trillion-context-pi-subagents", undefined]);
   addDelegateUsage(USAGE);
   updateFooterStatus();
   updateFooterStatus();
   assert.equal(mock.calls.length, 2, "usage change fires once more then dedups");
-  assert.deepEqual(mock.calls[1], ["billion-context-pi-subagents", "sub-agents \u219112k \u219331 ($0.0016)"]);
+  assert.deepEqual(mock.calls[1], ["trillion-context-pi-subagents", "sub-agents \u219112k \u219331 ($0.0016)"]);
   disposeFooterStatus();
 });
 
@@ -108,8 +108,8 @@ test("initFooterStatus accepts a custom status key (embedded hosts keep their ow
   const mock = makeMock();
   resetDelegateUsage();
   addDelegateUsage(USAGE);
-  initFooterStatus(mock.ctx, "billion-context-pi");
+  initFooterStatus(mock.ctx, "trillion-context-pi");
   updateFooterStatus();
-  assert.deepEqual(mock.calls, [["billion-context-pi", "sub-agents \u219112k \u219331 ($0.0016)"]]);
+  assert.deepEqual(mock.calls, [["trillion-context-pi", "sub-agents \u219112k \u219331 ($0.0016)"]]);
   disposeFooterStatus();
 });

@@ -38,7 +38,7 @@ interface Harness {
 
 async function withTempDir(name: string, fn: (h: Harness) => Promise<void>): Promise<void> {
     await test(name, async () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-encrypt-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-encrypt-"));
         const logs: LogLine[] = [];
         const h = { dir, logs };
         try {

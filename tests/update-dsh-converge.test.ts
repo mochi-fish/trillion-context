@@ -17,7 +17,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 // LOCK_FILE is frozen at update.ts module load — redirect the cache tree
 // BEFORE importing it (same discipline as update-dsh-self-refresh.test.ts).
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-converge-")));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-converge-")));
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 
 const { checkForUpdate, convergeDshProfileBundles } = await import("../src/update.ts");

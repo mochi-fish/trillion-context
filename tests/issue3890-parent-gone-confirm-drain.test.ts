@@ -90,7 +90,7 @@ const HOLD_CHECK_MS = 13_000;
 const EXIT_GRACE_MS = 20_000;
 
 test("#3890 shutdown backstop extends while a connection is alive, then exits when it drains", { timeout: 120_000 }, async () => {
-    const root = path.join(tmpdir(), `bili-3890drain-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-3890drain-${process.pid}-${Date.now()}`);
     const env = { ...process.env };
     env.XDG_CONFIG_HOME = path.join(root, "cfg");
     env.XDG_STATE_HOME = path.join(root, "state");

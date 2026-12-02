@@ -54,7 +54,7 @@ function findRecordFile(dir: string): string {
 }
 
 test("measurement-state stats survive a reload round-trip (#2129)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-2129-rt-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-2129-rt-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i2129-rt");
@@ -86,7 +86,7 @@ test("measurement-state stats survive a reload round-trip (#2129)", async () => 
 });
 
 test("in-memory-only measurement fields ride to disk but are not restored (#2129 triage)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-2129-rt-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-2129-rt-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i2129-rt2");
@@ -112,7 +112,7 @@ test("in-memory-only measurement fields ride to disk but are not restored (#2129
 });
 
 test("corrupt persisted measurement values are rejected at restore (#2129)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-2129-rt-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-2129-rt-"));
     try {
         const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
         const s = makeSession("i2129-rt3");
@@ -261,7 +261,7 @@ function proxyOptions(routes: Record<string, object>): ProxyOptions {
 }
 
 test("e2e: restart restores k̂ + usage anchor — the over-raw resend forwards without folds or an EMERGENCY nudge (#2129)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-2129-e2e-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-2129-e2e-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     let store2: SessionStore | undefined;
     _setStoreForTest(store);

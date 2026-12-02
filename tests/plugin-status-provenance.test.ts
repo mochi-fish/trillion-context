@@ -16,7 +16,7 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { settleUsageReport } from "../src/cache-ledger.ts";
 
 process.env.NODE_ENV = "test";
-const root = mkdtempSync(join(tmpdir(), "bili-status-provenance-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-status-provenance-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = root;
 

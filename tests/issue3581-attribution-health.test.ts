@@ -101,7 +101,7 @@ function makeOpts(upstreamPort: number): ProxyOptions {
 
 test("#3581 attribution health: report lands per-agent, status/overview parity, malformed rejected, page ships the banner", async () => {
     const snap = saveEnv();
-    const base = mkdtempSync(path.join(tmpdir(), "bili-attribution-health-"));
+    const base = mkdtempSync(path.join(tmpdir(), "trillion-attribution-health-"));
     let proxy: http.Server | undefined;
     try {
         isolate(base);

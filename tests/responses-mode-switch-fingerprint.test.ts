@@ -146,7 +146,7 @@ async function driveModeSwitch(steps: Step[]): Promise<{ caps: Array<{ raw: stri
     await once(upstream.listen(0), "listening");
     const origin = `http://127.0.0.1:${(upstream.address() as any).port}`;
 
-    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-msf-state-"));
+    const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-msf-state-"));
     process.env.XDG_STATE_HOME = stateDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});

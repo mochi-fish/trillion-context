@@ -18,7 +18,7 @@ test(
         timeout: 90_000,
     },
     async () => {
-        const directory = await mkdtemp(path.join(tmpdir(), "bili-codex-catalog-"));
+        const directory = await mkdtemp(path.join(tmpdir(), "trillion-codex-catalog-"));
         const previousEnv = { ...process.env };
         const originalFetch = globalThis.fetch;
         const fixture = JSON.parse(await readFile(new URL("./fixtures/codex-catalog.json", import.meta.url), "utf8")) as {

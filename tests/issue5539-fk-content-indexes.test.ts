@@ -31,7 +31,7 @@ import { UnifiedStore } from "../src/storage/store.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-5539-fk-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5539-fk-")),
     "no-config.json",
 );
 
@@ -83,7 +83,7 @@ function assertPlanIndexed(details: string[], label: string): void {
 }
 
 test("#5539 v11: fresh install carries all six FK-child indexes and the DELETE plan uses them", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5539-fresh-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5539-fresh-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);
@@ -106,7 +106,7 @@ test("#5539 v11: fresh install carries all six FK-child indexes and the DELETE p
 });
 
 test("#5539 v11: a v10-era library (no FK-child indexes) gains them on reopen", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5539-upgrade-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5539-upgrade-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const first = UnifiedStore.open(dbPath);
@@ -146,7 +146,7 @@ test("#5539 v11: a v10-era library (no FK-child indexes) gains them on reopen", 
 });
 
 test("#5539 v11: FK enforcement is unchanged — a referenced parent still cannot be deleted", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5539-enforce-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5539-enforce-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const store = UnifiedStore.open(dbPath);

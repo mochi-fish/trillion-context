@@ -43,7 +43,7 @@ test("logs-query: one mixed-generation file (legacy Z + bare local) stays parsea
 });
 
 test("acp-cache-diff: usage lines with a bare local stamp still parse", () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-log-ts-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-log-ts-"));
     try {
         const file = join(dir, "bili.log");
         const ts = logTimestamp(new Date(2026, 9, 24, 12, 0, 0, 0));

@@ -29,7 +29,7 @@ import { adminGateDenial } from "../src/server/admin.ts";
 import { TRILLION_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-3343-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-3343-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 const userTurn = (n: number, text = "hello") => ({ id: `u${n}`, role: "user", contentType: "text", content: text.repeat(400) });

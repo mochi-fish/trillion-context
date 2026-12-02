@@ -20,7 +20,7 @@ const _discoverySavedEnv: Record<string, string | undefined> = {};
 let _discoveryTmpHome: string | undefined;
 
 test.before(() => {
-    _discoveryTmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mitm-disc-"));
+    _discoveryTmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mitm-disc-"));
     for (const k of ["HOME", "CODEX_HOME", "ZCODE_DATA_BASE_DIR", "PI_CODING_AGENT_DIR", "PI_HOME"]) {
         _discoverySavedEnv[k] = process.env[k];
     }
@@ -46,7 +46,7 @@ test.after(() => {
 // ~/.local/share/billion-context/ca. caDir() = dataDir()/ca =
 // XDG_DATA_HOME/billion-context/ca.
 async function withTmpCa<T>(fn: () => Promise<T> | T): Promise<T> {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mitm-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mitm-"));
     const prev = process.env.XDG_DATA_HOME;
     process.env.XDG_DATA_HOME = tmp;
     _resetForTest();

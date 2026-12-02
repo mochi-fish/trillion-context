@@ -24,7 +24,7 @@ import type { Session } from "../src/session.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -67,7 +67,7 @@ function parseLines(text: string): Record<string, unknown>[] {
 
 test("--jsonl renders from the unified tables: header, blocks, dead refs (folded + deadrefs corpus)", async () => {
     await withMode("full", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-full-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-full-"));
         try {
             const session = await loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
             const store = new SessionStore({ dir: path.join(dir, "folded"), debounceMs: 1, enabled: true });
@@ -122,7 +122,7 @@ function histLike(id: string, requests: number, msgs: { id: string; text: string
 }
 
 test("--jsonl includes retired (rewound) rows marked by retiredAt; live rows omit it (#4664)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-retired-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-retired-"));
     try {
         const store = UnifiedStore.open(path.join(dir, "index.db"));
         try {
@@ -159,7 +159,7 @@ test("--jsonl includes retired (rewound) rows marked by retiredAt; live rows omi
 });
 
 test("--jsonl falls back to the legacy tail when no index exists (deadrefs corpus)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-legacy-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-legacy-"));
     try {
         const session = await loadCorpusCase(dir, "deadrefs", "corpus-deadrefs", "anthropic");
         const store = new SessionStore({ dir: path.join(dir, "deadrefs"), debounceMs: 1, enabled: true });
@@ -183,7 +183,7 @@ test("--jsonl falls back to the legacy tail when no index exists (deadrefs corpu
 
 test("--jsonl prefers the unified index when it exists (ccr corpus, --full dereferences CCR placeholders)", async () => {
     await withMode("full", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-ccr-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-ccr-"));
         try {
             const session = await loadCorpusCase(dir, "ccr", "corpus-ccr", "responses");
             // The ccr corpus pins the envelope (entries m00006/m00008) but its
@@ -233,7 +233,7 @@ test("renderSessionJsonlFromSession dereferences via an injected content store",
 
 test("--jsonl enforces the backend selection at open time: the mysql stub fails with its documented error (#3932 review)", async () => {
     await withMode("full", async () => {
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-backend-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jsonl-backend-"));
         try {
             const session = await loadCorpusCase(dir, "folded", "corpus-folded", "anthropic");
             const store = new SessionStore({ dir: path.join(dir, "folded"), debounceMs: 1, enabled: true });

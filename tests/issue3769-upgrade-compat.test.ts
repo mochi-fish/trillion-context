@@ -19,7 +19,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // the index-row load path into an un-probeable namespaced file (same
 // discipline as the storage family; explicit env beats the preload's ??=).
 process.env.TRILLION_STORAGE_UNIFIED = "full";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-upg-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-upg-hermetic-")), "no-config.json");
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -89,7 +89,7 @@ function findSessionFile(root: string, label: string): string {
 }
 
 test("upgraded pre-fold-gate state keeps rotation-hidden orphans hidden end-to-end (#3769)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-upg-store-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-upg-store-"));
     const bodies: string[] = [];
     const upstream = http.createServer((req, res) => {
         const chunks: Buffer[] = [];

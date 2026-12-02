@@ -15,8 +15,8 @@ import { writeDshAcpPatch } from "../src/launcher.ts";
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const PRESET_ROWS = compactionDisablePatchRows();
 // #3662: both carriers must mount the always-on gate entry alongside
-// bili-native — without it the preset inject rows pend forever whenever
-// bili-native does not run.
+// trillion-context — without it the preset inject rows pend forever whenever
+// trillion-context does not run.
 // trillion-context: the bundle entry ids and the bare package name changed (stage 1); scoped names are quoted YAML.
 const GATE_INSERT = `- insert:\n    - id: trillion-context\n      name: "@mochi-fish/trillion-context"\n    - id: trillion-context-compaction-gate\n      name: "@mochi-fish/trillion-context/dsh-compaction-gate"\n`;
 
@@ -104,7 +104,7 @@ test("#3354 registerCompactionDisable: transform honors the entry predicate and 
     type Mw = (raw: unknown, next: () => unknown) => unknown;
     let mw: Mw | undefined;
     let options: unknown;
-    // #3662: the transform acts only while bili-native declared the lane owned.
+    // #3662: the transform acts only while trillion-context declared the lane owned.
     _resetDshCompactionVerdictForTest();
     declareDshCompactionActive();
     try {
@@ -152,7 +152,7 @@ test("#3354 patch carriers agree: root bundle yml and launcher overlay carry the
     assert.ok(bundle.includes(PRESET_ROWS), "bundle yml must carry the gate rows contiguously");
     assert.ok(bundle.includes(GATE_INSERT), "bundle yml must mount the always-on gate entry (#3662)");
 
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-patch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cd-patch-"));
     try {
         const file = writeDshAcpPatch(home, "@mochi-fish/trillion-context");
         assert.ok(file, "overlay patch must be written");

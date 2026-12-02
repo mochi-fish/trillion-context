@@ -1666,7 +1666,7 @@ export function buildClaudePluginEnv(origin: string, directUrl: boolean, baseEnv
 export function buildClaudeSettingsArg(platform: NodeJS.Platform, override: string, extraEnv?: Record<string, string>): { clientArgs: string[]; tmpFile?: string } {
     const payload = JSON.stringify({ env: { ANTHROPIC_BASE_URL: override, ...(extraEnv ?? {}) } });
     if (platform !== "win32") return { clientArgs: ["--settings", payload] };
-    const tmpFile = path.join(os.tmpdir(), `bili-claude-settings-${Date.now()}.json`);
+    const tmpFile = path.join(os.tmpdir(), `trillion-claude-settings-${Date.now()}.json`);
     fs.writeFileSync(tmpFile, payload);
     return { clientArgs: ["--settings", tmpFile], tmpFile };
 }
@@ -1718,7 +1718,7 @@ export function prepareCodexMcpInjection(opts: {
     });
     if (!overlay) {
         const losses = [
-            opts.conversationId !== undefined ? "launching without native bili MCP tools" : null,
+            opts.conversationId !== undefined ? "launching without native trillion MCP tools" : null,
             opts.manageRouting ? "the user's $CODEX_HOME/.env may override the injected proxy/CA" : null,
         ].filter((s): s is string => s !== null);
         return {
@@ -2768,7 +2768,7 @@ function writeOverlayFileAtomic(overlay: string, fileName: string, contents: str
  * dead-proxy-URL unpacker below.
  */
 function atomicWriteTextFile(filePath: string, contents: string): void {
-    const draft = `${filePath}.${process.pid}.bili-tmp`;
+    const draft = `${filePath}.${process.pid}.trillion-tmp`;
     try {
         durableWriteFileSync(draft, contents);
         fs.renameSync(draft, filePath);
@@ -3557,9 +3557,9 @@ export function dshPluginEntry(dshHome: string): string {
 
 export function writeDshAcpPatch(dshHome: string, entryName?: string): string | undefined {
     const pluginUrl = entryName ?? pathToFileURL(selfDistFile("agent/dsh-native.js")).href;
-    // #3662: the gate entry mounts alongside bili-native in BOTH lanes (bare
+    // #3662: the gate entry mounts alongside trillion-context in BOTH lanes (bare
     // subpath through the shim; file URL otherwise) — dropping it would leave
-    // the preset inject rows below pending forever whenever bili-native does
+    // the preset inject rows below pending forever whenever trillion-context does
     // not run.
     const gateUrl = pluginUrl === DSH_BARE_ENTRY ? `${DSH_BARE_ENTRY}/dsh-compaction-gate` : pathToFileURL(selfDistFile("agent/dsh-compaction-gate.js")).href;
     const dir = `${dshHome}-bili`;
@@ -3571,7 +3571,7 @@ export function writeDshAcpPatch(dshHome: string, entryName?: string): string | 
     writeOverlayFileAtomic(
         dir,
         ".bili-acp.patch.yml",
-        `- insert:\n    - id: trillion-context\n      name: ${pluginUrl.startsWith("@") ? JSON.stringify(pluginUrl) : pluginUrl}\n    - id: trillion-context-compaction-gate\n      name: ${gateUrl.startsWith("@") ? JSON.stringify(gateUrl) : gateUrl}\n- id: compaction-basic\n  config:\n    auto: false\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on bili-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
+        `- insert:\n    - id: trillion-context\n      name: ${pluginUrl.startsWith("@") ? JSON.stringify(pluginUrl) : pluginUrl}\n    - id: trillion-context-compaction-gate\n      name: ${gateUrl.startsWith("@") ? JSON.stringify(gateUrl) : gateUrl}\n- id: compaction-basic\n  config:\n    auto: false\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on trillion-context-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
     );
     const file = path.join(dir, ".bili-acp.patch.yml");
     try {
@@ -3776,7 +3776,7 @@ export function prepareOpencodeHttpRewrite(
         rewrite(httpRewrites, true);
         rewrite(httpsRewrites, false);
     }
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-opencode-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-opencode-"));
     let pluginEntry = pluginPath;
     if (pluginPath && pluginDirMode) {
         const wrapDir = path.join(tmp, "plugin");
@@ -4844,7 +4844,7 @@ export function resolveNodeRuntime(
     throw new Error("trillion: cannot find a Node runtime to spawn the proxy (this process is not Node) — set TRILLION_CONTEXT_NODE");
 }
 
-// #2864: the port log (%TEMP%/bili-proxy-<port>.log) collects the spawned
+// #2864: the port log (%TEMP%/trillion-proxy-<port>.log) collects the spawned
 // child's stdout/stderr through a raw append fd that nothing ever rotated —
 // 31.7MB over 5 days observed. Post-#2864 the child mutes its stderr leg once
 // bili.log is live (logger.ts), so this file only holds pre-logger output;
@@ -5430,7 +5430,7 @@ export async function ensureProxyRunning(
         if (zoneLane !== undefined) (deps?.writeZonePort ?? writeZonePort)(zoneLane, settled);
     };
     if (!script) throw new Error("trillion: cannot resolve launcher script path");
-    const logPath = path.join(os.tmpdir(), `bili-proxy-${port}.log`);
+    const logPath = path.join(os.tmpdir(), `trillion-proxy-${port}.log`);
     rotatePortLogIfNeeded(logPath);
     const logFd = fs.openSync(logPath, "a");
     // #4811: where THIS spawn's output begins. The port log is append-only and
@@ -6655,7 +6655,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     if (directUrl) {
         if (base === "codex") {
             console.error(
-                "trillion: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the bili MCP tool calls do). For full compression use the default MITM mode (unset TRILLION_LAUNCHER_DIRECT).",
+                "trillion: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the trillion MCP tool calls do). For full compression use the default MITM mode (unset TRILLION_LAUNCHER_DIRECT).",
             );
         } else if (base === "claude") {
             console.error(
@@ -6670,7 +6670,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     const codexUpstream = base === "codex" ? codexUpstreamUrl(config.codex) : undefined;
     const injectMcp = launcherInjectMcp(process.env, base, codexUpstream);
     if (injectMcp) {
-        console.error(`trillion: injecting native bili MCP tools for ${base} (disable with TRILLION_LAUNCHER_PLUGIN=0).`);
+        console.error(`trillion: injecting native trillion MCP tools for ${base} (disable with TRILLION_LAUNCHER_PLUGIN=0).`);
     } else if (base === "claude" || base === "codex") {
         if (process.env.TRILLION_LAUNCHER_PLUGIN === "0") {
             console.error("trillion: native MCP tools disabled (TRILLION_LAUNCHER_PLUGIN=0) — running in pure wire mode.");
@@ -6841,7 +6841,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         }
         // Native /acp command rides a --patch overlay (independent of the
         // settings rewrite above) unless a persistent `bili plugin install dsh`
-        // already provides it — a second `id: bili-native` insert would trip
+        // already provides it — a second `id: trillion-context` insert would trip
         // cordis' duplicate-entry-id check and hard-fail dsh boot.
         // #1590: seed the resolvable shim under BOTH DSH_HOME variants (the
         // overlay's profiles symlink back to the base home, so ESM walk-up
@@ -6862,7 +6862,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             // removed, so a native install always leaves dsh compaction armed
             // behind the wire-level refusal below.
             // #2360 §3: native install owns the plugin chain — the overlay patch
-            // above would insert a SECOND bili-native entry and hard-fail dsh
+            // above would insert a SECOND trillion-context entry and hard-fail dsh
             // boot, and DSH mounts compaction in an agent preset whose nested
             // rows no patch layer can address by id (#1772/#2360) — so
             // compaction-basic auto:false is NOT in force unless the user
@@ -6873,7 +6873,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             // errors; the live protection is the proxy's wire-level refusal on
             // every lane (openai/anthropic/responses).
             console.error(
-                "trillion: dsh native install detected — the launcher's compaction-basic auto:false overlay patch is skipped (a second bili-native entry would hard-fail dsh boot), and DSH mounts compaction in an agent preset whose nested rows no patch layer can address by id (#1772/#2360): dsh native compaction stays ARMED unless you apply the #2474 full-snapshot override of the preset-standard row in your profile's cordis.patch.yml (config replaces wholesale — see the plugin's boot warning for the exact recipe). Protection is trillion's wire-level refusal of dsh compaction calls on all lanes (openai/anthropic/responses, #1729/#2193/#2360) — if you see 'fold epoch confirmation required' (older builds: 'compression substrate appears destroyed') or chained 'compress FAILED' errors, a dsh checkpoint has landed outside trillion's knowledge.",
+                "trillion: dsh native install detected — the launcher's compaction-basic auto:false overlay patch is skipped (a second trillion-context entry would hard-fail dsh boot), and DSH mounts compaction in an agent preset whose nested rows no patch layer can address by id (#1772/#2360): dsh native compaction stays ARMED unless you apply the #2474 full-snapshot override of the preset-standard row in your profile's cordis.patch.yml (config replaces wholesale — see the plugin's boot warning for the exact recipe). Protection is trillion's wire-level refusal of dsh compaction calls on all lanes (openai/anthropic/responses, #1729/#2193/#2360) — if you see 'fold epoch confirmation required' (older builds: 'compression substrate appears destroyed') or chained 'compress FAILED' errors, a dsh checkpoint has landed outside trillion's knowledge.",
             );
         }
         if (dshAcpPatch) clientArgs = dshArgsWithPatch(clientArgs, dshAcpPatch);
@@ -7265,7 +7265,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             console.error(`trillion: claude native install detected — overriding its static ANTHROPIC_BASE_URL with this launcher's proxy (${override}); the SessionStart hook stays dormant for this session.`);
         }
         if (injectMcp) {
-            const mcpFile = path.join(os.tmpdir(), `bili-mcp-${Date.now()}.json`);
+            const mcpFile = path.join(os.tmpdir(), `trillion-mcp-${Date.now()}.json`);
             fs.writeFileSync(mcpFile, JSON.stringify(buildMcpConfig(origin)));
             tmpFiles.push(mcpFile);
             clientArgs = ["--mcp-config", mcpFile, ...clientArgs];
@@ -7340,7 +7340,7 @@ export async function runTestPi(params: RunTestPiParams, deps: LauncherDeps = {}
 
     const ca = resolveCaCertPath(process.env);
     const env = buildPiEnv(handle.origin, ca, stripInheritedProxy(process.env));
-    const sessionDir = path.join(os.tmpdir(), `bili-pi-test-${Date.now()}`);
+    const sessionDir = path.join(os.tmpdir(), `trillion-pi-test-${Date.now()}`);
     fs.mkdirSync(sessionDir, { recursive: true });
     const args = [
         "-p",

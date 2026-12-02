@@ -33,7 +33,7 @@ test("#2605: dsh.bundle.patch.yml restates every default code + MALFORMED_RESPON
 });
 
 test("#2605: launcher overlay and bundle patch carry byte-identical retry rows", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2605-overlay-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2605-overlay-"));
     try {
         const file = writeDshAcpPatch(home, "billion-context");
         assert.ok(file, "writeDshAcpPatch must produce the overlay file");

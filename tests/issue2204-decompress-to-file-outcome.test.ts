@@ -90,7 +90,7 @@ function foldCcr() {
 }
 
 test("#2204 whole-block toFile: an unsupported virtual URI is refused BEFORE any file operation", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-uri-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-uri-"));
     const prevCwd = process.cwd();
     process.chdir(scratch);
     try {
@@ -115,7 +115,7 @@ test("#2204 whole-block toFile: an unsupported virtual URI is refused BEFORE any
 });
 
 test("#2204 whole-block toFile: a file:// URI resolves to the correct path", { skip: process.platform === "win32" ? "file:// path semantics differ on Windows" : false }, () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-fileuri-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-fileuri-"));
     try {
         const { ctx, blockId } = foldBlock("furi", 4);
         const target = path.join(scratch, "via-file-uri.txt");
@@ -130,7 +130,7 @@ test("#2204 whole-block toFile: a file:// URI resolves to the correct path", { s
 });
 
 test("#2204 whole-block toFile: a single-letter \"scheme\" is a drive letter, not a URI", { skip: process.platform === "win32" ? "would touch the real C: drive on Windows" : false }, () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-drv-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-drv-"));
     const prevCwd = process.cwd();
     process.chdir(scratch);
     try {
@@ -146,7 +146,7 @@ test("#2204 whole-block toFile: a single-letter \"scheme\" is a drive letter, no
 });
 
 test("#2204 whole-block toFile write failure → outcome:failure, labeled partial preview, block undamaged", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-wf-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-wf-"));
     try {
         // A regular file where a directory must be created → mkdir throws
         // deterministically (ENOTDIR/EEXIST) on every platform. endRef=6 folds
@@ -176,7 +176,7 @@ test("#2204 whole-block toFile write failure → outcome:failure, labeled partia
 });
 
 test("#2204 range toFile write failure with a small span labels the preview as FULL, not partial", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-rwfs-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-rwfs-"));
     try {
         const blocker = path.join(scratch, "blocker");
         fs.writeFileSync(blocker, "x");
@@ -196,7 +196,7 @@ test("#2204 range toFile write failure with a small span labels the preview as F
 
 test("#2204 default unchanged: an over-length restore without toFile still spills to a tracked tmp file (pointer only)", () => {
     const prevTmp = process.env.TMPDIR;
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-spill-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-spill-"));
     process.env.TMPDIR = scratch;
     try {
         const { ctx, blockId } = foldBlock("spill", 8);
@@ -232,7 +232,7 @@ test("#2204 range toFile: an unsupported virtual URI fails without queueing an i
 });
 
 test("#2204 range toFile write failure → outcome:failure, no injection, block undamaged", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-rwf-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-rwf-"));
     try {
         const blocker = path.join(scratch, "blocker");
         fs.writeFileSync(blocker, "x");
@@ -292,7 +292,7 @@ test("#2204 endpoint: a failed export answers ok:true + outcome:failure (and suc
     assert.equal(fail.json.outcome, "failure", "#2204: the business effect rides outcome");
     assert.ok(String(fail.json.result).startsWith("[decompress FAILED:"), `receipt: ${String(fail.json.result).slice(0, 120)}`);
 
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2204-ep-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-ep-"));
     try {
         const okPath = path.join(scratch, "ep-ok.txt");
         const good = await call({ blockId, toFile: okPath });

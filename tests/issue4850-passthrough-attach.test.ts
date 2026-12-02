@@ -23,11 +23,11 @@ import { TWIN_ADOPT_EXIT_CODE } from "../src/listen-policy.ts";
 import { ensureProxyRunning, type LauncherDeps, type SpawnChild, type SpawnFn } from "../src/launcher.ts";
 import type { ProxyInstanceFile as InstanceFile } from "../src/instance.ts";
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-4850-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-4850-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 
-const BOX = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4850-"));
+const BOX = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4850-"));
 const CONFIG_FILE = path.join(BOX, "billion-context.json");
 const PREV_STATE = process.env.XDG_STATE_HOME;
 const PREV_CONFIG_FILE = process.env.TRILLION_CONFIG_FILE;

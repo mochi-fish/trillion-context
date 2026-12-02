@@ -70,7 +70,7 @@ async function startReceiver(dir: string): Promise<Receiver> {
 }
 
 test("#5152 the owner heartbeat keeps POSTing while the sending thread is pinned", async () => {
-    const dir = path.join(tmpdir(), `bili-5152-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-5152-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     const recv = await startReceiver(dir);
     const BEAT_MS = 300;
@@ -148,7 +148,7 @@ test("#5152 a foreign pid is never attested (claude-lane ppid keeps legacy kill-
 });
 
 test("#5152 one worker per origin: repeated attach paths share, refcounted stop", async () => {
-    const dir = path.join(tmpdir(), `bili-5152-share-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-5152-share-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     const recv = await startReceiver(dir);
     let s1: (() => void) | undefined;
@@ -193,7 +193,7 @@ test("#5152 a worker that dies mid-flight falls back to the in-thread loop", asy
     // A dead worker must not keep its refcount slot while attesting nothing —
     // that would starve every later attach for this origin of beats and hand
     // the proxy back the very false death (#5152) this heartbeat prevents.
-    const dir = path.join(tmpdir(), `bili-5152-crash-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-5152-crash-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     const recv = await startReceiver(dir);
     const BEAT_MS = 300;
@@ -235,7 +235,7 @@ test("#5152 a host where the worker cannot start keeps beating from the in-threa
     // The other direction of the same gate: construction itself fails (a
     // locked-down runtime without usable worker threads) ⇒ fall back BEFORE
     // anything is armed, and still attest.
-    const dir = path.join(tmpdir(), `bili-5152-nostart-${process.pid}-${Date.now()}`);
+    const dir = path.join(tmpdir(), `trillion-5152-nostart-${process.pid}-${Date.now()}`);
     mkdirSync(dir, { recursive: true });
     const recv = await startReceiver(dir);
     const BEAT_MS = 300;

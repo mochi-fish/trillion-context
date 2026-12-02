@@ -217,7 +217,7 @@ async function startProxy(ctx) {
 
 async function main() {
   const t0 = Date.now();
-  const baseDir = path.resolve(String(arg("base-dir", "")) || path.join(os.tmpdir(), `bili-release-gate-${Date.now()}`));
+  const baseDir = path.resolve(String(arg("base-dir", "")) || path.join(os.tmpdir(), `trillion-release-gate-${Date.now()}`));
   fs.mkdirSync(baseDir, { recursive: true });
 
   log("== local real-model release gate ==");

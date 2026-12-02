@@ -63,7 +63,7 @@ function seqOf(store: UnifiedStore, sessionId: string, msgId: string): number | 
 }
 
 test("#4316: a block whose covered messages are present carries their real seq bounds (RED: placeholder 0)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4316-bounds-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4316-bounds-"));
     try {
         const store = UnifiedStore.open(path.join(dir, "index.db"));
         const sid = "sess-4316";
@@ -87,7 +87,7 @@ test("#4316: a block whose covered messages are present carries their real seq b
 });
 
 test("#4316/#4725: a block whose covered ids are absent from the transcript stores the -1 no-claim sentinel (never a [0,0] claim)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4316-gap-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4316-gap-"));
     try {
         const store = UnifiedStore.open(path.join(dir, "index.db"));
         const sid = "sess-4316-gap";

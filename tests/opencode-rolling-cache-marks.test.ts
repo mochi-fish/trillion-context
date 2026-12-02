@@ -24,7 +24,7 @@ import { __resetIncrementalClientForTests, noteIncrementalAck, noteIncrementalRe
 // stale breakpoints — the assembled request drifted from the host's body.
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-rolling-marks-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-rolling-marks-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 type Wire = { role: string; content: Record<string, unknown>[] };

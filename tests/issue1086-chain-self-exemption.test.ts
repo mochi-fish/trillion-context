@@ -282,7 +282,7 @@ test("#1086/#1357 T3: foreign artifacts without local state are ADVISORY — pro
     // #1100: "no local state ⇒ foreign" holds only when persistence proves ownership
     // across a restart, so T3 runs an ENABLED store over an empty temp dir (truly
     // foreign). Disabled-store variant is ambiguous (own session after restart) → T6.
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-t3-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-t3-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -332,7 +332,7 @@ test("#1218/#1357: a content-detected conversation owns a real session; /acp sho
     // Pre-#1357 symptom (#1218): such requests passed through with NO session, so
     // /acp showed a misleading armed-idle "no model request yet". Now /acp reflects
     // the real session — requests served, panel built; never armed-idle or passthrough.
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-1218-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-1218-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -605,7 +605,7 @@ test("#1086 T5 liveness: plain-client chat session keeps compressing as it grows
 // eviction (src/server.ts). These close those gaps.
 
 test("#1101 T7: persisted own state survives a simulated restart — disk branch of hasProcessedState", async () => {
-    const root = path.join(tmpdir(), `bili-chain-restart-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-chain-restart-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const storeA = new SessionStore({ dir: root, enabled: true, debounceMs: 0 });
     const stores: SessionStore[] = [storeA];
@@ -678,7 +678,7 @@ test("#1101 T7: persisted own state survives a simulated restart — disk branch
 test("#1101 T8: warn-set FIFO evicts the oldest session once past the cap", async () => {
     // ENABLED store over an empty temp dir: with persistence disabled the content
     // fallback is skipped entirely (#1100), so "foreign" can only be judged here.
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-fifo-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-fifo-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -721,7 +721,7 @@ test("#1101 T8: warn-set FIFO evicts the oldest session once past the cap", asyn
 });
 
 test("#1101 T9: TRILLION_CHAIN_CONTENT env parse — default OFF, 1 enables, env wins over file", async () => {
-    const root = path.join(tmpdir(), `bili-chain-env-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-chain-env-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const cfgFile = path.join(root, "billion-context.json");
     const prevFile = process.env.TRILLION_CONFIG_FILE;
@@ -740,7 +740,7 @@ test("#1101 T9: TRILLION_CHAIN_CONTENT env parse — default OFF, 1 enables, env
 });
 
 test("#1683 T9b: TRILLION_CHAIN_STAMP env parse — default OFF, 1 enables, env wins over file", async () => {
-    const root = path.join(tmpdir(), `bili-chain-stamp-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-chain-stamp-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const cfgFile = path.join(root, "billion-context.json");
     const prevFile = process.env.TRILLION_CONFIG_FILE;
@@ -803,7 +803,7 @@ test("#1197 detector: tags in HISTORY still are artifacts (tool results, user me
 // used to be verdict-ed into permanent passthrough — /acp stuck on armed-idle
 // and the whole session ran uncompressed.
 test("#1197 T10: system-prompt tags on a fresh plain-client session are processed, not judged a chain", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-t10-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-t10-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -854,7 +854,7 @@ test("#1197 T10: system-prompt tags on a fresh plain-client session are processe
 // content-shape evidence, so a resumed plugin session is processed even when
 // this instance holds no state for it.
 test("#1197 T11: plugin-announced request with history artifacts is processed, not judged a chain", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-t11-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-t11-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -903,7 +903,7 @@ test("#1197 T11: plugin-announced request with history artifacts is processed, n
 // exact real-world trigger. Pre-#1357 this forced byte-identical passthrough
 // forever; now it is processed normally, the session owns itself, one advisory warn.
 test("#1357 T12: ACP tag literals in history are advisory — processed, owned, one warn (not passthrough)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-t12-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-t12-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -968,7 +968,7 @@ test("#1357 T12: ACP tag literals in history are advisory — processed, owned, 
 });
 
 test("#1357 T13: Responses wire — ACP tag literal in history is advisory, processed, owned", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-resp-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-resp-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();
@@ -1020,7 +1020,7 @@ test("#1357 T13: Responses wire — ACP tag literal in history is advisory, proc
 });
 
 test("#1357 T14: Anthropic wire — ACP tag literal in history is advisory, processed, owned", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-chain-anth-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-chain-anth-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     _setStoreForTest(store);
     _resetSessionsForTest();

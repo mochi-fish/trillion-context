@@ -46,7 +46,7 @@ function session(id: string, tail: CoreMessage[], derivedFrom?: string): LegacyS
 }
 
 function tmpDir(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "bili-4910-fork-lineage-"));
+    return fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4910-fork-lineage-"));
 }
 
 function cleanup(dir: string): void {

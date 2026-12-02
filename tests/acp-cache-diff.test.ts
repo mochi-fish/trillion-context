@@ -359,7 +359,7 @@ function baseOpts(): ProxyOptions {
 }
 
 test("server: INCOMING dump filename carries the bound session id (#1266)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-inc-name-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-inc-name-"));
     const prev = { xdg: process.env.XDG_STATE_HOME, body: process.env.ACP_DUMP_BODY };
     process.env.XDG_STATE_HOME = tmpRoot;
     process.env.ACP_DUMP_BODY = "1";

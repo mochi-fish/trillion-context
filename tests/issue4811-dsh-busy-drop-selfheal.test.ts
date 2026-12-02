@@ -54,7 +54,7 @@ process.env.NODE_TEST_CONTEXT = "1";
 delete process.env.TRILLION_CONTEXT_ATTACH;
 delete process.env.TRILLION_CONTEXT_PROXY;
 
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4811-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4811-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 after(() => {
@@ -71,7 +71,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 afterEach(() => { void dsh._settleNativeForTest(); });
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-4811-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-4811-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP = entryScriptFingerprint(FP_SCRIPT);
 assert.ok(FP !== undefined, "fixture script must fingerprint");
@@ -79,7 +79,7 @@ assert.ok(FP !== undefined, "fixture script must fingerprint");
 const TWIN_ORIGIN = "http://127.0.0.1:18916";
 
 function tmpHome(): { dir: string; restore: () => void } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4811-home-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4811-home-"));
     const prevCfg = process.env.XDG_CONFIG_HOME;
     const prevState = process.env.XDG_STATE_HOME;
     process.env.XDG_CONFIG_HOME = dir;
@@ -292,7 +292,7 @@ test("A6: a BUSY user-zone instance is skipped for a LANEd initiator (#2877 own-
 // ———— B) per-port log sampling: THIS spawn's bytes, not the oldest ————————
 
 test("B: the failure report samples this spawn's output, not offset 0 of a rotated history (#4811 §4)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4811-tmp-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4811-tmp-"));
     const prev = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
     const home = tmpHome();
     // grab a real port and release it: deterministic occupancy without assuming
@@ -305,7 +305,7 @@ test("B: the failure report samples this spawn's output, not offset 0 of a rotat
     process.env.TEMP = dir;
     process.env.TMP = dir;
     const oldNoise = "OLD NOISE two-day-old EADDRINUSE from a previous build\n".repeat(40);
-    const logPath = path.join(dir, `bili-proxy-${port}.log`);
+    const logPath = path.join(dir, `trillion-proxy-${port}.log`);
     fs.writeFileSync(logPath, oldNoise);
     try {
         assert.equal(dir, os.tmpdir(), "os.tmpdir() must follow the override on this platform");
@@ -461,7 +461,7 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 
 test("C: a one-shot bootstrap failure on a fresh context self-heals through the recovery driver (#4811 §2)", async () => {
     const proxy2 = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4811-bootstrap-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4811-bootstrap-"));
     try {
         await withEnv({
             DSH_HOME: home,

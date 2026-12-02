@@ -86,7 +86,7 @@ function makeRes(chunks: Buffer[]) {
 }
 
 async function withTempStore(name: string, fn: (dir: string, store: SessionStore) => Promise<void>): Promise<void> {
-    const dir = mkdtempSync(join(tmpdir(), `bili-host-usage-${name}-`));
+    const dir = mkdtempSync(join(tmpdir(), `trillion-host-usage-${name}-`));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     try {
         await fn(dir, store);

@@ -7,8 +7,8 @@ import { PORT_LOG_MAX_BYTES, rotatePortLogIfNeeded } from "../src/launcher.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 test("port log under the cap is left untouched", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-portlog-"));
-    const file = path.join(dir, "bili-proxy-18792.log");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-portlog-"));
+    const file = path.join(dir, "trillion-proxy-18792.log");
     fs.writeFileSync(file, "x".repeat(PORT_LOG_MAX_BYTES - 1));
     try {
         rotatePortLogIfNeeded(file);
@@ -20,8 +20,8 @@ test("port log under the cap is left untouched", () => {
 });
 
 test("port log at/over the cap rotates to a single .old generation", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-portlog-"));
-    const file = path.join(dir, "bili-proxy-18792.log");
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-portlog-"));
+    const file = path.join(dir, "trillion-proxy-18792.log");
     fs.writeFileSync(file, "gen1");
     try {
         // first rotation: nothing to do (small)
@@ -47,7 +47,7 @@ test("port log at/over the cap rotates to a single .old generation", () => {
 });
 
 test("missing or unreadable port log: no throw", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-portlog-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-portlog-"));
     try {
         rotatePortLogIfNeeded(path.join(dir, "never-created.log"));
     } finally {

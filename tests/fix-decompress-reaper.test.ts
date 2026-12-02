@@ -41,7 +41,7 @@ function buildLargeBlock(tag: string, bodySize: number) {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 test("resolveDecompress reaper: caps tracked temp files, unlinks oldest", async () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "bili-reap-"));
+    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-reap-"));
     const prevTmpdir = process.env.TMPDIR;
     const prevCap = process.env.TRILLION_DECOMPRESS_TMP_CAP;
     process.env.TMPDIR = scratch;

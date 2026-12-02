@@ -101,7 +101,7 @@ async function fetchJson<T>(port: number, p: string): Promise<T> {
 
 test("#3040 failed-open surface: status+overview report degraded; diagnostics blob + prefilled issue link", async () => {
     const snap = saveEnv();
-    const base = mkdtempSync(path.join(tmpdir(), "bili-storage-banner-"));
+    const base = mkdtempSync(path.join(tmpdir(), "trillion-storage-banner-"));
     // Hoisted so the finally can release the sidecar's SQLite handle via
     // closeQuietly() before rmrf — Windows can't delete a dir while index.db is open.
     let store: SessionStore | null = null;
@@ -178,7 +178,7 @@ test("#3040 failed-open surface: status+overview report degraded; diagnostics bl
 
 test("#3040 healthy sidecar and explicit legacy: no degraded flag (banner stays hidden)", { skip: !(probeBuiltinSqlite() || probeHostBetterSqlite3()) && "no SQLite engine available on this host" }, async () => {
     const snap = saveEnv();
-    const base = mkdtempSync(path.join(tmpdir(), "bili-storage-banner-"));
+    const base = mkdtempSync(path.join(tmpdir(), "trillion-storage-banner-"));
     let store: SessionStore | null = null;
     let legacyStore: SessionStore | null = null;
     try {
@@ -228,7 +228,7 @@ test("#3040 healthy sidecar and explicit legacy: no degraded flag (banner stays 
 
 test("#3040 TRILLION_ENCRYPTION_KEY opt-out is intentional: reported, never warned", async () => {
     const snap = saveEnv();
-    const base = mkdtempSync(path.join(tmpdir(), "bili-storage-banner-"));
+    const base = mkdtempSync(path.join(tmpdir(), "trillion-storage-banner-"));
     let store: SessionStore | null = null;
     try {
         isolate(base);
@@ -260,7 +260,7 @@ test("#3040 TRILLION_ENCRYPTION_KEY opt-out is intentional: reported, never warn
 });
 
 test("#3040 no-engine ask -> boot REFUSES (no degradation in any case, 2026-10-30); pre-death wire names the cause", { timeout: 180_000 }, async () => {
-    const base = mkdtempSync(path.join(tmpdir(), "bili-storage-banner-"));
+    const base = mkdtempSync(path.join(tmpdir(), "trillion-storage-banner-"));
     try {
         // Runs in a spawned child so any OS handle the refused store touches is
         // released by process exit before the parent's rmrf(base) hits Windows

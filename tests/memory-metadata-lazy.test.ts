@@ -14,7 +14,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-md-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-md-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -54,7 +54,7 @@ function readRecord(dir: string): Record<string, unknown> {
 }
 
 test("idle save folds metadata to a lazy proxy; access re-materializes the persisted shape", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-md-1-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-md-1-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("md-1");
@@ -93,7 +93,7 @@ test("idle save folds metadata to a lazy proxy; access re-materializes the persi
 });
 
 test("proxy semantics survive the usual record operations after a fold", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-md-2-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-md-2-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("md-2");
@@ -121,7 +121,7 @@ test("proxy semantics survive the usual record operations after a fold", async (
 });
 
 test("mid-turn save keeps resident metadata; unrecoverable drop refuses to go empty", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-md-3-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-md-3-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("md-3");

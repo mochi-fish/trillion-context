@@ -118,7 +118,7 @@ test("buildKiroEnv: HTTPS_PROXY + combined CA on SSL_CERT_FILE and NODE_EXTRA_CA
 });
 
 test("resolveClientCommand: kiro launches kiro-cli (PATH, else ~/.local/bin/kiro-cli; TRILLION_CLIENT_BIN wins)", () => {
-    const noPath = { PATH: path.join(os.tmpdir(), "bili-kiro-empty-path") };
+    const noPath = { PATH: path.join(os.tmpdir(), "trillion-kiro-empty-path") };
     if (process.platform !== "win32") {
         assert.equal(resolveClientCommand("kiro", noPath, "darwin").command, path.join(os.homedir(), ".local", "bin", "kiro-cli"));
     }

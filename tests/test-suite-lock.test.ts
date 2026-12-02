@@ -23,7 +23,7 @@ const SCRIPT = resolve(ROOT, "scripts", "test-suite-lock.mjs");
 const NODE = process.execPath;
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
-const freshCacheDir = (): string => mkdtempSync(join(tmpdir(), "bili-testsuite-lock-"));
+const freshCacheDir = (): string => mkdtempSync(join(tmpdir(), "trillion-testsuite-lock-"));
 const lockFile = (cacheDir: string): string => join(cacheDir, "trillion-context", "test-suite.lock");
 const writeFile = (p: string, v: unknown): void => {
     mkdirSync(dirname(p), { recursive: true });
@@ -342,7 +342,7 @@ test("leakGuardEnabled defaults ON; 0/false/no/off disable (TRILLION_TEST_LEAK_G
 });
 
 test("snapshotSessionsTree: absent dir → null; files → relpath→[mtimeMs,size]; symlinks skipped", () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-leak-snap-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-leak-snap-"));
     try {
         assert.equal(lck.snapshotSessionsTree(join(dir, "absent")), null);
         mkdirSync(join(dir, "anthropic"), { recursive: true });

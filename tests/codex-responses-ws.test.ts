@@ -18,7 +18,7 @@ import { validateCodexResponsesWsCreate } from "./wire-contract-fakes.ts";
 
 type Item = Record<string, unknown>;
 
-const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-ws-home-"));
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-ws-home-"));
 process.env.XDG_STATE_HOME = testHome;
 process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
@@ -31,7 +31,7 @@ const user = (text: string): Item => ({ type: "message", role: "user", content: 
 // replay — a `generate: false` probe with empty input first, then one
 // full-history frame per turn. Codex never sends previous_response_id.
 async function fixture() {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-ws-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-ws-"));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const rows: Array<{ request: Item; headers: http.IncomingHttpHeaders }> = [];

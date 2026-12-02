@@ -23,7 +23,7 @@ import { __resetIncrementalLaneForTests } from "../src/incremental-lane.ts";
 // x-bili-* markers); these tests pin that credentials reach the upstream and
 // lane markers do not.
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-incr-cred-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-incr-cred-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 interface UpstreamHit {

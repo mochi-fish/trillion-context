@@ -25,7 +25,7 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "shadow";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-seq-ledger-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-seq-ledger-")), "no-config.json");
 process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
 
 import { defaultConfig, createInitialState } from "acp-kernel";

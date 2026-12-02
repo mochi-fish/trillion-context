@@ -100,7 +100,7 @@ function bodyOf(messages: Array<{ role: string; content: string }>, model = "cla
 async function withSetup(fn: (host: HostCtx, proxy: { origin: string }) => Promise<void>): Promise<void> {
     __resetConversationRecallForTests();
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-recall-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-recall-"));
     const saved: Array<[string, string | undefined]> = [];
     for (const key of ["TRILLION_CONTEXT_PROXY", "DSH_HOME", "TRILLION_PROVIDER_REWRITES", "TRILLION_NATIVE_DSH", "TRILLION_CONTEXT_PLUGIN"]) {
         saved.push([key, process.env[key]]);

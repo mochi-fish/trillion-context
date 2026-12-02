@@ -24,7 +24,7 @@ function restoreDumpEnv(): void {
 let dir: string;
 before(() => {
     setLogCapture(() => {});
-    dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-error-dump-"));
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-error-dump-"));
     process.env.ACP_DUMP_DIR = dir;
 });
 

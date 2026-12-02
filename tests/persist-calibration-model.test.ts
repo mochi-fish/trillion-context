@@ -28,7 +28,7 @@ for (const mode of ['legacy','full']) {
   for (const model of ['synthetic-model-a', undefined]) {
     test(`calibration provenance survives ${mode} cold load (${model ?? 'legacy unknown model'})`, async () => {
       process.env.TRILLION_STORAGE_UNIFIED = mode;
-      const dir = mkdtempSync(path.join(tmpdir(),'bili-calibration-model-'));
+      const dir = mkdtempSync(path.join(tmpdir(),'trillion-calibration-model-'));
       const original = session('calibration-roundtrip',model);
       let store = new SessionStore({dir,enabled:true,debounceMs:1});
       try {
@@ -52,7 +52,7 @@ for (const mode of ['legacy','full']) {
 for (const invalid of [123,'   ',{},null]) {
   test(`invalid persisted model provenance is rejected (${JSON.stringify(invalid)})`, async () => {
     process.env.TRILLION_STORAGE_UNIFIED = 'legacy';
-    const dir = mkdtempSync(path.join(tmpdir(),'bili-calibration-invalid-model-'));
+    const dir = mkdtempSync(path.join(tmpdir(),'trillion-calibration-invalid-model-'));
     const original = session('invalid-provenance','synthetic-model-a');
     let store = new SessionStore({dir,enabled:true,debounceMs:1});
     try {

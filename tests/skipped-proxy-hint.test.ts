@@ -12,7 +12,7 @@ import { _resetUpstreamAlertsForTest, getUpstreamAlerts, recordUpstreamAlert } f
 // Hermetic state isolation for loadOptions (same pattern as the #1012 suite).
 function withSandboxEnv(mutate: (env: NodeJS.ProcessEnv) => void, run: () => void): void {
     const prev = { ...process.env };
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2809-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2809-home-"));
     process.env.HOME = home;
     process.env.XDG_CONFIG_HOME = path.join(home, ".config");
     process.env.XDG_CACHE_HOME = path.join(home, ".cache");
@@ -209,7 +209,7 @@ test("loadOptions: defaultDirect tracks UNSET mode only (model path)", () => {
         const opts = loadOptions({ ACP_PORT: "42422", TRILLION_UPSTREAM_PROXY: "http://explicit:3128", HTTPS_PROXY: ENV_PROXY });
         assert.equal(opts.proxyFallback?.defaultDirect, false);
         const d = resolveProxyDecision({}, opts.proxy, TARGET, opts.proxyFallback!);
-        assert.equal(d.source, "bili-env");
+        assert.equal(d.source, "trillion-env");
         assert.equal(d.skippedProxy, undefined);
     });
 

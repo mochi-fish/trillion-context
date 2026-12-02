@@ -1630,7 +1630,7 @@ function opencodeStatus(): string {
 // one owner of each profile copy, one update path (auto-update re-runs the
 // channel via refreshDshProfileBundles). Pre-unification managed blocks are
 // migrated (stripped) on install/remove: coexistence duplicates the
-// bili-native loader id and hard-fails dsh boot. The spec follows how THIS
+// trillion-context loader id and hard-fails dsh boot. The spec follows how THIS
 // bili was installed (#925 rule): npm form → bare package name (registry),
 // checkout/dev → absolute path (pnpm link:, tracks the live source).
 
@@ -1683,7 +1683,7 @@ function dshStatus(): string {
  *  bundle-channel dep or a pre-unification managed block. The `bili dsh`
  *  launcher consults this before adding its own --patch overlay: cordis
  *  rejects duplicate loader entry ids across layers, so a second
- *  `id: bili-native` insert would hard-fail dsh boot whenever the persistent
+ *  `id: trillion-context` insert would hard-fail dsh boot whenever the persistent
  *  install is present. */
 export function dshNativeInstalled(env: NodeJS.ProcessEnv = process.env): boolean {
     let dirs: string[];

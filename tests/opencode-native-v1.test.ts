@@ -252,7 +252,7 @@ describe("createV1ServerHooks", () => {
         // /acp path throws the sentinel after rendering — assert the sentinel shape
         await assert.rejects(
             hooks["command.execute.before"]!({ command: "acp", sessionID: "ses_x" }),
-            /__BILI_ACP_HANDLED__/,
+            /__TRILLION_ACP_HANDLED__/,
         );
     });
 
@@ -379,12 +379,12 @@ describe("createV1ServerHooks legacy routing (#920)", () => {
         assert.equal(h2["x-bili-plugin-conversation"], "ses_new");
         assert.equal(h2["x-bili-plugin-bypass"], undefined);
 
-        // /acp command: legacy session -> acp handler (no throw); new -> bili handler (throws __BILI_ACP_HANDLED__ after render)
+        // /acp command: legacy session -> acp handler (no throw); new -> bili handler (throws __TRILLION_ACP_HANDLED__ after render)
         // output must reach the absorbed acp handler (its handlers are two-arg (input, output))
         await hooks["command.execute.before"]?.({ command: "acp", sessionID: "ses_legacy", arguments: "" }, { parts: [] });
         assert.ok(events.includes("legacy-command:acp:ses_legacy:output"));
         events.length = 0;
-        await assert.rejects(hooks["command.execute.before"]!({ command: "acp", sessionID: "ses_new", arguments: "" }), /__BILI_ACP_HANDLED__/);
+        await assert.rejects(hooks["command.execute.before"]!({ command: "acp", sessionID: "ses_new", arguments: "" }), /__TRILLION_ACP_HANDLED__/);
         assert.equal(events.filter((e) => e.startsWith("legacy-command")).length, 0);
 
         // transforms gated to legacy sessions only; output reaches acp on the legacy lane
@@ -423,7 +423,7 @@ describe("createV1ServerHooks legacy routing (#920)", () => {
         });
         await assert.rejects(
             hooks["command.execute.before"]!({ command: "acp-cache", sessionID: "ses_legacy" }),
-            /__BILI_ACP_HANDLED__/,
+            /__TRILLION_ACP_HANDLED__/,
         );
         assert.equal(prompts.length, 1);
         assert.match(prompts[0].text, /unavailable for this legacy DCP session/);
@@ -454,7 +454,7 @@ describe("createV1ServerHooks legacy routing (#920)", () => {
 
 describe("legacy session state file (#920)", () => {
     it("detects legacy sessions by acp state file and sanitizes ids", () => {
-        const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-legacy-state-"));
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-legacy-state-"));
         process.env.XDG_DATA_HOME = path.join(home, "data");
         try {
             fs.mkdirSync(path.dirname(legacyAcpStatePath("ses_old")), { recursive: true });

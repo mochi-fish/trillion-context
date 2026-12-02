@@ -20,7 +20,7 @@ import { mkdtempSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const root = mkdtempSync(path.join(tmpdir(), "bili-test-"));
+const root = mkdtempSync(path.join(tmpdir(), "trillion-test-"));
 // trillion-context: every entry that loads src/env-compat.ts copies a legacy BILI_* /
 // BILLION_CONTEXT_* value onto its unset TRILLION_* name, so a developer's ambient value in
 // either spelling would un-pin the fixtures below (an ambient BILI_CONFIG_FILE would shadow

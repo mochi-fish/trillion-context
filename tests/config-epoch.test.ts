@@ -24,7 +24,7 @@ function pinnedConfigFile(dir: string): string {
 }
 
 test("config epoch: same-source stamp still wins (merge semantics unchanged)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-same-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-epoch-same-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
     process.env.TRILLION_CONFIG_FILE = file;
@@ -42,7 +42,7 @@ test("config epoch: same-source stamp still wins (merge semantics unchanged)", (
 });
 
 test("config epoch: edited file refuses the stamp and re-resolves the live compress tier", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-edit-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-epoch-edit-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
     process.env.TRILLION_CONFIG_FILE = file;
@@ -63,7 +63,7 @@ test("config epoch: edited file refuses the stamp and re-resolves the live compr
 });
 
 test("config epoch: a retired externalSummary chain cannot ride a stale stamp (the October incident)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-ext-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-epoch-ext-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { externalSummary: { enabled: true, targets: [{ baseUrl: "https://sum.example", apiKeyEnv: "env:NOPE", model: "m" }] } } }));
     process.env.TRILLION_CONFIG_FILE = file;
@@ -85,8 +85,8 @@ test("config epoch: a retired externalSummary chain cannot ride a stale stamp (t
 });
 
 test("config epoch: byte-identical files at different paths are the same source (cross-lane stamps validate)", () => {
-    const dirA = mkdtempSync(path.join(tmpdir(), "bili-epoch-laneA-"));
-    const dirB = mkdtempSync(path.join(tmpdir(), "bili-epoch-laneB-"));
+    const dirA = mkdtempSync(path.join(tmpdir(), "trillion-epoch-laneA-"));
+    const dirB = mkdtempSync(path.join(tmpdir(), "trillion-epoch-laneB-"));
     const fileA = pinnedConfigFile(dirA);
     const fileB = pinnedConfigFile(dirB);
     const content = JSON.stringify({ compress: { modelContextLimit: 200_000 } });
@@ -114,7 +114,7 @@ test("config epoch: byte-identical files at different paths are the same source 
 });
 
 test("config epoch: stamps without an epoch keep the legacy behavior (stamp wins)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-legacy-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-epoch-legacy-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
     process.env.TRILLION_CONFIG_FILE = file;

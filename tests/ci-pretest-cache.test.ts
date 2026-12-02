@@ -15,7 +15,7 @@ import * as cache from "../scripts/ci-pretest-cache.mjs";
 // invalidate independently, and build failures propagate (exit non-zero).
 
 function makeMiniRepo(): { root: string; write: (rel: string, v?: string) => void } {
-    const root = mkdtempSync(join(tmpdir(), "bili-pretest-cache-"));
+    const root = mkdtempSync(join(tmpdir(), "trillion-pretest-cache-"));
     const write = (rel: string, v = "x"): void => {
         mkdirSync(join(root, rel, ".."), { recursive: true });
         writeFileSync(join(root, rel), v);

@@ -372,7 +372,7 @@ test("error-delivery x proxy-openai-sse: upstream 429 AFTER the early 200 commit
         // commit regresses, headers land at stream end, i.e. AFTER summarization.
         assert.ok(up.summaryDoneMs() > 0, "the slow summarization call completed");
         assert.ok(r.tHeaderMs < up.summaryDoneMs() - r.t0, `headers committed before summarization finished (${r.tHeaderMs}ms vs ${up.summaryDoneMs() - r.t0}ms)`);
-        assert.ok(r.body.includes(": bili-preflight"), "keep-alive comment present");
+        assert.ok(r.body.includes(": trillion-preflight"), "keep-alive comment present");
         // Post-commit upstream failure goes through emitStreamError: openai
         // shape = top-level error frame + [DONE]. #1455: the legacy
         // error-delta + finish_reason looked like a successful completion and
@@ -416,7 +416,7 @@ test("error-delivery x proxy-openai-sse: preflight failure after the early commi
         // slow summarization failed, so the order still catches it.
         assert.ok(up.summaryDoneMs() > 0, "the slow summarization call completed");
         assert.ok(r.tHeaderMs < up.summaryDoneMs() - r.t0, `headers committed before the slow summarization failed (${r.tHeaderMs}ms vs ${up.summaryDoneMs() - r.t0}ms)`);
-        assert.ok(r.body.includes(": bili-preflight"), "keep-alive comment present");
+        assert.ok(r.body.includes(": trillion-preflight"), "keep-alive comment present");
         // Post-commit PREFLIGHT failure goes through emitPreflightError: openai
         // shape = top-level {error} object + [DONE] (no choices framing).
         assert.ok(r.body.includes('"error"'), "top-level in-band error object present");

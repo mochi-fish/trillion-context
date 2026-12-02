@@ -15,10 +15,10 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 // client-side undici bodyTimeout (default 300s). The rewriter/strip pipes
 // swallow upstream comment pings (`: ping`, llama.cpp-style), so before the
 // fix ZERO bytes reached the client during prefill and the client died at
-// ~303s while leg 2 survived. beginStreamKeepalive emits `: bili-keepalive`
+// ~303s while leg 2 survived. beginStreamKeepalive emits `: trillion-keepalive`
 // comment lines while the socket sees no growth.
 
-const KEEPALIVE_LINE = ": bili-keepalive";
+const KEEPALIVE_LINE = ": trillion-keepalive";
 
 function openaiChunk(data: unknown): string {
     return `data: ${JSON.stringify(data)}\n\n`;

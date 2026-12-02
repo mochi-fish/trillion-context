@@ -20,7 +20,7 @@ test("live external summary preserves critical facts and restores exact syntheti
     const endpointUrl = new URL(configuredEndpoint);
     if (!endpointUrl.pathname.endsWith("/responses")) endpointUrl.pathname = `${endpointUrl.pathname.replace(/\/$/, "")}/responses`;
     const endpoint = endpointUrl.href;
-    const root = mkdtempSync(join(tmpdir(), "bili-summary-live-"));
+    const root = mkdtempSync(join(tmpdir(), "trillion-summary-live-"));
     const previous = process.env.TRILLION_CONFIG_FILE;
     const originalFetch = globalThis.fetch;
     const observations: Array<{ status: number; usage: unknown }> = [];

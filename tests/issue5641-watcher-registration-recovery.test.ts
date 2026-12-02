@@ -102,7 +102,7 @@ function captureConsoleError(): { lines: string[]; restore(): void } {
 // #1225-style fingerprint fixture: the attaching side hashes the script it
 // WOULD spawn; the fake instance records the same hash so the attach gate
 // lines up.
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-5641-fp-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-5641-fp-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// #5641 fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 

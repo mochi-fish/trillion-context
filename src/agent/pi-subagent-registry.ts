@@ -22,7 +22,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const REGISTRY_KEY = Symbol.for("pi-subagents.required-child-extensions.v1");
-export const SUBAGENT_EXTENSION_ID = "bili";
+export const SUBAGENT_EXTENSION_ID = "trillion";
 const MAX_PATH_BYTES = 4096;
 const MAX_SESSION_ID_BYTES = 256;
 

@@ -117,7 +117,7 @@ async function sendRequest(proxyPort: number, upstreamPort: number): Promise<voi
 }
 
 test("body dumps are OFF by default even with --debug (#276)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dump-off-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dump-off-"));
     const prev = saveEnv();
     process.env.XDG_STATE_HOME = tmpRoot;
     delete process.env.ACP_DUMP_BODY;
@@ -135,7 +135,7 @@ test("body dumps are OFF by default even with --debug (#276)", async () => {
 });
 
 test("ACP_DUMP_BODY=1: dumps written, no credentials, no non-public host (#276)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dump-on-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dump-on-"));
     const prev = saveEnv();
     process.env.XDG_STATE_HOME = tmpRoot;
     process.env.ACP_DUMP_BODY = "1";
@@ -168,7 +168,7 @@ test("ACP_DUMP_BODY=1: dumps written, no credentials, no non-public host (#276)"
 });
 
 test("ACP_DUMP_BODY=1 works without --debug (dumps decoupled from verbose logging) (#276)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dump-nodebug-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dump-nodebug-"));
     const prev = saveEnv();
     process.env.XDG_STATE_HOME = tmpRoot;
     process.env.ACP_DUMP_BODY = "1";

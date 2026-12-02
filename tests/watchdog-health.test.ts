@@ -29,7 +29,7 @@ async function waitReady(port: number): Promise<void> {
  *  src/server.ts loads, so it is set BEFORE the dynamic import (node --test
  *  gives every file its own process). */
 
-const root = path.join(tmpdir(), `bili-watchdog-armed-${process.pid}-${Date.now()}`);
+const root = path.join(tmpdir(), `trillion-watchdog-armed-${process.pid}-${Date.now()}`);
 mkdirSync(path.join(root, "config"), { recursive: true });
 process.env.XDG_CONFIG_HOME = path.join(root, "config");
 process.env.XDG_STATE_HOME = path.join(root, "state");

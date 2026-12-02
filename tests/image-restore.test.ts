@@ -18,7 +18,7 @@ import type { WireProtocol } from "../src/util.js";
 
 // Isolate stateDir() (hence restoreExportDir()) under a throwaway dir before any
 // write. node --test gives each file its own process, so the env mutation is safe.
-process.env.XDG_STATE_HOME = mkdtempSync(join(tmpdir(), "bili-img-restore-"));
+process.env.XDG_STATE_HOME = mkdtempSync(join(tmpdir(), "trillion-img-restore-"));
 
 // A valid 1x1 PNG so decodeImageDims() resolves real dimensions.
 const PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";

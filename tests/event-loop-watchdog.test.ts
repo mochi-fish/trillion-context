@@ -40,7 +40,7 @@ test("defaults are deadlock-scale, not load-scale (#4762)", () => {
 });
 
 test("wedged main loop trips the watchdog: warn + fatal forensic lines land in the log file (#4762)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-watchdog-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-watchdog-"));
     const logFile = path.join(dir, "bili.log");
     let trippedWith: number | undefined;
     const handle = armEventLoopWatchdog({
@@ -141,7 +141,7 @@ async function waitUntil(fn: () => boolean, ms: number): Promise<void> {
 }
 
 test("forensic lines stay OFF the worker's stderr when a file leg exists and stderr is not a TTY (#4762/#5012)", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-watchdog-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-watchdog-"));
     const logFile = path.join(dir, "bili.log");
     const { handle, stderrBuf } = armWithCapturedStderr({
         logFile,
@@ -202,7 +202,7 @@ test("exit mode kills the WHOLE process while the main thread is wedged, not jus
     // The child is a module FILE, not `-e --input-type=module`: the eval worker
     // inherits execArgv, and an ESM-typed eval worker has no `require`.
     const root = fileURLToPath(new URL("..", import.meta.url));
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-watchdog-exit-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-watchdog-exit-"));
     const logFile = path.join(dir, "bili.log");
     const child = path.join(dir, "child.mts");
     const modUrl = pathToFileURL(path.join(root, "src", "event-loop-watchdog.ts")).href;

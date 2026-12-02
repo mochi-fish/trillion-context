@@ -178,7 +178,7 @@ test("#568: stream + slow preflight → early 200 + SSE keep-alive, then the rea
         assert.ok(summaryDoneMs > 0, "the slow summarization call completed");
         assert.ok(r.tHeaderMs < summaryDoneMs - r.t0, `headers arrived before summarization finished (${r.tHeaderMs}ms vs ${summaryDoneMs - r.t0}ms)`);
         assert.ok(r.tEndMs >= SLOW_MS, `the response waited for the slow preflight (${r.tEndMs}ms) — the hold did real work`);
-        assert.ok(r.body.includes(": bili-preflight"), "an SSE comment keep-alive was sent while compressing");
+        assert.ok(r.body.includes(": trillion-preflight"), "an SSE comment keep-alive was sent while compressing");
         assert.ok(r.body.includes('"text_delta"'), "the real stream content follows the keep-alive");
         assert.ok(r.body.includes("message_stop"), "the stream completed");
 

@@ -21,7 +21,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 // #5642: refreshDshProfileBundles keeps its observation ledger under the
 // cache dir — relocate it so the suite never touches the host's real state.
-const ledgerCacheRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-refresh-cache-"));
+const ledgerCacheRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-refresh-cache-"));
 const prevXdgCacheHome = process.env.XDG_CACHE_HOME;
 process.env.XDG_CACHE_HOME = ledgerCacheRoot;
 after(() => {
@@ -110,7 +110,7 @@ test("resolveDshBinary: posix PATH hit, ~/.local/bin fallback, PATH beats known 
 });
 
 test("runDshPlugin: spawns the resolved binary, not a hardcoded bare name (#1732)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-resolve-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-resolve-"));
     try {
         const binName = process.platform === "win32" ? "dsh.cmd" : "dsh";
         fs.writeFileSync(path.join(dir, binName), "");
@@ -171,7 +171,7 @@ test("isRegistryDepSpec: registry forms yes, local pins no", () => {
 });
 
 test("dshProfileDepSpec / dshProfileDependsOnTrillion read the manifest dependency", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-depspec-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-depspec-"));
     try {
         assert.equal(dshProfileDepSpec(dir), undefined);
         assert.equal(dshProfileDependsOnTrillion(dir), false);
@@ -194,7 +194,7 @@ test("dshProfileDepSpec / dshProfileDependsOnTrillion read the manifest dependen
 type Manifest = { name?: string; dependencies?: Record<string, string>; dsh?: { profile?: { bundles?: string[] } } };
 
 function makeHome(entries: Record<string, Manifest | undefined>): string {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-refresh-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-refresh-"));
     for (const [name, manifest] of Object.entries(entries)) {
         fs.mkdirSync(path.join(home, "profiles", name), { recursive: true });
         if (manifest) fs.writeFileSync(path.join(home, "profiles", name, "package.json"), JSON.stringify(manifest));

@@ -77,7 +77,7 @@ process.env.TRILLION_SNAPSHOT_SHADOW = "0";
 // Same hermeticity contract as the corpus suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-engproof-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-engproof-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);

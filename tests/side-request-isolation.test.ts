@@ -1176,7 +1176,7 @@ test("e2e: the overflow arm survives a restart round-trip; usage after reload re
     // Restart shape: armed session flushed to disk, memory cleared, a FRESH
     // store instance over the same dir (process restart). The arm must still
     // block locally after reload, and a real usage report must still release it.
-    const dir = mkdtempSync(join(tmpdir(), "bili-side-arm-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-side-arm-"));
     const store = new SessionStore({ dir, debounceMs: 5, enabled: true });
     let store2: SessionStore | null = null;
     const rig = await startRig({ store });

@@ -20,7 +20,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // index row) — pin it so the CI runner's legacy storage baseline preload
 // cannot flip the lane (explicit env beats the preload's ??=).
 process.env.TRILLION_STORAGE_UNIFIED = "full";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-pool-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-pool-hermetic-")), "no-config.json");
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -39,7 +39,7 @@ function sse(obj: unknown): string {
 }
 
 test("bare-id loadSync hydrates a pooled envelope when the unified index misses (#3769 flake)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-pool-store-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-pool-store-"));
     const upstream = http.createServer((req, res) => {
         res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
         res.write(sse({ id: "c1", object: "chat.completion.chunk", choices: [{ index: 0, delta: { role: "assistant", content: "ok 1" } }] }));

@@ -19,7 +19,7 @@ import { SessionStore } from "../src/persist.ts";
  */
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4986-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
@@ -48,8 +48,8 @@ test("ingest verify ignores messageRefs key-order divergence (#4986)", async () 
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
-        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-seed-"));
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-store-"));
+        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4986-seed-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4986-store-"));
         try {
             const session = loadCorpusCase(seed, "folded", "corpus-folded", "anthropic");
 

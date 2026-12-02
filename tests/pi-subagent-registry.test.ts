@@ -65,7 +65,7 @@ function cleanup(sid: string): void {
 }
 
 test("#2185: create-if-absent + registered entry shape (mirrors pi-subagents contract)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const state: SubagentSelfRegState = {};
@@ -87,7 +87,7 @@ test("#2185: create-if-absent + registered entry shape (mirrors pi-subagents con
 });
 
 test("#2185: idempotent re-fire of session_start keeps a single entry", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const state: SubagentSelfRegState = {};
@@ -106,7 +106,7 @@ function countEntries(): number {
 }
 
 test("#2185: same-session foreign entry → yield first-wins, never clobber", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const foreign = Object.freeze([Object.freeze({ id: "other-host", path: "/x/other.js" })]);
@@ -123,7 +123,7 @@ test("#2185: same-session foreign entry → yield first-wins, never clobber", ()
 });
 
 test("#2185: kill switches skip registration; launcher mode does not gate; omp never registers", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const p = tempEntryFile(dir);
@@ -146,7 +146,7 @@ test("#2185: kill switches skip registration; launcher mode does not gate; omp n
 });
 
 test("#2185: invalid session ids and paths degrade without touching the registry", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     const before = G[REGISTRY_KEY];
     try {
@@ -172,7 +172,7 @@ test("#2185: invalid session ids and paths degrade without touching the registry
 });
 
 test("#2185: malformed existing registry → degrade, never clobber foreign shape", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     const before = G[REGISTRY_KEY];
     try {
@@ -193,7 +193,7 @@ test("#2185: malformed existing registry → degrade, never clobber foreign shap
 });
 
 test("#2185: dispose removes only our own entry (identity-checked)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const p = tempEntryFile(dir);
@@ -221,7 +221,7 @@ test("#2185: dispose removes only our own entry (identity-checked)", () => {
 });
 
 test("#2185: symlinked entry path is canonicalized to its realpath target", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-sar-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-sar-"));
     const sid = uniqueSid();
     try {
         const real = tempEntryFile(dir);

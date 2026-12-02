@@ -50,7 +50,7 @@ fs.mkdirSync(WORK_ROOT, { recursive: true });
 // cwd outside the repo tree. This suite WRITES an AGENTS.md there on purpose
 // (the perturbation under test) — the guard below still guards the pre-turn
 // hermeticity, checked before any write.
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e");
 fs.mkdirSync(CWD_ROOT, { recursive: true });
 
 function repoDocLeak(dir: string): string | null {

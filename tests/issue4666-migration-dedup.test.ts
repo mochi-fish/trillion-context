@@ -52,7 +52,7 @@ import { openBackend, type StorageBackend } from "../src/storage/backend.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage settings in its real config must not leak into these tests.
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4666-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4666-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 
 const MYSQL_DSN = process.env.TRILLION_MYSQL_TEST_DSN ?? "";

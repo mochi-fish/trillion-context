@@ -63,7 +63,7 @@ test("package root export points at the dsh host half and stays inert (#1590)", 
     assert.equal(pkg.exports["."], "./dist/agent/dsh-native.js");
     const entry = path.join(root, "dist", "agent", "dsh-native.js");
     ensureDistBuilt(entry);
-    const box = fs.mkdtempSync(path.join(os.tmpdir(), "bili-entry-guard-"));
+    const box = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-entry-guard-"));
     try {
         const host = path.join(box, "host.mjs");
         fs.writeFileSync(host, `import(${JSON.stringify(pathToFileURL(entry).href)}).then((m) => { process.stdout.write("name:" + typeof m.name + " apply:" + typeof m.apply + "\\n"); });\n`);
@@ -79,7 +79,7 @@ test("package root export points at the dsh host half and stays inert (#1590)", 
 test("import-only host: awaiting import of the entry runs no CLI", () => {
     const entry = path.join(root, "dist", "index.js");
     ensureDistBuilt(entry);
-    const box = fs.mkdtempSync(path.join(os.tmpdir(), "bili-entry-guard-"));
+    const box = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-entry-guard-"));
     try {
         // Exactly opencode's posture: a host script whose OWN argv[1] is the
         // host, importing the package entry as a module.
@@ -96,7 +96,7 @@ test("import-only host: awaiting import of the entry runs no CLI", () => {
 
 test("import-only host under tsx: src entry equally inert", () => {
     const srcEntry = path.join(root, "src", "index.ts");
-    const box = fs.mkdtempSync(path.join(os.tmpdir(), "bili-entry-guard-"));
+    const box = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-entry-guard-"));
     try {
         const host = path.join(box, "host.ts");
         // Top-level await would be CJS-incompatible under tsx outside a

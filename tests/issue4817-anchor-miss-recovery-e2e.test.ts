@@ -33,7 +33,7 @@ import type { ProxyOptions } from "../src/config.ts";
 
 type Item = Record<string, unknown>;
 
-const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4817-miss-home-"));
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4817-miss-home-"));
 process.env.XDG_STATE_HOME = testHome;
 process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
@@ -46,7 +46,7 @@ process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION = "1";
 const user = (text: string): Item => ({ type: "message", role: "user", content: [{ type: "input_text", text }] });
 
 async function fixture() {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4817-miss-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4817-miss-"));
     _setStoreForTest(new SessionStore({ enabled: true, debounceMs: 0 }));
     setRegistryForTest({});
     const rows: Array<{ request: Item }> = [];

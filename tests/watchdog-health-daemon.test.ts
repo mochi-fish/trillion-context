@@ -27,7 +27,7 @@ async function waitReady(port: number): Promise<void> {
  *  keep refusing watcher registrations (409) while staying up. Separate file
  *  because src/server.ts captures TRILLION_PARENT_PID at module load. */
 
-const root = path.join(tmpdir(), `bili-watchdog-daemon-${process.pid}-${Date.now()}`);
+const root = path.join(tmpdir(), `trillion-watchdog-daemon-${process.pid}-${Date.now()}`);
 mkdirSync(path.join(root, "config"), { recursive: true });
 process.env.XDG_CONFIG_HOME = path.join(root, "config");
 process.env.XDG_STATE_HOME = path.join(root, "state");

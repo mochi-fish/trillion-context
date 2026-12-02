@@ -22,7 +22,7 @@ function captureLogs(): { captured: Captured[]; stop: () => void } {
 }
 
 function withConfigFile(body: string, fn: (file: string) => void): void {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue1815-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue1815-"));
     const file = path.join(dir, "billion-context.json");
     fs.writeFileSync(file, body);
     const prev = process.env.TRILLION_CONFIG_FILE;

@@ -36,7 +36,7 @@ import { createTrillionPlugin } from "../src/agent/pi.ts";
 
 process.env.NODE_ENV = "test";
 process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-pimsgids-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-pimsgids-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 function makeFakePi() {

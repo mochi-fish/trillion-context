@@ -439,7 +439,7 @@ export class SnapshotAnchorFallbackError extends Error {
  *  request BEFORE dispatch when it short-circuited a delta continuation:
  *  the identitySig of the LAST core message of the exact body dispatched.
  *  Same-process handoff only — never serialized, never seen by other lanes. */
-export const WS_ANCHORED_REQ_PROP = Symbol.for("bili.wsAnchored");
+export const WS_ANCHORED_REQ_PROP = Symbol.for("trillion.wsAnchored");
 
 interface WsAnchoredPayload {
     /** identitySig of the last converted message of the dispatched body —

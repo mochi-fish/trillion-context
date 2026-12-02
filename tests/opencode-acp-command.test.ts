@@ -51,7 +51,7 @@ function makeCtx(prompts: Rendered[]): { client: OpencodeClient } {
     };
 }
 
-const HANDLED = /__BILI_ACP_HANDLED__/;
+const HANDLED = /__TRILLION_ACP_HANDLED__/;
 
 test("config registers both /acp and /acp-cache (#1146)", async () => {
     const hooks = createAcpCommandHooks(() => "http://127.0.0.1:1", {});

@@ -12,7 +12,7 @@ import type { RolloutFileConfig } from "../src/config.js";
 // generalized per-instance notice store (wm-fastpath-intro id, same
 // dismissal contract as #5079's pck-default-off).
 
-const dir = mkdtempSync(path.join(tmpdir(), "bili-wmnotice-"));
+const dir = mkdtempSync(path.join(tmpdir(), "trillion-wmnotice-"));
 process.env.XDG_STATE_HOME = dir;
 
 const { featureOverrideAbsent, ROLLOUT_FEATURES } = await import("../src/rollout.js");
@@ -44,7 +44,7 @@ test("#5403 unit: featureOverrideAbsent — nags only users who never chose", ()
 });
 
 test("#5403 unit: upgrade-notice store accepts the wm intro id (#5079 contract kept)", () => {
-    const env = { ...process.env, XDG_STATE_HOME: mkdtempSync(path.join(tmpdir(), "bili-wmnotice-env-")) };
+    const env = { ...process.env, XDG_STATE_HOME: mkdtempSync(path.join(tmpdir(), "trillion-wmnotice-env-")) };
     // unknown ids stay rejected
     assert.equal(dismissUpgradeNotice("foreign-id", env), false);
     assert.equal(dismissUpgradeNotice(WM_FASTPATH_INTRO_ID, env), true);

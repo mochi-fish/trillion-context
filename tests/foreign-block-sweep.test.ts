@@ -11,7 +11,7 @@ import type { CoreMessage } from "acp-kernel";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-fbs-cfg-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-fbs-cfg-")), "no-config.json");
 
 /**
  * #5312 D2 — legacy cross-session fold blocks linger forever in a parent
@@ -53,7 +53,7 @@ function session(id: string, tail: CoreMessage[], blocks: BlockSpec[]): LegacySe
 }
 
 function openStore(label: string): { dir: string; store: UnifiedStore; close(): void } {
-    const dir = mkdtempSync(path.join(tmpdir(), `bili-fbs-${label}-`));
+    const dir = mkdtempSync(path.join(tmpdir(), `trillion-fbs-${label}-`));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
     return {
         dir, store,
@@ -218,7 +218,7 @@ test("#5312 policy: failed archive surfaces in result, not silently dropped", ()
 // --- End-to-end through the real SessionStore facade over a real index.db ---
 
 test("#5312 e2e: scanForeignBlocks + applyForeignBlockSweep through the SessionStore facade", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-fbs-e2e-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-fbs-e2e-"));
     try {
         const db = UnifiedStore.open(path.join(dir, "index.db"));
         db.ingestSession(planIngest(session("sess-P", ["A", "B", "C"].map(msg), [

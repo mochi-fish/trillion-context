@@ -26,7 +26,7 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { __resetIncrementalLaneForTests, handleIncrementalTurn } from "../src/incremental-lane.ts";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-3343-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-3343-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 interface Harness {

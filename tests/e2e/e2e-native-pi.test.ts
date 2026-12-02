@@ -40,7 +40,7 @@ const TMO = Number(process.env.E2E_TMO ?? 150_000);
 const WORK_ROOT = path.join(process.cwd(), "tmp");
 fs.mkdirSync(WORK_ROOT, { recursive: true });
 // pi walks up from its cwd for AGENTS.md too (#815): stay outside the repo.
-const CWD_ROOT = path.join(os.tmpdir(), "billion-context-e2e-native");
+const CWD_ROOT = path.join(os.tmpdir(), "trillion-context-e2e-native");
 fs.mkdirSync(CWD_ROOT, { recursive: true });
 
 const ACP_TOOLS = [

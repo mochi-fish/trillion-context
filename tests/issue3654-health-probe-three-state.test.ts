@@ -32,7 +32,7 @@ import { after } from "node:test";
 // first and the modules loaded dynamically.
 process.env.NODE_TEST_CONTEXT = "1";
 
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3654-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3654-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 after(() => {
@@ -323,7 +323,7 @@ test("B: legacy boolean probes still map (true→alive, false→dead)", async ()
 
 // ———— C) ensureProxyRunning twin adoption ————————————————————————————————
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-3654-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-3654-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP = entryScriptFingerprint(FP_SCRIPT);
 assert.ok(FP !== undefined, "fixture script must fingerprint");
@@ -331,7 +331,7 @@ assert.ok(FP !== undefined, "fixture script must fingerprint");
 const TWIN_ORIGIN = "http://127.0.0.1:18916";
 
 function tmpHome(): { dir: string; restore: () => void } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3654-home-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3654-home-"));
     const prevCfg = process.env.XDG_CONFIG_HOME;
     const prevState = process.env.XDG_STATE_HOME;
     process.env.XDG_CONFIG_HOME = dir;
@@ -501,7 +501,7 @@ test("D: only twin-collision maps to the adopt signal; every other terminal deci
 // ———— E) writeSpawnPortLog ——————————————————————————————————————————————
 
 test("E: spawner children write their listen failure into the per-port log", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3654-tmp-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3654-tmp-"));
     const prev = { TMPDIR: process.env.TMPDIR, TEMP: process.env.TEMP, TMP: process.env.TMP };
     process.env.TMPDIR = dir;
     process.env.TEMP = dir;
@@ -509,7 +509,7 @@ test("E: spawner children write their listen failure into the per-port log", () 
     try {
         assert.equal(dir, os.tmpdir(), "os.tmpdir() must follow the override on this platform");
         writeSpawnPortLog(18918, "2026-10-18T00:00:00.000Z [error] [v=test] listen failed: EADDRINUSE address in use: :::18918");
-        const file = path.join(dir, "bili-proxy-18918.log");
+        const file = path.join(dir, "trillion-proxy-18918.log");
         assert.ok(fs.existsSync(file), "the file the failure message points at must exist");
         assert.match(fs.readFileSync(file, "utf8"), /listen failed: EADDRINUSE/);
     } finally {

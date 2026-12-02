@@ -79,7 +79,7 @@ function withHome(home: string, fn: () => void): void {
 }
 
 test("readZcodeConfig: reads <home>/v2/config.json", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zcode-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zcode-"));
     try {
         const v2 = path.join(tmp, "v2");
         fs.mkdirSync(v2, { recursive: true });
@@ -99,7 +99,7 @@ test("readZcodeConfig: reads <home>/v2/config.json", () => {
 });
 
 test("readZcodeConfig: missing dir or unparseable file → empty providers", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zcode-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zcode-"));
     try {
         withHome(tmp, () => {
             assert.deepEqual(readZcodeConfig(tmp), { providers: {} });
@@ -167,7 +167,7 @@ test("zcodeStoreFileFor: upstream derivation — ZCODE_DATA_BASE_DIR is a base d
 });
 
 test("readZcodeConfig: finds the legacy store under upstream env relocation (ZCODE_DATA_BASE_DIR as base dir, #1151)", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zcenv-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zcenv-"));
     try {
         const v2 = path.join(tmp, ".zcode", "v2");
         fs.mkdirSync(v2, { recursive: true });
@@ -183,7 +183,7 @@ test("readZcodeConfig: finds the legacy store under upstream env relocation (ZCO
 });
 
 test("readZcodeConfig: merges legacy config.json with provider_config.json, personal wins per key (#1151)", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zcode-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zcode-"));
     try {
         const v2 = path.join(tmp, "v2");
         fs.mkdirSync(v2, { recursive: true });
@@ -222,7 +222,7 @@ test("readZcodeConfig: merges legacy config.json with provider_config.json, pers
 });
 
 test("readZcodeConfig: honors ZCODE_PERSONAL_PROVIDER_CONFIG_FILE override (#1151)", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zcode-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zcode-"));
     try {
         const alt = path.join(tmp, "alt", "personal.json");
         fs.mkdirSync(path.dirname(alt), { recursive: true });
@@ -357,7 +357,7 @@ test("extractHttpsHosts: opencode/omp → zen gateway default host, coexists wit
 });
 
 async function withTempHome<T>(fn: (home: string, env: NodeJS.ProcessEnv) => Promise<T>): Promise<T> {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-disc-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-disc-"));
     const savedHome = process.env.HOME;
     process.env.HOME = tmp;
     try {

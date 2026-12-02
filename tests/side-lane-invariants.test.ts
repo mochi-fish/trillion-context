@@ -28,7 +28,7 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 //   (C) split-session canary unit: the #2165 detection helper fires only on a
 //       genuinely live split.
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-side-inv-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-side-inv-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

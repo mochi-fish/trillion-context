@@ -38,7 +38,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // env expecting legacy. Pin BOTH tiers to a hermetic baseline; the file-tier
 // test below overrides TRILLION_CONFIG_FILE per-test and restores it.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-hermetic-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the full DEFAULT (the #3818 flip; before that
@@ -154,7 +154,7 @@ function runCase(engine: SqliteEngineName, name: string): void {
     const loaded = loadCase(name);
     const legacy = toLegacyLike(loaded);
 
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-"));
     try {
         const store = UnifiedStore.open(path.join(dir, "index.db"), engine);
         try {
@@ -219,7 +219,7 @@ test("storage unified: re-ingest is idempotent across the whole corpus (digest s
     for (const name of Object.keys(CASE_META)) {
         const loaded = loadCase(name);
         const legacy = toLegacyLike(loaded);
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-"));
         try {
             const store = UnifiedStore.open(path.join(dir, "index.db"));
             try {
@@ -258,7 +258,7 @@ test("storage shadow (TRILLION_STORAGE_UNIFIED=1): real persist path double-writ
             // Copy the corpus case out first: loading in place would converge
             // lastSeen and save back into the golden corpus (and open a shadow
             // index.db there). The corpus dir must stay pristine.
-            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-shadow-"));
+            const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-shadow-"));
             try {
                 fs.cpSync(path.join(CORPUS_ROOT, name), path.join(dir, name), { recursive: true });
                 const caseDir = path.join(dir, name);
@@ -320,7 +320,7 @@ test("storage shadow (TRILLION_STORAGE_UNIFIED=1): real persist path double-writ
                     const again = reload.loadSync(meta.id, { protocol: meta.protocol, upstreamOrigin: "http://127.0.0.1:8199" });
                     reload.cancelAll();
                     assert.ok(again, `${name}: reload returned null`);
-                    const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "bili-shadow2-"));
+                    const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-shadow2-"));
                     try {
                         const store2 = new SessionStore({ dir: dir2, debounceMs: 1, enabled: true });
                         await store2.writeNow(again);
@@ -419,7 +419,7 @@ test("resolveStorageWalJournalSizeLimit: env wins, garbage falls through, file t
  *  corpus manifest keeps pinning the PURE view (storage-corpus suite); this
  *  oracle pins the equivalence "full serve = legacy serve + alignment". */
 function alignedLegacyDigest(caseDir: string, meta: { protocol: string; id: string }, seqByRawId: Map<string, number>): string {
-    const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-legacy-oracle-"));
+    const legacyDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-legacy-oracle-"));
     try {
         fs.cpSync(caseDir, path.join(legacyDir, "case"), { recursive: true });
         // Remove any unified sidecar so the legacy store serves the files.
@@ -450,7 +450,7 @@ function alignedLegacyDigest(caseDir: string, meta: { protocol: string; id: stri
 
 test("storage unified FULL mode: read path serves from the index with organic import + GC parity", async () => {
     const meta = CASE_META["folded"]!;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-full-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-full-"));
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
@@ -490,7 +490,7 @@ test("storage unified FULL mode: read path serves from the index with organic im
 
 test("storage unified FULL mode: boot() walks files, imports, and #286 rekey removes the old id from the index", async () => {
     const meta = CASE_META["folded"]!;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-boot-"));
     const prev = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
@@ -519,7 +519,7 @@ test("storage unified FULL mode: boot() walks files, imports, and #286 rekey rem
 
 test("storage unified: encryption guard keeps the sidecar closed", () => {
     const meta = CASE_META["folded"]!;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-enc-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-enc-"));
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     const prevKey = process.env.TRILLION_ENCRYPTION_KEY;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
@@ -549,7 +549,7 @@ test("storage unified: encryption guard keeps the sidecar closed", () => {
 
 test("storage unified: file-config storage.unified selects the mode; env tier still wins", () => {
     const meta = CASE_META["folded"]!;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-filecfg-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-filecfg-"));
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     const prevConfigFile = process.env.TRILLION_CONFIG_FILE;
     delete process.env.TRILLION_STORAGE_UNIFIED;
@@ -726,7 +726,7 @@ test("storage: block ids are per-session — no cross-session steal in one db", 
 // (the in-memory map keeps byRef strictly mNNNNN→rawId). Drifted on every
 // save of sub-agent sessions with a protected message before the fix.
 test("storage: BLOCKED ref replays via byRaw only, never into byRef", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-"));
     try {
         const store = UnifiedStore.open(path.join(dir, "index.db"));
         try {
@@ -780,7 +780,7 @@ test("storage: BLOCKED ref replays via byRaw only, never into byRef", () => {
 // columns in its V1 DDL must migrate without a duplicate-column error.
 // ---------------------------------------------------------------------------
 test("schema v2: dev-window v1 database upgrades in place (identity columns added, rows survive)", { skip: !nodeSqliteAvailable() && "node:sqlite not available on this runtime (bun ships bun:sqlite)" }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-schema-v2-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-schema-v2-"));
     try {
         const dbPath = path.join(dir, "index.db");
         // Craft the dev-window v1 shape: the REAL pre-#2963 DDL (full
@@ -841,7 +841,7 @@ test("schema v2: dev-window v1 database upgrades in place (identity columns adde
 // ---------------------------------------------------------------------------
 
 test("schema v10: v9→v10 migration adds messages.ts without backfill; idempotent", { skip: !nodeSqliteAvailable() && "node:sqlite not available on this runtime (bun ships bun:sqlite)" }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-v10-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-v10-"));
     const dbPath = path.join(dir, "index.db");
     try {
         const { DatabaseSync } = await import("node:sqlite");
@@ -879,7 +879,7 @@ test("schema v10: v9→v10 migration adds messages.ts without backfill; idempote
 });
 
 test("#4313: ingest stamps ts from CoreMessage.ts; re-ingest never overwrites it", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-v10b-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-v10b-"));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
     try {
         const stub = (id: string, msgs: (CoreMessage & { ts?: number })[]): LegacySessionLike => ({
@@ -916,7 +916,7 @@ test("#4313: ingest stamps ts from CoreMessage.ts; re-ingest never overwrites it
 });
 
 test("#4313: fork clone copies ts verbatim (inherited ledger rows keep their stamps)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-v10c-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-unified-v10c-"));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
     try {
         const stub = (id: string, msgs: (CoreMessage & { ts?: number })[]): LegacySessionLike => ({

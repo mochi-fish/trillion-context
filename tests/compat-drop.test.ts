@@ -125,7 +125,7 @@ interface StartOpts {
 async function startProxy(upstream: http.Server, { configJson }: StartOpts): Promise<{ port: number; stop: () => Promise<void>; cleanup: () => void }> {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-compat-drop-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-compat-drop-${process.pid}-${Date.now()}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(trillionConfig, configJson, "utf8");

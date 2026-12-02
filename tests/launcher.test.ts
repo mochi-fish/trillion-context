@@ -150,7 +150,7 @@ import { _setForTest as registrySetForTest, _resetForTest as registryResetForTes
 // ensureProxyRunning coordinates across processes via <state>/proxy-starting (#707)
 // — point the state dir at a throwaway so these tests never touch the real one.
 const prevXdgState = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-launcher-state-"));
+process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-launcher-state-"));
 // A host harness that launches bili (omp, codex, claude) exports its client binary,
 // its proxy URL and its CA into every child process. Inherited here they change what
 // runLaunch launches, because TRILLION_CLIENT_BIN outranks `client: "pi"`
@@ -447,7 +447,7 @@ import { selfPackageRoot, ompPluginLoadedFrom } from "../src/plugin-install.js";
 import { piPluginInstalled } from "../src/launcher.ts";
 
 test("runLaunch pi: native -e plugin injected only when not installed", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pie-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pie-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
@@ -564,7 +564,7 @@ test("runLaunch pi: native -e plugin injected only when not installed", async ()
 // hostile inherited TRILLION_PI_INLINE=1 would still arm the in-process engine in
 // the child while THIS launch's proxy sits idle.
 test("runLaunch pi #5428: -s posture override reaches the child env over a hostile inherited inline var", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pis-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pis-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
@@ -652,7 +652,7 @@ test("runLaunch pi #5428: -s posture override reaches the child env over a hosti
 });
 
 test("runLaunch pi #535: refuses launch when http rewrites needed and extension cannot load; no overlay files written", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pirefuse-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pirefuse-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiDir = process.env.PI_CODING_AGENT_DIR;
@@ -730,7 +730,7 @@ test("runLaunch pi #535: refuses launch when http rewrites needed and extension 
 });
 
 test("runLaunch omp #535: refuses launch when http rewrites needed and extension cannot load; no overlay files written", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-omprefuse-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-omprefuse-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -809,7 +809,7 @@ test("runLaunch omp #535: refuses launch when http rewrites needed and extension
 });
 
 test("runLaunch hermes #535: proxy env routing, no HERMES_HOME overlay, real config untouched", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-hermesenv-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-hermesenv-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevHermesHome = process.env.HERMES_HOME;
@@ -885,7 +885,7 @@ test("runLaunch hermes #535: proxy env routing, no HERMES_HOME overlay, real con
     }
 });
 test("runLaunch pi #535: refuses launch when ONLY https (hand-wrapped) rewrites needed and extension cannot load", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pirefuse2-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pirefuse2-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiDir = process.env.PI_CODING_AGENT_DIR;
@@ -925,7 +925,7 @@ test("runLaunch pi #535: refuses launch when ONLY https (hand-wrapped) rewrites 
 });
 
 test("runLaunch omp: native -e plugin injected only when no loadable config entry", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ompe-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ompe-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -1022,7 +1022,7 @@ test("runLaunch omp: native -e plugin injected only when no loadable config entr
 });
 
 test("piPluginInstalled: dead bili-shaped entries do not count as installed (#1318)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-piinst-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-piinst-"));
     try {
         const piHome = path.join(home, ".pi", "agent");
         fs.mkdirSync(piHome, { recursive: true });
@@ -1050,7 +1050,7 @@ test("piPluginInstalled: dead bili-shaped entries do not count as installed (#13
 });
 
 test("ompPluginLoadedFrom: only entries whose file exists count as loaded", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ompl-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ompl-"));
     try {
         const ompHome = path.join(home, ".omp", "agent");
         fs.mkdirSync(ompHome, { recursive: true });
@@ -1132,7 +1132,7 @@ test("stopProxyGuarded: attached handles never consult or kill (#1753)", async (
 });
 
 test("runLaunch: client exit spares the shared proxy when other watchers remain (#1753)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-spare-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-spare-"));
     const fakeBin = path.join(home, process.platform === "win32" ? "fake-pi.exe" : "fake-pi");
     fs.writeFileSync(fakeBin, "");
     let proxyKilled = false;
@@ -1312,7 +1312,7 @@ test("ensureProxyRunning: registers a child 'error' handler so an async spawn fa
 
 // #1225: the attaching side hashes the script it WOULD spawn; the fake
 // instance records the hash of this fixture so matching attach tests line up.
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 
@@ -1836,7 +1836,7 @@ test("ensureProxyRunning: pre-#1225 instance without codeFingerprint is never at
 // state dir (the module-level XDG_STATE_HOME is shared across this file).
 function isoStateDir(): { restore: () => void } {
     const prev = process.env.XDG_STATE_HOME;
-    process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-iso-state-"));
+    process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-iso-state-"));
     return {
         restore: () => {
             if (prev === undefined) delete process.env.XDG_STATE_HOME;
@@ -2088,7 +2088,7 @@ test("ensureProxyRunning: strictPort launcher refuses a different-port starter's
 // origin the user did not ask for. port === 0 (omitted) must keep the legacy
 // lane-zone/ephemeral selection untouched.
 function piLaunchEnv(): { fakePi: string; restore: () => void } {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2177-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2177-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
@@ -2958,7 +2958,7 @@ test("isOnPath: finds a known binary on PATH, misses bogus name", () => {
 });
 
 test("resolveClientCommand: codex/claude not on PATH fall back to bare name", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-path-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-path-"));
     try {
         assert.deepEqual(resolveClientCommand("codex", { PATH: tmp }), {
             command: "codex",
@@ -2974,7 +2974,7 @@ test("resolveClientCommand: codex/claude not on PATH fall back to bare name", ()
 });
 
 test("resolveClientCommand: codex/claude on PATH resolve to full path", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-path-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-path-"));
     const codexFile = path.join(tmp, "codex");
     const claudeFile = path.join(tmp, "claude");
     fs.writeFileSync(codexFile, "#!/bin/sh\necho codex\n", { mode: 0o755 });
@@ -3003,7 +3003,7 @@ test("resolveClientCommand: pi prefers PI_BIN env", () => {
 });
 
 test("resolveClientCommand: pi on PATH resolves to full path", () => {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-path-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-path-"));
     const piFile = path.join(tmp, "pi");
     fs.writeFileSync(piFile, "#!/bin/sh\necho pi\n", { mode: 0o755 });
     try {
@@ -3538,7 +3538,7 @@ test("buildPiEnv: exports TRILLION_NON_HTTP_PROVIDERS only when non-http provide
 });
 
 test("resolveNonHttpProviders: providers-table compactionOptIn ∪ env list, deduped (#1392)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-nhp-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-nhp-"));
     const cfgFile = path.join(dir, "billion-context.json");
     fs.writeFileSync(cfgFile, JSON.stringify({
         providers: {
@@ -3727,7 +3727,7 @@ test("parseOmpYaml: no providers key → {}", () => {
 });
 
 test("readOmpConfig: reads models.yml from omp home", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-omphome-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-omphome-"));
     try {
         fs.writeFileSync(path.join(home, "models.yml"), "providers:\n  a:\n    baseUrl: http://x:1/v1\n");
         const cfg = readOmpConfig(home);
@@ -3738,7 +3738,7 @@ test("readOmpConfig: reads models.yml from omp home", () => {
 });
 
 test("readOmpConfig: missing models.yml → {}", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-omphome-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-omphome-"));
     try {
         assert.deepEqual(readOmpConfig(home), { providers: {} });
     } finally {
@@ -4330,7 +4330,7 @@ test("writeDshAcpPatch: writes insert overlay with file:// plugin URL into <home
         const txt = fs.readFileSync(file, "utf8");
         assert.ok(txt.startsWith("- insert:\n"));
         assert.match(txt, /^ {4}- id: trillion-context\n {6}name: file:\/\/.+dsh-native\.js$/m);
-        // #3662: the always-on gate entry mounts alongside bili-native in the URL lane too
+        // #3662: the always-on gate entry mounts alongside trillion-context in the URL lane too
         assert.match(txt, /^ {4}- id: trillion-context-compaction-gate\n {6}name: file:\/\/.+dsh-compaction-gate\.js$/m);
         assert.match(txt, /^- id: compaction-basic\n  config:\n    auto: false\n/m);
         assert.match(txt, /^- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]\n/m);
@@ -4628,7 +4628,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         t.skip("the dsh live shim contract requires file symlinks for live bundle updates");
         return;
     }
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-launch-"));
     const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevDshHome = process.env.DSH_HOME;
     const prevNoProxy = process.env.NO_PROXY;
@@ -4654,7 +4654,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
     // probe would resolve against the checkout's own package.json instead of
     // the fixture/shim below. It must sit on the overlay anchor's walk-up
     // chain (home root), not merely beside it.
-    fs.writeFileSync(path.join(home, "package.json"), JSON.stringify({ name: "bili-dsh-launch-fixture", version: "0.0.0" }));
+    fs.writeFileSync(path.join(home, "package.json"), JSON.stringify({ name: "trillion-dsh-launch-fixture", version: "0.0.0" }));
     const dshTree = path.join(home, "dshhost");
     fs.mkdirSync(path.join(dshTree, "bin"), { recursive: true });
     fs.writeFileSync(path.join(dshTree, "package.json"), JSON.stringify({ name: "dsh-fake-host", version: "0.0.0" }));
@@ -4774,7 +4774,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
 });
 
 test("runLaunch dsh: no loopback custom providers — no DSH_HOME overlay (#535 phase 4)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-launch-"));
     const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevDshHome = process.env.DSH_HOME;
     const dshHome = path.join(home, ".dsh");
@@ -5225,7 +5225,7 @@ test("ensureProxyRunning: spawns the resolved Node runtime, not blind process.ex
 });
 
 test("runLaunch omp: launcher hands per-model windows to the spawned proxy", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mw-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mw-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -5441,7 +5441,7 @@ base_url = "https://relay.example.com/v1"
 });
 
 test("readClaudeSettings: model from env block / top-level, autoCompactWindow from both forms", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-settings-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-settings-"));
     try {
         const settingsDir = path.join(home, ".claude");
         fs.mkdirSync(settingsDir, { recursive: true });
@@ -5468,7 +5468,7 @@ test("readClaudeSettings: model from env block / top-level, autoCompactWindow fr
 });
 
 test("runLaunch codex: budget args injected for MITM mode (built-in table window)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-budget-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-budget-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevCodexHome = process.env.CODEX_HOME;
@@ -5578,7 +5578,7 @@ test("splitWindowsCommandLine: round-trips buildWindowsCommandLine quoting (#679
 });
 
 test("codexSupportsNoDaemon: probes --help output, fails soft (#1867)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-nodaemon-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-nodaemon-"));
     const isWin = process.platform === "win32";
     const helpWithFlag = isWin
         ? "@echo Options:\r\n@echo   --no-daemon\r\n@echo       Run without the shared background server\r\n"
@@ -5609,7 +5609,7 @@ test("codexSupportsNoDaemon: probes --help output, fails soft (#1867)", () => {
 });
 
 test("runLaunch codex: --no-daemon pinned when supported, escape hatches honored (#1867)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-nodaemon-run-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-nodaemon-run-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevCodexHome = process.env.CODEX_HOME;
@@ -5716,7 +5716,7 @@ test("runLaunch codex: --no-daemon pinned when supported, escape hatches honored
 });
 
 test("runLaunch codex: old binary without --no-daemon launches unchanged (#1867)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-nodaemon-old-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-nodaemon-old-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -5785,7 +5785,7 @@ test("runLaunch codex: old binary without --no-daemon launches unchanged (#1867)
 });
 
 test("runLaunch claude: CLAUDE_CODE_AUTO_COMPACT_WINDOW injected (built-in table window)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-budget-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-budget-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -5910,7 +5910,7 @@ test("parseCodebuddyModelsJson: top-level map / models map / array shapes", () =
 });
 
 test("readCodebuddyConfig: settings env block / top-level model / autoCompactWindow / shell fallback", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codebuddy-settings-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codebuddy-settings-"));
     try {
         const cbDir = path.join(home, ".codebuddy");
         fs.mkdirSync(cbDir, { recursive: true });
@@ -5938,8 +5938,8 @@ test("readCodebuddyConfig: settings env block / top-level model / autoCompactWin
 });
 
 test("readCodebuddyConfig: two-tier models.json, project level wins per model", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codebuddy-models-"));
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codebuddy-cwd-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codebuddy-models-"));
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codebuddy-cwd-"));
     try {
         const cbDir = path.join(home, ".codebuddy");
         fs.mkdirSync(cbDir, { recursive: true });
@@ -6088,7 +6088,7 @@ test("resolveClientCommand: codebuddy resolves codebuddy, then cbc, then bare na
         command: "codebuddy",
         prefixArgs: [],
     });
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-path-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-path-"));
     const cbcFile = path.join(tmp, "cbc");
     fs.writeFileSync(cbcFile, "#!/bin/sh\necho cbc\n", { mode: 0o755 });
     try {
@@ -6100,7 +6100,7 @@ test("resolveClientCommand: codebuddy resolves codebuddy, then cbc, then bare na
         fs.unlinkSync(cbcFile);
         fs.rmdirSync(tmp);
     }
-    const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), "bili-path-"));
+    const tmp2 = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-path-"));
     const cbFile = path.join(tmp2, "codebuddy");
     const cbFile2 = path.join(tmp2, "cbc");
     fs.writeFileSync(cbFile, "#!/bin/sh\necho cb\n", { mode: 0o755 });
@@ -6118,7 +6118,7 @@ test("resolveClientCommand: codebuddy resolves codebuddy, then cbc, then bare na
 });
 
 test("runLaunch codebuddy: CODEBUDDY_BASE_URL /bili/ rewrite + budget injected (built-in table window)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codebuddy-budget-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codebuddy-budget-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClientBin = process.env.TRILLION_CLIENT_BIN;
@@ -6203,7 +6203,7 @@ test("qoderIsCnSite: QODERCLI_SITE and CN-prefixed envs decide the site", () => 
 });
 
 test("qoderIsCnSite: on-disk config dirs only break the tie (no dirs → intl)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-site-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-qoder-site-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -6223,7 +6223,7 @@ test("qoderIsCnSite: on-disk config dirs only break the tie (no dirs → intl)",
 });
 
 test("resolveQoderHome: env override > CLI_HOME+dir name > site default", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-qoder-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -6248,7 +6248,7 @@ test("resolveQoderHome: env override > CLI_HOME+dir name > site default", () => 
 });
 
 test("readQoderConfig: settings.json model (string + object) and model server host env", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-cfg-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-qoder-cfg-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -6335,7 +6335,7 @@ test("resolveQoderBudgetEnv: no injection when user self-aligned or unresolvable
 });
 
 test("resolveClientCommand: qoder resolves `qoder`, falls back to `qodercli`", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-bin-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-qoder-bin-"));
     try {
         const env: NodeJS.ProcessEnv = { PATH: dir };
         assert.deepEqual(resolveClientCommand("qoder", env), { command: "qoder", prefixArgs: [] });
@@ -6349,7 +6349,7 @@ test("resolveClientCommand: qoder resolves `qoder`, falls back to `qodercli`", (
 });
 
 test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default MITM whitelist (#653)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-qoder-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevBin = process.env.TRILLION_CLIENT_BIN;
@@ -6432,7 +6432,7 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
 });
 
 test("resolveTraeHome: TRAE_CONFIG_DIR override > ~/.trae", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-trae-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-trae-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -6510,8 +6510,8 @@ test("readAiderConfig: env channels, order + dedupe (#1048)", () => {
 });
 
 test("readAiderConfUrls: home > git root > cwd precedence, quoted values (#1048)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aider-home-"));
-    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aider-repo-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-aider-home-"));
+    const repo = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-aider-repo-"));
     const work = path.join(repo, "work");
     try {
         fs.mkdirSync(path.join(repo, ".git"));
@@ -6601,7 +6601,7 @@ test("buildAiderEnv: dual CA vars + NO_PROXY loopback + conditional HTTP_PROXY (
 });
 
 test("resolveClientCommand: aider resolves the `aider` bin generically (#1048)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aider-bin-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-aider-bin-"));
     try {
         const env: NodeJS.ProcessEnv = { PATH: dir };
         assert.deepEqual(resolveClientCommand("aider", env), { command: "aider", prefixArgs: [] });
@@ -6671,7 +6671,7 @@ test("discoverRoutes: crush adds crush.json base_url hosts, deduped, https only 
 });
 
 test("readCrushConfig: collects https base_urls from crush.json, tolerates junk (#2340)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-crush-cfg-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-crush-cfg-"));
     fs.mkdirSync(path.join(home, "crush"), { recursive: true });
     fs.writeFileSync(path.join(home, "crush", "crush.json"), JSON.stringify({
         providers: {
@@ -6726,7 +6726,7 @@ test("discoverRoutes: zed adds settings.json api_url hosts, deduped, https only 
 });
 
 test("readZedConfig: collects https api_urls from settings.json, tolerates junk (#2340)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zed-cfg-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zed-cfg-"));
     fs.mkdirSync(path.join(home, "zed"), { recursive: true });
     fs.writeFileSync(path.join(home, "zed", "settings.json"), JSON.stringify({
         language_models: {
@@ -6768,7 +6768,7 @@ test("discoverRoutes: goose rewrites custom provider base_urls (incl. loopback),
 });
 
 test("resolveGooseDirs: GOOSE_PATH_ROOT wins; XDG fallback scatters under Block (#1049)", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-goose-root-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-goose-root-"));
     try {
         const dirs = resolveGooseDirs({ GOOSE_PATH_ROOT: root });
         assert.deepEqual(dirs, {
@@ -6800,7 +6800,7 @@ test("resolveGooseDirs: GOOSE_PATH_ROOT wins; XDG fallback scatters under Block 
 });
 
 test("readGooseConfig: active_provider + custom_providers base_urls; GOOSE_PROVIDER wins (#1049)", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-goose-cfg-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-goose-cfg-"));
     try {
         const cfgDir = path.join(root, "config");
         fs.mkdirSync(path.join(cfgDir, "custom_providers"), { recursive: true });
@@ -6820,7 +6820,7 @@ test("readGooseConfig: active_provider + custom_providers base_urls; GOOSE_PROVI
 });
 
 test("prepareGooseHome/finalizeGooseHome: overlay layout, patched urls, merge-back round-trip (#1049)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-goose-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-goose-home-"));
     try {
         const cfgDir = path.join(home, ".config", "goose");
         fs.mkdirSync(path.join(cfgDir, "custom_providers"), { recursive: true });
@@ -6856,7 +6856,7 @@ test("prepareGooseHome/finalizeGooseHome: overlay layout, patched urls, merge-ba
 });
 
 test("resolveClientCommand: trae resolves `traecli`, falls back to `trae-cli` then `trae`", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-trae-bin-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-trae-bin-"));
     try {
         const env: NodeJS.ProcessEnv = { PATH: dir };
         assert.deepEqual(resolveClientCommand("trae", env), { command: "traecli", prefixArgs: [] });
@@ -6872,7 +6872,7 @@ test("resolveClientCommand: trae resolves `traecli`, falls back to `trae-cli` th
 });
 
 test("runLaunch trae: cert-MITM envs (SSL_CERT_FILE combined bundle), no budget/transport, default MITM whitelist (#655)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-trae-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-trae-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevBin = process.env.TRILLION_CLIENT_BIN;
@@ -6953,7 +6953,7 @@ const INHERITED_PROXY_TEST_VARS = [
 // generic proxy var inherited from the "shell"; returns the env actually
 // passed to the spawned client.
 async function captureLaunchedClientEnv(client: ClientName): Promise<NodeJS.ProcessEnv> {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), `bili-${client}-launch-`));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), `trillion-${client}-launch-`));
     const fakeBin = path.join(home, process.platform === "win32" ? `fake-${client}.exe` : `fake-${client}`);
     fs.writeFileSync(fakeBin, "");
     const prevHome = process.env.HOME;
@@ -7092,7 +7092,7 @@ async function runAiderLaunch(
     clientArgs: string[],
     envOverrides: NodeJS.ProcessEnv = {},
 ): Promise<{ client: NodeJS.ProcessEnv; proxy: NodeJS.ProcessEnv }> {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aider-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-aider-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevBin = process.env.TRILLION_CLIENT_BIN;
@@ -7250,7 +7250,7 @@ test("parseKimiToml: providers/models/env channels (quoted names, overrides win,
 });
 
 test("readKimiConfig + resolveKimiHome: KIMI_CODE_HOME override, env channels, synthetic KIMI_MODEL window (#757)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-kimi-home-"));
     try {
         assert.equal(resolveKimiHome({ KIMI_CODE_HOME: "/tmp/kh" }), "/tmp/kh");
         assert.ok(resolveKimiHome({}).endsWith(path.join(".kimi-code")));
@@ -7307,8 +7307,8 @@ test("discoverRoutes: kimi empty config → managed OAuth fallback hosts (#757)"
 });
 
 test("resolveClientCommand: kimi resolves `kimi` on PATH, falls back to <home>/bin/kimi (#757)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-bin-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-home-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-kimi-bin-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-kimi-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -7318,7 +7318,7 @@ test("resolveClientCommand: kimi resolves `kimi` on PATH, falls back to <home>/b
         assert.deepEqual(resolveClientCommand("kimi", env), { command: path.join(home, ".kimi-code", "bin", "kimi"), prefixArgs: [] });
         fs.writeFileSync(path.join(dir, "kimi"), "");
         assert.deepEqual(resolveClientCommand("kimi", env), { command: path.join(dir, "kimi"), prefixArgs: [] });
-        const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-empty-"));
+        const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-kimi-empty-"));
         assert.deepEqual(resolveClientCommand("kimi", { PATH: emptyDir, KIMI_CODE_HOME: "/tmp/kh" }), { command: path.join("/tmp/kh", "bin", "kimi"), prefixArgs: [] });
         rmrf(emptyDir);
     } finally {
@@ -7332,7 +7332,7 @@ test("resolveClientCommand: kimi resolves `kimi` on PATH, falls back to <home>/b
 });
 
 test("runLaunch kimi: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA_CA_CERTS), discovered host whitelist, model windows (#757)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-kimi-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevBin = process.env.TRILLION_CLIENT_BIN;
@@ -7440,7 +7440,7 @@ test("parseMcodeYaml: minimax_api.baseURL, custom_provider options.baseURL (rese
 });
 
 test("readMcodeConfig: window merge keeps the known maxOutput when a larger context window replaces it (#1060)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-merge-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-merge-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -7472,7 +7472,7 @@ test("readMcodeConfig: window merge keeps the known maxOutput when a larger cont
 });
 
 test("readMcodeConfig + resolveMcodeInstallDir: union-scan ~/.minimax*/config.yaml, MINIMAX_DATA_DIR override wins (#1050)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -7492,7 +7492,7 @@ test("readMcodeConfig + resolveMcodeInstallDir: union-scan ~/.minimax*/config.ya
         assert.equal(cfg.providers["minimax_api"]?.baseUrl, "https://agent.minimax.cn/mavis/api/v1/llm/v1");
         assert.equal(cfg.providers["relay"]?.baseUrl, "https://relay.example.com/anthropic");
         assert.deepEqual(cfg.models, [{ id: "MiniMax-M3", contextWindow: 200000 }]);
-        const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-data-"));
+        const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-data-"));
         fs.writeFileSync(path.join(dataDir, "config.yaml"), "minimax_api:\n  baseURL: https://override.example.com/\n");
         const overridden = readMcodeConfig({ MINIMAX_DATA_DIR: dataDir });
         assert.deepEqual(Object.keys(overridden.providers), ["minimax_api"]);
@@ -7532,8 +7532,8 @@ test("discoverRoutes: mcode empty config → official fallback hosts (#1050)", (
 });
 
 test("resolveClientCommand: mcode resolves `mcode` on PATH, falls back to <install>/bin/mcode (#1050)", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-bin-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-home-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-bin-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     process.env.HOME = home;
@@ -7543,7 +7543,7 @@ test("resolveClientCommand: mcode resolves `mcode` on PATH, falls back to <insta
         assert.deepEqual(resolveClientCommand("mcode", env), { command: path.join(home, ".minimax-code", "bin", "mcode"), prefixArgs: [] });
         fs.writeFileSync(path.join(dir, "mcode"), "");
         assert.deepEqual(resolveClientCommand("mcode", env), { command: path.join(dir, "mcode"), prefixArgs: [] });
-        const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-empty-"));
+        const emptyDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-empty-"));
         assert.deepEqual(resolveClientCommand("mcode", { PATH: emptyDir, MCODE_INSTALL_DIR: "/tmp/md" }), { command: path.join("/tmp/md", "bin", "mcode"), prefixArgs: [] });
         rmrf(emptyDir);
     } finally {
@@ -7557,8 +7557,8 @@ test("resolveClientCommand: mcode resolves `mcode` on PATH, falls back to <insta
 });
 
 test("resolveClientCommand: antigravity/mcode honor the injectable platform param (#2260)", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-agy-home-"));
-    const localAppData = fs.mkdtempSync(path.join(os.tmpdir(), "bili-agy-lad-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-agy-home-"));
+    const localAppData = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-agy-lad-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     try {
@@ -7581,7 +7581,7 @@ test("resolveClientCommand: antigravity/mcode honor the injectable platform para
             resolveClientCommand("antigravity", { PATH: "/nonexistent-dir-zzz" }, "linux"),
             { command: path.join(home, ".local", "bin", "agy"), prefixArgs: [] },
         );
-        const mdDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-plat-"));
+        const mdDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-plat-"));
         fs.mkdirSync(path.join(mdDir, "bin"), { recursive: true });
         fs.writeFileSync(path.join(mdDir, "bin", "mcode.cmd"), "");
         assert.deepEqual(
@@ -7604,7 +7604,7 @@ test("resolveClientCommand: antigravity/mcode honor the injectable platform para
 });
 
 test("runLaunch mcode: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA_CA_CERTS), discovered host whitelist, model windows (#1050)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-mcode-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevBin = process.env.TRILLION_CLIENT_BIN;
@@ -7847,7 +7847,7 @@ test("runLaunch goose: *_HOST redirects to the proxy, no proxy envs at all (#104
 });
 
 test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT overlay, edits merge back (#1049)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-goose-launch-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-goose-launch-"));
     const fakeBin = path.join(home, process.platform === "win32" ? "fake-goose.exe" : "fake-goose");
     fs.writeFileSync(fakeBin, "");
     const cfgDir = path.join(home, ".config", "goose");
@@ -8000,7 +8000,7 @@ test("attach diagnostics record a lifecycle-gate refusal (#1623)", async () => {
 // teeLog default was terminal-only with NO file record at all. Explicit
 // debug adds exactly one controlled stderr copy for CLI contexts.
 test("default attach diagnostics go to the log file, never the terminal (#3200)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3200-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3200-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevXdgConfig = process.env.XDG_CONFIG_HOME;
@@ -8065,7 +8065,7 @@ test("default attach diagnostics go to the log file, never the terminal (#3200)"
 });
 
 test("ensureProxyRunning non-debug: incompatible candidate skipped silently, reason in file, spawn proceeds (#3200)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3200-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3200-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevXdgConfig = process.env.XDG_CONFIG_HOME;
@@ -8136,7 +8136,7 @@ test("ensureProxyRunning non-debug: incompatible candidate skipped silently, rea
 function isolatedHomeWithStderrCapture(
     fn: (home: string, stderrWrites: string[]) => Promise<void>,
 ): Promise<void> {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3404-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3404-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevXdgConfig = process.env.XDG_CONFIG_HOME;
@@ -8437,7 +8437,7 @@ function makeSquatterScenario(debug: boolean, attachDiag?: (msg: string) => void
     };
 }
 function withHomeSandbox(run: () => Promise<void>): Promise<void> {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3575-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3575-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevXdgConfig = process.env.XDG_CONFIG_HOME;

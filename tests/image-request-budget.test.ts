@@ -21,7 +21,7 @@ process.env.TRILLION_RECEIVE_BODY_BYTES = "104857600";
 process.env.TRILLION_DECODED_BODY_BYTES = "209715200";
 process.env.TRILLION_OUTBOUND_BODY_BYTES = "104857600";
 
-const isolation = mkdtempSync(join(tmpdir(), "bili-request-budget-"));
+const isolation = mkdtempSync(join(tmpdir(), "trillion-request-budget-"));
 process.env.XDG_STATE_HOME = join(isolation, "state");
 process.env.XDG_DATA_HOME = join(isolation, "data");
 process.env.XDG_CACHE_HOME = join(isolation, "cache");

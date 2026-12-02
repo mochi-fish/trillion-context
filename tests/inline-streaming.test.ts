@@ -16,9 +16,9 @@ import type { AddressInfo } from "node:net";
 // Hermetic storage BEFORE anything store-touching loads (same pattern as
 // pi-inline.test.ts): sessions under XDG_DATA_HOME, routing table under
 // XDG_STATE_HOME, config template under XDG_CONFIG_HOME.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-inline-stream-state-"));
-const DATA_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-inline-stream-data-"));
-const CONFIG_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-inline-stream-config-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-inline-stream-state-"));
+const DATA_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-inline-stream-data-"));
+const CONFIG_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-inline-stream-config-"));
 const PREV_STATE = process.env.XDG_STATE_HOME;
 const PREV_DATA = process.env.XDG_DATA_HOME;
 const PREV_CONFIG = process.env.XDG_CONFIG_HOME;

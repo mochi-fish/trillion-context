@@ -15,7 +15,7 @@ _setStoreForTest(new SessionStore({ enabled: false }));
 
 for (const shape of ["one-interior-survivor", "all-missing", "small-zombie"] as const) {
     test(`#4260 epoch confirmation retains real kernel folds: ${shape}`, () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-epoch-confirm-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-epoch-confirm-"));
         try {
             const core = createCore();
             const config = defaultConfig(200_000);

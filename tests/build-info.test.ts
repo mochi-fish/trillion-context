@@ -43,7 +43,7 @@ test("gitFallbackExecOptions: spawns hidden and keeps a failed probe's stderr of
 // fails there by design — and must fail silently. Run the real options through
 // a real failing git in a child process and assert nothing reaches its stderr.
 test("git fallback probe is silent when the dir is not a git checkout (#2834)", (t) => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-nogit-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-nogit-"));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     // Some sandboxes point TMPDIR at a git worktree; there the probe cannot
     // fail, so the silence assertion would verify nothing — skip honestly
@@ -94,7 +94,7 @@ test("health and overview endpoints expose the commit", { timeout: 90_000, skip:
             probe.close(() => resolvePort(p));
         });
     });
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-buildinfo-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-buildinfo-"));
     const child = spawn(
         process.execPath,
         [path.join(root, "dist", "index.js"), "start", "--port", String(port)],

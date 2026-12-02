@@ -149,7 +149,7 @@ async function waitForBandFree(port: number, ms = 10_000): Promise<void> {
 }
 
 async function withSandbox<T>(fn: () => Promise<T>): Promise<T> {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-zone-live-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-zone-live-"));
     // Full XDG isolation, not just state: children inherit process.env, and
     // a dev box's real config (e.g. storage.unified=full) or data dir makes
     // every spawned daemon open the machine's real index.db and queue on its
@@ -207,7 +207,7 @@ function launch(opts: { lane?: string; port?: number; strictPort?: boolean; scri
 // CJS and die on the bundle's import statements before ever reaching listen).
 let v2Seq = 0;
 function makeV2Script(): string {
-    const p = path.join(root, `bili-zone-live-v2-${process.pid}-${++v2Seq}.js`);
+    const p = path.join(root, `trillion-zone-live-v2-${process.pid}-${++v2Seq}.js`);
     fs.writeFileSync(p, fs.readFileSync(distCli, "utf8") + "\n// v2 marker\n");
     return p;
 }

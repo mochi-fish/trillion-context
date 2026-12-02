@@ -17,7 +17,7 @@ import path from "node:path";
 import type { ProxyInstanceFile } from "../src/instance.ts";
 import { ensureProxyRunning, SPAWN_BUDGET_MS, type SpawnChild, type SpawnFn } from "../src/launcher.ts";
 
-const FP_SCRIPT = path.join(os.tmpdir(), `bili-fp-4994-${process.pid}.js`);
+const FP_SCRIPT = path.join(os.tmpdir(), `trillion-fp-4994-${process.pid}.js`);
 fs.writeFileSync(FP_SCRIPT, "// fingerprint fixture\n");
 const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("hex");
 
@@ -69,7 +69,7 @@ function fakeClock() {
 
 const PORTS = [18991, 18992, 18993, 18994, 18995];
 for (const p of PORTS) {
-    const lp = path.join(os.tmpdir(), `bili-proxy-${p}.log`);
+    const lp = path.join(os.tmpdir(), `trillion-proxy-${p}.log`);
     try { fs.unlinkSync(lp); } catch {}
     try { fs.unlinkSync(`${lp}.old`); } catch {}
 }
@@ -108,7 +108,7 @@ test("#4994 rung 2: laddered child found via its own pid-tagged listen line is a
     const ladderPort = PORTS[2];
     const preferred = `http://127.0.0.1:${port}`;
     const ladder = `http://127.0.0.1:${ladderPort}`;
-    const logPath = path.join(os.tmpdir(), `bili-proxy-${port}.log`);
+    const logPath = path.join(os.tmpdir(), `trillion-proxy-${port}.log`);
     const handle = await ensureProxyRunning(
         { host: "127.0.0.1", port, passthrough: false, debug: false, parentPid: 1 },
         {

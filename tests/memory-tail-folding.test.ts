@@ -15,7 +15,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-fold-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-fold-hermetic-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -56,7 +56,7 @@ function readRecord(dir: string): Record<string, unknown> {
 }
 
 test("idle save folds the resident raw tail to the persisted bounded view", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-fold-1-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-fold-1-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("fold-1");
@@ -84,7 +84,7 @@ test("idle save folds the resident raw tail to the persisted bounded view", asyn
 });
 
 test("mid-turn save keeps the raw tail; the next request re-arms it regardless", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-fold-2-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-fold-2-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("fold-2");
@@ -108,7 +108,7 @@ test("mid-turn save keeps the raw tail; the next request re-arms it regardless",
 });
 
 test("idle re-saves are envelope-stable and restart restores the folded shape", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-fold-3-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-fold-3-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
         const s = makeSession("fold-3");

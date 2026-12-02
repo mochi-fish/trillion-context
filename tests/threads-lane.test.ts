@@ -23,7 +23,7 @@ import { _resetPluginStateForTest } from "../src/plugin.js";
 import { resetToolRingForTest } from "../src/tool-ring.js";
 import { __resetThreadsLaneForTests, type ThreadsMirrorMeta } from "../src/server/threads-lane.js";
 
-const testRoot = mkdtempSync(path.join(os.tmpdir(), "bili-threads-lane-"));
+const testRoot = mkdtempSync(path.join(os.tmpdir(), "trillion-threads-lane-"));
 
 const ev = (type: string, data: unknown): string => `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
 const messageStart = (id: string) => ev("message_start", { type: "message_start", message: { id, type: "message", role: "assistant", model: "claude-test", content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 900, output_tokens: 1 } } });

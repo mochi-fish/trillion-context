@@ -140,8 +140,8 @@ async function waitFor(sessionsDir: string, pred: (v: DiskView) => boolean, what
 }
 
 test("two live instances over one sessions dir: serve, guard, converge (#394/#405/#2401)", { timeout: 120_000 }, async () => {
-    const sessionsDir = mkdtempSync(join(tmpdir(), "bili-mi-sessions-"));
-    const stateDir = mkdtempSync(join(tmpdir(), "bili-mi-state-"));
+    const sessionsDir = mkdtempSync(join(tmpdir(), "trillion-mi-sessions-"));
+    const stateDir = mkdtempSync(join(tmpdir(), "trillion-mi-state-"));
     const children: Child[] = [];
 
     // Reader loop: the shared record must parse at every observed moment and

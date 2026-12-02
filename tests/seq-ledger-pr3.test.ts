@@ -18,7 +18,7 @@ import { join } from "node:path";
  */
 process.env.NODE_ENV = "test";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-pr3-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-pr3-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

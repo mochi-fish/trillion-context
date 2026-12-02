@@ -23,7 +23,7 @@ import { COOLDOWN_MS } from "../src/storage/engine-bootstrap.ts";
 
 // Same hermeticity contract as storage-engine-bootstrap.test.ts: a developer
 // machine's real config must not leak into these tests (own process per file).
-const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-diag-hermetic-"));
+const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-diag-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "shadow";
 delete process.env.TRILLION_SQLITE_AUTO_DOWNLOAD;
@@ -31,7 +31,7 @@ delete process.env.TRILLION_UPDATE_REGISTRY;
 
 /** Fresh isolated XDG cache dir; returns cleanup. */
 function isolateCache(): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-diag-cache-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-diag-cache-"));
     const prev = process.env.XDG_CACHE_HOME;
     process.env.XDG_CACHE_HOME = dir;
     return dir;

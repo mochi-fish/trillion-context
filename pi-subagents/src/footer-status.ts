@@ -1,7 +1,7 @@
 import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { getDelegateUsage } from "./delegate-tool.js";
 
-const DEFAULT_FOOTER_STATUS_KEY = "billion-context-pi-subagents";
+const DEFAULT_FOOTER_STATUS_KEY = "trillion-context-pi-subagents";
 let ui: ExtensionContext["ui"] | undefined;
 let lastFooterText: string | undefined = "";
 let footerStatusKey = DEFAULT_FOOTER_STATUS_KEY;

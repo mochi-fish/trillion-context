@@ -20,7 +20,7 @@ import type { ProxyOptions } from "../src/config.ts";
  // session-order resolver reads "history does not continue" and forks |sub:<fp> —
 // deterministically red on any machine that has ever run this suite, green on
 // fresh CI runners regardless of Node version.
-const xdgRoot = mkdtempSync(path.join(os.tmpdir(), "bili-instr-drift-"));
+const xdgRoot = mkdtempSync(path.join(os.tmpdir(), "trillion-instr-drift-"));
 process.env.XDG_STATE_HOME = path.join(xdgRoot, "state");
 process.env.XDG_CACHE_HOME = path.join(xdgRoot, "cache");
 process.env.XDG_DATA_HOME = path.join(xdgRoot, "data");

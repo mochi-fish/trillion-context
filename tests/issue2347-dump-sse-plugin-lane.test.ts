@@ -24,7 +24,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 
 process.env.NODE_ENV = "test";
-const root = mkdtempSync(join(tmpdir(), "bili-issue2347-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-issue2347-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = root;
 

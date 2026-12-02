@@ -46,7 +46,7 @@ function makeCtx(session: RewriteCtx["session"], logs: string[]): RewriteCtx {
 const SPEC = () => parseCompressInput({ content: [{ startId: "m00010", endId: "m00040", summary: "y".repeat(100) }] });
 
 async function fixture(run: () => Promise<void>): Promise<void> {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-3918-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-3918-"));
     const store = new SessionStore({ dir: path.join(root, "sessions"), enabled: true, debounceMs: 0 });
     _resetSessionsForTest(256, BUDGET);
     _setStoreForTest(store);

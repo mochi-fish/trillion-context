@@ -19,8 +19,8 @@ import { defaultConfig } from "acp-kernel";
 // loss upstream). Also pins the single-flight guard + the ack handshake.
 test("#3370: dsh incremental conversion is atomic (marker + body on the same init), single-flighted, ack-driven", async () => {
     const proxy = await startMockProxy([], undefined, undefined, undefined, true);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-inc-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-inc-state-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -93,8 +93,8 @@ test("#3370: dsh incremental conversion is atomic (marker + body on the same ini
 // like omp/opencode do behind wireMessagesLookAnthropic.
 test("#3433: dsh OpenAI tool shapes ride full resend; anthropic shapes still convert", async () => {
     const proxy = await startMockProxy([], undefined, undefined, undefined, true);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc3433-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc3433-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-inc3433-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-inc3433-state-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -200,7 +200,7 @@ test("stripDshManagedPatch: removes only the marked span; no-op without markers"
 });
 
 test("stripLegacyManagedBlock: restores the placeholder when nothing meaningful remains", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-legacy-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-legacy-"));
     try {
         fs.writeFileSync(path.join(dir, "cordis.patch.yml"), `${HEADER}${legacyBlockOf("/opt/bili")}`);
         assert.equal(stripLegacyManagedBlock(dir), true);
@@ -212,7 +212,7 @@ test("stripLegacyManagedBlock: restores the placeholder when nothing meaningful 
 });
 
 test("stripLegacyManagedBlock: preserves user entries; leaves non-managed files alone", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-legacy2-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-legacy2-"));
     try {
         const userEntry = '- id: my-thing\n  name: "@deepseek-ai/cordis-plugin-timer"\n';
         fs.writeFileSync(path.join(dir, "cordis.patch.yml"), `${HEADER}${userEntry}${legacyBlockOf("/opt/bili")}`);
@@ -229,7 +229,7 @@ test("stripLegacyManagedBlock: preserves user entries; leaves non-managed files 
 });
 
 test("stripLegacyManagedBlock: preserves user comments when nothing meaningful remains", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-legacy3-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-legacy3-"));
     try {
         const notes = "# my note one\n# my note two\n";
         fs.writeFileSync(path.join(dir, "cordis.patch.yml"), `${notes}${legacyBlockOf("/opt/bili")}`);
@@ -304,7 +304,7 @@ const USER_ENTRY = '- id: my-thing\n  name: "@deepseek-ai/cordis-plugin-timer"\n
 const expectedSpec = (): string => (isNpmInstallForm(selfPackageRoot()) ? DSH_PACKAGE : path.resolve(selfPackageRoot()));
 
 test("dsh install drives the dsh plugin channel per profile, no managed blocks written", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-home-"));
     const calls: string[][] = [];
     _setDshRunnersForTest(channelRunner(home, calls));
     try {
@@ -343,7 +343,7 @@ test("dsh install drives the dsh plugin channel per profile, no managed blocks w
 });
 
 test("dsh remove uninstalls through the same channel and migrates legacy blocks", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-remove-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-remove-"));
     const calls: string[][] = [];
     _setDshRunnersForTest(channelRunner(home, calls));
     try {
@@ -378,7 +378,7 @@ test("dsh remove uninstalls through the same channel and migrates legacy blocks"
 });
 
 test("dsh install surfaces channel failures with context", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-fail-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-fail-"));
     try {
         await withEnv({ DSH_HOME: home }, async () => {
             fs.mkdirSync(path.join(home, "profiles", "headless"), { recursive: true });
@@ -394,7 +394,7 @@ test("dsh install surfaces channel failures with context", async () => {
 });
 
 test("dsh status: bundle / mixed / legacy / absent", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-status-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-status-"));
     try {
         await withEnv({ DSH_HOME: home }, async () => {
             fs.mkdirSync(path.join(home, "profiles", "a"), { recursive: true });
@@ -421,7 +421,7 @@ test("dsh status: bundle / mixed / legacy / absent", async () => {
 });
 
 test("dshNativeInstalled: true iff any profile has the bundle or a legacy managed block", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-installed-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-installed-"));
     try {
         await withEnv({ DSH_HOME: home }, () => {
             fs.mkdirSync(path.join(home, "profiles", "headless"), { recursive: true });
@@ -448,7 +448,7 @@ test("dshNativeInstalled: true iff any profile has the bundle or a legacy manage
 });
 
 test("dshBundleInstalled: true iff the profile manifest lists billion-context as a bundle", () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-bundle-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-bundle-"));
     try {
         fs.mkdirSync(path.join(home, "web"), { recursive: true });
         assert.equal(dshBundleInstalled(path.join(home, "web")), false); // no manifest
@@ -467,7 +467,7 @@ test("dshBundleInstalled: true iff the profile manifest lists billion-context as
 });
 
 test("dshProfileDirs: skips node_modules, errors when profiles root is absent", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-dirs-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-dirs-"));
     try {
         await withEnv({ DSH_HOME: home }, () => {
             assert.throws(() => dshProfileDirs(), /run dsh once/);
@@ -716,7 +716,7 @@ function mockCtx() {
 
 test("apply() attach mode: registers manifest tools verbatim, gates headers, forwards with the session id", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-apply-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-apply-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -783,7 +783,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
 // was answered by the previous test's still-alive mock). The held manifest
 // keeps world 1's probe IN FLIGHT across the reset deterministically.
 test("#3616 apply() attach mode: a superseded verify landing must not revert the registered origin", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-gen-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-gen-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             _resetRoutedForTest();
@@ -843,7 +843,7 @@ test("#3616 apply() attach mode: a superseded verify landing must not revert the
 // that landed after a re-activation (world B) bound the STALE origin onto the
 // new world's register, exactly the bypass #3616 closed everywhere else.
 test("#3616 maybeRetry self-heal: a superseded respawn flight must not bind its stale origin", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-selfheal-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-selfheal-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "5", TRILLION_PROVIDER_REWRITES: undefined, TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_MITM_HOSTS: undefined }, async () => {
             _resetRegisterForTest(undefined);
@@ -882,7 +882,7 @@ test("#3616 maybeRetry self-heal: a superseded respawn flight must not bind its 
 });
 
 test("apply() /acp-cache (#1146): forwards acp_cache bound to the initiator session, falls back to latest", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cache-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cache-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const calls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
@@ -923,7 +923,7 @@ test("apply() /acp-cache (#1146): forwards acp_cache bound to the initiator sess
 // invocation; the command path carries NO AsyncLocalStorage attribution, so the
 // old code always fell back to fetchStatusLatest and showed ANOTHER session's panel.
 test("apply() /acp (#1677): resolves the invoking agent's session id from the host-passed invocation, not latest", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-acp-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1677-acp-"));
     const statusUrls: string[] = [];
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
@@ -963,7 +963,7 @@ test("apply() /acp (#1677): resolves the invoking agent's session id from the ho
 });
 
 test("apply() /acp-cache (#1677): binds acp_cache to the invoking agent's session id from the invocation", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-cache-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1677-cache-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const calls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
@@ -996,7 +996,7 @@ test("apply() /acp-cache (#1677): binds acp_cache to the invoking agent's sessio
 });
 
 test("apply() /acp (#1677): invocation wins over ALS attribution; unresolvable sessions are annotated, never silent", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-prio-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1677-prio-"));
     const statusUrls: string[] = [];
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
@@ -1054,7 +1054,7 @@ test("apply() /acp (#1677): invocation wins over ALS attribution; unresolvable s
 });
 
 test("apply() /acp-cache (#1146): unreachable proxy reports an error", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cache-down-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cache-down-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             // healthy attach first (so register.base is set), then kill the
@@ -1085,7 +1085,7 @@ test("apply() /acp-cache (#1146): unreachable proxy reports an error", async () 
 
 test("apply() inactive-context registration failure is silent and terminal (dsh 0.1.5+ teardown)", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inactive-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-inactive-"));
     const errors: string[] = [];
     const origErr = console.error;
     console.error = (...args: unknown[]) => {
@@ -1122,7 +1122,7 @@ test("apply() inactive-context registration failure is silent and terminal (dsh 
 });
 
 test("apply() is a no-op under the kill switches", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-off-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-off-"));
     try {
         _resetDshCompactionVerdictForTest();
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PLUGIN: "0" }, () => {
@@ -1146,8 +1146,8 @@ test("apply() is a no-op under the kill switches", async () => {
 
 test("#1772 apply(): web-profile compaction caveat warns once in the durable log", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-webwarn-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-webwarn-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-webwarn-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-webwarn-state-"));
     const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     // #3651: two durable notes now mention dsh-web-app — the web-profile note
     // ("stays OFF in this profile") and the non-web-profile trace ("do not
@@ -1247,8 +1247,8 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
 
 test("#3806 apply(): a degraded web profile alarms loudly instead of the silent fail-safe note", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-gap-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-gap-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cd-gap-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cd-gap-state-"));
     const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     const clientLines = (): string[] => fs.existsSync(logFile)
         ? fs.readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes("[dsh-client]"))
@@ -1287,8 +1287,8 @@ test("#3806 apply(): a degraded web profile alarms loudly instead of the silent 
 
 test("#5686 P0-2 apply(): a degraded NON-WEB profile alarms loudly too (no silent arming)", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5686-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5686-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5686-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5686-state-"));
     const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     const clientLines = (): string[] => fs.existsSync(logFile)
         ? fs.readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes("[dsh-client]"))
@@ -1329,7 +1329,7 @@ test("#5686 P0-2 apply(): a degraded NON-WEB profile alarms loudly too (no silen
 
 test("#3354/#3662 apply(): declares lane ownership instead of registering the overlay", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-cd-"));
     try {
         _resetDshCompactionVerdictForTest();
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
@@ -1337,7 +1337,7 @@ test("#3354/#3662 apply(): declares lane ownership instead of registering the ov
             const ctx = mockCtx();
             apply(ctx);
             // #3662: the overlay + gate service moved to the always-on
-            // bili-compaction-gate entry; bili-native only declares the verdict
+            // trillion-context-compaction-gate entry; trillion-context only declares the verdict
             // that transform honors (tests/issue3662-dsh-gate-fallback.test.ts
             // pins the transform + service side).
             assert.ok(isDshCompactionActive(), "active plan must declare the lane owned");
@@ -1355,7 +1355,7 @@ test("#3354/#3662 apply(): declares lane ownership instead of registering the ov
 
 test("apply() runtime-info (#955): model services stamp model/window/max-output headers", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ri-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ri-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1395,7 +1395,7 @@ test("apply() runtime-info (#955): model services stamp model/window/max-output 
 
 test("apply() runtime-info (#956): a mid-resolve model switch discards the stale resolve", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-race-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-race-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1441,7 +1441,7 @@ test("apply() runtime-info (#956): a mid-resolve model switch discards the stale
 
 test("apply() runtime-info (#1812): a failed window resolve retries after the cooldown instead of latching headerless", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-retry-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-retry-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_MODEL_INFO_RETRY_MS: "1" }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1488,7 +1488,7 @@ test("apply() runtime-info (#1812): a failed window resolve retries after the co
 // object stub cannot catch this: it does not depend on 	his.
 test("apply() runtime-info (#1942): binds resolveModelInfo to its service receiver, so a class-shaped llm service still stamps the window header", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-bind-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-bind-"));
     let detached: string | undefined = undefined;
     // Shaped like dsh-llm: resolveModelInfo reaches its own state through
     // 	his, so a detached call throws instead of silently working.
@@ -1539,7 +1539,7 @@ test("apply() runtime-info (#1942): binds resolveModelInfo to its service receiv
 // time IS this request's routing.
 test("apply() runtime-info (#2381): stamps the session's own model/window from its live request header, not the global default", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-sess-model-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-sess-model-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1583,7 +1583,7 @@ test("apply() runtime-info (#2381): stamps the session's own model/window from i
 
 test("apply() runtime-info (#2381): per-key cache — switching sessions re-stamps each model's own numbers without re-resolving", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-perkey-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-perkey-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1634,7 +1634,7 @@ test("apply() runtime-info (#2381): per-key cache — switching sessions re-stam
 
 test("apply() runtime-info (#2381): a missing or throwing session requestHeader falls back to the global default selection", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-fallback-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-fallback-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1679,7 +1679,7 @@ test("apply() /acp pre-first-request (#955): renders the runtime-table entry bef
     // (conversationId=dsh&fallback=latest), which the proxy answers from the
     // agent-keyed runtime table pre-first-request
     const proxy = await startMockProxy([], (url) => (url.includes("conversationId=dsh&fallback=latest") ? pre : undefined));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-pre-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-pre-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1718,8 +1718,8 @@ test("#983 apply() attach mode: a dead preset falls back to a spawned proxy and 
     console.error = (...args: unknown[]) => {
         errors.push(args.map(String).join(" "));
     };
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983a-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983a-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-983a-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-983a-state-"));
     try {
         // port 1 on loopback: connection refused immediately — a stale preset
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1", XDG_STATE_HOME: stateHome }, async () => {
@@ -1758,7 +1758,7 @@ test("#983 apply() attach mode: a healthy preset attaches without any spawn", as
         spawnCalls += 1;
         return "http://127.0.0.1:1";
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983b-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-983b-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1785,7 +1785,7 @@ test("#983 maybeRetry self-heals a base-less register after a failed respawn", a
         spawnCalls += 1;
         return answers.shift();
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983c-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-983c-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
@@ -1841,7 +1841,7 @@ test("#983 slow preset probe: a late landing never clobbers the self-healed regi
         }
         return realFetch(input, init);
     }) as typeof fetch;
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1783-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1783-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
@@ -1885,7 +1885,7 @@ test("#983 late spawn landing clears the back-off armed against the stale preset
         await new Promise((r) => setTimeout(r, 120));
         return answer;
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1783b-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1783b-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
@@ -1912,8 +1912,8 @@ test("#983 late spawn landing clears the back-off armed against the stale preset
 
 test("#1117 apply() installs takeoverGate keyed on currentInitiator attribution", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1117-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1117-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1117-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1117-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -1947,8 +1947,8 @@ test("#1117 apply() installs takeoverGate keyed on currentInitiator attribution"
 
 test("#1158 apply() gate refusal logs each endpoint once per process with attribution state", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2002,8 +2002,8 @@ test("#1158 apply() gate refusal logs each endpoint once per process with attrib
 
 test("#1158 L2 gate three-state: thrown attribution is a distinct state; counts accumulate; transitions re-print (+bili.log)", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158e-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158e-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158e-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158e-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2081,8 +2081,8 @@ test("#1158 L2 gate three-state: thrown attribution is a distinct state; counts 
 
 test("#2924 gate `threw` attribution: bounded settle-retry recovers and CLAIMS the request", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924a-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924a-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2924a-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2924a-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2119,8 +2119,8 @@ test("#2924 gate `threw` attribution: bounded settle-retry recovers and CLAIMS t
 
 test("#2924 gate `threw` persists: provably-oversized body refuses LOCALLY, everything else keeps #1117 semantics", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924b-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924b-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2924b-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2924b-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2191,8 +2191,8 @@ test("#2924 gate `threw` persists: provably-oversized body refuses LOCALLY, ever
 
 test("#4068 gate `none` oversize arm: an unattributed body that provably cannot fit any window refuses LOCALLY instead of riding #1117 DIRECT into a guaranteed upstream 4xx", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4068-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4068-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4068-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4068-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2257,8 +2257,8 @@ test("#4068 gate `none` oversize arm: an unattributed body that provably cannot 
 
 test("#5613 gate DIRECT-send visibility: a continuous leak loop is logged on a bounded cadence with its body size; unknown sizes name the blind spot", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5613-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5613-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5613-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5613-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2306,8 +2306,8 @@ test("#5613 gate DIRECT-send visibility: a continuous leak loop is logged on a b
 
 test("#4111 gate oversize arms are media-aware: a base64-heavy body the raw bytes/4 math falsely refused rides #1117 direct; genuinely over-limit TEXT still refuses locally", async () => {
     const proxy = await startMockProxy([]);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4111-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4111-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4111-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4111-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2456,8 +2456,8 @@ test("#4912 typed-array init.body: an undecodable buffer degrades to the conserv
 test("#3581 gate degradation reports event-driven; give-up latch stops pointless settle-retries on a dead scope", async () => {
     const attrCalls: MockAttributionCall[] = [];
     const proxy = await startMockProxy([], undefined, undefined, undefined, false, attrCalls);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581a-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581a-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3581a-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3581a-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2521,8 +2521,8 @@ test("#3581 gate degradation reports event-driven; give-up latch stops pointless
 test("#3581 recovery clears the episode, re-arms settle-retry, and reports ok", async () => {
     const attrCalls: MockAttributionCall[] = [];
     const proxy = await startMockProxy([], undefined, undefined, undefined, false, attrCalls);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581b-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581b-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3581b-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3581b-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2582,9 +2582,9 @@ test("#3581 recovery clears the episode, re-arms settle-retry, and reports ok", 
 // issue3581-attribution-health.test.ts) were covered separately; this pins the
 // seam with the real plugin→real proxy chain.
 test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bili/status attribution surface", async () => {
-    const base = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3578-base-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3578-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3578-home-"));
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3578-base-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3578-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3578-home-"));
     const upstream = http.createServer((_req, res) => { res.writeHead(404); res.end(); });
     await new Promise<void>((resolve) => upstream.listen(0, "127.0.0.1", () => resolve()));
     const upstreamPort = (upstream.address() as { port: number }).port;
@@ -2673,8 +2673,8 @@ test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bil
 test("#3651 owner contract: agentless `none` lanes NEVER report; none→threw flip reports immediately with diagnostics", async () => {
     const attrCalls: MockAttributionCall[] = [];
     const proxy = await startMockProxy([], undefined, undefined, undefined, false, attrCalls);
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3651a-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3651a-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3651a-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-3651a-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -2726,8 +2726,8 @@ test("#3651 owner contract: agentless `none` lanes NEVER report; none→threw fl
 });
 
 test("#1158 apply() persists bootstrap failures to bili.log (GUI stderr is invisible)", async () => {
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158c-state-"));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158c-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158c-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158c-home-"));
     let spawnCalls = 0;
     _setSpawnForTest(async () => {
         spawnCalls += 1;
@@ -2765,7 +2765,7 @@ test("#1158 apply() persists bootstrap failures to bili.log (GUI stderr is invis
 });
 
 test("#1158 persistClientEvent: standard line shape into bili.log; broken fs never throws", async () => {
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158d-state-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1158d-state-"));
     try {
         await withEnv({ XDG_STATE_HOME: stateHome }, async () => {
             persistClientEvent("boom-marker-xyz");
@@ -2778,7 +2778,7 @@ test("#1158 persistClientEvent: standard line shape into bili.log; broken fs nev
             assert.match(content, /probe https:\/\/<private-host>\/v1\/chat\/completions http:\/\/127\.0\.0\.1:18788\/bili\/x https:\/\/api\.deepseek\.com\/v1\/messages$/m);
         });
         // Broken target (state root under a regular file): must swallow, never throw.
-        const blocker = path.join(os.tmpdir(), `bili-dsh-1158d-blocker-${Date.now()}`);
+        const blocker = path.join(os.tmpdir(), `trillion-dsh-1158d-blocker-${Date.now()}`);
         fs.writeFileSync(blocker, "x");
         try {
             await withEnv({ XDG_STATE_HOME: `${blocker}/sub` }, async () => {
@@ -2809,8 +2809,8 @@ test("#1130 apply() attach mode: runtime death of the shared proxy re-probes and
     console.error = (...args: unknown[]) => {
         errors.push(args.map(String).join(" "));
     };
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1130-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1130-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1130-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1130-state-"));
     try {
         // terminal B attached to terminal A's launcher proxy at startup —
         // live preset, no spawn
@@ -2873,7 +2873,7 @@ test("#1365 apply() attach mode: routed evidence pins the channel — a transien
         spawnCalls += 1;
         return "http://127.0.0.1:2";
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365a-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365a-"));
     let upTimer: NodeJS.Timeout | undefined;
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin }, async () => {
@@ -2920,8 +2920,8 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
     console.error = (...args: unknown[]) => {
         errors.push(args.map(String).join(" "));
     };
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365b-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365b-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365b-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365b-state-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin, TRILLION_ATTACH_HEALTH_DEADLINE_MS: "150", XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(origin);
@@ -2982,7 +2982,7 @@ test("#1365 explicit TRILLION_CONTEXT_ATTACH remains the tool endpoint when the 
         spawnCalls += 1;
         return "http://127.0.0.1:2";
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365-explicit-attach-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365-explicit-attach-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_ATTACH: attach.origin, TRILLION_CONTEXT_PROXY: undefined, TRILLION_ATTACH_HEALTH_DEADLINE_MS: "40" }, async () => {
             _resetRegisterForTest(attach.origin);
@@ -3010,7 +3010,7 @@ test("#1365 explicit TRILLION_CONTEXT_ATTACH remains the tool endpoint when the 
 
 test("#4894 declaredWindowForDirect: session model beats global default; unknown window fails open", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4894-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4894-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3050,7 +3050,7 @@ test("#4894 declaredWindowForDirect: session model beats global default; unknown
 
 test("#4894 declaredWindowForDirect: no model services at all → undefined (fail-open)", async () => {
     const proxy = await startMockProxy([]);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4894b-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-4894b-home-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3085,7 +3085,7 @@ test("explicit attach keeps the DSH tool base when a late routed model origin de
     });
     await new Promise<void>((resolve) => modelServer.listen(0, "127.0.0.1", () => resolve()));
     const modelOrigin = `http://127.0.0.1:${(modelServer.address() as { port: number }).port}`;
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-explicit-attach-late-route-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-explicit-attach-late-route-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_ATTACH: attach.origin, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             _resetRegisterForTest(attach.origin);
@@ -3113,7 +3113,7 @@ test("explicit attach keeps the DSH tool base when a late routed model origin de
 test("#2604: session/title events push the host name to /__bili/plugin/session-name; deduped, rename re-pushes", async () => {
     const names: NameCall[] = [];
     const proxy = await startMockProxy([], undefined, names);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-title-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3153,7 +3153,7 @@ test("#2604: session/title events push the host name to /__bili/plugin/session-n
 test("#2604: a failed title POST re-arms the dedup so the next event retries", async () => {
     const names: NameCall[] = [];
     const proxy = await startMockProxy([], undefined, names, 500);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-title-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3180,7 +3180,7 @@ test("#2604: a failed title POST re-arms the dedup so the next event retries", a
 test("#2604: live sessions seed their folded title at boot; resumed sids re-label on first stamped traffic", async () => {
     const names: NameCall[] = [];
     const proxy = await startMockProxy([], undefined, names);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-title-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3223,7 +3223,7 @@ test("#2604: live sessions seed their folded title at boot; resumed sids re-labe
 test("#2604: without the dsh-session services the channel degrades silently; event payloads still push", async () => {
     const names: NameCall[] = [];
     const proxy = await startMockProxy([], undefined, names);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-title-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -3255,7 +3255,7 @@ test("#2604: a base transition re-arms the dedup — the replacement proxy re-le
     const proxyA = await startMockProxy([], undefined, namesA);
     const namesB: NameCall[] = [];
     const proxyB = await startMockProxy([], undefined, namesB);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-title-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxyA.origin }, async () => {
             _resetRegisterForTest(proxyA.origin);
@@ -3289,7 +3289,7 @@ test("#1365 apply() attach mode: late routed evidence rebinds the bili tools to 
     const bCalls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
     const a = await startMockProxy(aCalls, () => ({ panel: "PANEL-A" }));
     const b = await startMockProxy(bCalls, () => ({ panel: "PANEL-B" }));
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365c-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365c-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: a.origin }, async () => {
             _resetRegisterForTest(a.origin);
@@ -3332,7 +3332,7 @@ test("#1365 apply() attach mode: runtime death with routed evidence — waits th
         spawnCalls += 1;
         return "http://127.0.0.1:2";
     });
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365d-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-1365d-"));
     let upTimer: NodeJS.Timeout | undefined;
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin }, async () => {
@@ -3403,8 +3403,8 @@ test("#5792: shared body-parse memo dedupes consumers and invalidates on body sw
 // parse while leaving the OpenAI body untouched (full resend).
 test("#5792: dsh pre-send chain parses the request body once per request", async () => {
     const proxy = await startMockProxy([], undefined, undefined, undefined, true);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5792-"));
-    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5792-state-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5792-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-5792-state-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);

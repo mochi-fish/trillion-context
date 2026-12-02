@@ -21,7 +21,7 @@ import { UnifiedStore } from "../src/storage/store.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: pin BOTH tiers so every
 // leg controls its own mode explicitly (absent now defaults to full, #3818).
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
@@ -70,9 +70,9 @@ test("jsonWriter=off (full): no envelope written, index-only session survives re
     process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     try {
         assert.equal(storageStatusLabel(), "storage: full (unified-only, json envelope off)");
-        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
+        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-seed-"));
         const session = loadCorpusCase(seed, "folded", "corpus-folded", "anthropic");
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-full-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-full-"));
         try {
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
             await store.writeNow(session);
@@ -140,9 +140,9 @@ test("jsonWriter=off is ignored under shadow (JSON stays the sole source of trut
     process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     try {
         assert.equal(storageStatusLabel(), "storage: shadow (dual-write dry-run → index.db)");
-        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
+        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-seed-"));
         const session = loadCorpusCase(seed, "folded", "corpus-folded", "anthropic");
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-shadow-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-shadow-"));
         try {
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
             await store.writeNow(session);
@@ -166,9 +166,9 @@ test("storage.jsonWriter file tier works via the config file (#2960)", async () 
     fs.writeFileSync(process.env.TRILLION_CONFIG_FILE!, JSON.stringify({ storage: { unified: "full", jsonWriter: "off" } }));
     try {
         assert.equal(storageStatusLabel(), "storage: full (unified-only, json envelope off)");
-        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
+        const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-seed-"));
         const session = loadCorpusCase(seed, "tier2", "corpus-tier2", "chat");
-        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-tier-"));
+        const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-jw-tier-"));
         try {
             const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
             await store.writeNow(session);

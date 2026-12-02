@@ -52,7 +52,7 @@ function request(
 test("embed face echoes access-control-allow-origin for cross-origin pane probes (#3100 fallout)", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-embed-cors-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-embed-cors-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const trillionConfig = path.join(root, "billion-context.json");
     writeFileSync(trillionConfig, '{"providers":{}}\n', "utf8");

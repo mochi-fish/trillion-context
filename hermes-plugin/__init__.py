@@ -40,7 +40,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-logger = logging.getLogger("billion_context.hermes")
+logger = logging.getLogger("trillion_context.hermes")
 
 # — trillion-context: environment names, directories, upstream proxies --------------------------
 # Mirrors src/env-compat.ts, src/paths.ts and src/upstream-coinstall.ts (trillion-context is a fork
@@ -1129,7 +1129,7 @@ def _host_model_limit(model: Any, base_url: Any, output: bool = False) -> Option
                         "max output" if output else "context window", name,
                         key[1] or "the configured endpoint", f"{result:,}")
 
-    threading.Thread(target=resolve, name="bili-model-limit", daemon=True).start()
+    threading.Thread(target=resolve, name="trillion-model-limit", daemon=True).start()
     return None
 
 
@@ -1198,7 +1198,7 @@ def context_window_for(model: Any, base_url: Any = None) -> Optional[int]:
 
 
 def _spawn_child(sidecar: Dict[str, str], port: int, token: str) -> Optional[subprocess.Popen]:
-    log_path = os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log")
+    log_path = os.path.join(tempfile.gettempdir(), f"trillion-proxy-{port}.log")
     env = {k: v for k, v in os.environ.items() if k not in _PROXY_ENV_KEYS}
     # both spellings (set_own_env): the proxy we start may be an older build that reads BILI_*
     set_own_env(env, "TRILLION_LAUNCH_TOKEN", token)
@@ -1348,7 +1348,7 @@ def ensure_origin(sidecar: Dict[str, str], deadline: Optional[float] = None) -> 
             if child.poll() is not None:
                 logger.warning("trillion-context: proxy child exited before becoming healthy "
                                "(code %s); log: %s", child.returncode,
-                               os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log"))
+                               os.path.join(tempfile.gettempdir(), f"trillion-proxy-{port}.log"))
                 return None
             time.sleep(SPAWN_POLL_S)
         logger.warning("trillion-context: proxy did not become healthy within its startup budget")
@@ -1426,7 +1426,7 @@ def _ensure_watchdog(sidecar: Optional[Dict[str, str]], ctx: Any) -> None:
         return
     gen = int(_state.get("watchdog_gen") or 0)
     watcher = threading.Thread(target=_watchdog_loop, args=(sidecar, ctx, gen),
-                               name="bili-origin-watchdog", daemon=True)
+                               name="trillion-origin-watchdog", daemon=True)
     _state["watchdog_thread"] = watcher
     watcher.start()
 
@@ -1680,7 +1680,7 @@ def _start_bootstrap(sidecar: Dict[str, str], ctx: Any) -> None:
     rec = _bootstrap_record()
     rec.update(state="starting", started_at=time.monotonic(), error=None)
     thread = threading.Thread(target=_bootstrap, args=(sidecar, ctx),
-                              name="bili-bootstrap", daemon=True)
+                              name="trillion-bootstrap", daemon=True)
     _state["thread"] = thread
     thread.start()
 

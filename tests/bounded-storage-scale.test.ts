@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 test("320 MB archive boots under a 128 MB heap and restores an older original", { timeout: 100_000 }, () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-bounded-scale-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-bounded-scale-"));
     const dir = path.join(root, "sessions");
     const source = fileURLToPath(new URL("../", import.meta.url));
     const text = "synthetic archived original ".repeat(40000);

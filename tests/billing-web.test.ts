@@ -13,7 +13,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // tests/issue3199-overview-cold-scan.test.ts): a developer machine's real
 // billion-context.json and unified store must not leak into these rows.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-billing-web-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-billing-web-")),
     "no-config.json",
 );
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
@@ -22,7 +22,7 @@ process.env.XDG_STATE_HOME = `${import.meta.dirname ?? "."}/.billing-web-state-$
 // tests/issue3199-overview-cold-scan.test.ts): buildOverview walks the
 // sessions dir when no index row exists, and this suite asserts exact USD
 // totals — a real session with priced folds would break them.
-process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-billing-web-sessions-"));
+process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "trillion-billing-web-sessions-"));
 
 import { handleConfigPut, handlePricingGet } from "../src/web/api.js";
 import { buildOverview, buildSessionList, _resetDiskCacheForTest } from "../src/web/sessions-data.ts";
@@ -77,7 +77,7 @@ async function putConfig(body: unknown): Promise<{ status: number; payload: Reco
 }
 
 function withRawConfig(t: test.TestContext, rawText: string): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-billing-web-cfg-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-billing-web-cfg-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, rawText, "utf8");
     const prev = process.env.TRILLION_CONFIG_FILE;

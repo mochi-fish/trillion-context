@@ -186,7 +186,7 @@ test("#841 resident historical session served from memory without disk", () => {
 
 test("#841 cold-loaded historical session: read-only, file untouched, no save scheduled", async () => {
     _resetSessionsForTest();
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-xsearch-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-xsearch-"));
     try {
         const writer = new SessionStore({ dir, enabled: true, debounceMs: 0 });
         const old = makeSession("pfa-old");

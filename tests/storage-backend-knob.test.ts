@@ -40,7 +40,7 @@ test("backendSelectionNotice: silent on sqlite, explicit everywhere else", () =>
 });
 
 test("openBackend: sqlite opens; mysql needs a DSN; unknown lists valid names", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-backend-knob-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-backend-knob-"));
     try {
         const b = await openBackend("sqlite", path.join(dir, "index.db"));
         await b.close();

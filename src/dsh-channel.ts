@@ -131,7 +131,7 @@ export function dshHasLegacyManagedBlock(profileDir: string): boolean {
 /** Strip the legacy managed block from this profile's cordis.patch.yml
  *  (restoring the placeholder shape when nothing meaningful remains).
  *  Returns true when the file was rewritten. Coexistence of a legacy block
- *  and the bundle layer duplicates the `bili-native` loader id and
+ *  and the bundle layer duplicates the `trillion-context` loader id and
  *  hard-fails dsh boot (#950 mutual exclusion), so install/remove migrate
  *  old lanes through this before touching the channel. */
 export function stripLegacyManagedBlock(profileDir: string): boolean {

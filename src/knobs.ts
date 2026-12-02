@@ -620,7 +620,7 @@ export function dshAuthoredCompactionEnabled(): boolean {
  *  top-bar entry only — compression is untouched and the ledger stays
  *  reachable through the settings section, the plugin bundle config face, the
  *  Web UI and /acp. Resolved by the host half at page-load time and shipped to
- *  the browser half via the __BILI__ snapshot / /bili/origin route. */
+ *  the browser half via the __TRILLION__ snapshot / /bili/origin route. */
 export function dshContextTabEnabled(): boolean {
     const envRaw = process.env.TRILLION_DSH_CONTEXT_TAB;
     if (envRaw !== undefined) return !(envRaw.trim() === "0" || envRaw.trim().toLowerCase() === "false");

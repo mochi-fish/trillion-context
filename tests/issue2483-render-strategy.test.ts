@@ -67,7 +67,7 @@ interface Harness { port: number; stop: () => Promise<void>; cleanup: () => void
 async function startProxy(upstream: http.Server, injectTool: boolean): Promise<Harness> {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-2483-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const root = path.join(tmpdir(), `trillion-2483-${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`);
     const trillionConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(trillionConfig, `{"providers":{}}`, "utf8");

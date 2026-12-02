@@ -16,13 +16,13 @@ export { DEFAULT_MITM_DOMAINS };
 
 /** Socket marker: when we MITM a CONNECT tunnel, we stash the original
  *  host the CONNECT tunnel targeted. */
-export const MITM_UPSTREAM_KEY = "__biliMitmUpstream";
+export const MITM_UPSTREAM_KEY = "__trillionMitmUpstream";
 
 /** Socket marker: the raw TCP socket backing a MITM TLS leg. The connection
  *  ledger (#1982) pairs the two records so the raw leg's close — which Node's
  *  TLSWrap.close() structurally turns into destroy() even on fully graceful
  *  TLS closes — can be classified with knowledge of how its TLS leg closed. */
-export const MITM_RAW_SOCKET_KEY = "__biliMitmRawSocket";
+export const MITM_RAW_SOCKET_KEY = "__trillionMitmRawSocket";
 
 // A client that rejects our MITM cert (root CA not trusted) can flood the log
 // with hundreds of identical handshake failures. Warn once, with the fix.

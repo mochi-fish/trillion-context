@@ -207,7 +207,7 @@ async function setup(): Promise<{ ctx: Ctx; calls: Call[]; close: () => Promise<
 }
 
 test("e2e #3384: after a refused compaction envelope, a modest-budget turn goes out unclamped", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-3384-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-3384-"));
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
     const prevConfig = process.env.TRILLION_CONFIG_FILE;

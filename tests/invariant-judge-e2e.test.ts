@@ -27,7 +27,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { _setInvariantJudgeForTest, _setInvariantJudgeFaultForTest, type JudgeVerdict } from "../src/invariant-judge.ts";
 
-const root = mkdtempSync(join(tmpdir(), "bili-invariant-judge-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-invariant-judge-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 for (const key of ["HOME", "APPHOME", "HERMES_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = root;
 process.env.NODE_ENV = "test";

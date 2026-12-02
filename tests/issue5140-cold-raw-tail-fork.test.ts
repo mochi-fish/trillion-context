@@ -28,7 +28,7 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 
 process.env.NODE_ENV = "test";
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-issue5140-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-issue5140-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = join(testRoot, key);
 

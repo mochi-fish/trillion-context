@@ -109,7 +109,7 @@ test("#5155 sentinel: spliced body parses to the same object, collision falls ba
     assert.deepEqual(JSON.parse(empty.toString("utf8")), { model: "claude-test", max_tokens: 1024, messages: [] });
     // a skeleton value that already contains the sentinel's serialized form:
     // the uniqueness check must detect it and fall back to a plain stringify
-    const sentinelJson = JSON.stringify("\u0000bili-splice-anchor\uE000");
+    const sentinelJson = JSON.stringify("\u0000trillion-splice-anchor\uE000");
     const hostile = { model: `evil${sentinelJson}evil`, max_tokens: 1 };
     const hostileBuf = laneBodyBuffer(hostile, items);
     assert.deepEqual(JSON.parse(hostileBuf.toString("utf8")), { model: `evil${sentinelJson}evil`, max_tokens: 1, messages: JSON.parse(`[${items}]`) });
@@ -126,7 +126,7 @@ interface Integration {
 }
 
 async function integration(debounceMs: number): Promise<Integration> {
-    const dir = mkdtempSync(join(tmpdir(), "bili-5155-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-5155-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     _resetSessionsForTest();

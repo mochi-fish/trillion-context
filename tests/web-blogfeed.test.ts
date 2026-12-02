@@ -54,7 +54,7 @@ function buildFixture(): void {
 }
 
 beforeEach(() => {
-    outsideDir = mkdtempSync(join(tmpdir(), "bili-blogroot-"));
+    outsideDir = mkdtempSync(join(tmpdir(), "trillion-blogroot-"));
     pkgRoot = join(outsideDir, "pkg");
     buildFixture();
     _setBlogRootForTest(pkgRoot);

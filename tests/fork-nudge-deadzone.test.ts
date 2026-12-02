@@ -33,7 +33,7 @@ import { contentStoreOf } from "../src/store.ts";
 import { effectiveTokenCount } from "../src/server.ts";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-fork-nudge-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-fork-nudge-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 

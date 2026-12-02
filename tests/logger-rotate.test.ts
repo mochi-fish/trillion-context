@@ -9,7 +9,7 @@ import { rmrf } from "./tmp-rm.ts";
 const MAX_BYTES = 10 * 1024 * 1024;
 
 test("log rotation keeps at most one .old generation", () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-logrot-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-logrot-"));
     const p = path.join(dir, "bili.log");
     try {
         // Round 1: a full-size file triggers rotation on the first write.

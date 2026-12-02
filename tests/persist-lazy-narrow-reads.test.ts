@@ -10,7 +10,7 @@ import type { UnifiedShadow } from "../src/storage/shadow.ts";
 import type { UnifiedStore } from "../src/storage/store.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-const ROOT = mkdtempSync(path.join(tmpdir(), "bili-lazy-narrow-"));
+const ROOT = mkdtempSync(path.join(tmpdir(), "trillion-lazy-narrow-"));
 process.env.TRILLION_CONFIG_FILE = path.join(ROOT, "no-config.json");
 process.env.TRILLION_PERSIST_ZSTD = "0";
 delete process.env.TRILLION_STORAGE_JSON_WRITER;

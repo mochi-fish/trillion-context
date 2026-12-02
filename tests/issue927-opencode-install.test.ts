@@ -37,7 +37,7 @@ async function withEnv(vars: Record<string, string | undefined>, fn: () => Promi
 }
 
 function isolatedHome(): { home: string; cfgDir: string; env: Record<string, string | undefined> } {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc927-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc927-"));
     const cfgDir = path.join(home, ".config-x/opencode");
     return {
         home,
@@ -67,7 +67,7 @@ test("pickPluginKey: 2.x writes plugins, 1.x and unknowns write plugin (#927)", 
 });
 
 test("detectOpencodeMajor: honors TRILLION_CLIENT_BIN, fails soft to 1 (#927)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc927-ver-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-oc927-ver-"));
     const isWin = process.platform === "win32";
     try {
         // Windows: execFileSync cannot spawn shebang scripts — fake the npm

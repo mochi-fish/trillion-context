@@ -36,7 +36,7 @@ import { storageStatusWire, _resetStorageRuntimeStatusForTest } from "../src/sto
  */
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-full-flip-"));
+const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-full-flip-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
 delete process.env.TRILLION_STORAGE_UNIFIED;
 delete process.env.TRILLION_STORAGE_JSON_WRITER;

@@ -9,7 +9,7 @@ import { defaultConfig } from "acp-kernel";
 import type { ProxyOptions } from "../src/config.ts";
 
 process.env.NODE_ENV = "test";
-const root = mkdtempSync(join(tmpdir(), "bili-membership-http-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-membership-http-"));
 const envKeys = ["XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "TRILLION_CONFIG_FILE", "TRILLION_SESSIONS_DIR", "TRILLION_STORAGE_UNIFIED"] as const;
 const previousEnv = envKeys.map((key) => process.env[key]);
 for (const key of envKeys) process.env[key] = join(root, key);

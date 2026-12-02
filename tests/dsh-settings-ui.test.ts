@@ -72,9 +72,9 @@ function uiCtx(listeners: InjectListener[]) {
     };
 }
 
-test("#1590: webserver/index-inject publishes __BILI__ while an origin is known (attach mode)", async () => {
+test("#1590: webserver/index-inject publishes __TRILLION__ while an origin is known (attach mode)", async () => {
     const proxy = await startManifestProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(proxy.origin);
@@ -87,7 +87,7 @@ test("#1590: webserver/index-inject publishes __BILI__ while an origin is known 
             listeners[0](table);
             // #4237: the payload carries the Context-tab face flags — default
             // (empty config) keeps the tab on, no label key.
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: proxy.origin, contextTab: true } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: proxy.origin, contextTab: true } }]);
         });
     } finally {
         proxy.close();
@@ -95,8 +95,8 @@ test("#1590: webserver/index-inject publishes __BILI__ while an origin is known 
     }
 });
 
-test("#1590/#4846: index-inject still publishes __BILI__ when no origin is known yet (spawn mode)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+test("#1590/#4846: index-inject still publishes __TRILLION__ when no origin is known yet (spawn mode)", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(undefined);
@@ -109,7 +109,7 @@ test("#1590/#4846: index-inject still publishes __BILI__ when no origin is known
             // the whole row when the origin is not yet bound made dsh.contextTab
             // fail open forever on desktop. The row now always lands — origin as a
             // null placeholder, face flags intact (default keeps the tab on).
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: null, contextTab: true } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: null, contextTab: true } }]);
         });
     } finally {
         rmrf(home);
@@ -117,7 +117,7 @@ test("#1590/#4846: index-inject still publishes __BILI__ when no origin is known
 });
 
 test("#4846: index-inject carries contextTab=false even before the origin is bound (desktop boot snapshot)", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         const cfgFile = path.join(home, "bili-config.json");
         fs.writeFileSync(cfgFile, JSON.stringify({ dsh: { contextTab: false } }));
@@ -130,7 +130,7 @@ test("#4846: index-inject carries contextTab=false even before the origin is bou
             // The exact repro: config says hide, spawn mode has not bound an
             // origin yet at snapshot time — the face flag must still ride the row
             // so readCtxTabFace() hides the tab instead of failing open.
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: null, contextTab: false } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: null, contextTab: false } }]);
             // And the live /bili/origin route agrees once polled (snapshot ≡ route).
             const routes: RouteRow[] = [];
             apply(routeCtx(routes, []) as Parameters<typeof apply>[0]);
@@ -173,7 +173,7 @@ function routeCtx(routes: RouteRow[], listeners: InjectListener[]) {
 }
 
 test("#1809: live /bili/origin route reflects the bound origin", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
@@ -199,7 +199,7 @@ test("#1809: live /bili/origin route reflects the bound origin", async () => {
 });
 
 test("#1809: /bili/origin answers null before binding", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(undefined);
@@ -217,8 +217,8 @@ test("#1809: /bili/origin answers null before binding", async () => {
     }
 });
 
-test("#4237: __BILI__ snapshot and /bili/origin carry the Context-tab face flags from config", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+test("#4237: __TRILLION__ snapshot and /bili/origin carry the Context-tab face flags from config", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         const cfgFile = path.join(home, "bili-config.json");
         fs.writeFileSync(cfgFile, JSON.stringify({ dsh: { contextTab: false, contextTabLabel: "压缩账本" } }));
@@ -229,7 +229,7 @@ test("#4237: __BILI__ snapshot and /bili/origin carry the Context-tab face flags
             apply(routeCtx(routes, listeners) as Parameters<typeof apply>[0]);
             const table: InjectRow[] = [];
             listeners[0](table);
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: "http://127.0.0.1:8787", contextTab: false, contextTabLabel: "压缩账本" } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: "http://127.0.0.1:8787", contextTab: false, contextTabLabel: "压缩账本" } }]);
             const res = new FakeRes();
             await routes.find((r) => r.path === "/bili/origin")!.handler({}, res);
             assert.deepEqual(JSON.parse(res.body), { origin: "http://127.0.0.1:8787", contextTab: false, contextTabLabel: "压缩账本" });
@@ -240,7 +240,7 @@ test("#4237: __BILI__ snapshot and /bili/origin carry the Context-tab face flags
 });
 
 test("#4237: TRILLION_DSH_CONTEXT_TAB env overrides the file tier in both directions; blank label falls back to none", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         // file says hide, env says show ⇒ env wins.
         const offFile = path.join(home, "off.json");
@@ -253,7 +253,7 @@ test("#4237: TRILLION_DSH_CONTEXT_TAB env overrides the file tier in both direct
             const table: InjectRow[] = [];
             listeners[0](table);
             // whitespace label normalizes away — no key in the payload.
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: "http://127.0.0.1:8787", contextTab: true } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: "http://127.0.0.1:8787", contextTab: true } }]);
         });
         // file silent, env says hide ⇒ env wins.
         const onFile = path.join(home, "on.json");
@@ -265,7 +265,7 @@ test("#4237: TRILLION_DSH_CONTEXT_TAB env overrides the file tier in both direct
             apply(routeCtx(routes, listeners) as Parameters<typeof apply>[0]);
             const table: InjectRow[] = [];
             listeners[0](table);
-            assert.deepEqual(table, [{ kind: "global", name: "__BILI__", value: { origin: "http://127.0.0.1:8787", contextTab: false } }]);
+            assert.deepEqual(table, [{ kind: "global", name: "__TRILLION__", value: { origin: "http://127.0.0.1:8787", contextTab: false } }]);
         });
     } finally {
         rmrf(home);
@@ -273,7 +273,7 @@ test("#4237: TRILLION_DSH_CONTEXT_TAB env overrides the file tier in both direct
 });
 
 test("#1809: route registration rides the injected context's effect lifecycle", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-ui-"));
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
@@ -623,7 +623,7 @@ async function mountClient(extra: Record<string, unknown>, slotName = "settings.
 test("#1590/#2125: client bundle registers the settings.section entry bili AND the plugins.bundle.config panel (wrapper id, require purity, both render branches)", async () => {
     const opened: string[] = [];
     const extra: Record<string, unknown> = {
-        __BILI__: { origin: "http://127.0.0.1:8787" },
+        __TRILLION__: { origin: "http://127.0.0.1:8787" },
         open: (url: string) => opened.push(url),
         // #3100: the embed pre-flight answers HTML here — every build since
         // v0.1.189 serves the query-form UI route.
@@ -645,27 +645,27 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
     // trajectory (10) faces and any third-party context tab (dsh-context: 20).
     const viewSlot = m.optionsBySlot.get("conversation.view")!;
     assert.equal(viewSlot.name, "conversation.view");
-    assert.equal(viewSlot.id, "bili-context");
+    assert.equal(viewSlot.id, "trillion-context-tab");
     assert.equal(viewSlot.order, 30);
-    assert.equal(viewSlot.locale, "bili");
+    assert.equal(viewSlot.locale, "trillion");
     assert.equal(typeof viewSlot.label, "function");
     assert.equal((viewSlot.label as () => string)(), "上下文");
-    assert.ok(m.dicts["bili"] !== undefined);
+    assert.ok(m.dicts["trillion"] !== undefined);
     const settings = m.optionsBySlot.get("settings.section")!;
     assert.equal(settings.name, "settings.section");
-    assert.equal(settings.id, "bili");
+    assert.equal(settings.id, "trillion");
     assert.equal(settings.order, 100);
-    assert.equal(settings.locale, "bili");
+    assert.equal(settings.locale, "trillion");
     assert.equal(typeof settings.label, "function");
     assert.equal((settings.label as () => string)(), "trillion设置");
     const bundle = m.optionsBySlot.get("plugins.bundle.config")!;
     assert.equal(bundle.name, "plugins.bundle.config");
     assert.equal(bundle.key, "@mochi-fish/trillion-context");
-    assert.equal(bundle.locale, "bili");
+    assert.equal(bundle.locale, "trillion");
     // Keyed slot: the host matches the key against its own package name — no
     // list-slot fields may ride along.
     assert.deepEqual(Object.keys(bundle).sort(), ["key", "locale", "name"]);
-    assert.deepEqual(Object.keys(m.dicts["bili"].zh).sort(), Object.keys(m.dicts["bili"].en).sort());
+    assert.deepEqual(Object.keys(m.dicts["trillion"].zh).sort(), Object.keys(m.dicts["trillion"].en).sort());
 
     m.resetHooks();
     const pendingTree = m.component() as ElementNode;
@@ -830,9 +830,9 @@ test("#3373: relay mode — probe {origin:null,relay:true} binds same-origin; pr
         m.runCleanups();
     }
     {
-        // Relay snapshot (__BILI__ carries relay:true): first paint is bound.
+        // Relay snapshot (__TRILLION__ carries relay:true): first paint is bound.
         const m = await mountClient({
-            __BILI__: { origin: null, relay: true },
+            __TRILLION__: { origin: null, relay: true },
             open: (_url: string) => {},
             fetch: async (url: string) => {
                 if (String(url).endsWith("/__bili/?embed=1")) return htmlOk();
@@ -901,7 +901,7 @@ test("#1809/#2125/#2187: client polls /bili/origin while unresolved — upgrades
         // it for the whole session.
         const opened: string[] = [];
         const m = await mountClient({
-            __BILI__: { origin: "http://127.0.0.1:8787" },
+            __TRILLION__: { origin: "http://127.0.0.1:8787" },
             open: (url: string) => opened.push(url),
             fetch: async (url: string) => {
                 if (String(url).endsWith("/__bili/?embed=1")) return htmlOk();
@@ -1130,14 +1130,14 @@ test("#1809/#2125/#2187: client polls /bili/origin while unresolved — upgrades
     {
         // #2559: the host page's actual ground drives the face's palette.
         // The synchronous sample still classifies on FIRST RENDER (fed here
-        // through the __BILI__ origin snapshot), so the very first frame that
+        // through the __TRILLION__ origin snapshot), so the very first frame that
         // appears already carries &theme=<pin> — #3100 delays that appearance
         // by at most one loopback pre-flight round-trip, never by a re-sample.
         // A light ground pins &theme=light; unpinned sandboxes (all earlier
         // scenarios) keep the old exact srcs above, proving a DOM-less host
         // stays OS-driven.
         const mkDom = (bg: string): Record<string, unknown> => ({
-            __BILI__: { origin: "http://127.0.0.1:9998" },
+            __TRILLION__: { origin: "http://127.0.0.1:9998" },
             document: {
                 documentElement: {},
                 body: { querySelector: (_sel: string): unknown => undefined },
@@ -1557,7 +1557,7 @@ test("#3816: remote page + loopback origin (relay off) shows the adminRelay guid
     // reachable by construction; the #3373 flow must not gain a hint.
     {
         const m = await mountClient({
-            __BILI__: { origin: null, relay: true },
+            __TRILLION__: { origin: null, relay: true },
             location: { hostname: "vps.example.com" },
             URL,
             open: (_url: string) => {},
@@ -1720,7 +1720,7 @@ test("#3693: the Context tab surfaces status-poll failures verbatim with a copy 
     const EXPECTED_ERROR = `ECONNRESET (${ORIGIN}/__bili/plugin/status?conversationId=dsh&fallback=latest)`;
     const copiedTexts: string[] = [];
     const m = await mountClient({
-        __BILI__: { origin: ORIGIN },
+        __TRILLION__: { origin: ORIGIN },
         open: (_url: string) => {},
         fetch: async (url: string) => {
             const u = String(url);
@@ -1787,7 +1787,7 @@ test("#3862: conversation.view Context tab embeds the web UI session page, polls
     }) as unknown as typeof clearInterval;
 
     const m = await mountClient({
-        __BILI__: { origin: ORIGIN },
+        __TRILLION__: { origin: ORIGIN },
         open: (url: string) => opened.push(url),
         fetch: async (url: string) => {
             const u = String(url);
@@ -1874,7 +1874,7 @@ test("#3862: conversation.view Context tab embeds the web UI session page, polls
     };
     const subMount = async (body: unknown, embedRouteResult: unknown = htmlOk()): Promise<ElementNode> => {
         const sm = await mountClient({
-            __BILI__: { origin: ORIGIN },
+            __TRILLION__: { origin: ORIGIN },
             open: (_url: string) => {},
             fetch: async (url: string) => {
                 const u = String(url);
@@ -1933,7 +1933,7 @@ test("#3862: conversation.view Context tab embeds the web UI session page, polls
         // fallback pool: with a known host identity the row is not ours ⇒ no
         // frame, the not-yet hint stands (no main↔child flicker).
         const hm = await mountClient({
-            __BILI__: { origin: ORIGIN },
+            __TRILLION__: { origin: ORIGIN },
             open: (_url: string) => {},
             fetch: async (url: string) => {
                 const u = String(url);
@@ -1984,7 +1984,7 @@ test("#4237: contextTab=false hides the Context tab; absent field fails open to 
         setTimeout,
         clearTimeout,
     });
-    const hidden = await mountClient({ ...baseExtra(), __BILI__: { origin: "http://127.0.0.1:8787", contextTab: false } });
+    const hidden = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTab: false } });
     // #4254: the shell.overlay availability pill is NOT user-hidable — it rides along
     // even when the Context tab is hidden (it is an error surface, not a preference).
     assert.deepEqual(hidden.slotsOrder, ["settings.section", "plugins.bundle.config", "shell.overlay"]);
@@ -1993,12 +1993,12 @@ test("#4237: contextTab=false hides the Context tab; absent field fails open to 
     assert.ok(hidden.optionsBySlot.has("shell.overlay"), "the #4254 pill stays registered");
     hidden.runCleanups();
     // relay-mode snapshot carries the gate too.
-    const hiddenRelay = await mountClient({ ...baseExtra(), __BILI__: { origin: null, relay: true, contextTab: false } });
+    const hiddenRelay = await mountClient({ ...baseExtra(), __TRILLION__: { origin: null, relay: true, contextTab: false } });
     assert.ok(!hiddenRelay.optionsBySlot.has("conversation.view"), "relay snapshot gate applies as well");
     hiddenRelay.runCleanups();
     // explicit on keeps it; (absent-field fail-open is pinned by the #1590/#2125
     // and #3862 tests above, which mount without the field).
-    const shown = await mountClient({ ...baseExtra(), __BILI__: { origin: "http://127.0.0.1:8787", contextTab: true } });
+    const shown = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTab: true } });
     assert.deepEqual(shown.slotsOrder, ["settings.section", "plugins.bundle.config", "conversation.view", "shell.overlay"]);
     shown.runCleanups();
 });
@@ -2010,14 +2010,14 @@ test("#4237: contextTabLabel overrides the built-in tab name; blank or non-strin
         setTimeout,
         clearTimeout,
     });
-    const named = await mountClient({ ...baseExtra(), __BILI__: { origin: "http://127.0.0.1:8787", contextTabLabel: "压缩账本" } });
+    const named = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTabLabel: "压缩账本" } });
     const viewSlot = named.optionsBySlot.get("conversation.view")!;
     assert.equal((viewSlot.label as () => string)(), "压缩账本");
     named.runCleanups();
-    const blank = await mountClient({ ...baseExtra(), __BILI__: { origin: "http://127.0.0.1:8787", contextTabLabel: "   " } });
+    const blank = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTabLabel: "   " } });
     assert.equal((blank.optionsBySlot.get("conversation.view")!.label as () => string)(), "上下文");
     blank.runCleanups();
-    const junk = await mountClient({ ...baseExtra(), __BILI__: { origin: "http://127.0.0.1:8787", contextTabLabel: 42 } });
+    const junk = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTabLabel: 42 } });
     assert.equal((junk.optionsBySlot.get("conversation.view")!.label as () => string)(), "上下文");
     junk.runCleanups();
 });
@@ -2072,7 +2072,7 @@ test("#4254: shell.overlay upstream-unavailable pill polls /__bili/upstreams, re
     };
     const mountOverlay = async (upstreams: unknown): Promise<Awaited<ReturnType<typeof mountClient>>> =>
         mountClient({
-            __BILI__: { origin: ORIGIN },
+            __TRILLION__: { origin: ORIGIN },
             fetch: async (url: string) => {
                 const u = String(url);
                 if (u.endsWith("/bili/origin")) return { ok: true, json: async () => ({ origin: ORIGIN }) };

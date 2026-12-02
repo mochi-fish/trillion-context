@@ -13,7 +13,7 @@ import { installPackFromNpm, removePackFile, packDirFor, PACK_ENTRY_FILE } from 
 import { listResolvedPacks } from "../src/compress-settings.js";
 
 function fixturePkg(withEntry: boolean, entry?: unknown): string {
-    const dir = mkdtempSync(path.join(os.tmpdir(), "bili-pack-fixture-"));
+    const dir = mkdtempSync(path.join(os.tmpdir(), "trillion-pack-fixture-"));
     writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "zz-fixture-pack", version: "1.0.0" }, null, 2));
     if (withEntry) writeFileSync(path.join(dir, PACK_ENTRY_FILE), typeof entry === "string" ? entry : JSON.stringify(entry ?? { promptSections: { philosophy: "fixture" } }));
     return dir;

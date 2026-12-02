@@ -391,7 +391,7 @@ export function installNativeWebSocketIntercept(initialState: NativeInterceptSta
                 lastErr = err;
                 if (err instanceof TypeError && !warnedFallback) {
                     warnedFallback = true;
-                    logHostEvent("warn", "[native-client]", `bili-native(ws): active WebSocket constructor threw (${err.message}) — falling back to the load-time anchor`);
+                    logHostEvent("warn", "[native-client]", `trillion-native(ws): active WebSocket constructor threw (${err.message}) — falling back to the load-time anchor`);
                 }
             }
         }
@@ -441,7 +441,7 @@ export function installNativeWebSocketIntercept(initialState: NativeInterceptSta
                     if (settled === undefined) {
                         if (!warnedDirect) {
                             warnedDirect = true;
-                            logHostEvent("error", "[native-client]", `bili-native(ws): proxy bootstrap did not settle — Codex Responses WebSocket goes DIRECT (uncompressed): ${urlStr}`);
+                            logHostEvent("error", "[native-client]", `trillion-native(ws): proxy bootstrap did not settle — Codex Responses WebSocket goes DIRECT (uncompressed): ${urlStr}`);
                         }
                         state.onDispatch?.(target, "direct");
                         return undefined;
@@ -480,13 +480,13 @@ export function installNativeWebSocketIntercept(initialState: NativeInterceptSta
                 if (value === ref.current || isOwn(value)) return;
                 if (typeof value !== "function") {
                     if (adoptCount < ADOPT_LOG_LIMIT) {
-                        logHostEvent("error", "[native-client]", `bili-native(ws): globalThis.WebSocket replaced with a non-constructor (${String(value)}) — keeping the previous constructor until a valid one is restored`);
+                        logHostEvent("error", "[native-client]", `trillion-native(ws): globalThis.WebSocket replaced with a non-constructor (${String(value)}) — keeping the previous constructor until a valid one is restored`);
                     }
                     return;
                 }
                 adoptCount++;
                 if (adoptCount <= ADOPT_LOG_LIMIT) {
-                    logHostEvent("warn", "[native-client]", `bili-native(ws): adopting third-party globalThis.WebSocket as the downstream constructor`);
+                    logHostEvent("warn", "[native-client]", `trillion-native(ws): adopting third-party globalThis.WebSocket as the downstream constructor`);
                 }
                 observed.push(value);
                 currentBase = value;

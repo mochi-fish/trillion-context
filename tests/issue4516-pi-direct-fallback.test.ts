@@ -13,7 +13,7 @@ import { after, test } from "node:test";
 // and the transition logging (every entry into / exit out of the degraded
 // state lands in bili.log). Hermetic like native-intercept-selfheal.test.ts:
 // XDG_STATE_HOME redirected so no event reaches a real log file.
-const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4516-state-"));
+const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4516-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
 const CHAIN_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
@@ -112,7 +112,7 @@ test("#4516 oversize + window header + bootstrap failed → local 422, upstream 
     assert.equal(result.status, 422);
     assert.equal(result.gate, "oversize-refusal-fallback");
     assert.equal((result.body.error as { type: string }).type, "server_error");
-    assert.equal((result.body.error as { code: string }).code, "bili_gate_oversize_refusal_fallback");
+    assert.equal((result.body.error as { code: string }).code, "trillion_gate_oversize_refusal_fallback");
     assert.equal((result.body.error as { retryable: boolean }).retryable, true);
     assert.match(String((result.body.error as { message: string }).message), /did not come up/);
     // #4079 contract: the 500-token declaration is printed, but the local bar

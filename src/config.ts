@@ -1101,7 +1101,7 @@ export type ProxyOptions = {
      *  Empty string explicitly disables environment/system proxy fallback. */
     proxy?: string;
     proxyMode?: UpstreamProxyMode;
-    proxySource?: "bili-env" | "web-manual" | "config" | "auto" | "direct";
+    proxySource?: "trillion-env" | "web-manual" | "config" | "auto" | "direct";
     proxyFallback?: ProxyFallbackOptions;
     /** Auxiliary-egress fallback (#1012): same shape as proxyFallback but its
      *  env tier is filled from the launcher-forwarded TRILLION_INHERITED_* vars.
@@ -1284,7 +1284,7 @@ interface DshFileSettings {
      *  removes the top-bar entry — compression is untouched, and the ledger
      *  stays reachable through the settings section, the plugin bundle config
      *  face, the Web UI and /acp. Resolved per page load by the host half and
-     *  shipped to the browser half through the __BILI__ snapshot /
+     *  shipped to the browser half through the __TRILLION__ snapshot /
      *  /bili/origin route. */
     contextTab?: boolean;
     /** #4237: custom label for that tab (display preference, file-only per
@@ -1844,7 +1844,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     const defaultDirect = rawProxyMode === undefined && !trillionProxy;
     const proxy = trillionProxy ?? (proxyMode === "direct" ? "" : proxyMode === "manual" ? webProxy ?? configProxy : configProxy);
     const proxySource: ProxyOptions["proxySource"] = trillionProxy
-        ? "bili-env"
+        ? "trillion-env"
         : proxyMode === "direct"
           ? "direct"
           : proxyMode === "manual" && webProxy

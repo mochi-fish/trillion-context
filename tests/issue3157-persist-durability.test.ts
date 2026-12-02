@@ -42,7 +42,7 @@ function filePath(dir: string, id: string): string {
 const META = { protocol: "openai", upstreamOrigin: "http://upstream" };
 
 test("#3157: an undecodable session state file is quarantined, not fatal", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3157-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3157-"));
     const logs: LogLine[] = [];
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: (level, msg) => logs.push({ level, msg }) });
@@ -91,7 +91,7 @@ test("#3157: an undecodable session state file is quarantined, not fatal", async
  *  isValidRecord (e.g. a truncated rewrite that left parseable-but-wrong
  *  JSON). Same contract: isolate once, warn, start fresh. */
 test("#3157: a decodable but invalid record is quarantined too (validation branch)", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "bili-3157-"));
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3157-"));
     const logs: LogLine[] = [];
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true, log: (level, msg) => logs.push({ level, msg }) });

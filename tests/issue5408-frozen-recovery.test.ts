@@ -55,7 +55,7 @@ import { HOT_ATTACH_WINDOW_MS, noteColdLoad, noteRequest, _resetAttachHeartbeatF
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the #4323 suite: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
-const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5408-hermetic-"));
+const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-5408-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
 delete process.env.TRILLION_STORAGE_UNIFIED;
 

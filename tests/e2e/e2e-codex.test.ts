@@ -22,7 +22,7 @@ fs.mkdirSync(WORK_ROOT, { recursive: true });
 const WORK = fs.mkdtempSync(path.join(WORK_ROOT, "e2e-codex-"));
 // codex discovers AGENTS.md by walking UP from its spawn cwd (#815): keep the
 // cwd outside the repo tree or the whole repo doc leaks into every request.
-const CODEX_CWD = fs.mkdtempSync(path.join(os.tmpdir(), "billion-context-e2e-"));
+const CODEX_CWD = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-context-e2e-"));
 
 /** Deterministic filler for payload turns: unique per index.
  * Carried verbatim in user messages so context growth is fully deterministic
@@ -123,7 +123,7 @@ function logs(ctx: Ctx): string {
     const parts: string[] = [];
     const stateLog = path.join(ctx.xdg.state, "billion-context", "bili.log");
     for (const f of fs.existsSync(stateLog) ? [stateLog] : []) parts.push(fs.readFileSync(f, "utf8"));
-    for (const f of fs.readdirSync(WORK).filter((x) => x.startsWith("bili-")).sort()) {
+    for (const f of fs.readdirSync(WORK).filter((x) => x.startsWith("trillion-")).sort()) {
         try { parts.push(fs.readFileSync(path.join(WORK, f), "utf8")); } catch { /* mid-rotation */ }
     }
     return parts.join("");

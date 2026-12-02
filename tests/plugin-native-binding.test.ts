@@ -15,7 +15,7 @@ import { getSession } from "../src/session.ts";
 import { stateDir } from "../src/paths.ts";
 
 process.env.NODE_ENV = "test";
-const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-parent-binding-"));
+const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-parent-binding-"));
 process.env.XDG_STATE_HOME = root;
 after(() => { _resetPluginStateForTest(); fs.rmSync(root, { recursive: true, force: true }); });
 

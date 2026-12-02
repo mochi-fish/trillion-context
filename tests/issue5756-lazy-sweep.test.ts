@@ -30,7 +30,7 @@ import { UnifiedStore } from "../src/storage/store.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_UNIFIED = "full";
 process.env.TRILLION_CONFIG_FILE = path.join(
-    fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue5756-")),
+    fs.mkdtempSync(path.join(os.tmpdir(), "trillion-issue5756-")),
     "no-config.json",
 );
 

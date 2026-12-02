@@ -30,7 +30,7 @@ import { migrateSchema } from "../src/storage/schema.ts";
 import { identityOfStoredContent } from "../src/storage/identity.ts";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4677-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4677-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 
 type Db = ReturnType<typeof openSqliteDatabase>["db"];
@@ -40,7 +40,7 @@ function sha256(text: string): string {
 }
 
 function tmpDb(): { db: Db; file: string } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4677-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4677-"));
     const file = path.join(dir, "sessions.db");
     const db = openSqliteDatabase(file).db;
     migrateSchema(db);

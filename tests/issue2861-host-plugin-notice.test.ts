@@ -189,10 +189,10 @@ type Strs = { on: string; desc: string; hint: string; dismiss: string };
 function bannerHtml(): (notices: Notice[], s: Strs) => string {
     const src = WEB_CLIENT;
     const s = src.indexOf("function escapeHtml");
-    const e = src.indexOf("window.bili_hostPluginBanner = bili_hostPluginBanner;");
+    const e = src.indexOf("window.trillion_hostPluginBanner = trillion_hostPluginBanner;");
     assert.ok(s >= 0 && e > s, "host-plugin banner helpers missing from WEB_CLIENT");
     (globalThis as { window?: Record<string, unknown> }).window = {};
-    const fn = new Function(src.slice(s, e) + "\nreturn bili_hostPluginBanner;");
+    const fn = new Function(src.slice(s, e) + "\nreturn trillion_hostPluginBanner;");
     return fn() as (notices: Notice[], s: Strs) => string;
 }
 
@@ -216,7 +216,7 @@ test("#2861: banner escapes HTML in plugin data", () => {
 });
 
 test("#2861: wiring drift guards (seam export, banner slot, i18n refs, payload field, endpoint)", () => {
-    assert.ok(WEB_CLIENT.includes("window.bili_hostPluginBanner = bili_hostPluginBanner;"), "seam export present");
+    assert.ok(WEB_CLIENT.includes("window.trillion_hostPluginBanner = trillion_hostPluginBanner;"), "seam export present");
     assert.ok(WEB_CLIENT.includes('$("host-plugin-banner")'), "loadOverview reads the banner slot");
     for (const k of ['t("hostplug.on")', 't("hostplug.desc")', 't("hostplug.hint")', 't("hostplug.dismiss_btn")', 't("hostplug.dismissed")']) {
         assert.ok(WEB_CLIENT.includes(k), `i18n key ${k} referenced literally (dead-key lint)`);

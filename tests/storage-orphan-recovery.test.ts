@@ -9,7 +9,7 @@ import { planIngest, toLegacyLike } from "../src/storage/ingest.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-const root = mkdtempSync(join(tmpdir(), "bili-orphan-recovery-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-orphan-recovery-"));
 process.env.TRILLION_CONFIG_FILE = join(root, "missing.json");
 process.env.TRILLION_PERSIST_ZSTD = "0";
 process.env.TRILLION_STORAGE_JSON_WRITER = "on";

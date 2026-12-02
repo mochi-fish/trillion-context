@@ -18,7 +18,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // (storage.unified=full) flips loadSync onto index.db and breaks the #401
 // expectations. Pin BOTH tiers to a hermetic legacy baseline.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-tail-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-tail-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
@@ -82,7 +82,7 @@ async function withTailEnv<T>(value: string | undefined, fn: () => Promise<T>): 
 
 test("#401 persisted messages are a folded snapshot: covered originals dropped, summary + tail kept", async () => {
     await withTailEnv(undefined, async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-"));
         try {
             const s = makeSession("tail-folded");
             withBlock(s);
@@ -113,7 +113,7 @@ test("#401 persisted messages are a folded snapshot: covered originals dropped, 
 
 test("#401 budget truncation keeps the newest whole messages and at least one survivor", async () => {
     await withTailEnv("50", async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-"));
         try {
             const s = makeSession("tail-trunc");
             const filler = "x".repeat(100); // defaultCountTokens heuristic: ~25-35 tokens per 100 chars
@@ -142,7 +142,7 @@ test("#401 budget truncation keeps the newest whole messages and at least one su
 
 test("#401 TRILLION_PERSIST_TAIL_TOKENS=0 disables message persistence entirely (v2-style record)", async () => {
     await withTailEnv("0", async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-"));
         try {
             const s = makeSession("tail-off");
             withBlock(s);
@@ -171,7 +171,7 @@ test("#401 TRILLION_PERSIST_TAIL_TOKENS=0 disables message persistence entirely 
 
 test("#401 restore + export: folded snapshot renders as-is (--full recovers originals from blockContents)", async () => {
     await withTailEnv(undefined, async () => {
-        const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-"));
+        const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-"));
         try {
             const s = makeSession("tail-roundtrip");
             withBlock(s);
@@ -222,7 +222,7 @@ test("#401 a live request clears lastMessagesFolded (client re-sends full raw hi
 // until Phase 3's checkpoint story allows dropping it.
 
 test("#2960 ⑤ full mode: the table holds the raw tail even when the envelope truncates it", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-r5-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-r5-"));
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
@@ -256,7 +256,7 @@ test("#2960 ⑤ full mode: the table holds the raw tail even when the envelope t
 });
 
 test("#2960 ⑤ convergeToDisk: a tailless disk record never clears the in-memory tail", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-r5c-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-tail-r5c-"));
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     try {

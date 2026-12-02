@@ -25,7 +25,7 @@ const FIXTURE = [
 ].join("\n") + "\n";
 
 test("codex install refresh keeps content after an indented next table (#1064)", () => {
-    const home = mkdtempSync(join(tmpdir(), "bili-codex-home-"));
+    const home = mkdtempSync(join(tmpdir(), "trillion-codex-home-"));
     const file = join(home, "config.toml");
     writeFileSync(file, FIXTURE);
     const prevHome = process.env.CODEX_HOME;
@@ -52,7 +52,7 @@ test("codex install refresh keeps content after an indented next table (#1064)",
 });
 
 test("codex install refresh keeps content after a column-0 next table", () => {
-    const home = mkdtempSync(join(tmpdir(), "bili-codex-home-"));
+    const home = mkdtempSync(join(tmpdir(), "trillion-codex-home-"));
     const file = join(home, "config.toml");
     writeFileSync(file, FIXTURE.replace("   [mcp_servers.other]", "[mcp_servers.other]"));
     const prevHome = process.env.CODEX_HOME;

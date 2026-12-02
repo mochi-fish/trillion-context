@@ -6,7 +6,7 @@ import path from "node:path";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 
-const root = mkdtempSync(path.join(tmpdir(), "bili-zcode-memory-"));
+const root = mkdtempSync(path.join(tmpdir(), "trillion-zcode-memory-"));
 const envKeys = ["XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME"];
 const previous = envKeys.map((key) => process.env[key]);
 for (const key of envKeys) process.env[key] = path.join(root, key);

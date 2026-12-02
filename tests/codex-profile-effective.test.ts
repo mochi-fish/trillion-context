@@ -151,7 +151,7 @@ test("codexTomlProblem: structural breakage is reported with its line", () => {
 });
 
 function writeHome(files: Record<string, string>): string {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-eff-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-codex-eff-"));
     for (const [name, content] of Object.entries(files)) {
         fs.writeFileSync(path.join(dir, name), content, "utf8");
     }

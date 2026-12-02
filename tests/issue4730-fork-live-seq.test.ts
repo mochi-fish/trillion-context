@@ -43,7 +43,7 @@ function session(id: string, tail: CoreMessage[]): LegacySessionLike {
 }
 
 function tmpDir(): string {
-    return fs.mkdtempSync(path.join(os.tmpdir(), "bili-4730-fork-live-seq-"));
+    return fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4730-fork-live-seq-"));
 }
 
 function cleanup(dir: string): void {

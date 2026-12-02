@@ -180,7 +180,7 @@ test("verified twin: config drift preserves the existing bind/EADDRINUSE path", 
 });
 
 test("real CLI: verified twin exits before unified SQLite initialization", { timeout: 30_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4341-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4341-"));
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const instanceId = "live-twin-4341";
     const server = http.createServer((req, res) => {
@@ -247,7 +247,7 @@ test("real CLI: verified twin exits before unified SQLite initialization", { tim
 });
 
 test("real CLI: live marker for an unlistened port falls through to normal boot", { timeout: 90_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4341-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4341-"));
     const { stateHome, sessions } = sandboxDirs(sandbox);
     const port = await freePort();
     const registryDir = path.join(stateHome, "billion-context", "instances");
@@ -296,7 +296,7 @@ test("real CLI: live marker for an unlistened port falls through to normal boot"
 });
 
 test("real CLI: duplicate-start burst keeps the serving process in unified mode", { timeout: 180_000 }, async () => {
-    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4341-"));
+    const sandbox = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-4341-"));
     const { stateHome } = sandboxDirs(sandbox);
     const port = await freePort();
     const env = makeEnv(sandbox);

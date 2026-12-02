@@ -216,8 +216,8 @@ test("applyClaudeManagedBlock: Vertex off (no resolved value) leaves the key alo
 test("claudeNativeVertexBaseUrl: resolves the client's own config, settings block first", () => {
     // Same resolution order the client uses: a settings.json env block is where a
     // Vertex user configures this, with the shell only as fallback.
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-vertex-home-"));
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "bili-vertex-cwd-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-vertex-home-"));
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-vertex-cwd-"));
     try {
         fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
         fs.writeFileSync(path.join(home, ".claude", "settings.json"), JSON.stringify({
@@ -252,8 +252,8 @@ test("claudeNativeVertexBaseUrl: an already-managed value is never wrapped twice
     // file it wrote. Treating our own wrapper as a user endpoint nested another
     // /bili/anthropic/ layer per repin, so the URL ended up targeting the proxy's
     // own port — which the tunnel guard denies (403 detail:"self").
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-vertex-home-"));
-    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "bili-vertex-cwd-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-vertex-home-"));
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-vertex-cwd-"));
     try {
         fs.mkdirSync(path.join(home, ".claude"), { recursive: true });
         const file = path.join(home, ".claude", "settings.json");
@@ -440,7 +440,7 @@ test("resolveClaudeNativePort: env only, undefined without an explicit override 
 // true (garbage leaves the gate closed); default false.
 test("resolveNativeAttachExternal: env parsing (1/true open, 0/false close, junk falls through)", () => {
     const prev = process.env.XDG_CONFIG_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-attachext-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-attachext-"));
     process.env.XDG_CONFIG_HOME = dir;
     try {
         assert.equal(resolveNativeAttachExternal({}), false, "no env, no file → gate closed");
@@ -460,7 +460,7 @@ test("resolveNativeAttachExternal: env parsing (1/true open, 0/false close, junk
 
 test("resolveNativeAttachExternal: file native.attachExternal requires exact true; env still wins", () => {
     const prev = process.env.XDG_CONFIG_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-attachext-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-attachext-"));
     const cfgDir = path.join(dir, "billion-context");
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgFile = path.join(cfgDir, "billion-context.json");
@@ -487,7 +487,7 @@ test("resolveNativeAttachExternal: file native.attachExternal requires exact tru
 
 test("resolveNativeAttachLanePriority: ordered unique list; garbage degrades to [] (#2905)", () => {
     const prev = process.env.XDG_CONFIG_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-laneprio-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-laneprio-"));
     const cfgDir = path.join(dir, "billion-context");
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgFile = path.join(cfgDir, "billion-context.json");
@@ -512,7 +512,7 @@ test("resolveNativeAttachLanePriority: ordered unique list; garbage degrades to 
 // attachUrl unset unless an explicit origin is pinned.
 test("resolveNativeAttachPolicy: default own-lane; env/file select global-fallback", () => {
     const prev = process.env.XDG_CONFIG_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-attachpol-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-attachpol-"));
     const cfgDir = path.join(dir, "billion-context");
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgFile = path.join(cfgDir, "billion-context.json");
@@ -544,7 +544,7 @@ test("resolveNativeAttachPolicy: default own-lane; env/file select global-fallba
 
 test("resolveNativeAttachUrl: env TRILLION_MCP_PROXY wins over file native.attachUrl; blank → unset", () => {
     const prev = process.env.XDG_CONFIG_HOME;
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-attachurl-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-attachurl-"));
     const cfgDir = path.join(dir, "billion-context");
     fs.mkdirSync(cfgDir, { recursive: true });
     const cfgFile = path.join(cfgDir, "billion-context.json");
@@ -849,7 +849,7 @@ function pinCommonJs(dir: string): void {
 // Live mechanism check for the fallback path: a real `ps` subprocess, real
 // ppid chain, real match — everything except /proc itself.
 test("resolveClaudeHostPid: live ps walk finds a spawned claude host", { timeout: 30_000, skip: LIVE_E2E ? process.platform === "win32" : liveSkip }, async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ps-live-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ps-live-"));
     const claudeBin = path.join(dir, "claude");
     const pidFile = path.join(dir, "child.pid");
     // Node-shebang fake claude (argv[0] is `node`, script basename `claude`)
@@ -908,7 +908,7 @@ function fakeClaude(dir: string): string {
 }
 
 function sandbox(): { dir: string; settings: string; mcpJson: string; trillionConfig: string } {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-"));
     process.env.CLAUDE_CONFIG_DIR = dir;
     // #1660: install no longer persists claude.nativePort, but the bili
     // config path is still sandboxed so tests never touch the real user
@@ -1461,7 +1461,7 @@ async function waitForProxyVisible(port: number, instanceFile: string, ms: numbe
 
 function runHook(distScript: string, port: number, xdg: Record<string, string>): Promise<{ code: number | null; stderr: string }> {
     // Hermetic tmp: the hook's spawned proxy logs to
-    // <tmpdir>/bili-proxy-<port>.log. The minimal child env has no platform
+    // <tmpdir>/trillion-proxy-<port>.log. The minimal child env has no platform
     // tmp vars, so pin every one of them to the sandbox (Node reads TMPDIR on
     // POSIX, TMP/TEMP on Windows — with none set it falls back to an
     // unwritable root, e.g. C:\). Derived here from home so EVERY caller is
@@ -1498,7 +1498,7 @@ function runHook(distScript: string, port: number, xdg: Record<string, string>):
 test("hook e2e: an occupied stable port fails loud — never port-hops", { timeout: 120_000, skip: liveSkip }, async () => {
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-hook-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-hook-"));
     const xdg = {
         home,
         config: path.join(home, "cfg"),
@@ -1538,7 +1538,7 @@ test("hook e2e: an occupied stable port fails loud — never port-hops", { timeo
 test("hook e2e: a healthy proxy on ANOTHER port is never attached (static URL)", { timeout: 120_000, skip: liveSkip }, async () => {
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-hook-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-hook-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     prewarmRootCA(xdg);
     const portA = await freePort();
@@ -1655,7 +1655,7 @@ function prewarmRootCA(xdg: { home: string; data: string }): void {
 test("hook e2e: dist script spawns a proxy on the stable port, second run attaches", { timeout: 120_000, skip: liveSkip }, async () => {
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-hook-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-hook-"));
     const xdg = {
         home,
         config: path.join(home, "cfg"),
@@ -1707,7 +1707,7 @@ test("hook e2e: dist script spawns a proxy on the stable port, second run attach
 test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", { timeout: 120_000, skip: LIVE_E2E ? process.platform !== "linux" : liveSkip }, async () => {
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-hook-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-hook-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     const tmp = path.join(xdg.home, "tmp");
     fs.mkdirSync(tmp, { recursive: true });
@@ -1796,7 +1796,7 @@ test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", 
 test("watcher route: shared proxies take watcher registrations, daemons refuse (#7)", { timeout: 120_000, skip: liveSkip }, async () => {
     const distCli = path.resolve(import.meta.dirname, "..", "dist", "index.js");
     ensureDistBuilt(distCli);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-watcher-route-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-watcher-route-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     prewarmRootCA(xdg);
     const port = await freePort();
@@ -1904,7 +1904,7 @@ test("hook e2e: manual `bili start` on the pinned port is refused loudly with gu
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distCli);
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-squatter-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-squatter-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     fs.mkdirSync(path.join(home, "tmp"), { recursive: true });
     const instanceFile = path.join(xdg.state, "billion-context", "proxy-origin");
@@ -2013,7 +2013,7 @@ function spawnProxy(distCli: string, port: number, env: NodeJS.ProcessEnv): numb
 test("hook e2e: shared proxy survives the first session's exit, dies after the last (#7)", { timeout: 180_000, skip: LIVE_E2E ? process.platform !== "linux" : liveSkip }, async () => {
     const distScript = path.resolve(import.meta.dirname, "..", "dist", "claude-native-bootstrap.js");
     ensureDistBuilt(distScript);
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-share-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-share-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     const tmp = path.join(xdg.home, "tmp");
     fs.mkdirSync(tmp, { recursive: true });

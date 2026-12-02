@@ -44,7 +44,7 @@ function captureLogs(): { captured: Captured[]; stop: () => void } {
 /** Point TRILLION_CONFIG_FILE at a temp file (or a missing path when body is
  *  null) for the duration of fn, restoring the previous value afterwards. */
 function withConfig(body: string | null, fn: () => void): void {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-issue2028-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-issue2028-"));
     const file = path.join(dir, "billion-context.json");
     if (body !== null) writeFileSync(file, body, "utf8");
     const prev = process.env.TRILLION_CONFIG_FILE;
@@ -187,7 +187,7 @@ async function get(port: number, reqPath: string): Promise<{ status: number; bod
 test("#3666: web API no longer exposes or accepts the switch; the guard refuses unconditionally", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const root = path.join(tmpdir(), `bili-2028-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-2028-${process.pid}-${Date.now()}`);
     mkdirSync(root, { recursive: true });
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");

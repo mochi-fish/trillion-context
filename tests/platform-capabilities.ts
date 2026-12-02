@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 
 export function supportsFileSymlink(): boolean {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-symlink-cap-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-symlink-cap-"));
     try {
         const target = path.join(root, "target");
         const link = path.join(root, "link");
@@ -18,7 +18,7 @@ export function supportsFileSymlink(): boolean {
 }
 
 export function supportsDirectorySymlink(): boolean {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dir-symlink-cap-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dir-symlink-cap-"));
     try {
         const target = path.join(root, "target");
         const link = path.join(root, "link");

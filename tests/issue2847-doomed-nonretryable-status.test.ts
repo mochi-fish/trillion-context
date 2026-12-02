@@ -156,7 +156,7 @@ async function seedStuckMeter(ctx: Ctx, sessionId: string, lastInputTokens = 7_3
 }
 
 test("e2e #2847: a mathematically-doomed payload answers NON-retryable 4xx semantics, not a 502 the host must retry", async () => {
-    const root = mkdtempSync(path.join(tmpdir(), "bili-2847-"));
+    const root = mkdtempSync(path.join(tmpdir(), "trillion-2847-"));
     const { ctx, calls, close } = await setup();
     try {
         await seedStuckMeter(ctx, "s-2847-a");

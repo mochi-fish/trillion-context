@@ -40,7 +40,7 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
 process.env.TRILLION_PERSIST_ZSTD = "0";
 // Hermeticity pin (same pattern as the other storage suites): pin BOTH tiers
 // so every leg controls its own mode explicitly (absent defaults to full, #3818).
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-wa-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-wa-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
@@ -58,7 +58,7 @@ function rmBestEffort(p: string): void {
 }
 
 function loadCorpusSession(): Session {
-    const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-wa-seed-"));
+    const seed = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-wa-seed-"));
     try {
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), path.join(seed, "folded"), { recursive: true });
         const loader = new SessionStore({ dir: path.join(seed, "folded"), debounceMs: 1, enabled: true });
@@ -108,7 +108,7 @@ function indexFootprint(dir: string): number {
 }
 
 function engineAvailable(): boolean {
-    const probe = fs.mkdtempSync(path.join(os.tmpdir(), "bili-wa-probe-"));
+    const probe = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-wa-probe-"));
     try {
         const opened = openSqliteDatabase(path.join(probe, "probe.db"));
         opened.db.close();
@@ -165,7 +165,7 @@ async function runLeg(mode: "legacy" | "shadow" | "full-off", pad = false): Prom
             tail.push({ ...seedTail[0], id: `wa-pad-${j}`, text: "x".repeat(PAD_MESSAGE_BYTES) });
         }
     }
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `bili-wa-${mode}-`));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), `trillion-wa-${mode}-`));
     try {
         const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
         try {

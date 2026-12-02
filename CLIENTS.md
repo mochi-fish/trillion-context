@@ -28,7 +28,7 @@ Two lanes, same plugin (#941):
   dsh` runs `dsh plugin --profile <name> add billion-context` for every
   existing profile — pnpm installs the package into each profile's own
   `node_modules`, and dsh mounts the bundled patch layer
-  (`dsh.bundle.patch.yml`) automatically — besides mounting `bili-native` and
+  (`dsh.bundle.patch.yml`) automatically — besides mounting `trillion-context` and
   disabling dsh's auto-compaction, it adds `MALFORMED_RESPONSE` to the built-in
   DeepSeek routes' retry whitelist (#2605); the profile's own
   `cordis.patch.yml` applies later, so a full `retryPolicy` written there
@@ -99,9 +99,9 @@ Two lanes, same plugin (#941):
     indexes only top-level rows and true group children — so the bundled
     `auto: false` lands on web-app's already-disabled host-plane row and
      changes nothing. Since #3354 bili closes the gap at LOAD TIME: an
-     always-on bundle entry `bili-compaction-gate` — a separate cordis entry
-     beside `bili-native`, mounted by the same patch layers, so it stays
-     alive when `bili-native` is disabled or kill-switched (#3662) —
+     always-on bundle entry `trillion-context-compaction-gate` — a separate cordis entry
+     beside `trillion-context`, mounted by the same patch layers, so it stays
+     alive when `trillion-context` is disabled or kill-switched (#3662) —
      registers a cordis `internal/config` overlay (vendored from
      deshark42/dsh-compaction-basic-disable, MIT) that marks the preset's
      `compaction-basic` and `command-compact` rows `disabled: true` while
@@ -138,22 +138,22 @@ Two lanes, same plugin (#941):
      logs a one-time `[dsh-client]` note naming both paths at boot in such
      profiles.
    - **Disabling vs removing the plugin (#3662):** pre-#3662, disabling
-     `bili-native` (dsh plugin manager, or `disabled: true` in any patch
+     `trillion-context` (dsh plugin manager, or `disabled: true` in any patch
      layer) removed the ONLY provider of the gate service while the preset
      rows kept waiting on it — all four Web presets stayed pending forever
      and every new/resumed session failed with
      `Unknown agent preset: standard`. The service now lives in the
-     separate always-on `bili-compaction-gate` entry: disabling or
-     kill-switching (`TRILLION_CONTEXT_PLUGIN=0`) `bili-native` hands the
+     separate always-on `trillion-context-compaction-gate` entry: disabling or
+     kill-switching (`TRILLION_CONTEXT_PLUGIN=0`) `trillion-context` hands the
      lane back to STOCK dsh behavior — presets boot normally and native
      auto-compaction returns; compression is simply off. Do NOT disable
-     `bili-compaction-gate` itself — that re-creates the brick. To fully
+     `trillion-context-compaction-gate` itself — that re-creates the brick. To fully
      uninstall, remove `billion-context` from the profile's
      `dsh.profile.bundles` (and its dependency) and restart: the whole
      patch layer disappears and `compaction-basic` returns to stock
      `auto: true`. If you are stuck on a pre-#3662 version with the plugin
      already disabled, upgrading self-heals (the patch layer mounts from
-     whatever package is listed in bundles, regardless of `bili-native`'s
+     whatever package is listed in bundles, regardless of `trillion-context`'s
      state); the manual un-brick is appending four rows to the HOME-layer
      patch `$DSH_HOME/cordis.patch.yml` (`~/.dsh/cordis.patch.yml` when
      `DSH_HOME` is unset) — `- id: preset-standard` / `preset-ptc` /

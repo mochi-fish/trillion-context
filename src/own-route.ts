@@ -53,6 +53,22 @@ export function isOwnTunnelPath(p: string): boolean {
     return p.startsWith(TUNNEL_PREFIX) || p.startsWith(TUNNEL_PREFIX_ALIAS);
 }
 
+/** `x-trillion-*` request headers are accepted as aliases of the inherited
+ *  `x-bili-*` ones: renamed in place at the request entry (handle(), the WS
+ *  upgrade bridge), next to canonicalRouteUrl, so every reader keeps matching
+ *  one spelling. When both arrive the `x-trillion-*` value wins (as with the
+ *  environment variables). Our own clients keep sending `x-bili-*`: after a
+ *  host restart a new plugin may still be talking to an older proxy that only
+ *  knows those. Header names are lowercase on IncomingMessage. */
+export function canonicalOwnHeaders(headers: Record<string, string | string[] | undefined>): void {
+    for (const key of Object.keys(headers)) {
+        if (!key.startsWith("x-trillion-") || key.length === "x-trillion-".length) continue;
+        const value = headers[key];
+        delete headers[key];
+        if (value !== undefined) headers["x-bili-" + key.slice("x-trillion-".length)] = value;
+    }
+}
+
 /** A URL contains a tunnel segment anywhere (either spelling). */
 export function containsOwnTunnelPath(url: string): boolean {
     return url.includes(TUNNEL_PREFIX) || url.includes(TUNNEL_PREFIX_ALIAS);

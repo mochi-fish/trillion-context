@@ -302,7 +302,7 @@ test("#1993 warn log carries the rejection body snippet and the halving decision
 test("#1993 TRILLION_DUMP_4XX persists the rejected summary exchange (request + response)", async () => {
     const savedGate = process.env.TRILLION_DUMP_4XX;
     const savedDir = process.env.ACP_DUMP_DIR;
-    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-summary-dump-"));
+    const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-summary-dump-"));
     process.env.TRILLION_DUMP_4XX = "1";
     process.env.ACP_DUMP_DIR = dumpDir;
     const calls: Call[] = [];

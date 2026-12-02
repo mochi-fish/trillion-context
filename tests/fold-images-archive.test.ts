@@ -37,7 +37,7 @@ function close(server: http.Server): Promise<void> {
 test("default config archives inbound images by ref without stripping", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const stateRoot = join(tmpdir(), `bili-fold-img-${process.pid}-${Date.now()}`);
+    const stateRoot = join(tmpdir(), `trillion-fold-img-${process.pid}-${Date.now()}`);
     mkdirSync(stateRoot, { recursive: true });
     process.env.XDG_STATE_HOME = stateRoot;
     const captured: Captured[] = [];
@@ -145,7 +145,7 @@ function completed(inputTokens: number): string {
 test("default fold → decompress({ imageRef }) restores the archived pixels end to end", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const stateRoot = join(tmpdir(), `bili-fold-restore-${process.pid}-${Date.now()}`);
+    const stateRoot = join(tmpdir(), `trillion-fold-restore-${process.pid}-${Date.now()}`);
     mkdirSync(stateRoot, { recursive: true });
     process.env.XDG_STATE_HOME = stateRoot;
     const summaryBodies: unknown[] = [];
@@ -286,7 +286,7 @@ const G_USAGE = { promptTokenCount: 1000, cachedContentTokenCount: 0, candidates
 test("google wire: inlineData folds out of rebuilt contents, spills by ref, decompress restores the pixels", async () => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const stateRoot = join(tmpdir(), `bili-fold-google-${process.pid}-${Date.now()}`);
+    const stateRoot = join(tmpdir(), `trillion-fold-google-${process.pid}-${Date.now()}`);
     mkdirSync(stateRoot, { recursive: true });
     process.env.XDG_STATE_HOME = stateRoot;
     const bodies: string[] = [];

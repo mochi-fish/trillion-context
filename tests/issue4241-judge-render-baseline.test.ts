@@ -30,7 +30,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // The D-lane renders from the unified store's tail view — its sidecar must be
 // open (see tests/snapshot-render.test.ts for the #3771 note on ambient env).
 process.env.TRILLION_STORAGE_UNIFIED = "shadow";
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-4241-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-4241-hermetic-")), "no-config.json");
 
 import { defaultConfig, type CoreMessage } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -97,7 +97,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>): Promise<void> {
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
 
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-4241-store-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-4241-store-"));
     const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
     _setStoreForTest(store);
     _resetSessionsForTest();

@@ -20,7 +20,7 @@ import { supportsDirectorySymlink } from "./platform-capabilities.ts";
 // BEFORE importing it (same discipline as update-dsh-self-refresh.test.ts).
 // #3619: this suite pins pi-channel mechanics, not rollout timing — legacy
 // immediate upgrades (stagger 0/0) + unroutable policy URL keep it hermetic.
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-selfrefresh-")));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-pi-selfrefresh-")));
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 // isolate the config tree too — a real bili config's update.registry would
 // reroute the mocked registry lookups (see update-dsh-self-refresh.test.ts).

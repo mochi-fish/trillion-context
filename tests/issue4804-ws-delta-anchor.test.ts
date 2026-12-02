@@ -27,7 +27,7 @@ import path from "node:path";
 import http from "node:http";
 import test from "node:test";
 
-process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-ws-delta-anchor-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "trillion-ws-delta-anchor-")), "no-config.json");
 
 import type { TrillionMessage } from "acp-kernel/wire";
 import { buildAnchoredView, identitySig, SnapshotAnchorFallbackError, WS_ANCHORED_REQ_PROP } from "../src/server/snapshot-render.ts";

@@ -40,7 +40,7 @@ function get(port: number, reqPath: string): Promise<{ status: number; body: str
 }
 
 test("#5319 web half: GET /__bili/packs lists resolved packs with provenance", async (t) => {
-    const root = path.join(tmpdir(), `bili-pack-picker-${process.pid}-${Date.now()}`);
+    const root = path.join(tmpdir(), `trillion-pack-picker-${process.pid}-${Date.now()}`);
     const cfgHome = path.join(root, "xdg-config");
     const packDir = path.join(cfgHome, "billion-context", "packs");
     mkdirSync(packDir, { recursive: true });

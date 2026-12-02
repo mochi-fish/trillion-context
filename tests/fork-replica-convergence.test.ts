@@ -19,11 +19,11 @@ import { resetToolRingForTest } from "../src/tool-ring.ts";
 // #2960 ② hermeticity: plain-JSON codec + pinned config + legacy baseline;
 // the convergence legs below flip TRILLION_STORAGE_UNIFIED explicitly.
 process.env.TRILLION_PERSIST_ZSTD = "0";
-process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "bili-fkcv-hermetic-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "trillion-fkcv-hermetic-")), "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
-const testRoot = mkdtempSync(join(tmpdir(), "bili-fkcv-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-fkcv-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 async function harness(persist: boolean) {

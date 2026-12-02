@@ -117,7 +117,7 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 
 test("#2187 boot-time spawn failure self-heals with zero model traffic — timer-driven retries land the proxy and register the tools", async () => {
     const proxy = await startMockProxy();
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2187-spawn-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2187-spawn-"));
     try {
         await withEnv(
             { DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "20", TRILLION_DSH_RETRY_INTERVAL_MS: "20" },
@@ -154,7 +154,7 @@ test("#2187 boot-time spawn failure self-heals with zero model traffic — timer
 });
 
 test("#2187 persistent spawn failure keeps retrying instead of degrading permanently", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2187-persist-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-2187-persist-"));
     try {
         await withEnv(
             { DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "20", TRILLION_DSH_RETRY_INTERVAL_MS: "20" },

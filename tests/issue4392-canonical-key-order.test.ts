@@ -29,7 +29,7 @@ import { canonicalize, DIGEST_SKIPPED_KEYS, sha256 } from "../src/storage/canoni
 import type { CoreMessage } from "acp-kernel";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-canonical-order-hermetic-"));
+const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-canonical-order-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 

@@ -24,7 +24,7 @@ import { rmrf } from "./tmp-rm.ts";
 // Unit tests never touch the real data/state trees: persistence off by
 // default; the envelope round-trip builds its own throwaway SessionStore.
 process.env.TRILLION_PERSIST = "0";
-const PERSIST_TMP = mkdtempSync(path.join(tmpdir(), "bili-ccr-persist-"));
+const PERSIST_TMP = mkdtempSync(path.join(tmpdir(), "trillion-ccr-persist-"));
 
 const BIG_TEXT = "line of build output ".repeat(700);
 
@@ -229,7 +229,7 @@ test("envelope round-trip: dirty flag gates the write; reload restores the store
 });
 
 test("flushAll retries a dirty content store after a transient write failure", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-flushall-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-flushall-"));
     const logs: string[] = [];
     const store = new SessionStore({ dir, debounceMs: 60_000, log: (level, msg) => logs.push(`${level}:${msg}`) });
     _setStoreForTest(store);
@@ -262,7 +262,7 @@ test("flushAll retries a dirty content store after a transient write failure", a
 });
 
 test("#2298: boot scan silently skips co-resident CCR content-store files (no invalid-record warns)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-bootskip-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-bootskip-"));
     try {
         const writer = new SessionStore({ dir, debounceMs: 0 });
         _setStoreForTest(writer);
@@ -312,7 +312,7 @@ function findTmpOrphans(root: string): string[] {
 }
 
 test("#2674: successful content-store save leaves no .tmp-* orphans (temp + rename)", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-atomic-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-atomic-"));
     const store = new SessionStore({ dir, debounceMs: 0 });
     _setStoreForTest(store);
     try {
@@ -338,7 +338,7 @@ test("#2674: successful content-store save leaves no .tmp-* orphans (temp + rena
 test("#2674: a failed content-store save leaves the previous envelope byte-identical and stays dirty", {
     skip: process.platform === "win32" ? "chmod-based EACCES injection is POSIX-only (NTFS ignores mode bits), #2674" : false,
 }, () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-atomicfail-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-atomicfail-"));
     const logs: string[] = [];
     const store = new SessionStore({ dir, debounceMs: 60_000, log: (level, msg) => logs.push(`${level}:${msg}`) });
     _setStoreForTest(store);
@@ -371,7 +371,7 @@ test("#2674: a failed content-store save leaves the previous envelope byte-ident
 });
 
 test("#2674: a crashed content-store write (orphaned temp) leaves the live envelope retrievable", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-atomiccrash-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-atomiccrash-"));
     const store = new SessionStore({ dir, debounceMs: 0 });
     _setStoreForTest(store);
     try {
@@ -400,7 +400,7 @@ test("#2674: a crashed content-store write (orphaned temp) leaves the live envel
 });
 
 test("#2674: a hand-truncated content-store file degrades to a fresh store, loudly warned", () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-atomictrunc-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-atomictrunc-"));
     const logs: string[] = [];
     const store = new SessionStore({ dir, debounceMs: 0, log: (level, msg) => logs.push(`${level}:${msg}`) });
     _setStoreForTest(store);
@@ -424,7 +424,7 @@ test("#2674: a hand-truncated content-store file degrades to a fresh store, loud
 });
 
 test("#2674: boot sweep removes leftover .tmp-* orphans (not just .tmp-enc-*)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-atomicsweep-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-ccr-atomicsweep-"));
     const writer = new SessionStore({ dir, debounceMs: 0 });
     _setStoreForTest(writer);
     try {

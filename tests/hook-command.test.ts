@@ -124,7 +124,7 @@ function runInShell(shell: Shell, command: string): { status: number | null; out
 }
 
 test("the emitted command really runs: bare token + spaced argument, through every shell here", () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-hookcmd-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-hookcmd-"));
     // A space in the directory name forces the argument to be quoted — the
     // common real case, since Windows temp paths and usernames both carry them.
     const dir = path.join(root, "probe dir");
@@ -157,7 +157,7 @@ test("the emitted command really runs: bare token + spaced argument, through eve
 test("the & fallback really runs under PowerShell", { skip: process.platform !== "win32" }, () => {
     const ps = platformShells().find((s) => s.name === "powershell");
     assert.ok(ps, "powershell entry missing");
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-hookamp-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-hookamp-"));
     try {
         // A spaced directory holding a runnable stands in for a node.exe
         // installed under `C:\Program Files` — same shape, no 100MB copy.

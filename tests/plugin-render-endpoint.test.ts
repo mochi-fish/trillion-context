@@ -24,7 +24,7 @@ import { __resetIncrementalLaneForTests } from "../src/incremental-lane.js";
 import { PLUGIN_RENDER_PATH } from "../src/plugin-render.js";
 
 process.env.NODE_ENV = "test";
-const testRoot = mkdtempSync(join(tmpdir(), "bili-prerender-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-prerender-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
 interface Harness {

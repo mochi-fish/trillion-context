@@ -34,7 +34,7 @@ test("#2868 孤立代理项无 UTF-8 形式，保留字节记录 U+FFFD", () => 
 });
 
 test("#2920 派生缓存不落盘，淘汰后不能重新挂上工具快照", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-transient-persist-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-transient-persist-"));
     const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
     _resetSessionsForTest(256);
     _setStoreForTest(store);
@@ -62,7 +62,7 @@ test("#2920 派生缓存不落盘，淘汰后不能重新挂上工具快照", as
 
 // 独立进程限制堆大小并隔离状态目录；只生成随机合成内容，不读用户历史。
 function probe(code: string): { retained: number; released?: number } {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-transient-heap-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-transient-heap-"));
     try {
         const result = spawnSync(process.execPath, ["--expose-gc", "--max-old-space-size=192", "--import", "tsx", "--input-type=module", "-e", code], {
             cwd: fileURLToPath(new URL("..", import.meta.url)),

@@ -18,7 +18,7 @@ import { supportsDirectorySymlink } from "./platform-capabilities.ts";
 // BEFORE importing it (same discipline as auto-restart.test.ts). #3619: this
 // suite pins dsh-channel mechanics, not rollout timing — legacy immediate
 // upgrades (stagger 0/0) + unroutable policy URL keep it hermetic.
-const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-selfrefresh-")));
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-selfrefresh-")));
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 // A developer machine's real bili config (e.g. update.registry pointing at a
 // local verdaccio) would leak into this suite and route the mocked registry

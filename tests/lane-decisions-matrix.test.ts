@@ -42,7 +42,7 @@ import { closeServers } from "./server-close-guard.ts";
 
 process.env.NODE_ENV = "test";
 
-const root = mkdtempSync(join(tmpdir(), "bili-lane-matrix-"));
+const root = mkdtempSync(join(tmpdir(), "trillion-lane-matrix-"));
 test.after(() => rmSync(root, { recursive: true, force: true }));
 for (const key of ["HOME", "APPHOME", "HERMES_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = root;
 

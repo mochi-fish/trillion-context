@@ -37,7 +37,7 @@ function writeJson(p: string, doc: unknown): void {
 }
 
 function makeFixture(): { root: string; dshHome: string; stateHome: string; configPath: string } {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-"));
     const dshHome = path.join(root, "dsh");
     const stateHome = path.join(root, "state");
     const configPath = path.join(root, "billion-context.json");
@@ -129,7 +129,7 @@ test("#3611 conflict-banner report carries versions, masked config, and evidence
 });
 
 test("#3811 config host masking is unconditional — publish boundary ignores TRILLION_LOG_MASK_HOSTS", (t) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-hostmask-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-hostmask-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const configPath = path.join(root, "billion-context.json");
     writeJson(configPath, {
@@ -153,7 +153,7 @@ test("#3811 config host masking is unconditional — publish boundary ignores TR
 });
 
 test("#3611 no dsh profiles → explicit note instead of an empty section", (t) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-empty-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-empty-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const dshHome = path.join(root, "dsh");
     mkdirSync(dshHome, { recursive: true });
@@ -164,7 +164,7 @@ test("#3611 no dsh profiles → explicit note instead of an empty section", (t) 
 });
 
 test("#3611 oversized config is capped with a truncation note", (t) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-big-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-big-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const configPath = path.join(root, "billion-context.json");
     writeFileSync(configPath, JSON.stringify({ compress: { prompt: "x".repeat(4000) } }));
@@ -181,7 +181,7 @@ test("#3611 oversized config is capped with a truncation note", (t) => {
 // once and hands the SAME array to both tails — output must stay identical while
 // each tail still selects ONLY its own pattern (no cross-leak between the two).
 test("#3813 single-read: storage tail and conflict tail share one candidate set without cross-leak", (t) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-oneread-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-oneread-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const stateHome = path.join(root, "state");
     mkdirSync(path.join(stateHome, "billion-context"), { recursive: true });
@@ -203,7 +203,7 @@ test("#3813 single-read: storage tail and conflict tail share one candidate set 
 });
 
 test("#3611 enrichment is generic: storage topic and unknown topics carry it too", (t) => {
-    const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-gen-"));
+    const root = mkdtempSync(path.join(os.tmpdir(), "trillion-diag-gen-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root };
     const storage = withEnv(env, () => buildDiagnostics("storage-legacy-only")).blob;

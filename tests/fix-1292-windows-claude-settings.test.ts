@@ -22,7 +22,7 @@ import { rmrf } from "./tmp-rm.ts";
 // ensureProxyRunning coordinates across processes via <state>/proxy-starting (#707)
 // — point the state dir at a throwaway so these tests never touch the real one.
 const prevXdgState = process.env.XDG_STATE_HOME;
-process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1292-state-"));
+process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1292-state-"));
 
 const inheritedLaunchVars = [
     "TRILLION_CLIENT_BIN",
@@ -124,7 +124,7 @@ function writeNativeInstallHome(home: string): void {
 }
 
 test("#1292 runLaunch claude simulated win32: --settings crosses the .cmd shim boundary as a parseable-JSON file", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1292-home-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1292-home-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
@@ -210,7 +210,7 @@ test("#1292 runLaunch claude simulated win32: --settings crosses the .cmd shim b
 });
 
 test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file created", async () => {
-    const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1292-posix-"));
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1292-posix-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
@@ -246,7 +246,7 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
         return makeFakeChild(42422);
     };
 
-    const tmpBefore = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("bili-claude-settings-")));
+    const tmpBefore = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("trillion-claude-settings-")));
     try {
         await runLaunch(
             { client: "claude", clientArgs: [], overrides: {} },
@@ -259,7 +259,7 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
         const v = args[i + 1];
         assert.ok(v.startsWith('{"env"'), `inline JSON preserved on posix: ${v}`);
         assert.deepEqual(JSON.parse(v), { env: { ANTHROPIC_BASE_URL: env.ANTHROPIC_BASE_URL } });
-        const tmpAfter = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("bili-claude-settings-")));
+        const tmpAfter = new Set(fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith("trillion-claude-settings-")));
         for (const f of tmpAfter) assert.ok(tmpBefore.has(f), `no settings temp file created on posix: ${f}`);
     } finally {
         process.exit = prevExit;
@@ -279,7 +279,7 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
 });
 
 test("#1292 real win32: settings file path survives the actual cmd.exe + batch shim round-trip", { skip: process.platform !== "win32" }, async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1292-wt-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-1292-wt-"));
     try {
         const shimDir = path.join(root, "bin dir");
         fs.mkdirSync(shimDir, { recursive: true });

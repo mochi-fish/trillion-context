@@ -25,7 +25,7 @@ export type ProxyFallbackOptions = {
     noProxy?: string;
     trillionPort?: number;
     systemProxy?: WindowsSystemProxy;
-    globalSource?: "bili-env" | "web-manual" | "config" | "auto" | "direct";
+    globalSource?: "trillion-env" | "web-manual" | "config" | "auto" | "direct";
     /** True only when the user EXPLICITLY set proxy mode "direct". The default
      *  unset mode also parses as "direct" but means "no preference" — in that
      *  case an empty globalProxy must fall through to env proxy discovery. */

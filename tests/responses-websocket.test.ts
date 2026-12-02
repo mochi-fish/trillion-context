@@ -28,7 +28,7 @@ import { createNativeRoute } from "../src/agent/opencode-native.ts";
 
 type Item = Record<string, unknown>;
 
-const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ws-home-"));
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ws-home-"));
 process.env.XDG_STATE_HOME = testHome;
 process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
@@ -145,7 +145,7 @@ test("V2 handshake: openai/azure and custom OpenAI-compatible responses sockets 
 async function fixture(terminalOutput: "full" | "empty" | "omitted" | "partial" | "suffix" = "full") {
     // #4204: the 429-hold table is process-global (keyed by origin+credential); clear it per fixture so a prior test's hold cannot answer this fixture's first turn locally when the OS reuses the same ephemeral port (#4945 CI flake).
     _resetUpstreamThrottleForTest();
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-responses-ws-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-responses-ws-"));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const rows: Array<{ request: Item; full: Item[]; headers: http.IncomingHttpHeaders }> = [];

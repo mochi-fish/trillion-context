@@ -39,7 +39,7 @@ process.env.TRILLION_PERSIST = "0";
 
 // Hermetic state dirs (#7.2: no environmental luck) — a shared prefix-
 // affinity snapshot from another run would noise the chain rung.
-const testRoot = mkdtempSync(join(tmpdir(), "bili-4778-"));
+const testRoot = mkdtempSync(join(tmpdir(), "trillion-4778-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
 

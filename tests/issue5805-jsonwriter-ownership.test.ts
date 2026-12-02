@@ -19,7 +19,7 @@ import { rmrf } from "./tmp-rm.ts";
 // must still force the exact read.
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
-const hermetic = mkdtempSync(join(tmpdir(), "bili-5805-hermetic-"));
+const hermetic = mkdtempSync(join(tmpdir(), "trillion-5805-hermetic-"));
 process.env.TRILLION_CONFIG_FILE = join(hermetic, "no-config.json");
 
 function makeSession(id: string, requests = 0): Session {
@@ -57,7 +57,7 @@ function withFullWriterOff(name: string, fn: (dir: string) => Promise<void>): Pr
         const prevOff = process.env.TRILLION_STORAGE_JSON_WRITER;
         process.env.TRILLION_STORAGE_UNIFIED = "full";
         process.env.TRILLION_STORAGE_JSON_WRITER = "off";
-        const dir = mkdtempSync(join(tmpdir(), "bili-5805-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-5805-"));
         try {
             await fn(dir);
         } finally {
@@ -90,7 +90,7 @@ await withFullWriterOff("issue5805: index-only saves stop re-reading the envelop
 
 await withFullWriterOff("issue5805: a foreign envelope write still forces the exact read, then returns to the fast path", async (dir) => {
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true, log: () => {} });
-    const siblingDir = mkdtempSync(join(tmpdir(), "bili-5805-sibling-"));
+    const siblingDir = mkdtempSync(join(tmpdir(), "trillion-5805-sibling-"));
     try {
         const s = makeSession("jw-5805-foreign");
         s.stats.requests = 1;
@@ -138,7 +138,7 @@ await withFullWriterOff("issue5805: a same-size foreign rewrite landing sub-ms l
         if (level === "warn") warnings.push(msg);
     };
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true, log });
-    const siblingDir = mkdtempSync(join(tmpdir(), "bili-5805-sibling2-"));
+    const siblingDir = mkdtempSync(join(tmpdir(), "trillion-5805-sibling2-"));
     try {
         const s = makeSession("jw-5805-subms");
 

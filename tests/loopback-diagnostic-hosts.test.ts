@@ -42,7 +42,7 @@ test("the actual failure response never exposes a loopback-looking DNS name", ()
 });
 
 test("host-event file output masks loopback-looking private DNS names", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-loopback-hostname-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-loopback-hostname-"));
     const previous = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = dir;
     try {

@@ -161,7 +161,7 @@ for (const origin of ["http://localhost:9090", "ws://127.0.0.1:9000", "socks5://
 }
 
 test("host-event file output drops loopback URL secrets while retaining the local endpoint", async () => {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-loopback-log-"));
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-loopback-log-"));
     const prev = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = dir;
     try {
@@ -283,7 +283,7 @@ interface Captured {
 }
 
 test("proxy debug logs: no credentials, no non-public host in ANY log line (#255)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-mask-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-mask-"));
     const prev = {
         xdgState: process.env.XDG_STATE_HOME,
         rawDump: process.env.ACP_RAW_DUMP_DIR,
@@ -385,7 +385,7 @@ autoRestartOnUpdate: false,
 // origin and the current origin — the same non-public-host leak class as the
 // [usage-vs-est] diagnostic (#2570), so both must ride maskUrlForLog.
 test("proxy preflight route-change demotion log masks both origins (#1933/#255)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-mask-rt-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-mask-rt-"));
     const prev = {
         xdgState: process.env.XDG_STATE_HOME,
         rawDump: process.env.ACP_RAW_DUMP_DIR,
@@ -486,7 +486,7 @@ test("proxy preflight route-change demotion log masks both origins (#1933/#255)"
 });
 
 test("proxy error log: connection failure to non-public upstream leaks nothing (#255)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-mask-err-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-mask-err-"));
     const prev = { xdgState: process.env.XDG_STATE_HOME };
     process.env.XDG_STATE_HOME = tmpRoot;
     const captured: Captured[] = [];
@@ -557,7 +557,7 @@ mitm: { enabled: false, domains: [] },
 });
 
 test("mitm CONNECT tunnel failure: err.message host scrubbed from log (#255)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-mask-mitm-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-mask-mitm-"));
     const prev = { xdgState: process.env.XDG_STATE_HOME, dataHome: process.env.XDG_DATA_HOME };
     process.env.XDG_STATE_HOME = tmpRoot;
     // MITM-enabled startup calls ensureRootCA(); isolate the CA dir so parallel
@@ -634,7 +634,7 @@ autoRestartOnUpdate: false,
 });
 
 test("ws upgrade rejection: host header scrubbed from log (#255)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-mask-ws-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-mask-ws-"));
     const prev = { xdgState: process.env.XDG_STATE_HOME };
     process.env.XDG_STATE_HOME = tmpRoot;
     const captured: Captured[] = [];
@@ -799,7 +799,7 @@ test("maskIpsInText: non-loopback IP literals scrubbed from free-form text (#171
 });
 
 test("logger sink: file lines scrubbed, capture hook stays raw (#1718)", async () => {
-    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-log-sink-"));
+    const tmpRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-log-sink-"));
     const file = path.join(tmpRoot, "sink.log");
     const captured: string[] = [];
     setLogCapture((_level, msg) => captured.push(msg));

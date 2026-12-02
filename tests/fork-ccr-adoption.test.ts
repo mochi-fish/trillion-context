@@ -283,7 +283,7 @@ test("refs cited by placeholder-shaped incoming messages are adopted too (#1341)
 });
 
 test("child persists its own companion and survives a proxy restart (#1341)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-fork-ccr-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-fork-ccr-"));
     _setStoreForTest(new SessionStore({ dir, debounceMs: 0 }));
     try {
         const body: Body = {

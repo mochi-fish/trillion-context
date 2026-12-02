@@ -23,7 +23,7 @@ import type { ProxyOptions } from "../src/config.ts";
 
 type Item = Record<string, unknown>;
 
-const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ws-httpfb-home-"));
+const testHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ws-httpfb-home-"));
 process.env.XDG_STATE_HOME = testHome;
 process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
@@ -50,7 +50,7 @@ async function until(condition: () => boolean): Promise<void> {
 }
 
 async function fixture() {
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ws-httpfb-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-ws-httpfb-"));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const httpRows: Array<{ request: Item; headers: http.IncomingHttpHeaders }> = [];

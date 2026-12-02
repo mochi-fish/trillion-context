@@ -43,7 +43,7 @@ function makeSession(id: string, meta: Session["meta"] = {}): Session {
 
 function withDir<T>(name: string, fn: (dir: string) => Promise<T> | T): Promise<unknown> {
     return test(name, async () => {
-        const dir = mkdtempSync(join(tmpdir(), "bili-401-"));
+        const dir = mkdtempSync(join(tmpdir(), "trillion-401-"));
         try {
             await fn(dir);
         } finally {

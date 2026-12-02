@@ -127,7 +127,7 @@ function wireArgs(ctx: RewriteCtx): Record<string, unknown> {
 test("the compress path tells external summarizers the exact enforced cap on the wire (#3635)", async () => {
     for (const [cap, expected] of [[undefined, "AT MOST 20000 characters"], [32000, "AT MOST 32000 characters"]] as const) {
         const bodies: string[] = [];
-        const root = mkdtempSync(join(tmpdir(), "bili-3635-wire-"));
+        const root = mkdtempSync(join(tmpdir(), "trillion-3635-wire-"));
         const previous = process.env.TRILLION_CONFIG_FILE;
         process.env.TRILLION_CONFIG_FILE = join(root, "config.json");
         const server = http.createServer((req, res) => {

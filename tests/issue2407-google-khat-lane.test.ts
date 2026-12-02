@@ -29,7 +29,7 @@ import { rmrf } from "./tmp-rm.ts";
 // stay robust to JSON-syntax overhead in the char count). Pre-fix this test
 // fails at the first assertion — calibratedEstimate stays undefined.
 process.env.NODE_ENV = "test";
-const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "bili-g-khat-"));
+const testRoot = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-g-khat-"));
 test.after(() => rmrf(testRoot));
 
 type Item = Record<string, unknown>;

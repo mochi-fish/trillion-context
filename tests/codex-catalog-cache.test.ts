@@ -66,7 +66,7 @@ test("warm -> offline -> recovered preserves exact metadata and refreshes remove
 });
 
 test("private disk cache survives factory restart without storing credentials", async () => {
-    const dir = await mkdtemp(join(tmpdir(), "bili-catalog-"));
+    const dir = await mkdtemp(join(tmpdir(), "trillion-catalog-"));
     try {
         await send(createCodexCatalogFetch({ directory: dir }), async () => result());
         const files = await readdir(dir);
@@ -104,7 +104,7 @@ test("separates bearer, account, organization, project and client version", asyn
 
 test("401/403 and authoritative removal invalidate stale catalogs, including on disk", async () => {
     for (const status of [401, 403, 404, 429]) {
-        const dir = await mkdtemp(join(tmpdir(), "bili-catalog-auth-"));
+        const dir = await mkdtemp(join(tmpdir(), "trillion-catalog-auth-"));
         try {
             const f = createCodexCatalogFetch({ directory: dir });
             await send(f, async () => result());

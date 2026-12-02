@@ -22,7 +22,7 @@ process.env.TRILLION_PERSIST_ZSTD = "0";
 // #2671 hermeticity: pin the config file so a developer machine's storage /
 // persist knobs cannot leak into these lifecycle assertions.
 process.env.TRILLION_CONFIG_FILE = path.join(
-    mkdtempSync(path.join(tmpdir(), "bili-4990-hermetic-")),
+    mkdtempSync(path.join(tmpdir(), "trillion-4990-hermetic-")),
     "no-config.json",
 );
 
@@ -51,8 +51,8 @@ function makeSession(id: string, meta: Session["meta"] = {}, patch: Partial<Stat
 }
 
 test("#4990 first overview rides the engine store — no second SessionStore opens", async () => {
-    const dirEngine = mkdtempSync(path.join(tmpdir(), "bili-4990-engine-"));
-    const dirEnv = mkdtempSync(path.join(tmpdir(), "bili-4990-env-"));
+    const dirEngine = mkdtempSync(path.join(tmpdir(), "trillion-4990-engine-"));
+    const dirEnv = mkdtempSync(path.join(tmpdir(), "trillion-4990-env-"));
     const prevDir = process.env.TRILLION_SESSIONS_DIR;
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     try {
@@ -95,7 +95,7 @@ test("#4990 first overview rides the engine store — no second SessionStore ope
 });
 
 test("#4990 persistence-disabled engine store degrades to file walk (TRILLION_PERSIST=0 path)", async () => {
-    const dir = mkdtempSync(path.join(tmpdir(), "bili-4990-off-"));
+    const dir = mkdtempSync(path.join(tmpdir(), "trillion-4990-off-"));
     const prevDir = process.env.TRILLION_SESSIONS_DIR;
     const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     try {

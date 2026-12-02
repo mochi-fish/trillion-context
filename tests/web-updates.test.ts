@@ -14,7 +14,7 @@ import type { ProxyOptions } from "../src/config.ts";
 // Import-time constants in src/update.ts (THROTTLE_FILE & friends) bind
 // cacheDir() at MODULE LOAD — point the cache + config file at a test tmp dir
 // BEFORE any bili module is imported (precedent: tests/affinity-crosswire-fold.test.ts).
-const root = path.join(tmpdir(), `bili-web-updates-${process.pid}-${Date.now()}`);
+const root = path.join(tmpdir(), `trillion-web-updates-${process.pid}-${Date.now()}`);
 mkdirSync(root, { recursive: true });
 const prevCache = process.env.XDG_CACHE_HOME;
 const prevConfig = process.env.TRILLION_CONFIG_FILE;
