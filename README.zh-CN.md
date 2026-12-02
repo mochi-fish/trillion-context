@@ -140,7 +140,7 @@ trillion --version
 
 ## 🌿 分支约定与上游通用文档
 
-- 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`trillion sessions`、`trillion storage gc`，上游写作 `bili …`）与完整配置表，请直接参阅上游 **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** 与仓内 [`CONFIGURATION.zh-CN.md`](CONFIGURATION.zh-CN.md)；`trillion --help` 列出全部命令。
+- 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`trillion sessions`、`trillion storage gc`，上游写作 `bili …`）与完整配置表，请参阅仓内 [`CLIENTS.zh-CN.md`](CLIENTS.zh-CN.md) 与 [`CONFIGURATION.zh-CN.md`](CONFIGURATION.zh-CN.md)（上游 [`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context) 自己的文档把同样的命令写作 `bili …`）；`trillion --help` 列出全部命令。
 - **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；**`v0.1.213-fish.1129`** 带来 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复；**`v0.1.213-fish.1202`** 把包名、命令、目录和人与模型看得到的字都改成 `trillion-context`，历史、正在运行的实例和宿主配置认的上游名字一个不动。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。
 
 ## ⚖️ 许可与上游署名

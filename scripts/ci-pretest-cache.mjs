@@ -49,7 +49,7 @@ const ROOT = join(fileURLToPath(new URL(".", import.meta.url)), "..");
 export const MARKER_NAME = ".pretest-cache-marker";
 
 /** Seed: bump when the hash recipe itself changes so old markers invalidate. */
-const HASH_SEED_PREFIX = "bili-pretest-cache-v1";
+const HASH_SEED_PREFIX = "trillion-pretest-cache-v1";
 
 /**
  * Shared inputs hashed relative to the repo root for BOTH components: the

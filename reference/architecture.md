@@ -108,7 +108,7 @@ billion-context/
 │   ├── session-id.ts             # Session identity: client value verbatim + persona fork fingerprint
 │   ├── claude-lane-token.ts      # SubagentStart lane-token grammar (mint/extract, #5095)
 │   ├── session-resolve.ts        # #2944 order-primary persona resolver (skeleton + fork lanes)
-│   ├── session-gc.ts             # Session-file GC, opt-in (sessions.gc.* / BILI_SESSION_GC*) (#1082)
+│   ├── session-gc.ts             # Session-file GC, opt-in (sessions.gc.* / TRILLION_SESSION_GC*) (#1082)
 │   ├── persist.ts                # On-disk session persistence (kernel StateStore)
 │   ├── persist-eperm.ts          # EPERM/EACCES write-failure alert layer (#362)
 │   ├── encrypt.ts                # At-rest encoding: AES-256-GCM (#708) + zstd (#1080), independent
@@ -130,14 +130,14 @@ billion-context/
 │   ├── restart.ts                # Opt-in self-restart once newer code is on disk (#811)
 │   ├── upstream-alerts.ts        # Upstream connection alert table (#1682)
 │   ├── upstream-fail.ts          # Upstream transport failure taxonomy (#1263)
-│   ├── error-dump.ts             # Rejected-body dump (diagnostics.dump4xx / BILI_DUMP_4XX)
+│   ├── error-dump.ts             # Rejected-body dump (diagnostics.dump4xx / TRILLION_DUMP_4XX)
 │   ├── ws-bridge.ts              # Generic WebSocket bridge shell
 │   ├── responses-ws.ts           # Codex/OpenCode Responses-over-WebSocket codec (#1844)
 │   ├── kiro.ts                   # Kiro CLI: model-gateway hosts, built-in developer/system→user roles, kiro:conversation_id identity
 │   ├── launcher.ts               # `bili <client>` launcher (auto-proxies both schemes)
 │   ├── client-config.ts          # Read-only discovery of each client's own upstream config
 │   ├── plugin.ts                 # Cooperative plugin protocol (x-bili-plugin lane, legacy marker #920)
-│   ├── plugin-install.ts         # `bili plugin install` driving host channels
+│   ├── plugin-install.ts         # `trillion plugin install` driving host channels
 │   ├── dsh-channel.ts            # dsh profile bundle management (refreshDshProfileCopy, #1196)
 │   ├── pi-channel.ts             # pi npm-copy self-refresh spec form
 │   ├── claude-native-bootstrap.ts # Claude native bootstrap hook entry
@@ -153,7 +153,7 @@ billion-context/
 │   │   ├── cache-control.ts      #   Explicit Anthropic cache_control breakpoints (#1637)
 │   │   └── tag-echo-filter.ts    #   Streaming-safe stripper for model-echoed render tags (#206); tool args byte-exact
 │   ├── agent/                    # Thin agent-side plugins (per-host, each with a -native variant)
-│   │   ├── shared.ts             #   Host plan/bootstrap shared helpers (BILLION_CONTEXT_PLUGIN gate)
+│   │   ├── shared.ts             #   Host plan/bootstrap shared helpers (TRILLION_CONTEXT_PLUGIN gate)
 │   │   ├── media-bytes.ts        #   Shared inline-media byte accounting for native direct-send refusal gates
 │   │   ├── native-bootstrap.ts   #   dist/agent/<entry>.js → dist/index.js resolution
 │   │   ├── native-intercept.ts   #   Model-API fetch routing, attribution and proxy recovery

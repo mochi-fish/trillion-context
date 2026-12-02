@@ -267,7 +267,7 @@ export function realSuiteArgs() {
 // children; this guard is the backstop for whatever slips past (explicit env
 // objects in spawned children, future regressions): snapshot the production
 // dir before the run, diff after — NEW files fail the suite, modified
-// pre-existing files only warn (a concurrently LIVE bili instance can touch
+// pre-existing files only warn (a concurrently LIVE trillion instance can touch
 // its own sessions mid-run without any test fault).
 
 /** The PRODUCTION sessions dir as seen by this wrapper (pre-isolation env),
@@ -283,7 +283,7 @@ export function resolveProductionSessionsDir(env = process.env) {
 }
 
 /** Escape hatch: TRILLION_TEST_LEAK_GUARD=0/false/no/off disables the guard
- *  (documented in reference/env-vars.md next to TRILLION_TEST_FORCE). A live bili
+ *  (documented in reference/env-vars.md next to TRILLION_TEST_FORCE). A live trillion
  *  instance starting a brand-new session during a long local run is the
  *  expected false-positive that motivates it. */
 export function leakGuardEnabled(env = process.env) {
@@ -359,7 +359,7 @@ export function leakFailureMessage(prodDir, created) {
         leakListLine(created),
         "",
         "   The suite must stay hermetic (tests/preload-test-env.mjs redirects the ambient data roots).",
-        "   A new file means a test bypassed the isolation — or a LIVE bili instance on this machine",
+        "   A new file means a test bypassed the isolation — or a LIVE trillion instance on this machine",
         "   started a brand-new session while the suite ran. Rerun once settled, or disable:",
         "   TRILLION_TEST_LEAK_GUARD=0 npm test",
     ];
@@ -370,7 +370,7 @@ export function leakFailureMessage(prodDir, created) {
 export function leakWarningMessage(changed) {
     return [
         `⚠️  Leak guard (#5107): ${changed.length} pre-existing session file(s) were modified during the run`,
-        "(a concurrently live bili instance can do this; only NEW files fail the guard):",
+        "(a concurrently live trillion instance can do this; only NEW files fail the guard):",
         leakListLine(changed),
     ].join("\n");
 }

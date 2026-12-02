@@ -1,5 +1,7 @@
 # website — billion-context site
 
+> **trillion-context:** this section describes upstream billion-context's process; this repository does not follow it (这一节说的是上游 billion-context 的流程，本仓不走). The site is upstream's; this fork does not deploy it (`pages.yml` is not carried).
+
 Static landing page + docs. No build step, no dependencies — plain HTML/CSS/JS.
 Deployed to [GitHub Pages](https://ranxianglei.github.io/billion-context/) by
 `.github/workflows/pages.yml` — manual `workflow_dispatch` only for now: the repo

@@ -21,7 +21,7 @@ Every suite entry point (`npm test` via `scripts/test-suite-lock.mjs`, CI via
 `scripts/run-ci-tests.mjs`) loads `tests/preload-storage-baseline.mjs` before
 the tests. It does two things:
 
-1. `BILI_STORAGE_UNIFIED ??= "legacy"` — keeps the broad wire/e2e corpus on
+1. `TRILLION_STORAGE_UNIFIED ??= "legacy"` — keeps the broad wire/e2e corpus on
    the legacy storage baseline (the storage family pins and overrides its own
    modes; see the preload header, #2815).
 2. **Default-dir sandbox** — `XDG_DATA_HOME` / `XDG_STATE_HOME` /
@@ -94,20 +94,20 @@ the developer's real data tree. Two layers enforce this:
 1. **Preload redirect** — `tests/preload-test-env.mjs` (wired into
    `scripts/test-suite-lock.mjs`, `scripts/run-ci-tests.mjs`, and the
    `test:e2e*` npm scripts as an `--import`) points every test process'
-   ambient roots at a per-process temp dir: `BILI_SESSIONS_DIR`,
-   `BILI_CONFIG_FILE` (absent config), and all four XDG homes. Each test FILE
+   ambient roots at a per-process temp dir: `TRILLION_SESSIONS_DIR`,
+   `TRILLION_CONFIG_FILE` (absent config), and all four XDG homes. Each test FILE
    runs in its own process, so each gets its own root — parallel shards never
    collide, and the OS tmp cleanup discards them. Per-test isolation
    (`_setStoreForTest`, mkdtemp dirs, explicit env) still wins; the preload
    only replaces the ambient default, so a test that forgets isolation
    degrades to a throwaway root instead of the production tree.
 2. **Leak guard** — `npm test` (via `scripts/test-suite-lock.mjs run`)
-   snapshots the PRODUCTION sessions dir (`BILI_SESSIONS_DIR` →
+   snapshots the PRODUCTION sessions dir (`TRILLION_SESSIONS_DIR` →
    `$XDG_DATA_HOME/billion-context/sessions` → `~/.local/share/…`, resolved
    from the wrapper's pre-isolation env) before the run and diffs after: NEW
    files fail the suite, modified pre-existing files only warn (a concurrently
-   live bili instance can touch its own sessions). Escape hatch for the
-   false-positive case: `BILI_TEST_LEAK_GUARD=0 npm test`
+   live trillion instance can touch its own sessions). Escape hatch for the
+   false-positive case: `TRILLION_TEST_LEAK_GUARD=0 npm test`
    (reference/env-vars.md).
 
 Bare targeted runs outside `npm test` do NOT load the preloads on their
@@ -226,7 +226,7 @@ staged extract → in-place install → disk flip — plus post-update
 zero tokens.
 
 `tests/e2e/e2e-advisory-rollback.test.ts` (same gate, same fixture infra)
-drives a resident `bili start` against a rollback-form advisory document and
+drives a resident `trillion start` against a rollback-form advisory document and
 asserts the #1588 contract end-to-end: control self-update, forced rollback
 to the older target + persistent restart banner, no ping-pong across cycles
 (pre-restart), and the candidate gate refusing the affected latest
@@ -245,7 +245,7 @@ Rules:
 - Run it before merging changes to `src/update.ts`, `src/advisory.ts`, or the
   install/uninstall pipeline (`src/plugin-install.ts`).
 - The updater's registry base URL and check interval are overridable via
-  `BILI_UPDATE_REGISTRY` / `BILI_UPDATE_CHECK_INTERVAL_MS` (defaults unchanged when
+  `TRILLION_UPDATE_REGISTRY` / `TRILLION_UPDATE_CHECK_INTERVAL_MS` (defaults unchanged when
   unset) — these seams exist for this suite (#1153); keep them default-invariant.
 - The fixture MUST bring its own registry instance — never point it at an external
   (even internal) registry service.
@@ -253,10 +253,10 @@ Rules:
 Three additional phases harden the #1628 failure class:
 
 - **Unwritable install dir** (posix only; skipped on windows) — chmods the install
-  root `0o555` and drives `bili update` through the real chain: assert the loud
+  root `0o555` and drives `trillion update` through the real chain: assert the loud
   failure line, the one-per-process `install location` diagnostic, zero disk flip,
   and no leaked update lock.
-- **Real published baseline** (`BILI_E2E_REAL_BASELINE=<published version>`) — the
+- **Real published baseline** (`TRILLION_E2E_REAL_BASELINE=<published version>`) — the
   only phase that reads upstream: downloads ONE real published tarball, then proves
   the LIVE old updater hops onto the locally built dist. This is the local form of
   the no-op validation protocol (`reference/release.md`); it cannot replace a real

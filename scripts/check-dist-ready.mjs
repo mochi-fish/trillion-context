@@ -65,8 +65,8 @@ if (isMain) {
     if (!verdict.ok) {
         console.error(`dist-ready: FAIL — ${verdict.reason}.`);
         console.error("dist-ready: install the published package instead of the git source:");
-        console.error("dist-ready:   npm install -g billion-context");
-        console.error("dist-ready:   dsh plugin --profile <name> add billion-context");
+        console.error("dist-ready:   npm install -g @mochi-fish/trillion-context");
+        console.error("dist-ready:   dsh plugin --profile <name> add @mochi-fish/trillion-context");
         console.error("dist-ready: (dev checkouts build dist/ with: npm run build)");
         process.exit(1);
     }

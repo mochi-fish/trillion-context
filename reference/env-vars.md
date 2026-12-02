@@ -5,18 +5,22 @@
 > [`AGENTS.md` §3](../AGENTS.md#environment-variable-discipline-2030);
 > this file holds the category table, hard rules, and rationale.
 
-Env vars are a **scarce surface**: every `BILI_*`/`ACP_*` variable is a
+Env vars are a **scarce surface**: every `TRILLION_*`/`ACP_*` variable is a
 permanent knob a user must discover, document (CONFIGURATION.md en + zh), and
 keep in sync. The default answer to "should this be an env var?" is **no** —
-the config file (`~/.config/billion-context/billion-context.json`) exists
-precisely so knobs don't bloat the environment. Precedence everywhere:
+the config file (`~/.config/trillion-context/trillion-context.json`, or the
+`billion-context` one an existing install already has) exists
+precisely so knobs don't bloat the environment. The inherited spellings
+`BILI_*` / `BILLION_CONTEXT_*` are still read (copied onto the `TRILLION_*`
+names at entry, `src/env-compat.ts`); new variables get only the `TRILLION_`
+name. Precedence everywhere:
 **env var > config file > built-in default**, resolved in exactly one place
 (`src/knobs.ts`).
 
 > **Lifecycle vs. existence.** This file governs whether a knob MAY be an env var.
 > Whether an existing one is TEMPORARY (a cap / kill-switch / experiment with a
 > release condition) is tracked in [`LIFECYCLE.md`](../LIFECYCLE.md) (#3249) —
-> every `BILI_*` read in `src/` must be registered there; CI enforces it via
+> every `TRILLION_*` read in `src/` must be registered there; CI enforces it via
 > `scripts/lifecycle-ledger-guard.mjs`.
 
 ## Where a knob lives
@@ -24,10 +28,10 @@ precisely so knobs don't bloat the environment. Precedence everywhere:
 | Category | Home | Examples |
 |----------|------|----------|
 | Behavior tunables (timeouts, caps, modes, diagnostics) | config-file key resolved through `src/knobs.ts`; env stays the override tier | `network.*`, `persist.*`, `sessions.*`, `update.*`, `diagnostics.*`, `fakeCompletion.*`, `plugin.*` |
-| Secrets / credentials | env only (never written to disk) | `BILI_LAUNCH_TOKEN`, `BILI_ENCRYPTION_KEY` |
-| Per-process channels (written by another bili component at spawn) | env only + comment at the read site naming the writer | `BILI_MCP_PROXY`, `BILI_PARENT_PID`, `BILI_STRICT_PORT`, `BILI_OPENCODE_ACP_SPEC`, `BILI_LAUNCHER_MODEL_*`, `PI_ACP_DELEGATE_*` (child-delegate propagation, #2230; file tier = `pi.subagents`) |
-| Host-side posture (read inside a third-party host process at bootstrap) | env only + comment at the read site | `BILLION_CONTEXT_PLUGIN*`, `BILI_NATIVE_*`, `BILI_RECLAIM_FETCH_PATCH` |
-| Path relocation (test/container isolation) | env only via `src/paths.ts` | `BILI_CONFIG_FILE`, `BILI_SESSIONS_DIR`, `ACP_DUMP_DIR`, `XDG_*` |
+| Secrets / credentials | env only (never written to disk) | `TRILLION_LAUNCH_TOKEN`, `TRILLION_ENCRYPTION_KEY` |
+| Per-process channels (written by another bili component at spawn) | env only + comment at the read site naming the writer | `TRILLION_MCP_PROXY`, `TRILLION_PARENT_PID`, `TRILLION_STRICT_PORT`, `TRILLION_OPENCODE_ACP_SPEC`, `TRILLION_LAUNCHER_MODEL_*`, `PI_ACP_DELEGATE_*` (child-delegate propagation, #2230; file tier = `pi.subagents`) |
+| Host-side posture (read inside a third-party host process at bootstrap) | env only + comment at the read site | `TRILLION_CONTEXT_PLUGIN*`, `TRILLION_NATIVE_*`, `TRILLION_RECLAIM_FETCH_PATCH` |
+| Path relocation (test/container isolation) | env only via `src/paths.ts` | `TRILLION_CONFIG_FILE`, `TRILLION_SESSIONS_DIR`, `ACP_DUMP_DIR`, `XDG_*` |
 | Third-party conventions (not ours to rename) | as-is | `CLAUDE_CODE_SESSION_ID`, `CODEX_HOME`, `https_proxy` |
 
 ## Hard rules
@@ -83,20 +87,20 @@ holds without polluting the product config surface.
 
 | Var | Read by | Effect | Default |
 |-----|---------|--------|---------|
-| `BILI_TEST_FORCE` | `scripts/test-suite-lock.mjs` only | Set to `1`/`true`/`yes` to deliberately bypass the per-machine test-suite mutex (#3103) and let a second full `npm test` run share the machine with a live one. Untyped escape hatch for the known limitation the lock cannot cover (orphan daemons from a SIGKILLed suite, cross-clone contention); a normal single run never sets it. | unset = lock enforced |
-| `BILI_TEST_LEAK_GUARD` | `scripts/test-suite-lock.mjs` only | Set to `0`/`false`/`no`/`off` to disable the #5107 leak guard (the post-run diff of the PRODUCTION sessions dir that fails `npm test` when NEW files appeared). The guard is ON by default; this is its false-positive door — a live bili instance starting a brand-new session during a long local run looks like a leak. A normal single run never sets it. | unset = guard enforced |
+| `TRILLION_TEST_FORCE` | `scripts/test-suite-lock.mjs` only | Set to `1`/`true`/`yes` to deliberately bypass the per-machine test-suite mutex (#3103) and let a second full `npm test` run share the machine with a live one. Untyped escape hatch for the known limitation the lock cannot cover (orphan daemons from a SIGKILLed suite, cross-clone contention); a normal single run never sets it. | unset = lock enforced |
+| `TRILLION_TEST_LEAK_GUARD` | `scripts/test-suite-lock.mjs` only | Set to `0`/`false`/`no`/`off` to disable the #5107 leak guard (the post-run diff of the PRODUCTION sessions dir that fails `npm test` when NEW files appeared). The guard is ON by default; this is its false-positive door — a live bili instance starting a brand-new session during a long local run looks like a leak. A normal single run never sets it. | unset = guard enforced |
 
-`BILI_TEST_FORCE` is the escape door the suite lock points at when a sibling
+`TRILLION_TEST_FORCE` is the escape door the suite lock points at when a sibling
 run is detected (`[bili:test] a test suite is already running … to proceed
-anyway: BILI_TEST_FORCE=1 npm test`). Because it changes nothing about a
+anyway: TRILLION_TEST_FORCE=1 npm test`). Because it changes nothing about a
 single-run's behavior and is invisible to production code, it needs neither a
 config tier nor owner-gated config-surface review — only this one-line entry.
 
-`BILI_TEST_LEAK_GUARD` is the same class for the #5107 leak guard: the
+`TRILLION_TEST_LEAK_GUARD` is the same class for the #5107 leak guard: the
 wrapper snapshots the real sessions tree before the run and diffs after —
 NEW files fail the suite (a test escaped hermetic isolation), modified
 pre-existing files only warn (a concurrently live instance can touch them).
 The paired mechanism that makes the guard rarely fire is
 `tests/preload-test-env.mjs`, which redirects every test process' ambient
-data roots (`BILI_SESSIONS_DIR`, `BILI_CONFIG_FILE`, all four XDG homes) to a
+data roots (`TRILLION_SESSIONS_DIR`, `TRILLION_CONFIG_FILE`, all four XDG homes) to a
 per-process temp root — see reference/testing.md.

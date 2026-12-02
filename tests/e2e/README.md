@@ -112,7 +112,7 @@ zero secrets, zero tokens (#1153).
 
 `e2e-advisory-rollback.test.ts` (same gate, same fixture infra) proves the
 rollback-form advisory contract (#1588 / PR #1596) against a **live, resident
-`bili start`**: it publishes synthetic `START` (installed, affected),
+`trillion start`**: it publishes synthetic `START` (installed, affected),
 `LATEST` (registry latest, also affected) and `TARGET` (older, clean)
 versions plus a `billion-context-advisories` package whose document matches
 the affected range, then asserts the four-behavior contract —
@@ -192,7 +192,7 @@ no secrets, `npm ci` + `npm run build` + the gated suite.
 
 `ACP_TEST_E2E_NATIVE=1` gates the suite (`npm test` stays free). It drives the
 **real `pi` CLI** in package-native mode (the repo root installed as a pi
-package — the `bili plugin install pi` lane) through a **deterministic
+package — the `trillion plugin install pi` lane) through a **deterministic
 chat-completions fake upstream** (`fake-upstream-chat.mjs`, zero tokens), and
 asserts the four user-facing guarantees of #1239:
 

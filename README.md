@@ -117,7 +117,7 @@ All companion extensions live behind explicit **default-off** flags:
 
 ## 🌿 Upstream Docs & License Attribution
 
-- For **coding-agent setup** (Claude Code, Codex, OpenCode, Gemini CLI, etc.) and general CLI commands (`trillion sessions`, `trillion storage gc` — upstream writes them as `bili …`), see upstream **[`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context)** and this repository's [`CONFIGURATION.md`](CONFIGURATION.md); `trillion --help` lists every command.
+- For **coding-agent setup** (Claude Code, Codex, OpenCode, Gemini CLI, etc.) and general CLI commands (`trillion sessions`, `trillion storage gc` — upstream writes them as `bili …`), see this repository's [`CLIENTS.md`](CLIENTS.md) and [`CONFIGURATION.md`](CONFIGURATION.md) (upstream's own docs at [`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context) write the same commands as `bili …`); `trillion --help` lists every command.
 - **Branches & Releases**: `fish/main` is the companion line grown from upstream `v0.1.213`. Tag `v0.1.213-fish.1120` (`c8142155`) marks the initial squashed baseline; **`v0.1.213-fish.1129`** shipped `reldate v3`, `emptyTurnPolicy`, L1 `outboundSanitizePriorThinking` & tombstone masking, hierarchical `decompress`, enhanced CJK `search_context`, bundled [`packs/fish.json`](packs/fish.json) (`0.4.0`), and the `#2490` soft-window false-`413` fix; **`v0.1.213-fish.1202`** renames the package, the commands, the directories and everything people or models see to `trillion-context`, keeping every upstream name that history, running instances and host configs recognize. `master` mirrors upstream.
 - Licensed under the **[MIT License (with one additional attribution term)](LICENSE)**:
 

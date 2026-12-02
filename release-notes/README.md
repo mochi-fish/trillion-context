@@ -1,5 +1,7 @@
 # billion-context-release-notes (companion payload, #1870)
 
+> **trillion-context:** this section describes upstream billion-context's process; this repository does not follow it (这一节说的是上游 billion-context 的流程，本仓不走). This fork's feed would be `@mochi-fish/trillion-context-release-notes`, which is not published; `release-notes.yml` is not carried.
+
 Tiered, model-written release notes consumed by the proxy's visibility
 watcher (`src/update-notes.ts`): acp_status and the `/acp` panel use them to
 tell users and agents "a critical update is ready — restart to finish" or

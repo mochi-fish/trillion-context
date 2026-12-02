@@ -362,7 +362,7 @@ async function main() {
       "- id: llm-pi-ai",
       "  config:",
       "    providers:",
-      "      bili-qwen27b:",
+      "      trillion-qwen27b:",
       "        apiKeyEnv: TRILLION_GATE_KEY",
       `        baseURL: http://127.0.0.1:${port}/bili/${G.sglangUrl}/v1`,
       "        api: openai-completions",
@@ -381,7 +381,7 @@ async function main() {
           ]
         : []),
     ].join("\n") + "\n";
-  fs.writeFileSync(path.join(profileDir, "cordis.patch.yml"), cordisFor("bili-qwen27b", G.sglangModel));
+  fs.writeFileSync(path.join(profileDir, "cordis.patch.yml"), cordisFor("trillion-qwen27b", G.sglangModel));
 
   // Corpus sized to overshoot the small effective window exactly once:
   // ~12k corpus tokens + system overhead ≈ 16k input vs ~12.3k effective —

@@ -102,7 +102,7 @@ What this does NOT change: the model wire still carries no message-level
 ids. Tool-call ids stay what they always were — model-minted pairing keys
 the client echoes back, not identities (#2821 re-mints them on projection
 rebuild). Proxy-mode full resends still reconcile through the order-centric
-ladder below. The envelope only exists where a bili plugin lane is present
+ladder below. The envelope only exists where a trillion plugin lane is present
 and the host can vouch the full set.
 
 ## What "original bytes never change" actually means

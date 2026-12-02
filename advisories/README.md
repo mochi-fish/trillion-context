@@ -1,5 +1,7 @@
 # billion-context-advisories
 
+> **trillion-context:** this section describes upstream billion-context's process; this repository does not follow it (这一节说的是上游 billion-context 的流程，本仓不走). This fork's advisory feed would be `@mochi-fish/trillion-context-advisories`, which is not published; `advisories.yml` is not carried.
+
 Machine-readable critical-defect advisories for [billion-context](https://github.com/ranxianglei/billion-context) (bili). bili's advisory watcher polls this package's registry document on the same cadence as the self-updater and, when the local version falls inside an entry's `affected` range, force-installs the entry's `target` version — even for installs with auto-update turned off.
 
 ## How to publish an advisory
