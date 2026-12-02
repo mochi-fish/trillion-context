@@ -472,6 +472,15 @@ export async function fetchProxyVersion(proxyBase: string, init?: RequestInit): 
     return version;
 }
 
+/** trillion-context: the raw /__bili/health answer of a proxy (undefined when
+ *  it does not answer, answers non-2xx, or answers something that is not a JSON
+ *  object). Callers judge it with isUpstreamHealthAnswer (upstream-coinstall.ts). */
+export async function fetchHealthAnswer(proxyBase: string): Promise<{ package?: unknown; version?: unknown; pid?: unknown } | undefined> {
+    const { ok, json } = await fetchJson(`${proxyBase}/__bili/health`, undefined, STATUS_TIMEOUT_MS);
+    if (!ok || !json || typeof json !== "object" || Array.isArray(json)) return undefined;
+    return json as { package?: unknown; version?: unknown; pid?: unknown };
+}
+
 /** #1603: one-line staleness warning for status UIs — the on-disk install is
  *  newer than the running process, so a host restart is needed to activate the
  *  new code. Soft-fail by design (same contract as fetchStatus): undefined when

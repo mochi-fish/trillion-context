@@ -66,7 +66,7 @@ import { MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
 import { bodyOverWindowDetail as sharedBodyOverWindowDetail, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
-import { asciiHeaderValue, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
+import { asciiHeaderValue, fetchHealthAnswer, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
 import { bumpFishClientStat, FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER, fishRequestIdForRequest } from "../fish-request.js";
 import { createForkAdopter, sideShapedBody } from "./fork-adopt.js";
 import { clearIncrementalProbe, createPrepareDirectSend, INCREMENTAL_TURN_MARKER_HEADER, INCREMENTAL_TURN_ID_HEADER, newIncrementalTurnId, noteIncrementalRejection, noteIncrementalAck, planIncrementalTurn, probeIncrementalTurns, rememberOriginalBody, sweepStale, wireMessagesLookAnthropic, type IncrementalWireMessage } from "./incremental-client.js";
@@ -74,7 +74,7 @@ import { declareDshCompactionActive, detectCompactionOverlayGap, dshCompactionGa
 import { maskUrlForDiagnostics } from "../log-mask.js";
 import { mediaBytesOfWireBody } from "./media-bytes.js";
 import { conversationRecallStats, learnConversation, recallBoundaryOfMessages, recallConversation, recallHistoryFingerprints, recallLaneHasEntries, recallLaneKey } from "./conversation-recall.js";
-import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
+import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, isUpstreamHealthAnswer, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
 import { unsetOwnEnv } from "../env-compat.js";
 export { sideShapedBody } from "./fork-adopt.js";
 export { mediaBytesOfWireBody } from "./media-bytes.js";
@@ -830,9 +830,21 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
     // path (e.g. an admin-gated port) that never exposes the plugin manifest.
     const explicitAttachOrigin = nativeAttachOrigin(process.env);
     const home = explicitAttachOrigin ?? state.routedOrigin ?? attachOrigin;
-    const version = await fetchProxyVersion(home).catch(() => undefined);
+    // trillion-context: health is asked in the same round trip as the version
+    // (see the upstream check below); a second sequential probe would slow
+    // every recovery of this path.
+    const [version, health] = await Promise.all([fetchProxyVersion(home).catch(() => undefined), fetchHealthAnswer(home).catch(() => undefined)]);
     if (gen !== originGen) return undefined;
     if (version !== undefined) {
+        // trillion-context: an upstream billion-context proxy at the pinned
+        // origin is not ours — never attach to it (our tools and the fish
+        // ledger would ride a build we did not ship) and never ask it to shut
+        // down (it belongs to someone else). Bring up our own instance, as for
+        // a dead target. The manifest alone cannot tell (upstream serves the
+        // same shape), so health decides: it carries `package` from 1.0.0 on.
+        if (health !== undefined && isUpstreamHealthAnswer(health)) {
+            return spawnFallback(attachOrigin, `attach target ${home} answers as an upstream billion-context proxy (v${version}) — not attaching to it and not shutting it down; spawning trillion-context's own instance`, gen);
+        }
         // #3544: healthy is NOT sufficient — a STRICTLY OLDER build is never
         // replaced by waiting (its fingerprint differs, so no bring-up can
         // attach or reuse it either, and the detached process outlives every
@@ -1033,7 +1045,9 @@ async function registerTools(ctx: PluginContext): Promise<void> {
     if (register.toolsReady || base === undefined) return;
     // fish-ledger P0: the generation this registration flight starts in.
     const capGen = fishCapGen;
-    register.pending = (async () => {
+    // trackChain: lets _settleNativeForTest wait out a registration flight
+    // (pendingChains is read by that test hook only).
+    register.pending = trackChain((async () => {
         const tools = await fetchManifest(base, "anthropic");
         // #2082: land on the CURRENT context, not the one that started this
         // flight — a re-activation mid-fetch must not register into (or die
@@ -1096,7 +1110,7 @@ async function registerTools(ctx: PluginContext): Promise<void> {
         })
         .finally(() => {
             register.pending = undefined;
-        });
+        }));
     return register.pending;
 }
 

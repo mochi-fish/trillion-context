@@ -341,7 +341,7 @@ interface Resident {
     close: () => Promise<void>;
 }
 
-function startResident(version: string, exitOnShutdown: boolean): Promise<Resident> {
+function startResident(version: string, exitOnShutdown: boolean, health?: Record<string, unknown>): Promise<Resident> {
     let shutdowns = 0;
     let down = false;
     const server = http.createServer((req, res) => {
@@ -350,6 +350,11 @@ function startResident(version: string, exitOnShutdown: boolean): Promise<Reside
             down = true;
             res.writeHead(202, { "content-type": "application/json" });
             res.end(JSON.stringify({ ok: true }));
+            return;
+        }
+        if (req.url === "/__bili/health" && health !== undefined) {
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify(health));
             return;
         }
         if (req.url === "/__bili/plugin/manifest") {
@@ -408,6 +413,72 @@ test("#3544/#3617-E② pinned attach: a strictly older resident is rotated out a
             assert.equal(resident.shutdowns, 1, "graceful shutdown requested exactly once");
             assert.equal(_registerStateForTest().base, "http://127.0.0.1:2", "register re-based onto the fresh spawn");
             assert.equal(process.env.TRILLION_CONTEXT_PROXY, undefined, "preset unfrozen");
+        });
+    } finally {
+        _setSpawnForTest(undefined);
+        await resident.close();
+        fs.rmSync(home, { recursive: true, force: true });
+        fs.rmSync(stateHome, { recursive: true, force: true });
+        _resetRoutedForTest();
+        _resetRegisterForTest(undefined);
+    }
+});
+
+// trillion-context: a pinned origin that answers health as upstream billion-context is
+// neither attached to nor asked to shut down, whatever its version; our own
+// instance comes up instead. A pre-1.0.0 fork build (`-fish.`, no package
+// field) is ours and keeps the version rule.
+for (const [label, version, health] of [
+    ["upstream (no package, plain version)", "0.1.213 (06bd275)", { ok: true, version: "0.1.213", pid: 7 }],
+    ["upstream (package field, newer version)", "999.0.0", { ok: true, package: "billion-context", version: "999.0.0" }],
+] as const) {
+    test(`trillion-context pinned attach: an ${label} resident is left alone and our own instance spawns`, async () => {
+        const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-up-home-"));
+        const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-up-state-"));
+        const resident = await startResident(version, false, health);
+        let spawnCalls = 0;
+        try {
+            _resetRoutedForTest();
+            _resetRegisterForTest(resident.origin);
+            _setSpawnForTest(async () => {
+                spawnCalls += 1;
+                return "http://127.0.0.1:2";
+            });
+            await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, TRILLION_CONTEXT_PROXY: resident.origin }, async () => {
+                const landed = await verifyAttachAndRecover(resident.origin);
+                assert.equal(landed, "http://127.0.0.1:2", "our own instance, not the upstream one");
+                assert.equal(spawnCalls, 1, "spawn fallback ran exactly once");
+                assert.equal(resident.shutdowns, 0, "upstream is never asked to shut down");
+                assert.equal(_registerStateForTest().base, "http://127.0.0.1:2");
+            });
+        } finally {
+            _setSpawnForTest(undefined);
+            await resident.close();
+            fs.rmSync(home, { recursive: true, force: true });
+            fs.rmSync(stateHome, { recursive: true, force: true });
+            _resetRoutedForTest();
+            _resetRegisterForTest(undefined);
+        }
+    });
+}
+
+test("trillion-context pinned attach: a pre-1.0.0 fork build (-fish., no package) is ours — strictly older ⇒ rotated", async () => {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-fish-home-"));
+    const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-3544pin-fish-state-"));
+    const resident = await startResident("0.1.213-fish.1129", true, { ok: true, version: "0.1.213-fish.1129" });
+    let spawnCalls = 0;
+    try {
+        _resetRoutedForTest();
+        _resetRegisterForTest(resident.origin);
+        _setSpawnForTest(async () => {
+            spawnCalls += 1;
+            return "http://127.0.0.1:2";
+        });
+        await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, TRILLION_CONTEXT_PROXY: resident.origin }, async () => {
+            const landed = await verifyAttachAndRecover(resident.origin);
+            assert.equal(landed, "http://127.0.0.1:2");
+            assert.equal(resident.shutdowns, 1, "our own older build is rotated out as before (#3544)");
+            assert.equal(spawnCalls, 1);
         });
     } finally {
         _setSpawnForTest(undefined);

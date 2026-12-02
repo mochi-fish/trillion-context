@@ -787,6 +787,11 @@ test("#3616 apply() attach mode: a superseded verify landing must not revert the
     try {
         await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             _resetRoutedForTest();
+            // A registration flight the previous scenario left in flight would
+            // mark the register ready when it lands (#2082: on whichever
+            // context is active), and ctx2 below would then never register;
+            // let it land before the first reset.
+            await _settleNativeForTest();
             const callsA: Array<{ conversationId: string; tool: string; args: unknown }> = [];
             let releaseManifest: (() => void) | undefined;
             const manifestGate = new Promise<void>((resolve) => {
@@ -3340,6 +3345,9 @@ test("#1365 apply() attach mode: runtime death with routed evidence — waits th
             const ctx = mockCtx();
             apply(ctx);
             await waitFor(() => ctx.registeredTools.length === 1, "attach tool registration");
+            // the attach verify lands before the target dies (tools can register
+            // first): otherwise respawn() below joins that first flight
+            await _settleNativeForTest();
             const respawn = _stateRespawnForTest();
             assert.ok(respawn !== undefined, "attach mode armed state.respawn");
             // the external manager restarts the proxy: hard down, then back on the same port
