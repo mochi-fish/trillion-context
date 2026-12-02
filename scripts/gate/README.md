@@ -113,8 +113,8 @@ opencode), one OpenAI-compatible real-model endpoint, and the candidate as an
 `npm pack` tarball.
 
 ```sh
-TGZ=/path/to/billion-context-x.y.z.tgz \
-REPO=/path/to/billion-context-checkout \
+TGZ=/path/to/mochi-fish-trillion-context-x.y.z.tgz \
+REPO=/path/to/trillion-context-checkout \
 MODEL1_BASE_URL=http://127.0.0.1:8199 \
 MODEL1_MODEL=<model-id> \
 GATE_AGENTS=dsh,pi,codex,opencode,claude \
@@ -148,5 +148,5 @@ node scripts/gate/plugin-lanes.mjs
 The lane scripts live in this repo (versioned with the code under test); the
 containerized wrapper (Dockerfile, verdaccio, custom image, model endpoints)
 stays in its own gate-harness repo / machine and does not enter this repo.
-Remote CI does not run by default: `.github/workflows/ci-gate-plugins.yml` is
-workflow_dispatch-only, with no push/PR triggers.
+There is no remote CI lane for it in trillion-context (upstream's
+`.github/workflows/ci-gate-plugins.yml` was not carried over): run it by hand.

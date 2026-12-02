@@ -91,8 +91,8 @@ google=`contents`),防止静默换线假绿;首个出站请求存
 一个 OpenAI 兼容真模型端点、候选拿 `npm pack` 打出 tarball。
 
 ```sh
-TGZ=/path/to/billion-context-x.y.z.tgz \
-REPO=/path/to/billion-context-checkout \
+TGZ=/path/to/mochi-fish-trillion-context-x.y.z.tgz \
+REPO=/path/to/trillion-context-checkout \
 MODEL1_BASE_URL=http://127.0.0.1:8199 \
 MODEL1_MODEL=<model-id> \
 GATE_AGENTS=dsh,pi,codex,opencode,claude \
@@ -120,5 +120,5 @@ node scripts/gate/plugin-lanes.mjs
 
 车道脚本随仓库走(和被测代码同版本);容器化包装(Dockerfile、 verdaccio、
 自建镜像、模型端点)在各自的 gate harness 仓库/机器上,不进本仓库。
-远程 CI 默认不跑:`.github/workflows/ci-gate-plugins.yml` 仅 workflow_dispatch
-手动触发,没有 push/PR 触发器。
+trillion-context 没有对应的远程 CI(上游的 `.github/workflows/ci-gate-plugins.yml`
+没有带过来),要跑就手动跑。

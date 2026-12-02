@@ -392,8 +392,8 @@ entries:
     kind: env-only
     audience: internal
     group: envonly
-    desc_en: "Host posture: pi inline lane (#3278) — the pi extension compresses IN-PROCESS through the pseudo-origin instead of spawning its own proxy; outranks a preset TRILLION_CONTEXT_PROXY attach target. DEFAULT-ON since #5428 (supersedes the #4687 opt-in rule): unset env+file runs inline; an announced attach target still beats the DEFAULT, so `bili pi` keeps its launcher proxy. Explicit OPT-OUT = 0/false/no/off (or `\"pi\": {\"inline\": false}`) — restores the old attach/spawn posture. Human surface: `bili -i/--inline pi` forces inline, `bili -s/--server pi` pins the proxy posture (beats an inherited inline env). Truthy = any non-empty value except 0/false/no/off (on/yes/TRUE all enable). Codex Responses WS traffic is routed through a loopback-only bridge booted with the engine; if that bridge fails, the WS lane degrades DIRECT (warned) while HTTP compression stays in-process."
-    desc_zh: "宿主姿态：pi 内联压缩通道（#3278）——pi 扩展在进程内通过伪源站直接压缩，不再另起代理进程；优先于预置的 TRILLION_CONTEXT_PROXY 附着目标。自 #5428 起默认开启（取代 #4687 的手动开启规则）：未设置 env+文件时走内联；显式宣告的附着目标仍压过默认，`bili pi` 照旧用 launcher 代理。显式关闭 = 0/false/no/off（或 `\"pi\": {\"inline\": false}`）——恢复旧的 attach/spawn 姿态。人类入口：`bili -i/--inline pi` 强制内联，`bili -s/--server pi` 钉死代理姿态（压过继承的内联变量）。除 0/false/no/off 外任何非空值均算开启（on/yes/TRUE 均可）。codex 的 Responses WS 流量改走随引擎启动的仅回环桥；桥起不来时该通道退回直连（打 warn），HTTP 压缩仍留在进程内。"
+    desc_en: "Host posture: pi inline lane (#3278) — the pi extension compresses IN-PROCESS through the pseudo-origin instead of spawning its own proxy; outranks a preset TRILLION_CONTEXT_PROXY attach target. DEFAULT-ON since #5428 (supersedes the #4687 opt-in rule): unset env+file runs inline; an announced attach target still beats the DEFAULT, so `trillion pi` keeps its launcher proxy. Explicit OPT-OUT = 0/false/no/off (or `\"pi\": {\"inline\": false}`) — restores the old attach/spawn posture. Human surface: `trillion -i/--inline pi` forces inline, `trillion -s/--server pi` pins the proxy posture (beats an inherited inline env). Truthy = any non-empty value except 0/false/no/off (on/yes/TRUE all enable). Codex Responses WS traffic is routed through a loopback-only bridge booted with the engine; if that bridge fails, the WS lane degrades DIRECT (warned) while HTTP compression stays in-process."
+    desc_zh: "宿主姿态：pi 内联压缩通道（#3278）——pi 扩展在进程内通过伪源站直接压缩，不再另起代理进程；优先于预置的 TRILLION_CONTEXT_PROXY 附着目标。自 #5428 起默认开启（取代 #4687 的手动开启规则）：未设置 env+文件时走内联；显式宣告的附着目标仍压过默认，`trillion pi` 照旧用 launcher 代理。显式关闭 = 0/false/no/off（或 `\"pi\": {\"inline\": false}`）——恢复旧的 attach/spawn 姿态。人类入口：`trillion -i/--inline pi` 强制内联，`trillion -s/--server pi` 钉死代理姿态（压过继承的内联变量）。除 0/false/no/off 外任何非空值均算开启（on/yes/TRUE 均可）。codex 的 Responses WS 流量改走随引擎启动的仅回环桥；桥起不来时该通道退回直连（打 warn），HTTP 压缩仍留在进程内。"
   - key: TRILLION_OPENCODE_INLINE
     type: boolean-ish
     default: "off (opt-in)"
@@ -546,6 +546,14 @@ entries:
     group: envonly
     desc_en: "Fork (compress.foldHostFileImagePaths): the home directory the host expands ~ against for read_image; image-path footers are written relative to it. Set only when the proxy and the host run under different home directories (or in a rehearsal rig). A too-shallow value (the Users folder itself, a drive root) lists no paths at all."
     desc_zh: "fork（compress.foldHostFileImagePaths）：宿主给 read_image 展开 ~ 用的家目录，图片路径占位按它写成 ~ 相对路径。只在代理和宿主不在同一个家目录下（或演练架子里）才设。设得太浅（Users 那一层本身、盘符根目录）就一条路径都不留。"
+  - key: TRILLION_STATE_DIR
+    type: string
+    default: unset
+    kind: env-only
+    audience: internal
+    group: envonly
+    desc_en: "Fork (trillion fish-export): one more directory the export command treats as a live runtime directory and refuses to read from or write into, next to the built-in state/data/config roots (both the trillion-context and the inherited billion-context names) and FISH_LEDGER_DIR. Nothing else reads it."
+    desc_zh: "fork（trillion fish-export）：导出命令额外当成线上目录、一律拒绝从里面读或往里面写的目录；内置的 state / data / config 根（trillion-context 和沿用的 billion-context 两种名字）和 FISH_LEDGER_DIR 照旧挡。别的地方都不读它。"
   - key: TRILLION_IMAGE_RESCALE_MAX_DIM
     type: integer
     default: "1600"

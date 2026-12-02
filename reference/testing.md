@@ -4,6 +4,8 @@
 > the auto-loaded spec lean. The operative rules (run e2e before pipeline
 > changes, never remove the gates) stay in [`AGENTS.md` §3](../AGENTS.md#3-development-standards);
 > this file holds the exact commands, env vars, phases, and CI trigger list.
+>
+> **trillion-context:** this fork carries only `.github/workflows/ci.yml` and `release-npm-trillion.yml`. The other workflow files named below (`ci-e2e*.yml`, `ci-registry.yml`, `ci-image.yml`, `ci-release-canary.yml`, …) are upstream's and are not in this repo: run these suites locally with the env gates given.
 
 ## Build Commands
 
@@ -121,15 +123,15 @@ Test against the REAL published artifact:
 
 ```bash
 npm run build
-npm install -g billion-context@latest   # install from registry
-bili start --port 8787
+npm install -g @mochi-fish/trillion-context@latest   # install from registry
+trillion start --port 8787
 ```
 
 `npm install -g . --install-links` also works (installs a real copy of the local
 build). The `--install-links` flag is REQUIRED on npm ≥ 9: without it, local-directory
 global installs default to a SYMLINK (`install-links=false`), which leaks dev-tree
 edits into the "installed" tool and silently re-links on reinstall (#1225). Verify with
-`readlink $(npm root -g)/billion-context` — empty output means a real copy. The
+`readlink "$(npm root -g)/@mochi-fish/trillion-context"` — empty output means a real copy. The
 registry install remains preferred for testing the real published artifact.
 
 ## E2E Regression (real client through bili)

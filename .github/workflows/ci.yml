@@ -2,57 +2,23 @@ name: CI
 
 on:
   push:
-    # Release branches also run CI on push: ref updates made with a real
-    # account token (agent/human-driven release branches) deliver the push
-    # event, and those check runs satisfy required-status-checks on the head
-    # sha even when the PR's own runs sit in `action_required` (bot-authored
-    # PRs are gated there) (#772). Note: pushes made with GITHUB_TOKEN from
-    # within Actions deliver NO push events — for those, the one-click
-    # workflow compensates via workflow_dispatch below.
-    # Patch lanes (dual-lane release model): human pushes to a bugfix-v*
-    # lane or a bugfix-release/** carve-out get the CORE matrix directly;
-    # backport.yml's token pushes compensate by dispatching this workflow
-    # on the carry/lane ref.
-    # 2026-11-01 owner decision: drop `master` here. Post-merge re-runs had
-    # zero consumers (nothing blocks on them or reads their red; artifacts
-    # and release lanes fire on their own master-push triggers), so every
-    # merge paid full-shard minutes for a signal nobody saw. Master coverage
-    # does not lapse: the :03/:33 schedule cron below re-runs the FULL
-    # matrix whenever master moved since the last green scheduled run
-    # (bounded ~30 min window), and PR-side blocking still gates everything
-    # pre-merge. Release/bugfix push arms stay — they exist because
-    # bot-authored PR checks sit in action_required (#772).
-    branches: ["*_release-v*", "bugfix-release/**", "bugfix-v*", bugfix]
+    # trillion-context: one line of development, fish/main (the default
+    # branch). Releases are tags on it (release-npm-trillion.yml), so there
+    # are no release or bugfix branches to cover here.
+    branches: ["fish/main"]
   pull_request:
-    # agent-relay: #3468 agent PRs target the relay branch.
-    # bugfix-v*: carry PRs INTO the current patch lane (backport/carry-N)
-    # run the CORE matrix; the full-suite gate at ship time is
-    # release-bugfix.yml's dispatch, not this trigger.
-    # bugfix-release/**: legacy one-off carve-out branches keep their old
-    # behaviour.
-    # bugfix: THE GATE branch (v3 release model). Ship PRs (tag lane ->
-    # bugfix) must run the FULL matrix BEFORE the merge can happen — the
-    # scope step below forces full for base=bugfix regardless of labels.
-    branches: [master, agent-relay, "bugfix-v*", "bugfix-release/**", bugfix]
+    # PRs into fish/main get the CORE matrix; the ci:full label widens it.
+    branches: ["fish/main"]
     # three-layer CI (#3295): synchronize keeps the CORE matrix blocking on
     # every push; `labeled` lets the `ci:full` label widen a PR to the FULL
     # matrix without a re-push (other labels no-op in the plan job).
     types: [opened, synchronize, reopened, labeled]
-  # Three-layer CI (#3295): PRs pay for the CORE matrix only (master pushes
-  # stopped paying in 2026-11-01 — see the push arm above;
-  # this cron is now master's standing verifier).
-  # Every 30 minutes this cron asks the plan job whether master moved
-  # since the last green scheduled run; only then does the FULL matrix run.
-  # Lane workflows (e2e/registry/image/theorem/zcode) follow the same gated
-  # cron pattern on their own offsets.
+  # Three-layer CI (#3295): pushes and PRs pay for the CORE matrix; every 30
+  # minutes this cron asks the plan job whether fish/main moved since the last
+  # green scheduled run, and only then runs the FULL matrix there.
   schedule:
     - cron: '3/30 * * * *'   # :03/:33 — a few seconds ahead of the lanes (:04+)
-  # One-click release fallback: GitHub suppresses push-event delivery for
-  # ref updates made with GITHUB_TOKEN, so the push trigger above never fires
-  # on one-click fallback branches (#1744). release-manual.yml compensates by
-  # explicitly dispatching this workflow on the fallback branch; the check
-  # runs land on the same head sha and make the auto-PR mergeable once green
-  # (#772, #1744).
+  # Manual runs, e.g. the FULL matrix on a branch before a release tag.
   workflow_dispatch:
     inputs:
       full:
@@ -61,14 +27,10 @@ on:
         default: false
 
 # Same-ref runs cancel superseded in-flight runs: a follow-up push to a
-# branch (bump -> merge master into a release branch, rapid PR pushes,
-# back-to-back master merges) no longer queues a full ~30-job matrix
-# behind its own predecessor. Groups are per workflow+event+ref, so different
-# branches, different workflows, and (crucially) the scheduled full-matrix
-# runs never cancel each other — a schedule tick landing mid-push-run waits
-# for its own group instead of killing the push signal (#3071 lesson:
-# cancelled master runs shipped red). Approved by owner 2026-10-10 after
-# the release-v0.1.191 CI queue piled up behind same-ref reruns.
+# branch no longer queues a full matrix behind its own predecessor. Groups are
+# per workflow+event+ref, so different branches, different workflows, and the
+# scheduled full-matrix runs never cancel each other (#3071 lesson: cancelled
+# runs shipped red).
 concurrency:
   # #3772: a non-ci:full `labeled` run is skip-scoped by its plan job below —
   # keep it in its own group so it can never cancel the in-flight real run.
@@ -82,31 +44,21 @@ concurrency:
 jobs:
   # Three-layer CI (#3295) plan: decide the matrix scope BEFORE paying for
   # legs. One cheap ubuntu job picks one of three scopes:
-   #   core — every PR (push) and master push: 11 test legs (ubuntu 22/24 at
-   #          /3, windows 22 at /5 — #4351 rebalance, then duration-weighted
-   #          re-shard below) + 2
-  #          static legs (ubuntu 24, windows 22 — #3406 item 8: the windows
-  #          static leg keeps typecheck/build + the kernel/pi-subagents
-  #          suites covered on windows for EVERY PR, not only ci:full/nightly).
-   #          The blocking layer. master's required-checks list still carries
-   #          the legacy 12 FULL-matrix leg names; core produces 11 of the 16
-   #          current names (windows node-24 legs appear only in FULL scope),
-   #          and the four NEW windows shard-4/5 names must be added to branch
-   #          protection before they gate merges, enforce_admins off.
-  #   full — `ci:full` label on a PR, a release PR (#3688: bot-authored
-  #          one-click fallback PRs, *_release-v* head branches, or a
-  #          "[PR] release…"/"release vN…" title — no label needed),
-  #          workflow_dispatch full=true, or the 30-min
-   #          cron when master moved since the last green scheduled run: the
-   #          full 16-leg test matrix + 4-leg static-gates.
+  #   core — every push to fish/main and every PR: 11 test legs (ubuntu 22/24
+  #          at /3, windows 22 at /5) + 2 static legs (ubuntu 24, windows 22:
+  #          the windows static leg keeps typecheck/build + the kernel and
+  #          pi-subagents suites covered on windows every time).
+  #   full — `ci:full` label on a PR, a PR from a release/* branch,
+  #          workflow_dispatch full=true, or the 30-min cron when fish/main
+  #          moved since the last green scheduled run: the full 16-leg test
+  #          matrix + 4-leg static-gates.
   #   skip — a `labeled` event for a label other than ci:full, or a cron tick
-  #          where master HEAD == the last green scheduled run's head: nothing
-  #          to do, every dependent job skips (run concludes success so the
-  #          tick records its head_sha — a quiet master costs ~20s per tick).
+  #          where fish/main HEAD == the last green scheduled run's head:
+  #          nothing to do, every dependent job skips (the run concludes
+  #          success so the tick records its head_sha).
   # Matrix entries carry shardTotal so a scope can run FEWER shards per combo
   # (partitionAll in scripts/run-ci-tests.mjs is total for ANY i/N); the
-  # explicit job `name:` keeps check-run names identical to the legacy 12-leg
-  # names (branch protection keys off `test (os, node, shard)`).
+  # explicit job `name:` keeps check-run names stable across scopes.
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -125,17 +77,8 @@ jobs:
           EVENT: ${{ github.event_name }}
           PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, ' ') }}
           LABEL_EVENT: ${{ github.event.label.name }}
-          # #3688: release PRs (one-click fallback bot PRs, *_release-v* head
-          # branches, "[PR] release"/"release vN" titles) default to the FULL
-          # matrix without the manual ci:full label — kills the label/merge
-          # timing race where the matrix is cancelled mid-flight by the merge
-          # and release.yml cannot reuse it (#3539) so the full suite is paid
-          # twice. Empty on push/schedule/dispatch events; only read in the
-          # pull_request case below.
-          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # A PR from a release/* branch is born full-scope (see the plan step).
           PR_HEAD_REF: ${{ github.event.pull_request.head.ref }}
-          PR_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          PR_TITLE: ${{ github.event.pull_request.title }}
           HEAD_SHA: ${{ github.sha }}
           FULL_INPUT: ${{ inputs.full }}
         run: |
@@ -197,27 +140,9 @@ jobs:
               elif grep -qw ci:full <<<"$PR_LABELS"; then
                 scope=full
               elif
-                # #3688: release PRs are born full-scope. The merge is the
-                # publish trigger, so the full matrix must exist at the PR
-                # head BEFORE the human merges — waiting on a manual label
-                # lost the race twice (v0.1.200: label 09:26, merge 09:36,
-                # matrix cancelled). bot author = the one-click fallback PR
-                # (app/github-actions); branch glob = the one-click naming
-                # scheme (2026-10-18_release-v0.1.200); titles cover manual
-                # release PRs. bugfix-release/* carve-out and bugfix-v*
-                # lane ship PRs are deliberately NOT glob-matched: their own
-                # workflow gates the full suite at the PR head tree already
-                # (lane ship PRs ride the bot-author rule above).
-                # v3 gate-branch model: a ship PR INTO `bugfix` is born
-                # full-scope — that merge IS the publish decision, so the FULL
-                # matrix must exist at the PR head before the human merges
-                # (same label/merge race lesson as #3688); no ci:full label
-                # needed on the ship PR itself.
-                [ "${PR_AUTHOR:-}" = "github-actions" ] \
-                || [ "${PR_AUTHOR:-}" = "app/github-actions" ] \
-                || [ "${PR_BASE_REF:-}" = "bugfix" ] \
-                || case "${PR_HEAD_REF:-}" in *_release-v*) true ;; *) false ;; esac \
-                || case "${PR_TITLE:-}" in "[PR] release"*|"release v"[0-9]*) true ;; *) false ;; esac
+                # a PR from a release/* branch gets the FULL matrix without the
+                # label: the release tag goes on what it merges.
+                case "${PR_HEAD_REF:-}" in release/*) true ;; *) false ;; esac
               then
                 scope=full
               fi
@@ -226,7 +151,7 @@ jobs:
               [ "$FULL_INPUT" = "true" ] && scope=full || true
               ;;
             schedule)
-              # Smart cron: pay for the full matrix only when master moved
+              # Smart cron: pay for the full matrix only when fish/main moved
               # since the last green scheduled run of this workflow.
               LAST=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=schedule&status=success&per_page=1" --jq '.workflow_runs[0].head_sha // ""' 2>/dev/null || echo "")
               echo "last green scheduled head: ${LAST:-none}; current: $HEAD_SHA"
@@ -257,10 +182,10 @@ jobs:
   # disproved it). The explicit `if` below tolerates skipped guards so:
   #   - pull_request: guards run; guard failure -> failure() -> legs skip
   #     (required checks show pending, merge blocked — #2637 semantics intact)
-  #   - push/dispatch: PR-only guards skip harmlessly, legs RUN — master gets
-  #     a real post-merge test signal (the missing master-push hole, #3197 era)
+  #   - push/dispatch: PR-only guards skip harmlessly, legs RUN — fish/main
+  #     gets a real post-merge test signal (the missing master-push hole, #3197 era)
   test:
-    needs: [plan, version-guard, kernel-guard, pi-subagents-guard, lane-guard, docs-sync, docs-coverage, unused-exports, lock-sync, test-import-graph]
+    needs: [plan, version-guard, kernel-guard, lane-guard, docs-sync, docs-coverage, unused-exports, lock-sync, test-import-graph]
     if: ${{ !failure() && !cancelled() && needs.plan.outputs.scope != 'skip' }}
     name: test (${{ matrix.os }}, ${{ matrix.node-version }}, ${{ matrix.shard }})
   # #3143: the suite outgrew one runner — ~656 top-level files (~190k LOC) now
@@ -375,7 +300,7 @@ jobs:
   # leg). They are independent of the proxy test suites, so they run as
   # parallel legs on the same matrix — same commands, off the critical path.
   static-gates:
-    needs: [plan, version-guard, kernel-guard, pi-subagents-guard, lane-guard, docs-sync, docs-coverage, unused-exports, lock-sync, test-import-graph]
+    needs: [plan, version-guard, kernel-guard, lane-guard, docs-sync, docs-coverage, unused-exports, lock-sync, test-import-graph]
     if: ${{ !failure() && !cancelled() && needs.plan.outputs.scope != 'skip' }}
     name: static-gates (${{ matrix.os }}, ${{ matrix.node-version }})
     strategy:
@@ -394,8 +319,8 @@ jobs:
       # Kernel boundary (#2092): the kernel's own unit suite against its TS
       # source — both test layers must be green on every PR (AGENTS.md rule 5).
       - run: npm --prefix kernel test
-      # Pi-subagents boundary (#2384): same two-layer rule for the in-repo
-      # pi-lane component — its own unit suite against its TS source.
+      # Pi-subagents boundary (#2384): the in-repo pi-lane component's own
+      # unit suite against its TS source.
       - run: npm --prefix pi-subagents test
       - run: npm run build
       # #3617-C: thin-install smoke — install ONLY the packed tarball into a
@@ -416,19 +341,16 @@ jobs:
         run: |
           set -euo pipefail
           BRANCH="${GITHUB_HEAD_REF}"
-          # Release + bugfix carve-out branches (#2851/#2853) may bump version — one isolated 'release v{VERSION}' commit each.
-          # v3 gate-branch model (#4660): tag lanes keep their ONE legal pre-bump commit (made at cut time); the
-          # auto-opened alignment PR (head=bugfix) carries that bump into master, and backport carry branches
-          # (backport/carry-N) inherit it from their lane base — all three head shapes must pass this guard or the
-          # cycle deadlocks at P3 (alignment never merges → next lane never auto-cuts).
-          if [[ "$BRANCH" == *_release-v* || "$BRANCH" == bugfix-release/* || "$BRANCH" == bugfix-v* || "$BRANCH" == bugfix || "$BRANCH" == backport/carry-* ]]; then
+          # trillion-context: a release is one isolated 'release v{VERSION}' commit,
+          # made by a maintainer on fish/main or on a release/* branch, then tagged
+          # (AGENTS.md §4 'Version Bumps'). Every other PR leaves the field alone.
+          if [[ "$BRANCH" == release/* ]]; then
             echo "✓ release branch ($BRANCH) — version changes allowed"
             exit 0
           fi
-          # Non-release branches must NOT touch the "version" field.
-          if git diff origin/master...HEAD -- package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
+          if git diff origin/fish/main...HEAD -- package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
             echo "::error::\"version\" in package.json was changed on a non-release branch ($BRANCH)."
-            echo "Version bumps must go on a dedicated *_release-v* branch with an isolated 'release v{VERSION}' commit. See AGENTS.md §4 'Version Bumps'."
+            echo "Version bumps are one isolated 'release v{VERSION}' commit by a maintainer. See AGENTS.md §4 'Version Bumps'."
             exit 1
           fi
           echo "✓ version field untouched on non-release branch ($BRANCH)"
@@ -446,83 +368,22 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: |
           set -euo pipefail
-          BRANCH="${GITHUB_HEAD_REF}"
-          # Kernel release branches bump kernel/package.json alone by design.
-          if [[ "$BRANCH" == *_release-kernel-v* ]]; then
-            echo "✓ kernel release branch ($BRANCH) — kernel version changes allowed"
-            exit 0
-          fi
-          # Rule 1: any PR touching kernel/** must declare 'kernel-change:' in its body.
-          # #4828: kernel/package-lock.json is GENERATED state, not kernel source —
-          # agents' test-prep installs churn it without any intent to change the
-          # kernel (8 PRs tripped this gate on lockfile-only diffs). The human gate
-          # protects kernel SOURCE; lockfile consistency is already enforced by the
-          # separate lock-sync job (which FAILS on real drift). Exempt the lockfile
-          # here so pure churn passes without an owner round-trip.
-          KERNEL_TOUCHED="$(git diff --name-only origin/master...HEAD -- kernel/ | grep -v '^kernel/package-lock\.json$' || true)"
+          # Any PR touching kernel/** must declare 'kernel-change:' in its body.
+          # #4828: kernel/package-lock.json is generated state, not kernel source;
+          # lock-sync below already fails on real drift, so it is exempt here.
+          # trillion-context publishes no acp-kernel of its own: kernel/package.json
+          # keeps the upstream kernel version it was ported from, and there is no
+          # version rule (AGENTS.md 'Kernel Boundary').
+          KERNEL_TOUCHED="$(git diff --name-only origin/fish/main...HEAD -- kernel/ | grep -v '^kernel/package-lock\.json$' || true)"
           if [[ -n "$KERNEL_TOUCHED" ]]; then
             if ! printf '%s' "$PR_BODY" | grep -q 'kernel-change:'; then
               echo "::error::This PR modifies kernel/ ($KERNEL_TOUCHED) but does not declare 'kernel-change: <reason>' in its body."
-              echo "Kernel changes are human-gated: owner approval plus explicit declaration required. See AGENTS.md 'Kernel Boundary'."
+              echo "Kernel changes need a maintainer's review and an explicit declaration. See AGENTS.md 'Kernel Boundary'."
               exit 1
             fi
             echo "✓ kernel-change marker present"
           fi
-          # Rule 2: version discipline — kernel source/build-config changes require a
-          # kernel/package.json version bump, and a bump requires source changes.
-          SRC_CHANGED=0
-          if git diff --name-only origin/master...HEAD -- kernel/src kernel/tsup.config.ts kernel/tsconfig.json | grep -q .; then
-            SRC_CHANGED=1
-          fi
-          BUMPED=0
-          if git diff origin/master...HEAD -- kernel/package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
-            BUMPED=1
-          fi
-          if [[ "$SRC_CHANGED" == 1 && "$BUMPED" != 1 ]]; then
-            echo "::error::kernel/ source changed without bumping the version in kernel/package.json."
-            echo "Bump the kernel version so accumulated changes can ship as an independent acp-kernel release later."
-            exit 1
-          fi
-          if [[ "$BUMPED" == 1 && "$SRC_CHANGED" != 1 ]]; then
-            echo "::error::kernel/package.json version bumped without any kernel/ source change."
-            exit 1
-          fi
-          echo "✓ kernel version discipline OK"
-
-  # #2384: version discipline for the vendored pi-lane component — a commit IS
-  # the pin, so accumulated changes can later ship as an independent
-  # billion-context-pi-subagents release. Deliberately lighter than kernel-guard:
-  # no PR-body declaration / human gate (fast-moving extension surface, not
-  # load-bearing core compression).
-  pi-subagents-guard:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    if: github.event_name == 'pull_request'
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify pi-subagents version discipline (#2384)
-        run: |
-          set -euo pipefail
-          SRC_CHANGED=0
-          if git diff --name-only origin/master...HEAD -- pi-subagents/src pi-subagents/tsup.config.ts pi-subagents/tsconfig.json | grep -q .; then
-            SRC_CHANGED=1
-          fi
-          BUMPED=0
-          if git diff origin/master...HEAD -- pi-subagents/package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
-            BUMPED=1
-          fi
-          if [[ "$SRC_CHANGED" == 1 && "$BUMPED" != 1 ]]; then
-            echo "::error::pi-subagents/ source changed without bumping the version in pi-subagents/package.json."
-            echo "Bump the component version so accumulated changes can ship as an independent billion-context-pi-subagents release later."
-            exit 1
-          fi
-          if [[ "$BUMPED" == 1 && "$SRC_CHANGED" != 1 ]]; then
-            echo "::error::pi-subagents/package.json version bumped without any pi-subagents/ source change."
-            exit 1
-          fi
-          echo "✓ pi-subagents version discipline OK"
+          echo "✓ kernel boundary OK"
 
   # #2107 drift guard A: the config docs are generated from
   # website/config-reference/*.yaml (single source). Regenerate and fail when
@@ -557,7 +418,7 @@ jobs:
   # does not reach — nested config-file leaf fields (only top-level keys were
   # enforced) and CLI --flags (never checked). An undocumented addition goes red
   # here with the missing names listed. Zero-dep: plain node, no install step.
-  # Not gated to pull_request so master pushes are held to the same surface.
+  # Not gated to pull_request so fish/main pushes are held to the same surface.
   config-surface-guard:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -606,13 +467,13 @@ jobs:
           # lane region into handle.ts — #2554 review closed that blind spot).
           LANE_DIFF=""
           LANE_SYMBOLS='demotedSide|sideIntent|sideRequestLike|demoteGate|resolveSideLane|SIDE_REQUEST_MAX_TOKENS|isSideRequest|isDshTitleRequest|DSH_TITLE_SYSTEM_PREFIX|stripLeakedTrillionTools|side request|side passthrough|sidePassthrough|side-lane'
-          if git diff origin/master...HEAD -- src/server/side-request.ts | grep -qE '^[+-]'; then
+          if git diff origin/fish/main...HEAD -- src/server/side-request.ts | grep -qE '^[+-]'; then
             LANE_DIFF="src/server/side-request.ts"
           fi
-          if git diff origin/master...HEAD -- src/server.ts | grep -Eq "^[+-].*($LANE_SYMBOLS)"; then
+          if git diff origin/fish/main...HEAD -- src/server.ts | grep -Eq "^[+-].*($LANE_SYMBOLS)"; then
             LANE_DIFF="${LANE_DIFF:+$LANE_DIFF, }src/server.ts (lane symbols)"
           fi
-          if git diff origin/master...HEAD -- src/server/handle.ts | grep -Eq "^[+-].*($LANE_SYMBOLS)"; then
+          if git diff origin/fish/main...HEAD -- src/server/handle.ts | grep -Eq "^[+-].*($LANE_SYMBOLS)"; then
             LANE_DIFF="${LANE_DIFF:+$LANE_DIFF, }src/server/handle.ts (lane symbols)"
           fi
           if [[ -z "$LANE_DIFF" ]]; then
@@ -620,7 +481,7 @@ jobs:
             exit 0
           fi
           echo "side-lane logic changed: $LANE_DIFF"
-          if git diff --name-only origin/master...HEAD | grep -Eq "$LANE_SUITE_RE"; then
+          if git diff --name-only origin/fish/main...HEAD | grep -Eq "$LANE_SUITE_RE"; then
             echo "✓ side-lane suites updated alongside lane logic"
             exit 0
           fi
@@ -665,8 +526,8 @@ jobs:
   # only `npm install` does — so a bump that skips regen leaves it stale
   # (#2704: root 0.1.190 vs 0.1.191, kernel 0.0.112 vs 0.0.114); regenerate and
   # fail on any residual diff (idempotent when already synced). Deliberately NOT
-  # gated to pull_request (unlike version-guard/kernel-guard) so master pushes
-  # and release-branch bumps are held to it too — mechanical enforcement of
+  # gated to pull_request (unlike version-guard/kernel-guard) so fish/main pushes
+  # and release commits are held to it too — mechanical enforcement of
   # AGENTS.md §4 rule 2 ("release commit changes ONLY version + lock if drifts").
   lock-sync:
     runs-on: ubuntu-latest
@@ -682,59 +543,8 @@ jobs:
       # #3782: kernel/ keeps its OWN package-lock.json (standalone acp-kernel
       # identity, #2092) which the root regen above never touches — the bump
       # chain 0.0.134→0.0.136 left it at 0.0.133 for three releases. Same
-      # idempotency check, same enforcement surface (master pushes included).
+      # idempotency check, same enforcement surface (fish/main pushes included).
       - name: Fail on kernel lockfile version drift
         run: |
           (cd kernel && npm install --package-lock-only --ignore-scripts --no-fund --no-audit)
           git diff --exit-code -- kernel/package-lock.json
-
-  # Scheduled full-matrix red signal (#3295 follow-up, owner-approved
-  # 2026-10-16): a red scheduled run auto-opens a tracking issue; a later
-  # GREEN scheduled run auto-closes it. Owner opted out of email — the issue
-  # IS the notification. Title deliberately avoids "ci" because the triage
-  # bot does not auto-dispatch titles containing it.
-  red-signal:
-    needs: [test, static-gates]
-    if: ${{ !cancelled() && github.event_name == 'schedule' }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      issues: write
-      contents: read
-    steps:
-      - name: Open or resolve the red tracking issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_ID: ${{ github.run_id }}
-          HEAD_SHA: ${{ github.sha }}
-          TEST_RESULT: ${{ needs.test.result }}
-          STATIC_RESULT: ${{ needs.static-gates.result }}
-        run: |
-          set -euo pipefail
-          LABEL=scheduled-red
-          gh label create "$LABEL" --color b60205 --description "定时全量失败的自动跟踪" 2>/dev/null || true
-          RUN_URL="https://github.com/$REPO/actions/runs/$RUN_ID"
-          SHORT="${HEAD_SHA:0:8}"
-          if [ "$TEST_RESULT" = "failure" ] || [ "$STATIC_RESULT" = "failure" ]; then
-            FAILS=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs" --jq '[.jobs[] | select(.conclusion=="failure") | .name] | unique | .[]' | sed 's/^/  - /')
-            TITLE="定时全量测试失败: ${SHORT}"
-            N=$(gh issue list -R "$REPO" --label "$LABEL" --state open --json number,title --jq '.[] | "\(.number)\t\(.title)"' | grep -F "定时全量测试失败: ${SHORT}" | cut -f1 | head -1 || true)
-            if [ -n "$N" ]; then
-              echo "open issue #$N already tracks this head — commenting instead"
-              gh issue comment "$N" -R "$REPO" --body "定时全量仍在 ${SHORT} 上红着: ${RUN_URL}"
-            else
-              printf '%s\n\n%s\n%s\n%s\n\n%s\n' \
-                "自动跟踪:定时全量矩阵在 ${SHORT} 上挂了(红灯每个定时 tick 会重试,直到转绿或被新提交取代)。" \
-                "失败的腿:" "$FAILS" \
-                "run: ${RUN_URL}" \
-                "此 issue 会在下一次定时全量转绿时自动关闭。" > /tmp/red-body.md
-              gh issue create -R "$REPO" --title "$TITLE" --body-file /tmp/red-body.md --label "$LABEL"
-            fi
-          elif [ "$TEST_RESULT" = "success" ] && [ "$STATIC_RESULT" = "success" ]; then
-            for N in $(gh issue list -R "$REPO" --label "$LABEL" --state open --json number --jq '.[].number'); do
-              gh issue close "$N" -R "$REPO" --comment "定时全量已在 ${SHORT} 恢复绿: ${RUN_URL}"
-            done
-          else
-            echo "results: test=$TEST_RESULT static=$STATIC_RESULT — nothing to report"
-          fi

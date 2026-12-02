@@ -228,7 +228,7 @@ export function piPackageStrings(packages: unknown): string[] {
 // upstream billion-context (or its old billion-context-pi package). It is
 // still replaced on install — two compression plugins would both compress —
 // and both install and update say so in plain words.
-export function isUpstreamPiEntry(entry: string, root: string): boolean {
+function isUpstreamPiEntry(entry: string, root: string): boolean {
     return isPiEntry(entry, root) && !isTrillionPiEntry(entry, root);
 }
 

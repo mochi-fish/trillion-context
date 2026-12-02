@@ -1,3 +1,6 @@
+// trillion-context: the script is not wired into any workflow here (see its
+// header); the tests stay so upstream fixes to it still port cleanly.
+//
 // Regression tests for scripts/release-ci-gate.mjs — the publish-blocking CI
 // gate shared by all four release workflows (release.yml, release-bugfix.yml,
 // release-kernel.yml, release-manual.yml). Introduced with the policy that

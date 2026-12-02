@@ -21,8 +21,9 @@
 //
 // Per-lane ops knob (house env style, cf. retryIntervalMs):
 // BILI_<LANE>_MAX_TESTED_VERSION — move the cap to a newly verified build, or
-// set it to "" to switch the check off for that lane. Defaults track the CI
-// e2e anchor installs (.github/workflows/ci-e2e-*.yml).
+// set it to "" to switch the check off for that lane. Defaults track the
+// newest client build verified against this code (upstream pinned them to its
+// ci-e2e-*.yml anchor installs, which this fork does not carry).
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -77,7 +78,7 @@ export function walkUpNodeModuleVersion(startDir: string, pkgJsonRelPaths: strin
     return undefined;
 }
 
-/** Per-lane identities (#4545). Caps track the NEWEST client build this repo's CI e2e pins (.github/workflows/ci-e2e-*); bump them together when those anchors move. Only dsh is registered today (see module header): the other in-process clients are stable-versioned and need no cap. */
+/** Per-lane identities (#4545). Caps track the NEWEST client build verified against this code (upstream's ci-e2e-* anchors; this fork has no such lane, so bump a cap after checking that build by hand). Only dsh is registered today (see module header): the other in-process clients are stable-versioned and need no cap. */
 export const DSH_BUILD_CHECK: ClientBuildCheck = {
     label: "dsh",
     pkgId: "@deepseek-ai/dsh",

@@ -478,6 +478,7 @@ This index is generated from `website/config-reference/*.yaml` — edit the seed
 | `TRILLION_MITM_HOSTS` | string[] (csv) | unset | — | Launcher channel: MITM whitelist hosts handed to the spawned proxy (distinct from the config-file twin TRILLION_MITM_DOMAINS). |
 | `TRILLION_PLUGIN_AGENT` | boolean-ish | off | — | Spawn channel: marks a plugin-agent process. |
 | `TRILLION_HOST_HOME` | string | unset (os.homedir()) | — | Fork (compress.foldHostFileImagePaths): the home directory the host expands ~ against for read_image; image-path footers are written relative to it. Set only when the proxy and the host run under different home directories (or in a rehearsal rig). A too-shallow value (the Users folder itself, a drive root) lists no paths at all. |
+| `TRILLION_STATE_DIR` | string | unset | — | Fork (trillion fish-export): one more directory the export command treats as a live runtime directory and refuses to read from or write into, next to the built-in state/data/config roots (both the trillion-context and the inherited billion-context names) and FISH_LEDGER_DIR. Nothing else reads it. |
 | `TRILLION_IMAGE_RESCALE_MAX_DIM` | integer | 1600 | — | Longest-edge trigger threshold (px) for the egress image downscale pass (#3400); non-numeric or below 128 ignored (default applies). Env-only by design. |
 
 <!-- /bili:gen -->

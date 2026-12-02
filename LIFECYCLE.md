@@ -3,15 +3,15 @@
 > 与 CONFIGURATION.md 的分工：CONFIGURATION 记录每个旋钮**今天做什么**；本台账记录哪些旋钮是**临时的**（盖子 / kill-switch / 实验性 opt-in，带解除条件），以及哪些模块在退役路径上。
 > 建立于 #3249（陈年件清理）。纪律：**只立账不删**——删除逐项由 owner 拍板。
 >
-> **CI 强制**：`scripts/lifecycle-ledger-guard.mjs`（workflow job `lifecycle-ledger-guard`）会检查 `src/` 里读到的每一个 `BILI_*` 环境变量是否都出现在本文件——**台账外的新变量直接 fail**；台账里有但代码已不读的条目只给 notice（动态生成名、未落 master 的分支变量属正常滞后）。
+> **CI 强制**：`scripts/lifecycle-ledger-guard.mjs`（workflow job `lifecycle-ledger-guard`）会检查 `src/` 里读到的每一个 `TRILLION_*` 环境变量（旧名 `BILI_*` / `BILLION_CONTEXT_*` 由入口照抄过来，见 `TRILLION_ENV_COMPAT`）是否都出现在本文件——**台账外的新变量直接 fail**；台账里有但代码已不读的条目只给 notice（动态生成名、未落 fish/main 的分支变量属正常滞后）。
 
 ## 规则
 
-1. `src/` 中读取的每个 `BILI_*` 环境变量必须在本文件出现（§1 或 §2）——CI 强制。
+1. `src/` 中读取的每个 `TRILLION_*` 环境变量必须在本文件出现（§1 或 §2）——CI 强制。
 2. §1 = 过渡开关：有明确解除条件的盖子 / kill-switch / 实验。字段：引入 / 引入原因 / 解除条件 / 状态。
 3. §2 = 常设面：按类列出，一行一个（名称 / 类别 / 一句话用途），无解除条件预期。
 4. 新增过渡开关：先在 §1 立账（含解除条件），再落码；CI 保证不漏。
-5. 共享 `BILI_` 前缀但**不是环境变量**的标识符列在 §3，避免混淆。
+5. 共享 `TRILLION_` 前缀但**不是环境变量**的标识符列在 §3，避免混淆。
 
 ---
 
@@ -59,7 +59,7 @@
 | `TRILLION_PF_RENDER_WINDOW` / `TRILLION_PF_RENDER_AUDIT_EVERY` | #5664 v6 render-snapshot plane | 实验性渲染快照车道可调项（默认 OFF，嵌套于 watermarkV6MsgId cohort）：W = 稳态轮回放的冻结核数（默认 8）；N = 计划全量审计节奏（默认 8）；读点 src/server/fastpath-v6-render.ts:50-60 | render 平面转正（rollout 100% 且审计计数归稳）后移 §2 常设面，或随车道退役删除 | opt-in（默认 OFF；仅由显式 rollout 开启） |
 | `TRILLION_IDENTITY_HARVEST` | #5825 / PR #5842 | 身份信道采集 kill/scope 开关（src/identity-harvest.ts）：缺省=OFF（接线以惰性状态出厂）；`1`/`all`=全部已登记来源；逗号列表=按 roster 名圈定；须与 rollout `pluginLaneServerHistory` 及仅回环来源同时放行才生效 | harvest 车道（claude-code/codebuddy/mcode）站稳后按 #2028 模式退役 env（转 file 键）或移 §2 | opt-in（默认 off；rollout 0% 起灰度） |
 
-## 2. 常设面全量登记表（src/ 实际读取的其余 BILI_* 环境变量）
+## 2. 常设面全量登记表（src/ 实际读取的其余 TRILLION_* 环境变量）
 
 ### 2.1 宿主 opt-out（per-host kill switch；另有全局 `TRILLION_CONTEXT_PLUGIN=0`）
 
@@ -179,6 +179,8 @@
 | `TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS` | 私有 http provider 放行（CGNAT 100.64/10 恒拒） |
 | `TRILLION_MITM` | MITM 功能总开关（env > 文件 mitm.enabled > 默认开；`=0` 整体关闭；与内部通道 `TRILLION_MITM_HOSTS`/`TRILLION_MITM_DOMAINS` 不同） |
 | `TRILLION_CLAUDE_UPSTREAM` | direct-URL 模式下绕过预置 relay 的上游 URL（OAuth 订阅流量需 MITM 模式） |
+| `TRILLION_HOST_HOME` | fish：宿主的家目录（宿主和代理不在同一个用户目录下、或演练架子用；图片路径占位按它认家目录，host-image-paths.ts） |
+| `TRILLION_STATE_DIR` | fish：`trillion fish-export` 额外当成线上目录、一律拒绝读写的根（fish-export.ts） |
 
 ### 2.7 更新器 / 公告
 
@@ -216,11 +218,11 @@
 | `TRILLION_DSH_CONTEXT_TAB` | dsh.contextTab 的 env 层（#4237）：`=0` 隐藏 DSH 顶栏「上下文」标签页（压缩及其余入口全部不受影响）；其他值强制开并覆盖文件层；缺省按文件层（默认 true）；下次页面加载 / dsh 重启生效 |
 | `TRILLION_DSH_MAX_TESTED_VERSION` | dsh native lane「高于已测最高版」启动提示的上限（#4545）：从注入包上方最近的 node_modules/@deepseek-ai/dsh/package.json 读运行中的构建，**严格高于**上限才弹一条启动提示，建议先回滚；默认 0.2.0-rc.2（CI e2e 锚点），新版本验证通过后抬高；空串 = 关闭检查；只提示不拦截 |
 
-## 3. 非环境变量的 BILI_* 标识符（勿与上表混淆）
+## 3. 非环境变量的 TRILLION_* 标识符（勿与上表混淆）
 
-以下共享 `BILI_` 前缀但是代码常量/工具表/错误码，不是环境变量，不在 CI 检查范围：
+以下共享 `TRILLION_` 前缀但是代码常量/工具表/错误码，不是环境变量，不在 CI 检查范围：
 
-`__TRILLION_ACP_HANDLED__`（哨兵 Error 字符串）、`TRILLION_ACP_TOOLS_{ANTHROPIC,GOOGLE,OPENAI,RESPONSES}[_NO_RANGE]`、`TRILLION_ACP_READONLY_TOOLS_RESPONSES[_NO_RANGE]`、`TRILLION_DECOMPRESS_TOOL{,_OPENAI,_RESPONSES,_GOOGLE}`、`TRILLION_DECOMPRESS_IMG_{ANTHROPIC,GOOGLE,OPENAI,RESPONSES}`、`TRILLION_SEARCH_CONTEXT_TOOL{,_OPENAI,_RESPONSES,_GOOGLE}`（compress-tool.ts 工具表常量）、`TRILLION_DSH_PACKAGE`（="billion-context"）、`TRILLION_HOP_HEADER`（="x-bili-hop"）、`TRILLION_INJECTABLE_TOOL_NAMES`（Set）、`TRILLION_OVERLAY_BUSY`（错误码）、`TRILLION_PASSTHROUGH_HEADER`、`TRILLION_PLUGIN_BYPASS_HEADER`（="x-bili-plugin-bypass"）、`V2_TRILLION_TOOLS` / `TRILLION_TOOLS`（opencode-v2.ts）、`TRILLION_TOOL_NAMES`（Set，side-request.ts）、`MCP_SHIM_TOOL_PREFIX`（="mcp__bili__"）、`TRILLION_TUNNEL_HEADER`（="x-bili-tunnel"）。
+`__TRILLION_ACP_HANDLED__`（哨兵 Error 字符串）、`TRILLION_ACP_TOOLS_{ANTHROPIC,GOOGLE,OPENAI,RESPONSES}[_NO_RANGE]`、`TRILLION_ACP_READONLY_TOOLS_RESPONSES[_NO_RANGE]`、`TRILLION_DECOMPRESS_TOOL{,_OPENAI,_RESPONSES,_GOOGLE}`、`TRILLION_DECOMPRESS_IMG_{ANTHROPIC,GOOGLE,OPENAI,RESPONSES}`、`TRILLION_SEARCH_CONTEXT_TOOL{,_OPENAI,_RESPONSES,_GOOGLE}`（compress-tool.ts 工具表常量）、`TRILLION_DSH_PACKAGE`（="@mochi-fish/trillion-context"）、`TRILLION_HOP_HEADER`（="x-bili-hop"）、`TRILLION_INJECTABLE_TOOL_NAMES`（Set）、`TRILLION_OVERLAY_BUSY`（错误码）、`TRILLION_PASSTHROUGH_HEADER`、`TRILLION_PLUGIN_BYPASS_HEADER`（="x-bili-plugin-bypass"）、`V2_TRILLION_TOOLS` / `TRILLION_TOOLS`（opencode-v2.ts）、`TRILLION_TOOL_NAMES`（Set，side-request.ts）、`MCP_SHIM_TOOL_PREFIX`（="mcp__bili__"）、`TRILLION_TUNNEL_HEADER`（="x-bili-tunnel"）。
 
 ## 4. 退役模块盘点
 

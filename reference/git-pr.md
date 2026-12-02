@@ -1,66 +1,53 @@
 # Git / PR Reference
 
-> **Not auto-loaded.** On-demand mechanics pulled out of `AGENTS.md` §4 to keep the
-> auto-loaded spec lean. The prohibitions (never force-push/merge/publish/print-PAT,
-> branch naming, version discipline) stay in [`AGENTS.md` §4](../AGENTS.md#4-git-safety-rules-mandatory);
-> this file holds the exact "open a PR without `gh`" recipe and the external-contributor
-> / post-merge-supplement mechanics.
+> **Not auto-loaded.** On-demand mechanics for [`AGENTS.md` §4](../AGENTS.md#4-git-safety-rules-mandatory).
+> The prohibitions (never force-push `fish/main`, never merge, never publish, never push
+> without a maintainer's go, never contribute upstream, never print tokens, version only
+> in a release commit) stay there.
 
-## Opening PRs without the `gh` CLI
+## Branches
 
-This environment has **no `gh` CLI** — but `git push` works (credential helper) and the
-same credential can open PRs through the GitHub REST API:
+`fish/main` is the default and only long-lived branch of `mochi-fish/trillion-context`.
+Work goes on a short-lived branch (`YYYY-MM-DD_short-title`) and reaches `fish/main`
+through a PR a maintainer merges, or as a maintainer's direct commit. CI runs on PRs into
+`fish/main` and on pushes to it (`.github/workflows/ci.yml`).
+
+## Opening a PR
+
+Only after a maintainer has said the branch may be pushed:
 
 ```bash
-# 1. push the branch (auth is automatic via the git credential helper)
 git push origin HEAD
-
-# 2. get a token from the credential helper (shell variable only — never print it)
-TOKEN=$(printf 'protocol=https\nhost=github.com\n\n' \
-  | git credential fill | sed -n 's/^password=//p')
-
-# 3. write the PR payload to a file (safe for multi-line markdown bodies)
-cat > /tmp/pr.json <<'EOF'
-{
-  "title": "fix: short summary",
-  "head": "YYYY-MM-DD_short-title",
-  "base": "master",
-  "body": "what changed, why, and pre-flight results (typecheck / test / build)"
-}
-EOF
-
-# 4. open the PR (base is master)
-curl -sS -f -X POST \
-  -H "Authorization: Bearer $TOKEN" \
-  -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2022-11-28" \
-  -H "Content-Type: application/json" \
-  https://api.github.com/repos/ranxianglei/billion-context/pulls \
-  -d @/tmp/pr.json
+gh pr create --repo mochi-fish/trillion-context --base fish/main --head <branch> \
+  --title "fix: short summary" --body-file pr-body.md
 ```
 
-A successful response contains `"state": "open"` and the `html_url` to post back to the
-issue; `-f` makes API errors (401/422) fail loudly instead of exiting 0 with an error JSON
-body. The credential helper is non-interactive — it either serves the token or fails, so if
-`git push` worked, the token extraction works. Never print the token; keep it in the variable
-only. Merging the PR stays human-only (`AGENTS.md` §4).
+The body says what changed, why, and how it was verified (typecheck / targeted suites /
+build). A PR touching `kernel/**` carries a `kernel-change: <reason>` line (CI
+`kernel-guard`). Without the `gh` CLI, the REST endpoint is
+`POST https://api.github.com/repos/mochi-fish/trillion-context/pulls` with
+`{"title", "head", "base": "fish/main", "body"}`; keep the token in a shell variable,
+never print it. Merging stays human-only.
 
-## External Contributors' PRs — Fix Directly, Don't Replace
+## Porting an upstream fix
 
-The owner rule (小问题直接修, 2026-10-01) applies regardless of authorship: fixes are pushed as **additive commits to the contributor's PR branch**, whoever authored the PR — same as any other branch. What stays off-limits is REPLACING the contribution: no rebase-and-replace with an Agent-owned PR, no closing a still-mergeable contribution in favor of a new one (#1765) — the contributor's commits, diff and authorship stay in the merged history.
+Upstream (`ranxianglei/billion-context`) is read, never written to. To bring a fix over:
+take the upstream commit's patch, map it onto this fork's names with
+`scripts/upstream-port/port-patch.mjs` (see `scripts/upstream-port/README.md`), apply it on
+a branch, and name the upstream commit in the commit message.
 
-Two mechanics to check before assuming a contributor's PR is broken:
+## External contributors' PRs — fix directly, don't replace
+
+Small fixes are pushed as **additive commits to the contributor's PR branch**; no
+rebase-and-replace with a new PR, no closing a still-mergeable contribution in favor of a
+new one — the contributor's commits, diff and authorship stay in the merged history.
 
 - **A deleted head branch does NOT kill an open PR.** GitHub freezes the PR head at
-  `refs/pull/N/head`; recreating the branch does not re-attach it, but the frozen head can
-  still be `MERGEABLE` with green checks. Check `mergeable`/`mergeStateStatus` first.
-- **`BEHIND` is not a blocker.** The PR does not need to contain the latest master; the
-  merge button (or an owner's merge commit) handles it.
+  `refs/pull/N/head`; check `mergeable`/`mergeStateStatus` first.
+- **`BEHIND` is not a blocker.** The PR does not need to contain the latest `fish/main`.
 
-## Supplements After a Merge — Follow-up PR, Never the Merged PR
+## Supplements after a merge — follow-up PR, never the merged PR
 
-When something is missing or wrong AFTER a PR was merged, the supplement goes into a
-**small follow-up PR whose body references the original PR number** — never pushed into,
-rebased onto, or appended to the merged PR. Keep the original contribution history intact
-(its commits, its diff, its author). Verify first that a supplement is actually needed: a
-review that replays the same commit on newer master is verification, not content.
+When something is missing or wrong after a PR was merged, the supplement goes into a small
+follow-up PR whose body references the original PR number — never pushed into, rebased
+onto, or appended to the merged PR.

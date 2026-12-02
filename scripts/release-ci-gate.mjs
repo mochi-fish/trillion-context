@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// trillion-context: not wired into any workflow here. Upstream's four release
+// workflows that called it were not carried over; release-npm-trillion.yml
+// runs its own tests before publishing. Kept (with its test) so upstream
+// fixes to it still port cleanly.
+//
 // Release CI gate — enforces the repo policy that EVERY release channel runs
 // the COMPLETE CI lane set at the exact publish sha before npm publish.
 //

@@ -1,5 +1,7 @@
 # E2E: real codex client through bili against a real upstream
 
+> **trillion-context:** this fork carries only `.github/workflows/ci.yml` and `release-npm-trillion.yml`. The other workflow files named below (`ci-e2e*.yml`, `ci-registry.yml`, `ci-image.yml`, `ci-release-canary.yml`, …) are upstream's and are not in this repo: run these suites locally with the env gates given.
+
 ## OpenCode V2 Responses WebSocket regression
 
 `e2e-opencode-responses-ws.test.ts` runs the real OpenCode V2 binary against

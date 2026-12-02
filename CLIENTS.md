@@ -576,7 +576,7 @@ parser:
   under node) to bypass the shim entirely.
 
 Verified on windows-latest CI against the real global `@openai/codex` install
-(`tests/win-cmd-argv.test.ts`, hard gate in `ci-windows-codex.yml`): the full
+(`tests/win-cmd-argv.test.ts`; upstream ran it as a hard gate in `ci-windows-codex.yml`, which this fork does not carry): the full
 corpus — empty arg, plain spaces, embedded quotes, TOML `-c` values, JSON,
 Unicode, trailing backslashes, `%COMSPEC%`, `!VAR!`, `&|<>^()` — arrives at the
 child process item-by-item identical to the caller array.
