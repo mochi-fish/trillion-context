@@ -1,10 +1,10 @@
 # Client integration deep dives
 
 Per-client mechanics for the clients that need more than one line in the
-[README Quickstart](README.md#quickstart): how each mode (launcher / `/bili/`
+[README](README_en.md): how each mode (launcher / `/bili/`
 URL prefix / native plugin) wires traffic into the proxy, what gets written
 where, and the known limitations. If you just need "which command do I type",
-start from the [README](README.md) — this file is for when something doesn't
+start from the [README](README_en.md) — this file is for when something doesn't
 behave and you want to know why.
 
 ---
