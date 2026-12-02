@@ -501,7 +501,7 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
     // first line (persist status) lands in the file too.
     const filePath = configureLogger(opts.logFile ?? defaultLogFile());
     // #2864: launcher-spawned children have stderr redirected to
-    // %TEMP%/trillion-proxy-<port>.log (raw append fd, no rotation) — with the
+    // %TEMP%/bili-proxy-<port>.log (raw append fd, no rotation) — with the
     // file leg live that pipe is a pure unbounded duplicate of bili.log
     // (31.7MB/5 days observed, other sessions' traces included). Mute it:
     // the port log degrades to a pre-logger crash sink only. #3857: the

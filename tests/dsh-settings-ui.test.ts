@@ -645,7 +645,7 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
     // trajectory (10) faces and any third-party context tab (dsh-context: 20).
     const viewSlot = m.optionsBySlot.get("conversation.view")!;
     assert.equal(viewSlot.name, "conversation.view");
-    assert.equal(viewSlot.id, "trillion-context-tab");
+    assert.equal(viewSlot.id, "bili-context");
     assert.equal(viewSlot.order, 30);
     assert.equal(viewSlot.locale, "trillion");
     assert.equal(typeof viewSlot.label, "function");
@@ -653,7 +653,7 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
     assert.ok(m.dicts["trillion"] !== undefined);
     const settings = m.optionsBySlot.get("settings.section")!;
     assert.equal(settings.name, "settings.section");
-    assert.equal(settings.id, "trillion");
+    assert.equal(settings.id, "bili");
     assert.equal(settings.order, 100);
     assert.equal(settings.locale, "trillion");
     assert.equal(typeof settings.label, "function");

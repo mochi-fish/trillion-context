@@ -96,7 +96,7 @@ let capture: ((level: string, msg: string) => void) | null = null;
 let stderrDead = false;
 
 // #2864: launcher-spawned children have their stderr redirected to
-// %TEMP%/trillion-proxy-<port>.log — a raw append fd that never rotates, so the
+// %TEMP%/bili-proxy-<port>.log — a raw append fd that never rotates, so the
 // port log became an unbounded 1:1 duplicate of bili.log (31.7MB/5 days,
 // including every other session the shared proxy serves). Once the FILE leg
 // is live, spawned children mute the stderr leg: the temp file keeps only its

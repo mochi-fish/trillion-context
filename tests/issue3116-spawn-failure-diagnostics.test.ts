@@ -1,5 +1,5 @@
 // #3116: when a spawned proxy never becomes healthy, every failure message
-// pointed at trillion-proxy-<port>.log — which is structurally able to stay 0
+// pointed at bili-proxy-<port>.log — which is structurally able to stay 0
 // bytes (the fd is opened "a" BEFORE spawn, and post-#2864 the child mutes
 // its stderr leg into bili.log once its logger is live). Failure paths must
 // be self-contained: report the last probe's failure class, classify who (if
@@ -34,7 +34,7 @@ after(() => {
 });
 
 const PORT = 47831;
-const LOG_FILE = path.join(os.tmpdir(), `trillion-proxy-${PORT}.log`);
+const LOG_FILE = path.join(os.tmpdir(), `bili-proxy-${PORT}.log`);
 const LOG_OLD = `${LOG_FILE}.old`;
 
 function cleanupLogs(): void {

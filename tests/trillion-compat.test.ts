@@ -41,7 +41,7 @@ import {
 import { _resetStartupNoticesForTest, startupNoticeHistory, takeStartupNotices } from "../src/startup-notices.ts";
 import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, setOwnEnv, trillionEnvName, unsetOwnEnv, withLegacyEnvTwins } from "../src/env-compat.ts";
 import { canonicalOwnHeaders } from "../src/own-route.ts";
-import { migrateStorageKeys } from "../src/web/client.ts";
+import { readStoredValue, WEB_CLIENT } from "../src/web/client.ts";
 import {
     canonicalRouteUrl,
     containsOwnAdminPath,
@@ -649,14 +649,24 @@ describe("request headers and browser storage", () => {
         });
     });
 
-    test("storage keys: an old value is carried over once, the old key stays, a set new key is not overwritten", () => {
-        const m = new Map<string, string>([["bili-language", "en"], ["trillion-tree-mode", "list"], ["bili-tree-mode", "tree"]]);
-        const store = { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => { m.set(k, v); } };
-        const pairs = [["trillion-language", "bili-language"], ["trillion-tree-mode", "bili-tree-mode"], ["trillion-det-pane", "bili-det-pane"]] as const;
-        assert.equal(migrateStorageKeys(store, pairs), 1);
-        assert.deepEqual([...m].sort(), [["bili-language", "en"], ["bili-tree-mode", "tree"], ["trillion-language", "en"], ["trillion-tree-mode", "list"]]);
-        assert.equal(migrateStorageKeys(store, pairs), 0, "second run: nothing left to carry");
-        const broken = { getItem: (): string | null => { throw new Error("SecurityError"); }, setItem: () => { throw new Error("SecurityError"); } };
-        assert.equal(migrateStorageKeys(broken, pairs), 0, "unavailable storage is not an error");
+    test("storage keys: the inherited key is read first, its trillion spelling is the fallback; reads never write", () => {
+        const m = new Map<string, string>([["bili-tree-mode", "tree"], ["trillion-tree-mode", "list"], ["trillion-language", "en"], ["trillionConflictDismiss", "{}"]]);
+        const reads: string[] = [];
+        const store = { getItem: (k: string) => { reads.push(k); return m.get(k) ?? null; } };
+        assert.equal(readStoredValue(store, "bili-tree-mode"), "tree", "the inherited key wins when both exist");
+        assert.equal(readStoredValue(store, "bili-language"), "en", "trillion-language is read when bili-language is absent");
+        assert.equal(readStoredValue(store, "biliConflictDismiss"), "{}", "biliX falls back to trillionX");
+        assert.equal(readStoredValue(store, "bili-det-pane"), null, "neither spelling stored");
+        assert.equal(readStoredValue(store, "other"), null, "no fallback for keys outside the bili family");
+        assert.deepEqual(reads, ["bili-tree-mode", "bili-language", "trillion-language", "biliConflictDismiss", "trillionConflictDismiss", "bili-det-pane", "trillion-det-pane", "other"]);
+    });
+
+    test("storage keys: the web client writes only the inherited keys (a billion-context build put back reads them)", () => {
+        for (const key of ["bili-language", "bili-alert-dismissed", "bili-det-pane", "bili-tree-mode"]) {
+            assert.ok(WEB_CLIENT.includes(`Storage.setItem("${key}"`), key);
+        }
+        assert.match(WEB_CLIENT, /CONFLICT_DISMISS_KEY = "biliConflictDismiss"/);
+        assert.ok(!WEB_CLIENT.includes('Storage.setItem("trillion'), "no trillion-* key is ever written");
+        assert.ok(!WEB_CLIENT.includes("trillionConflictDismiss"));
     });
 });

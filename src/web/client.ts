@@ -134,25 +134,19 @@ export function blogCacheStale(cachedAt: number, now: number): boolean {
     return now - cachedAt >= 60 * 60 * 1000;
 }
 
-// trillion-context: the panel's browser-storage keys used to be spelled bili-*
-// (and biliConflictDismiss). Carry an old value over to its new key once — only
-// while the new key is still unset — and leave the old key in place, so an older
-// build served on the same origin keeps reading its own. Inlined into the
-// browser IIFE below via toString(), like the helpers above.
-export function migrateStorageKeys(store: { getItem(key: string): string | null; setItem(key: string, value: string): void }, pairs: ReadonlyArray<readonly [string, string]>): number {
-    let moved = 0;
-    for (const [key, legacy] of pairs) {
-        try {
-            if (store.getItem(key) !== null) continue;
-            const old = store.getItem(legacy);
-            if (old === null) continue;
-            store.setItem(key, old);
-            moved += 1;
-        } catch {
-            // storage unavailable (private mode, sandbox): nothing to carry over
-        }
-    }
-    return moved;
+// trillion-context: the panel keeps WRITING its browser-storage keys under the
+// inherited names (bili-language, bili-alert-dismissed, biliConflictDismiss,
+// bili-det-pane, bili-tree-mode), so a billion-context-named build put back on
+// the same origin still reads everything this one wrote. Reads take the
+// inherited key first and fall back to its trillion spelling (bili-x ->
+// trillion-x, biliX -> trillionX), which this build never writes. Inlined into
+// the browser IIFE below via toString(), like the helpers above; the caller
+// catches a storage that throws (private mode, sandbox).
+export function readStoredValue(store: { getItem(key: string): string | null }, key: string): string | null {
+    const value = store.getItem(key);
+    if (value !== null) return value;
+    const alt = key.startsWith("bili-") ? "trillion-" + key.slice(5) : key.startsWith("bili") ? "trillion" + key.slice(4) : "";
+    return alt === "" ? null : store.getItem(alt);
 }
 
 export const WEB_CLIENT = `(function () {
@@ -162,9 +156,7 @@ export const WEB_CLIENT = `(function () {
     const parseConfigDraft = ${parseConfigDraft.toString()};
     const adminRelayActiveInDraft = ${adminRelayActiveInDraft.toString()};
     const blogCacheStale = ${blogCacheStale.toString()};
-    const migrateStorageKeys = ${migrateStorageKeys.toString()};
-    try { migrateStorageKeys(localStorage, [["trillion-language", "bili-language"], ["trillion-alert-dismissed", "bili-alert-dismissed"], ["trillionConflictDismiss", "biliConflictDismiss"]]); } catch (e) {}
-    try { migrateStorageKeys(sessionStorage, [["trillion-det-pane", "bili-det-pane"], ["trillion-tree-mode", "bili-tree-mode"]]); } catch (e) {}
+    const readStoredValue = ${readStoredValue.toString()};
     const MESSAGES=${JSON.stringify(MESSAGES)};
     let locale = "zh-CN";
     try {
@@ -179,7 +171,7 @@ export const WEB_CLIENT = `(function () {
         if (pinned === "zh" || pinned === "zh-CN") locale = "zh-CN";
         else if (pinned === "en") locale = "en";
         else {
-            const saved = localStorage.getItem("trillion-language");
+            const saved = readStoredValue(localStorage, "bili-language");
             if (saved === "en" || saved === "zh-CN") locale = saved;
             else if (/^en([-_]|$)/i.test(navigator.language || "")) locale = "en";
         }
@@ -370,9 +362,9 @@ export const WEB_CLIENT = `(function () {
         if (c.lastAt === null || c.lastAt === undefined) return c.events <= stored.events;
         return c.lastAt <= stored.lastAt && c.events <= stored.events;
     }
-    const CONFLICT_DISMISS_KEY = "trillionConflictDismiss";
+    const CONFLICT_DISMISS_KEY = "biliConflictDismiss";
     function loadConflictDismiss() {
-        try { return JSON.parse(localStorage.getItem(CONFLICT_DISMISS_KEY) || "null"); } catch { return null; }
+        try { return JSON.parse(readStoredValue(localStorage, CONFLICT_DISMISS_KEY) || "null"); } catch { return null; }
     }
     function saveConflictDismiss(c) {
         try { localStorage.setItem(CONFLICT_DISMISS_KEY, JSON.stringify({ lastAt: c.lastAt ?? 0, events: c.events, at: Date.now() })); } catch { /* private mode etc. — dismissal just won't persist */ }
@@ -1738,7 +1730,7 @@ function changelogCatOf(rawLine) {
     }
     function readDismissedAlerts() {
         try {
-            const v = JSON.parse(localStorage.getItem("trillion-alert-dismissed") || "[]");
+            const v = JSON.parse(readStoredValue(localStorage, "bili-alert-dismissed") || "[]");
             return new Set(Array.isArray(v) ? v : []);
         } catch (e) { return new Set(); }
     }
@@ -1762,7 +1754,7 @@ function changelogCatOf(rawLine) {
         s.add(key);
         const arr = [...s];
         while (arr.length > 64) arr.shift();
-        try { localStorage.setItem("trillion-alert-dismissed", JSON.stringify(arr)); } catch (e) {}
+        try { localStorage.setItem("bili-alert-dismissed", JSON.stringify(arr)); } catch (e) {}
     }
     function renderAlertBanner() {
         const el = $("alerts-banner");
@@ -3485,11 +3477,11 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             btn.addEventListener("click", () => {
                 const want = btn.getAttribute("data-pane") || "overview";
                 show(want);
-                try { sessionStorage.setItem("trillion-det-pane", want); } catch (e) {}
+                try { sessionStorage.setItem("bili-det-pane", want); } catch (e) {}
             });
         });
         let saved = "overview";
-        try { saved = sessionStorage.getItem("trillion-det-pane") || "overview"; } catch (e) {}
+        try { saved = readStoredValue(sessionStorage, "bili-det-pane") || "overview"; } catch (e) {}
         show(saved === "blocks" || saved === "handoff" ? saved : "overview");
     }
     // #3917: lazy raw-content loader per block — the tree ships summary + numbers
@@ -3605,7 +3597,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const sideEl = gridEl ? gridEl.querySelector(".fd-side") : null;
         const hintEl = $("tree-hint");
         let mode = "tree";
-        try { mode = sessionStorage.getItem("trillion-tree-mode") === "list" ? "list" : "tree"; } catch (e) {}
+        try { mode = readStoredValue(sessionStorage, "bili-tree-mode") === "list" ? "list" : "tree"; } catch (e) {}
         const st = { mode: mode, selected: "", expanded: {} };
         treeViewState = st;
         function renderTree() {
@@ -3638,7 +3630,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         }
         function setMode(m) {
             st.mode = m;
-            try { sessionStorage.setItem("trillion-tree-mode", m); } catch (e) {}
+            try { sessionStorage.setItem("bili-tree-mode", m); } catch (e) {}
             graphView.hidden = m !== "tree";
             listView.hidden = m !== "list";
             if (expBtn) expBtn.hidden = m !== "tree";
@@ -5151,7 +5143,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const tog = $("language-toggle");
         if (tog) tog.addEventListener("click", () => {
             locale = locale === "zh-CN" ? "en" : "zh-CN";
-            try { localStorage.setItem("trillion-language", locale); } catch (e) {}
+            try { localStorage.setItem("bili-language", locale); } catch (e) {}
             // #2321: a ?lang= pin would silently re-force the old language on a
             // plain reload — drop it so the manual choice sticks.
             if (/[?&]lang=[^&]*/i.test(location.search)) {

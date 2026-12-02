@@ -1198,7 +1198,7 @@ def context_window_for(model: Any, base_url: Any = None) -> Optional[int]:
 
 
 def _spawn_child(sidecar: Dict[str, str], port: int, token: str) -> Optional[subprocess.Popen]:
-    log_path = os.path.join(tempfile.gettempdir(), f"trillion-proxy-{port}.log")
+    log_path = os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log")
     env = {k: v for k, v in os.environ.items() if k not in _PROXY_ENV_KEYS}
     # both spellings (set_own_env): the proxy we start may be an older build that reads BILI_*
     set_own_env(env, "TRILLION_LAUNCH_TOKEN", token)
@@ -1348,7 +1348,7 @@ def ensure_origin(sidecar: Dict[str, str], deadline: Optional[float] = None) -> 
             if child.poll() is not None:
                 logger.warning("trillion-context: proxy child exited before becoming healthy "
                                "(code %s); log: %s", child.returncode,
-                               os.path.join(tempfile.gettempdir(), f"trillion-proxy-{port}.log"))
+                               os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log"))
                 return None
             time.sleep(SPAWN_POLL_S)
         logger.warning("trillion-context: proxy did not become healthy within its startup budget")

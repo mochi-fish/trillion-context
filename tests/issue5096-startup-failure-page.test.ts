@@ -104,7 +104,7 @@ test("#5096 serveStartupFailurePage resolves false when the port cannot be bound
 });
 
 const PORT = 47841;
-const LOG_FILE = path.join(os.tmpdir(), `trillion-proxy-${PORT}.log`);
+const LOG_FILE = path.join(os.tmpdir(), `bili-proxy-${PORT}.log`);
 
 function cleanupLog(): void {
     try { fs.unlinkSync(LOG_FILE); } catch {}

@@ -1117,7 +1117,7 @@ export function apply(ctx: ClientContext): void {
     };
     ctx.slots.inject(
         "settings.section",
-        () => ctx.slots.register({ name: "settings.section", id: "trillion", order: 100, label: () => t("nav"), locale: NS }, panel(true)),
+        () => ctx.slots.register({ name: "settings.section", id: "bili", order: 100, label: () => t("nav"), locale: NS }, panel(true)),
     );
     ctx.slots.inject(
         "plugins.bundle.config",
@@ -1136,7 +1136,7 @@ export function apply(ctx: ClientContext): void {
     if (!ctxGate.hidden) {
         ctx.slots.inject(
             "conversation.view",
-            () => ctx.slots.register({ name: "conversation.view", id: "trillion-context-tab", order: 30, label: () => ctxGate.label ?? t("tab_ctx"), locale: NS }, contextPanel()),
+            () => ctx.slots.register({ name: "conversation.view", id: "bili-context", order: 30, label: () => ctxGate.label ?? t("tab_ctx"), locale: NS }, contextPanel()),
         );
     }
     // #4254 defect ②: frame-level upstream-unavailable pill. Deferred injection
@@ -1144,6 +1144,6 @@ export function apply(ctx: ClientContext): void {
     // discipline as the session Context tab above).
     ctx.slots.inject(
         "shell.overlay",
-        () => ctx.slots.register({ name: "shell.overlay", id: "trillion-upstreams", order: 100, label: () => t("upstreams_label"), locale: NS }, upstreamBanner()),
+        () => ctx.slots.register({ name: "shell.overlay", id: "bili-upstreams", order: 100, label: () => t("upstreams_label"), locale: NS }, upstreamBanner()),
     );
 }

@@ -509,7 +509,7 @@ test("E: spawner children write their listen failure into the per-port log", () 
     try {
         assert.equal(dir, os.tmpdir(), "os.tmpdir() must follow the override on this platform");
         writeSpawnPortLog(18918, "2026-10-18T00:00:00.000Z [error] [v=test] listen failed: EADDRINUSE address in use: :::18918");
-        const file = path.join(dir, "trillion-proxy-18918.log");
+        const file = path.join(dir, "bili-proxy-18918.log");
         assert.ok(fs.existsSync(file), "the file the failure message points at must exist");
         assert.match(fs.readFileSync(file, "utf8"), /listen failed: EADDRINUSE/);
     } finally {

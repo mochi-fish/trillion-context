@@ -1461,7 +1461,7 @@ async function waitForProxyVisible(port: number, instanceFile: string, ms: numbe
 
 function runHook(distScript: string, port: number, xdg: Record<string, string>): Promise<{ code: number | null; stderr: string }> {
     // Hermetic tmp: the hook's spawned proxy logs to
-    // <tmpdir>/trillion-proxy-<port>.log. The minimal child env has no platform
+    // <tmpdir>/bili-proxy-<port>.log. The minimal child env has no platform
     // tmp vars, so pin every one of them to the sandbox (Node reads TMPDIR on
     // POSIX, TMP/TEMP on Windows — with none set it falls back to an
     // unwritable root, e.g. C:\). Derived here from home so EVERY caller is

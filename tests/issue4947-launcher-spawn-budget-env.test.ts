@@ -60,7 +60,7 @@ test("the resolved env budget is consumed by the wait loop, not just exported", 
     const spawnImpl: SpawnFn = () => makeFakeChild(42470);
     await assert.rejects(
         ensureProxyRunning(
-            // Private port: the port log (.tmp/trillion-proxy-<port>.log) is shared
+            // Private port: the port log (.tmp/bili-proxy-<port>.log) is shared
             // per port across processes and rotates under writers (#4811).
             { host: "127.0.0.1", port: 39787, passthrough: false, debug: false },
             {

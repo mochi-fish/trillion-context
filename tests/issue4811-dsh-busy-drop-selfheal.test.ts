@@ -305,7 +305,7 @@ test("B: the failure report samples this spawn's output, not offset 0 of a rotat
     process.env.TEMP = dir;
     process.env.TMP = dir;
     const oldNoise = "OLD NOISE two-day-old EADDRINUSE from a previous build\n".repeat(40);
-    const logPath = path.join(dir, `trillion-proxy-${port}.log`);
+    const logPath = path.join(dir, `bili-proxy-${port}.log`);
     fs.writeFileSync(logPath, oldNoise);
     try {
         assert.equal(dir, os.tmpdir(), "os.tmpdir() must follow the override on this platform");

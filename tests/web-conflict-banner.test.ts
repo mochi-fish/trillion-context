@@ -345,7 +345,7 @@ test("#3235 banner gate + dismiss + report buttons wired in the client source", 
     assert.ok(WEB_CLIENT.includes('id="conflicts-dismiss-btn"'), "dismiss button rendered on the banner");
     assert.ok(WEB_CLIENT.includes('t("conflict.dismiss")'), "dismiss button localized");
     assert.ok(WEB_CLIENT.includes('attachReportButtons("conflict-banner", cb)'), "banner rides the #3040 report wiring");
-    assert.ok(WEB_CLIENT.includes("trillionConflictDismiss"), "dismissal watermark persisted in localStorage");
+    assert.ok(WEB_CLIENT.includes("biliConflictDismiss"), "dismissal watermark persisted in localStorage");
 });
 
 test("#3235 dismissal watermark: hides only while no newer event exists", () => {

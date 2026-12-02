@@ -15,7 +15,7 @@
 - **目录**：新装在四个 XDG 根下都用 `trillion-context`（配置 `~/.config/trillion-context/trillion-context.json`、数据 `~/.local/share/trillion-context`、状态 `~/.local/state/trillion-context`（日志 `trillion.log`）、缓存 `~/.cache/trillion-context`）。每个根在每个进程里只判一次：只有沿用的 `billion-context` 目录在时，原地接着用（配置文件 `billion-context.json`、日志 `bili.log`），日志里记一行；新目录在但是空的、旧目录里有东西时用旧的，并在日志里大声报一次。从不拷贝、搬动、删除。本文里的路径写的是新装时的名字。
 - **环境变量**：本文写的是 `TRILLION_<X>`、`TRILLION_CONTEXT_<X>`。沿用的写法照样认：`BILI_<X>` 对应 `TRILLION_<X>`，`BILLION_CONTEXT_<X>` 对应 `TRILLION_CONTEXT_<X>`（例如 `BILI_CONFIG_FILE`、`BILI_SESSIONS_DIR`）。两种写法都设时以 `TRILLION_` 开头的为准；只设了旧名字时日志里记一行。别的正在运行的实例或上游自己的插件要读的那几个（代理和原生宿主的标记、MCP 代理地址）两种名字都写。`ACP_*` 变量名不变。
 - **HTTP 路由**：凡认 `/__bili/…` 的地方也认 `/__trillion/…`，凡认 `/bili/<上游>` 的地方也认 `/trillion/<上游>`（下文的例子用沿用的写法，两种都行）。
-- **原样保留的**：本进程以外有人读的名字——我们的客户端发的 `x-bili-*` 请求头（宿主重启后接着答话的可能还是旧代理；`x-trillion-*` 也收）、名为 `bili` 的 MCP 服务、`~/.dsh-bili` overlay 等留在盘上的文件、别的实例要读的 `bili_throttle_*`，以及写进对话或宿主配置文件的记号（`<bili_output_steering>`、`[bili-compress-decision]`、`# bili begin` 等）。其余都已是 trillion 的：启动器拉起的代理在临时目录里的日志叫 `trillion-proxy-<port>.log`，错误码是 `trillion_gate_*`、`trillion_resign_unavailable`，网页面板的浏览器存储键是 `trillion-*`（旧的 `bili-*` 值会搬过来一次）。
+- **原样保留的**：本进程以外有人读的名字，以及换回 billion-context 名字的版本还要找得到的名字——我们的客户端发的 `x-bili-*` 请求头（宿主重启后接着答话的可能还是旧代理；`x-trillion-*` 也收）、名为 `bili` 的 MCP 服务、`~/.dsh-bili` overlay 等留在盘上的文件、启动器拉起的代理在临时目录里的日志 `bili-proxy-<port>.log`（启动器、代理、Hermes 插件都按端口找它）、别的实例要读的 `bili_throttle_*`、网页面板的浏览器存储键（`bili-language`、`bili-alert-dismissed`、`biliConflictDismiss`、`bili-det-pane`、`bili-tree-mode`；旧键没有时也读 `trillion-*` 的写法，但从不写）、DSH 设置页分区、上下文标签页和横幅的 id（`bili`、`bili-context`、`bili-upstreams`；DSH 按 id 记标签页的固定状态），以及写进对话或宿主配置文件的记号（`<bili_output_steering>`、`[bili-compress-decision]`、`# bili begin` 等）。错误码已是 trillion 的：`trillion_gate_*`、`trillion_resign_unavailable`。
 - **远端源缺省关闭**：`autoUpdate`、`advisoryCheck`、`releaseNotesCheck` 在 trillion-context 里缺省都是 `false`，开了也只查本仓自己的源（见 [`autoUpdate`](#autoupdate)）。下面两张自动生成的表来自和上游共用的参考数据，缺省值一栏仍写着 `true`。
 - **和上游装在一起**：同一个 DSH profile 里还装着上游 `billion-context` 时，trillion-context 不加载自己的条目，并在日志、`/acp` 横幅和设置页里说明；`/__bili/health` 自称是上游的代理一律不接管、不关停。
 
@@ -533,7 +533,7 @@
 **日志位置与清理。** 共有两个日志文件：
 
 1. `~/.local/state/trillion-context/trillion.log` —— 共享实例日志（本机所有代理都追加到这里；每行自带 `[v=<版本>]` 与 `[sess=<id>]` 标签）。10 MB 轮转，保留一份 `.old`。
-2. `%TEMP%/trillion-proxy-<port>.log`（`os.tmpdir()/trillion-proxy-<port>.log`）—— 仅由启动器拉起的代理（`trillion dsh`、pi/claude/codex overlay 等）会创建：拉起进程把子进程的 stdout/stderr 直接重定向进该文件。自 #2864 起，子进程在文件日志（即上面的 trillion.log）可用后关闭 stderr 腿，因此该文件只保留日志系统启动前的崩溃输出（通常接近 0 字节）；打开时另有封顶：达到 5 MB 后，下次拉起先轮转为 `.old`（保留一份）再重新打开。其余清理依赖操作系统临时目录策略——把它当临时空间对待，过时的文件可随意删除；持久记录永远在 `trillion.log`。
+2. `%TEMP%/bili-proxy-<port>.log`（`os.tmpdir()/bili-proxy-<port>.log`）—— 仅由启动器拉起的代理（`trillion dsh`、pi/claude/codex overlay 等）会创建：拉起进程把子进程的 stdout/stderr 直接重定向进该文件。自 #2864 起，子进程在文件日志（即上面的 trillion.log）可用后关闭 stderr 腿，因此该文件只保留日志系统启动前的崩溃输出（通常接近 0 字节）；打开时另有封顶：达到 5 MB 后，下次拉起先轮转为 `.old`（保留一份）再重新打开。其余清理依赖操作系统临时目录策略——把它当临时空间对待，过时的文件可随意删除；持久记录永远在 `trillion.log`。
 
 ### `debug`
 

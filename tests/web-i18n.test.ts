@@ -265,7 +265,7 @@ test("#2559: renderPage pins an explicit theme on <html> only when given", () =>
 
 test("#1024: embedded client parses and persists the language choice", () => {
     assert.doesNotThrow(() => new Function(WEB_CLIENT));
-    assert.match(WEB_CLIENT, /trillion-language/);
+    assert.match(WEB_CLIENT, /bili-language/);
     assert.match(WEB_CLIENT, /language-toggle/);
     assert.match(WEB_CLIENT, /MESSAGES=/);
 });
@@ -297,7 +297,7 @@ const mkHarnessEl = (): HarnessEl => ({
     querySelectorAll: () => [], querySelector: () => null,
 });
 
-async function runClient(search: string | undefined, navLang: string, stored: string | null, storedKey = "trillion-language"): Promise<{ lang: string; els: Map<string, HarnessEl>; location: Record<string, unknown>; storageSet: Array<[string, string]> }> {
+async function runClient(search: string | undefined, navLang: string, stored: string | null, storedKey = "bili-language"): Promise<{ lang: string; els: Map<string, HarnessEl>; location: Record<string, unknown>; storageSet: Array<[string, string]> }> {
     const unhandled: unknown[] = [];
     const onRej = (r: unknown) => unhandled.push(r);
     process.on("unhandledRejection", onRej);
@@ -348,10 +348,13 @@ test("#2321: ?lang= pin outranks stored choice and browser default (real client)
     assert.equal((await runClient(undefined, "zh-CN", null)).lang, "zh-CN", "no pin: nothing stored falls back to zh-CN");
 });
 
-test("trillion-context: a language stored under the old bili-language key is carried over once and still honoured", async () => {
-    const r = await runClient(undefined, "zh-CN", "en", "bili-language");
-    assert.equal(r.lang, "en", "old key still decides the locale");
-    assert.deepEqual(r.storageSet, [["trillion-language", "en"]], "copied to the new key, nothing else written");
+test("trillion-context: the language key stays bili-language; a trillion-language value is read when it is absent, and loading writes nothing", async () => {
+    const r = await runClient(undefined, "zh-CN", "en", "trillion-language");
+    assert.equal(r.lang, "en", "the trillion spelling is honoured as a fallback");
+    assert.deepEqual(r.storageSet, [], "nothing is written on load");
+    const both = await runClient(undefined, "zh-CN", "en", "bili-language");
+    assert.equal(both.lang, "en");
+    assert.deepEqual(both.storageSet, []);
 });
 
 test("#2321: language toggle drops the ?lang= pin so the manual choice sticks", async () => {
@@ -361,6 +364,6 @@ test("#2321: language toggle drops the ?lang= pin so the manual choice sticks", 
     assert.ok(tog, "language toggle rendered");
     assert.ok(tog!.handlers.click, "toggle has a click handler");
     tog!.handlers.click!();
-    assert.deepEqual(r.storageSet, [["trillion-language", "zh-CN"]], "manual choice persisted");
+    assert.deepEqual(r.storageSet, [["bili-language", "zh-CN"]], "manual choice persisted");
     assert.equal(r.location.href, "/__bili/?embed=1#/overview", "navigation keeps other params but strips the lang pin");
 });

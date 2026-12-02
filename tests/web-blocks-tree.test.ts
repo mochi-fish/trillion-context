@@ -243,7 +243,7 @@ test("#4608: the web client bundle stays parseable JS with the master-detail pan
     assert.match(WEB_CLIENT, /tchip/);
     // point hit-testing survives innerHTML swaps; the mode choice persists
     assert.match(WEB_CLIENT, /document\.elementFromPoint/);
-    assert.match(WEB_CLIENT, /sessionStorage\.setItem\("trillion-tree-mode"/);
+    assert.match(WEB_CLIENT, /sessionStorage\.setItem\("bili-tree-mode"/);
     assert.match(WEB_CLIENT, /let treeViewState = null;/);
     assert.match(WEB_CLIENT, /window\.__trillionDetailBlocks = blocks;/);
     // live lane repaints only the tree drawing from GET /sessions/<id>/tree

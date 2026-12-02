@@ -505,7 +505,7 @@ test("#1682: banner renders active alerts, dismisses per instance, hides on reco
         btn.click();
         assert.equal(banner!.hidden, true, "banner hides after dismissing its only row");
         assert.equal(banner!.children.length, 0);
-        const stored = JSON.parse(storage.get("trillion-alert-dismissed") ?? "[]") as string[];
+        const stored = JSON.parse(storage.get("bili-alert-dismissed") ?? "[]") as string[];
         assert.deepEqual(stored, [`connect-timeout|chatgpt.example.com|${seeded.firstSeen}`]);
 
         // 3) count growth on the SAME instance does not re-show it

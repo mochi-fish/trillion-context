@@ -4844,7 +4844,7 @@ export function resolveNodeRuntime(
     throw new Error("trillion: cannot find a Node runtime to spawn the proxy (this process is not Node) — set TRILLION_CONTEXT_NODE");
 }
 
-// #2864: the port log (%TEMP%/trillion-proxy-<port>.log) collects the spawned
+// #2864: the port log (%TEMP%/bili-proxy-<port>.log) collects the spawned
 // child's stdout/stderr through a raw append fd that nothing ever rotated —
 // 31.7MB over 5 days observed. Post-#2864 the child mutes its stderr leg once
 // bili.log is live (logger.ts), so this file only holds pre-logger output;
@@ -5430,7 +5430,7 @@ export async function ensureProxyRunning(
         if (zoneLane !== undefined) (deps?.writeZonePort ?? writeZonePort)(zoneLane, settled);
     };
     if (!script) throw new Error("trillion: cannot resolve launcher script path");
-    const logPath = path.join(os.tmpdir(), `trillion-proxy-${port}.log`);
+    const logPath = path.join(os.tmpdir(), `bili-proxy-${port}.log`);
     rotatePortLogIfNeeded(logPath);
     const logFd = fs.openSync(logPath, "a");
     // #4811: where THIS spawn's output begins. The port log is append-only and
