@@ -2293,7 +2293,7 @@ function mergeSqliteSet(overlay: string, realHome: string, base: string): boolea
         if (!stale || !dropped) {
             console.error(
                 `trillion: both ${overlay} and ${realHome} held a distinct ${base} — kept the winning generation (${winner}), ` +
-                    `the other side is preserved as .bili-conflict. Concurrent plain/bili runs diverge by design (#1917); ` +
+                    `the other side is preserved as .bili-conflict. Concurrent plain/trillion runs diverge by design (#1917); ` +
                     `check the conflict file if you expect rows from both.` +
                     (stale && !dropped
                         ? " Removing the verified-stale copy only partially succeeded (locked members) — those are preserved as .bili-conflict too."
@@ -7160,7 +7160,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             if (inj.envPatch.CODEX_SQLITE_HOME !== undefined) {
                 console.error(
                     `trillion: codex state shared — CODEX_SQLITE_HOME=${inj.envPatch.CODEX_SQLITE_HOME}; ` +
-                        "the SQLite state lives in the real home (one live db across native/bili runs), no overlay copies.",
+                        "the SQLite state lives in the real home (one live db across native/trillion runs), no overlay copies.",
                 );
             }
             // #1965: remember the exact home pair this launch used so a clean

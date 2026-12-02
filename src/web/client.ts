@@ -416,7 +416,7 @@ export const WEB_CLIENT = `(function () {
         html += '<div class="dim small">' + escapeHtml(t("conflict.docs")) + "</div></div>";
         return html;
     }
-    window.bili_conflictHintBlock = conflictHintBlock;
+    window.trillion_conflictHintBlock = conflictHintBlock;
     // #2462: high-cost plugin notice (NOT a compression conflict). Pure builder
     // taking pre-translated strings so the test seam needs only escapeHtml;
     // name/url are user/plugin data -> escaped.

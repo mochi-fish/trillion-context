@@ -143,7 +143,7 @@ test("i18n: every conflict.hint.* key exists in BOTH locales; server map and web
 // WEB_CLIENT (through the test-seam export) and run it under stubbed globals —
 // same technique as web-conflict-banner.test.ts, extended to reach t()/MESSAGES.
 function loadHintBlock(lang: "zh-CN" | "en"): (clients: unknown) => string {
-    const seam = "window.bili_conflictHintBlock = conflictHintBlock;";
+    const seam = "window.trillion_conflictHintBlock = conflictHintBlock;";
     const e = WEB_CLIENT.indexOf(seam);
     assert.ok(e >= 0, "hint-block test seam missing from WEB_CLIENT");
     const src = WEB_CLIENT.slice(0, e + seam.length) + "\nreturn conflictHintBlock;\n})()";
@@ -189,7 +189,7 @@ test("web hint block: zh locale renders the zh hint lines (#2219)", () => {
 test("web wiring: banner consumes conflicts.clients, session-detail card consumes conflictClient (#2219)", () => {
     assert.ok(WEB_CLIENT.includes("conflictHintBlock(c.clients)"), "banner wired to summarizeConflicts clients[]");
     assert.ok(WEB_CLIENT.includes("conflictHintLine(d.conflictClient)"), "session-detail card wired to conflictClient");
-    assert.ok(WEB_CLIENT.includes("window.bili_conflictHintBlock = conflictHintBlock;"), "test seam export present");
+    assert.ok(WEB_CLIENT.includes("window.trillion_conflictHintBlock = conflictHintBlock;"), "test seam export present");
 });
 
 test("formatConflictSection: identity-orphan-only ledger gets identity-loss framing, not the [suspected]-plugin bucket (#2802 review)", () => {

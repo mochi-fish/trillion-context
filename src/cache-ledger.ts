@@ -2599,7 +2599,7 @@ function formatSeam(r: TrillionCacheReport): string {
         if (suspectEvents.length === 0) {
             out.push("    (no body-pair forensics retained for the suspect samples on this lane — aggregate flag only; client-side rewrites are listed separately below)");
         }
-        out.push("  if reproducible: /acp-cache detail:\"full\" + bili.log around the timestamps above (likely a #1548-family round-2/steady render seam)");
+        out.push("  if reproducible: /acp-cache detail:\"full\" + trillion.log around the timestamps above (likely a #1548-family round-2/steady render seam)");
     }
     if (r.seam.rewinds.count > 0) {
         out.push("↩ HISTORY REWOUND (client revert/trim)");
@@ -2627,7 +2627,7 @@ function formatSeam(r: TrillionCacheReport): string {
     }
     if (r.seam.abortCorrelated > 0) {
         out.push("⏻ ABORT-CORRELATED");
-        out.push(`  ${r.seam.abortCorrelated} missed sample(s) within 30s of a client mid-stream abort — abort/retry churn rewrites the resent tail; correlation, not causation (see bili.log 'client aborted mid-stream')`);
+        out.push(`  ${r.seam.abortCorrelated} missed sample(s) within 30s of a client mid-stream abort — abort/retry churn rewrites the resent tail; correlation, not causation (see trillion.log 'client aborted mid-stream')`);
     }
     return out.length > 0 ? out.join("\n") : "";
 }
