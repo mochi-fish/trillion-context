@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { createCore, defaultConfig, type CoreMessage } from "acp-kernel";
 import { parseCompressInput } from "../src/compress-tool.ts";
-import { resolveDecompress } from "../src/decompress-shared.ts";
+import { decompressExportRoot, resolveDecompress } from "../src/decompress-shared.ts";
 import { reconcileFoldCoverage } from "../src/fold-reconcile.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { createSession } from "../src/session.ts";
@@ -15,7 +14,9 @@ _setStoreForTest(new SessionStore({ enabled: false }));
 
 for (const shape of ["one-interior-survivor", "all-missing", "small-zombie"] as const) {
     test(`#4260 epoch confirmation retains real kernel folds: ${shape}`, () => {
-        const dir = mkdtempSync(join(tmpdir(), "trillion-epoch-confirm-"));
+        // #6333: toFile targets live in the export directory.
+        mkdirSync(decompressExportRoot(), { recursive: true });
+        const dir = mkdtempSync(join(decompressExportRoot(), "trillion-epoch-confirm-"));
         try {
             const core = createCore();
             const config = defaultConfig(200_000);

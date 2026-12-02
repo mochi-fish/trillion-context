@@ -26,12 +26,18 @@ import { drainPendingRetrievals, storeEffectiveCcr } from "../src/store.ts";
 import { getSession } from "../src/session.ts";
 import { applyRanges } from "../src/stream.ts";
 import { parseCompressInput } from "../src/compress-tool.ts";
-import { resolveDecompress } from "../src/decompress-shared.ts";
+import { decompressExportRoot, resolveDecompress } from "../src/decompress-shared.ts";
 import { type PluginToolDeps, _resetPluginStateForTest, handlePluginTool } from "../src/plugin.ts";
 import { forwardTool } from "../src/agent/shared.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST = "0";
+
+/** #6333: a scratch dir inside the export directory (toFile targets outside it are refused). */
+function exportScratch(prefix: string): string {
+    fs.mkdirSync(decompressExportRoot(), { recursive: true });
+    return fs.mkdtempSync(path.join(decompressExportRoot(), prefix));
+}
 
 const pad = (n: number): string => String(n).padStart(5, "0");
 
@@ -100,7 +106,7 @@ test("#2204 whole-block toFile: an unsupported virtual URI is refused BEFORE any
         assert.equal(out.outcome, "failure", "a refused destination is a business failure, not success");
         assert.ok(out.text.startsWith("[decompress FAILED:"), `receipt: ${out.text.slice(0, 120)}`);
         assert.match(out.text, /unsupported virtual URI scheme "local"/);
-        assert.match(out.text, /actual filesystem path/, "the remedy names what to pass instead");
+        assert.match(out.text, /pass a file name/, "the remedy names what to pass instead");
         assert.deepEqual(fs.readdirSync(scratch), [], "NO directory or file was created for the virtual URI");
         assert.ok(logs.some((l) => l.includes("refused before any file operation")), "the refusal is logged");
         // The original block is undamaged: an inline restore right after still works.
@@ -115,7 +121,7 @@ test("#2204 whole-block toFile: an unsupported virtual URI is refused BEFORE any
 });
 
 test("#2204 whole-block toFile: a file:// URI resolves to the correct path", { skip: process.platform === "win32" ? "file:// path semantics differ on Windows" : false }, () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-fileuri-"));
+    const scratch = exportScratch("trillion-2204-fileuri-");
     try {
         const { ctx, blockId } = foldBlock("furi", 4);
         const target = path.join(scratch, "via-file-uri.txt");
@@ -136,7 +142,9 @@ test("#2204 whole-block toFile: a single-letter \"scheme\" is a drive letter, no
     try {
         const { ctx, blockId } = foldBlock("drv", 4);
         const out = resolveDecompress({ blockId, toFile: "C://weird.txt" }, ctx);
+        // #6333: on POSIX that is a relative path, so it lands under the export directory.
         assert.equal(out.outcome, "success", "C://x keeps its legacy plain-path treatment");
+        assert.ok(out.text.includes(decompressExportRoot()), "written under the export directory");
         assert.doesNotMatch(out.text, /unsupported virtual URI scheme/);
         assert.match(out.text, /written to: /);
     } finally {
@@ -146,7 +154,7 @@ test("#2204 whole-block toFile: a single-letter \"scheme\" is a drive letter, no
 });
 
 test("#2204 whole-block toFile write failure → outcome:failure, labeled partial preview, block undamaged", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-wf-"));
+    const scratch = exportScratch("trillion-2204-wf-");
     try {
         // A regular file where a directory must be created → mkdir throws
         // deterministically (ENOTDIR/EEXIST) on every platform. endRef=6 folds
@@ -176,7 +184,7 @@ test("#2204 whole-block toFile write failure → outcome:failure, labeled partia
 });
 
 test("#2204 range toFile write failure with a small span labels the preview as FULL, not partial", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-rwfs-"));
+    const scratch = exportScratch("trillion-2204-rwfs-");
     try {
         const blocker = path.join(scratch, "blocker");
         fs.writeFileSync(blocker, "x");
@@ -232,7 +240,7 @@ test("#2204 range toFile: an unsupported virtual URI fails without queueing an i
 });
 
 test("#2204 range toFile write failure → outcome:failure, no injection, block undamaged", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-rwf-"));
+    const scratch = exportScratch("trillion-2204-rwf-");
     try {
         const blocker = path.join(scratch, "blocker");
         fs.writeFileSync(blocker, "x");
@@ -292,7 +300,7 @@ test("#2204 endpoint: a failed export answers ok:true + outcome:failure (and suc
     assert.equal(fail.json.outcome, "failure", "#2204: the business effect rides outcome");
     assert.ok(String(fail.json.result).startsWith("[decompress FAILED:"), `receipt: ${String(fail.json.result).slice(0, 120)}`);
 
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-2204-ep-"));
+    const scratch = exportScratch("trillion-2204-ep-");
     try {
         const okPath = path.join(scratch, "ep-ok.txt");
         const good = await call({ blockId, toFile: okPath });

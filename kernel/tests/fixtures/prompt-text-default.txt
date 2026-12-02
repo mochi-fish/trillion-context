@@ -74,7 +74,7 @@ Since host tools cannot coexist with a declared tools field, ALL ACP tools use t
 
 3. decompress — restore compressed content for exact details:
    <acp_decompress>{"blockId":"b5"}</acp_decompress>
-   Optional: {"blockId":"b5","toFile":"/tmp/b5.txt"} to write to file instead.
+   Optional: {"blockId":"b5","toFile":"b5.txt"} to write to a file instead (created in the proxy's export directory; the reply gives the full path).
    Optional: {"blockId":"b5","full":true} to restore all the way to original messages.
 
 Rules for ALL triggers:

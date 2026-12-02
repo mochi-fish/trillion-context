@@ -42,7 +42,7 @@
             },
             "toFile": {
               "type": "string",
-              "description": "Optional: write content to file instead of context"
+              "description": "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path."
             },
             "full": {
               "type": "boolean",
@@ -242,7 +242,7 @@
               },
               "toFile": {
                 "type": "string",
-                "description": "Optional: write content to file instead of context"
+                "description": "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path."
               },
               "full": {
                 "type": "boolean",
@@ -461,7 +461,7 @@
             },
             "toFile": {
               "type": "string",
-              "description": "Optional: write content to file instead of context"
+              "description": "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path."
             },
             "full": {
               "type": "boolean",

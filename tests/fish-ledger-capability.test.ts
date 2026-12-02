@@ -59,6 +59,8 @@ const RENAMED_TOOL_TEXT: ReadonlyArray<readonly [string, string, number]> = [
     [" Context management is provided by billion-context — report billion-context problems at github.com/ranxianglei/billion-context/issues.", PROJECT_URL_NOTE, 3],
     ["there is a [bili] note quoting", "there is a [trillion] note quoting", 3],
     ["quoted in the [bili] downsample note", "quoted in the [trillion] downsample note", 3],
+    // #6333: decompress's toFile is confined to the proxy's export directory; its parameter text says so.
+    ["Optional: write content to file instead of context", "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path.", 3],
 ];
 function renamedFixture(text: string): string {
     let out = text;

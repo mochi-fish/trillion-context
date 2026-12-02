@@ -17,7 +17,7 @@ import {
     type SearchDoc,
     type SearchResult,
 } from "acp-kernel";
-import { existsSync, mkdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { fishDateNotesTz, fishDateNotesWanted, noteDecompress } from "./fish/date-notes.js";
 import { fishOccExt, fishRowSource } from "./fish/store-readers.js";
 import { blockOccSpanOf, openOccLookup } from "./fish/occurrence.js";
@@ -25,11 +25,12 @@ import { effectiveFishRuntime } from "./fish/runtime-state.js";
 import { effectiveSearchV2 } from "./search-v2.js";
 import { isRowAllowedForAudience, loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders, type ReadersLedgerIndex, type TurnAudience } from "./fish/audience-filter.js";
 import { blockTouchesTombstone, isTombstoneHit, loadTombstones, type TombstoneSet } from "./fish/tombstones.js";
-import { dirname, join, resolve as resolvePath } from "node:path";
+import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { blockContentSnapshot, markDirty, preCompactionArchiveOf, peekSession, findSessionByCanonicalId, type Session } from "./session.js";
 import { getStore } from "./persist.js";
+import { stateDir } from "./paths.js";
 import { ccrEnabled, contentStoreOf } from "./store.js";
 import { safePrefix } from "./text-safe.js";
 import { decompressTmpCap as knobDecompressTmpCap } from "./knobs.js";
@@ -80,27 +81,118 @@ export type ProxyToolCtx = {
     log: (msg: string) => void;
 };
 
-/** #2204: classify a toFile target BEFORE touching the filesystem. Plain paths
- *  (POSIX, Windows drive letters `C:\x`/`c:/x`, UNC) go through path.resolve as
- *  before. A `scheme://` form whose scheme has ≥2 characters is a URI, not a
- *  path — single-letter "schemes" are drive letters, never URIs (`C://x` stays
- *  a path): `file://` resolves via fileURLToPath, every other scheme (host
- *  virtual files, e.g. OMP's `local://`) is refused up front. bili has no
- *  resolver for it and must not mkdir a directory named after its scheme. */
-function resolveToFileTarget(target: string): { resolved?: string; refusal?: string } {
+/** #6333: where a toFile export may land. toFile used to
+ *  write wherever the proxy process could write — any absolute path, `..`
+ *  climbing out of the cwd, a file:// URI, missing parents created, an
+ *  existing file silently replaced — a write channel no host-side file policy
+ *  sees (the write is done by this process, not by the host's write tool).
+ *  Exports are confined to one directory under the state dir. */
+export function decompressExportRoot(): string {
+    return join(stateDir(), "decompress");
+}
+
+/** Path spellings refused outright instead of normalized: device / UNC /
+ *  NT-object prefixes, and on Windows a ':' after the drive letter (alternate
+ *  data streams, devices), reserved device names and segments ending in a dot
+ *  or a space (Windows drops those, so the name checked would not be the name
+ *  opened). */
+function unsafeToFileForm(p: string): string | undefined {
+    if (p.includes("\0")) return "contains a NUL character";
+    if (/^[\\/]{2}/.test(p) || /^\\\?\?\\/.test(p)) return "is a UNC, device or NT object path";
+    if (process.platform !== "win32") return undefined;
+    const rest = /^[A-Za-z]:/.test(p) ? p.slice(2) : p;
+    if (rest.includes(":")) return "has a ':' after the drive letter (alternate data stream or device)";
+    for (const seg of p.split(/[\\/]/)) {
+        if (seg === "" || seg === "." || seg === "..") continue;
+        if (/[. ]$/.test(seg)) return `has a path segment ending in a dot or a space ("${seg}")`;
+        if (/^(con|prn|aux|nul|conin\$|conout\$|com[0-9]|lpt[0-9])(\.|$)/i.test(seg)) return `names a reserved device ("${seg}")`;
+    }
+    return undefined;
+}
+
+/** `x` lies strictly inside `root` (both absolute and resolved). On Windows
+ *  path.relative compares case-insensitively and answers an absolute path when
+ *  the drives differ. */
+function insideDir(root: string, x: string): boolean {
+    const rel = relative(root, x);
+    return rel !== "" && rel !== ".." && !rel.startsWith(".." + sep) && !isAbsolute(rel);
+}
+
+type ToFileTarget = { resolved: string; root: string } | { refusal: string };
+
+/** #2204 + #6333: classify a toFile target BEFORE touching the filesystem. A
+ *  `scheme://` form whose scheme has ≥2 characters is a URI, not a path —
+ *  single-letter "schemes" are drive letters, never URIs (`C://x` stays a
+ *  path): `file://` resolves via fileURLToPath, every other scheme (host
+ *  virtual files, e.g. OMP's `local://`) is refused up front; bili has no
+ *  resolver for it and must not mkdir a directory named after its scheme. A
+ *  plain name or relative path resolves under the export root; an absolute
+ *  path (or the path of a file:// URI) is accepted only inside it. */
+function resolveToFileTarget(target: string): ToFileTarget {
+    const root = resolvePath(decompressExportRoot());
+    const remedy = `pass a file name — it is created under ${root} (an absolute path or file:// URI is accepted only inside that directory) — or omit toFile to restore inline`;
+    let p = target;
     const uri = target.match(/^([a-zA-Z][a-zA-Z0-9+.\-]*):\/\//);
     if (uri && uri[1]!.length >= 2) {
         const scheme = uri[1]!.toLowerCase();
-        if (scheme === "file") {
-            try {
-                return { resolved: fileURLToPath(new URL(target)) };
-            } catch (e) {
-                return { refusal: `malformed file:// URI "${target}" (${String(e)})` };
-            }
+        if (scheme !== "file") return { refusal: `unsupported virtual URI scheme "${scheme}" in toFile "${target}" — trillion writes to the local filesystem only; ${remedy}` };
+        try {
+            p = fileURLToPath(new URL(target));
+        } catch (e) {
+            return { refusal: `malformed file:// URI "${target}" (${String(e)})` };
         }
-        return { refusal: `unsupported virtual URI scheme "${scheme}" in toFile "${target}" — trillion writes to the local filesystem only; pass an actual filesystem path (absolute, or relative to the proxy cwd) or a file:// URI` };
     }
-    return { resolved: resolvePath(target) };
+    const bad = unsafeToFileForm(p);
+    if (bad !== undefined) return { refusal: `toFile "${target}" ${bad} — ${remedy}` };
+    const resolved = isAbsolute(p) ? resolvePath(p) : resolvePath(root, p);
+    if (!insideDir(root, resolved)) return { refusal: `toFile "${target}" is outside the export directory ${root} — ${remedy}` };
+    return { resolved, root };
+}
+
+/** #6333: write one export under the root without following a link out of it
+ *  and without replacing anything. The deepest existing ancestor and, after
+ *  mkdir, the parent are compared by REAL path (a symlink or junction inside
+ *  the root must not lead out of it); the file is created exclusively, and a
+ *  name that already exists gets a numbered sibling (`name-1.ext` …) instead
+ *  of being overwritten. Returns the path written or a refusal; I/O errors
+ *  throw (the caller turns them into the #2204 failure receipt). */
+function writeConfinedExport(resolved: string, root: string, body: string): { path: string } | { refusal: string } {
+    mkdirSync(root, { recursive: true });
+    const rootReal = realpathSync.native(root);
+    const within = (p: string): boolean => {
+        const real = realpathSync.native(p);
+        return relative(rootReal, real) === "" || insideDir(rootReal, real);
+    };
+    const parent = dirname(resolved);
+    let probe = parent;
+    while (!existsSync(probe)) {
+        const up = dirname(probe);
+        if (up === probe) break;
+        probe = up;
+    }
+    const escape = { refusal: `toFile "${resolved}" leads out of the export directory ${root} through a link — pass a plain file name, or omit toFile to restore inline` };
+    if (!within(probe)) return escape;
+    mkdirSync(parent, { recursive: true });
+    if (!within(parent)) return escape;
+    const ext = extname(resolved);
+    const stem = resolved.slice(0, resolved.length - ext.length);
+    for (let i = 0; i < 100; i++) {
+        const candidate = i === 0 ? resolved : `${stem}-${i}${ext}`;
+        let fd: number;
+        try {
+            fd = openSync(candidate, "wx", 0o600);
+        } catch (e) {
+            if ((e as NodeJS.ErrnoException).code === "EEXIST") continue;
+            throw e;
+        }
+        try {
+            writeFileSync(fd, body, { encoding: "utf8" });
+        } finally {
+            closeSync(fd);
+        }
+        return { path: candidate };
+    }
+    return { refusal: `toFile "${resolved}" and its numbered variants -1 … -99 already exist; existing files are never overwritten — pass another file name, or omit toFile to restore inline` };
 }
 
 /** #2204: shared failure receipt for export paths. Starts with "[decompress
@@ -119,12 +211,15 @@ function exportFailureReceipt(path: string, err: unknown, body: string): ProxyTo
 }
 
 /** #1691: honor the documented `toFile` argument. A non-empty string writes the
- *  restore to the caller's path regardless of body size (never inflates context;
- *  relative paths resolve against the proxy cwd). An explicit destination is an
- *  intentional artifact, so it is deliberately NOT pushed into trackedTempFiles —
- *  the reaper/beforeExit cleanup must never remove a file asked for by name.
- *  Returns null when toFile was omitted so the caller uses its default; otherwise
- *  a status-carrying result (#2204) — success pointer on write, toolFail receipt
+ *  restore to a file regardless of body size (never inflates context). #6333:
+ *  the file lands under decompressExportRoot() — a bare name or relative path
+ *  is created there, an absolute path is accepted only inside it, an existing
+ *  file is never replaced (a numbered sibling is written and the receipt says
+ *  so). An explicit destination is an intentional artifact, so it is
+ *  deliberately NOT pushed into trackedTempFiles — the reaper/beforeExit
+ *  cleanup must never remove a file asked for by name. Returns null when
+ *  toFile was omitted so the caller uses its default; otherwise a
+ *  status-carrying result (#2204) — success pointer on write, toolFail receipt
  *  when the target is refused or the write fails. Never a bare string, so no
  *  caller can re-wrap a failure as toolOk. */
 function toFilePointer(args: Record<string, unknown>, ctx: ProxyToolCtx, header: string, body: string): ProxyToolResult | null {
@@ -137,15 +232,19 @@ function toFilePointer(args: Record<string, unknown>, ctx: ProxyToolCtx, header:
     const target = raw.trim();
     if (target === "") return null;
     const t = resolveToFileTarget(target);
-    if (t.refusal !== undefined) {
+    if ("refusal" in t) {
         ctx.log(`[acp-decompress] toFile refused before any file operation: ${t.refusal}`);
         return toolFail(`[decompress FAILED: ${t.refusal}]`);
     }
-    const resolved = t.resolved!;
+    const resolved = t.resolved;
     try {
-        mkdirSync(dirname(resolved), { recursive: true });
-        writeFileSync(resolved, body, { encoding: "utf8", mode: 0o600 });
-        return toolOk(`${header}\nContent (${body.length} chars) written to: ${resolved}\nUse the read tool to access it.`);
+        const w = writeConfinedExport(resolved, t.root, body);
+        if ("refusal" in w) {
+            ctx.log(`[acp-decompress] toFile refused: ${w.refusal}`);
+            return toolFail(`[decompress FAILED: ${w.refusal}]`);
+        }
+        const kept = w.path === resolved ? "" : `\n(${resolved} already existed and was left as it was — existing files are never overwritten.)`;
+        return toolOk(`${header}\nContent (${body.length} chars) written to: ${w.path}${kept}\nUse the read tool to access it.`);
     } catch (e) {
         ctx.log(`[acp-decompress] toFile write failed: ${resolved} — ${String(e)}`);
         return exportFailureReceipt(resolved, e, body);

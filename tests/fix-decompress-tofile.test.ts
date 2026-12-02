@@ -1,7 +1,9 @@
 // #1691: `toFile` was documented in the decompress schema/prompt but never read
 // (every restore went to os.tmpdir() gated only by body size). Pins the honored
-// behavior: explicit destination wins regardless of size, relative paths resolve
-// against the proxy cwd, malformed values warn + fall back, default unchanged.
+// behavior: explicit destination wins regardless of size, malformed values warn +
+// fall back, default unchanged. #6333: destinations live in the export directory
+// (<stateDir>/decompress) — relative paths resolve there, not against the proxy
+// cwd; the escapes are pinned in fish-decompress-tofile-confined.test.ts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,10 +15,16 @@ import { drainPendingRetrievals, storeEffectiveCcr } from "../src/store.ts";
 import { getSession } from "../src/session.ts";
 import { applyRanges } from "../src/stream.ts";
 import { parseCompressInput } from "../src/compress-tool.ts";
-import { resolveDecompress } from "../src/decompress-shared.ts";
+import { decompressExportRoot, resolveDecompress } from "../src/decompress-shared.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 process.env.TRILLION_PERSIST = "0";
+
+/** #6333: a scratch dir inside the export directory (targets outside it are refused). */
+function exportScratch(prefix: string): string {
+    fs.mkdirSync(decompressExportRoot(), { recursive: true });
+    return fs.mkdtempSync(path.join(decompressExportRoot(), prefix));
+}
 
 const pad = (n: number): string => String(n).padStart(5, "0");
 
@@ -48,7 +56,7 @@ function foldBlock(tag: string, endRef: number, log?: (msg: string) => void) {
 }
 
 test("#1691 whole-block toFile: a small restore (would be inline) writes to the requested path", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tofile-"));
+    const scratch = exportScratch("trillion-tofile-");
     try {
         const { ctx, session, blockId } = foldBlock("s", 4);
         const target = path.join(scratch, "nested", "small-restore.txt");
@@ -69,7 +77,7 @@ test("#1691 whole-block toFile: a small restore (would be inline) writes to the 
 });
 
 test("#1691 whole-block toFile: a large restore targets the caller path, not os.tmpdir()", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tofile-"));
+    const scratch = exportScratch("trillion-tofile-");
     try {
         const { ctx, blockId } = foldBlock("l", 8);
         const target = path.join(scratch, "large-restore.txt");
@@ -112,19 +120,22 @@ test("#1691 malformed toFile (non-string) warns once and falls back to the defau
     assert.ok(logs.some((l) => l.includes("toFile must be a string")), `expected a warning, got: ${JSON.stringify(logs)}`);
 });
 
-test("#1691 relative toFile resolves against the proxy cwd", () => {
+test("#1691 + #6333 relative toFile resolves under the export directory, not the proxy cwd", () => {
     const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tofile-rel-"));
     const prevCwd = process.cwd();
+    const name = `rel-restore-${process.pid}-${Date.now()}.txt`;
     try {
         process.chdir(scratch);
         const { ctx, blockId } = foldBlock("r", 4);
-        const out = resolveDecompress({ blockId, toFile: "rel-restore.txt" }, ctx).text;
-        const resolved = path.join(scratch, "rel-restore.txt");
-        assert.ok(fs.existsSync(resolved), "relative path created under cwd");
+        const out = resolveDecompress({ blockId, toFile: name }, ctx).text;
+        const resolved = path.join(decompressExportRoot(), name);
+        assert.ok(fs.existsSync(resolved), "relative path created under the export directory");
+        assert.equal(fs.existsSync(path.join(scratch, name)), false, "nothing in the proxy cwd");
         assert.ok(out.includes(resolved), "ack reports the resolved absolute path");
     } finally {
         process.chdir(prevCwd);
         rmrf(scratch);
+        rmrf(path.join(decompressExportRoot(), name));
     }
 });
 
@@ -156,7 +167,7 @@ function foldCcr() {
 }
 
 test("#1691 range toFile: writes the span to the caller path and queues only a lean pointer", () => {
-    const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-tofile-range-"));
+    const scratch = exportScratch("trillion-tofile-range-");
     try {
         const f = foldCcr();
         const ctx = { core: f.core, config: f.config, messages: f.msgs, session: f.session, log: () => {} };

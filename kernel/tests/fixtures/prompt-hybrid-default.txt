@@ -66,6 +66,6 @@ The proxy also provides these as real function tools you can call directly (they
 
 - acp_status — view context usage, compression state, and compressible ranges. No arguments. Use this FIRST when unsure about context state.
 - search_context — search compressed block summaries by keyword. Arguments: {"query":"...","limit":5}.
-- decompress — restore compressed content for exact details. Arguments: {"blockId":"b5"} (optional "toFile":"/tmp/x.txt", "full":true).
+- decompress — restore compressed content for exact details. Arguments: {"blockId":"b5"} (optional "toFile":"x.txt", "full":true).
 
 Note: compress is ONLY available via the text marker above (it needs batch ranges + an immediate stop), NOT as a function tool.

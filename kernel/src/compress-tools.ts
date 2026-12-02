@@ -279,7 +279,7 @@ Since host tools cannot coexist with a declared tools field, ALL ACP tools use t
 
 3. decompress — restore compressed content for exact details:
    ${ACP_DECOMPRESS_OPEN}{"blockId":"b5"}${ACP_DECOMPRESS_CLOSE}
-   Optional: {"blockId":"b5","toFile":"/tmp/b5.txt"} to write to file instead.
+   Optional: {"blockId":"b5","toFile":"b5.txt"} to write to a file instead (created in the proxy's export directory; the reply gives the full path).
    Optional: {"blockId":"b5","full":true} to restore all the way to original messages.
 
 Rules for ALL triggers:
@@ -342,7 +342,7 @@ The proxy also provides these as real function tools you can call directly (they
 
 - acp_status — view context usage, compression state, and compressible ranges. No arguments. Use this FIRST when unsure about context state.
 - search_context — search compressed block summaries by keyword. Arguments: {"query":"...","limit":5}.
-- decompress — restore compressed content for exact details. Arguments: {"blockId":"b5"} (optional "toFile":"/tmp/x.txt", "full":true).
+- decompress — restore compressed content for exact details. Arguments: {"blockId":"b5"} (optional "toFile":"x.txt", "full":true).
 
 Note: compress is ONLY available via the text marker above (it needs batch ranges + an immediate stop), NOT as a function tool.`,
   ],
@@ -379,7 +379,7 @@ export const DECOMPRESS_TOOL_OPENAI = {
         },
         toFile: {
           type: "string",
-          description: "Optional: write content to file instead of context",
+          description: "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path.",
         },
         full: {
           type: "boolean",
