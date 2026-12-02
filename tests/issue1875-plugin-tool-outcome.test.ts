@@ -76,7 +76,7 @@ describe("#1875: plugin tool endpoint reports business outcome, not just ok:true
         assert.equal(r.status, 200);
         assert.deepEqual(Object.keys(r.json).sort(), ["ok", "result"]);
         assert.equal(r.json.ok, true);
-        assert.match(String(r.json.result), /acp_rule is not enabled on this bili proxy/);
+        assert.match(String(r.json.result), /acp_rule is not enabled on this trillion proxy/);
     });
 
     it("unknown tool still 400s with ok:false + error", async () => {

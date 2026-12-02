@@ -8,6 +8,7 @@
 // fought over port 8787, an `opencode run x` import hit unknown-command and
 // process.exit(2)'d the host. Only dispatch when this file is the invoked
 // script (same posture as the guard in claude-native-bootstrap.ts).
+import "./env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { main } from "./cli.js";
@@ -45,7 +46,7 @@ if (invokedAsScript()) {
     // startup write can die on it — fire-and-forget, never gates startup.
     warnIfLowIntegrityRuntime();
     main().catch((err) => {
-        console.error("bili: failed to start:", err);
+        console.error("trillion: failed to start:", err);
         const hints = startupFailureHints(err);
         if (hints !== undefined) console.error(hints);
         process.exit(1);

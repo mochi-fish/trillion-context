@@ -122,7 +122,7 @@ export function isTlsTrustCode(code: unknown): boolean {
  *  word identical — the generic `UPSTREAM_FAIL_HINTS.tls` one-liner was what left
  *  a Kaspersky-scanned user digging through logs for a day (#3773/#3776). */
 export function tlsTrustRemediation(): string {
-    return "the presented certificate chain is not trusted by this Node.js process — usually security software doing HTTPS/encrypted-connection scanning (Kaspersky, enterprise DLP) or a corporate MITM proxy re-signing the upstream. Fix: export that scanner/vendor root CA to a PEM file and point NODE_EXTRA_CA_CERTS=/path/to/ca.pem at it (or set bili config \"network.caFile\"), or exclude node.exe from the software's HTTPS inspection";
+    return "the presented certificate chain is not trusted by this Node.js process — usually security software doing HTTPS/encrypted-connection scanning (Kaspersky, enterprise DLP) or a corporate MITM proxy re-signing the upstream. Fix: export that scanner/vendor root CA to a PEM file and point NODE_EXTRA_CA_CERTS=/path/to/ca.pem at it (or set trillion config \"network.caFile\"), or exclude node.exe from the software's HTTPS inspection";
 }
 
 // #3776 sub-defect 3: machine-readable slice of an upstream failure. Attached
@@ -240,10 +240,10 @@ export function isFailFastUpstreamKind(kind: UpstreamFailureKind): boolean {
 /** One-line remediation hint per kind — used by logs and the docs so the
  *  taxonomy and the checklist never drift apart. */
 export const UPSTREAM_FAIL_HINTS: Record<UpstreamFailureKind, string> = {
-    "client-abort": "downstream client disconnected — no bili-side action",
+    "client-abort": "downstream client disconnected — no trillion-side action",
     "upstream-timeout": "idle budget expired (headers/body) — check upstream health; not retried by design",
     "connect-timeout": "TCP handshake never completed — upstream/proxy unreachable or blackholed; a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
-    "upstream-unreachable": "ICMP no-route rejection (EHOSTUNREACH/ENETUNREACH/EHOSTDOWN) — nothing reached the upstream; check routing/firewall/ACL (on macOS also the Local Network privacy grant for the app that owns the bili process, #5663); a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
+    "upstream-unreachable": "ICMP no-route rejection (EHOSTUNREACH/ENETUNREACH/EHOSTDOWN) — nothing reached the upstream; check routing/firewall/ACL (on macOS also the Local Network privacy grant for the app that owns the trillion process, #5663); a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
     "proxy-reset": "proxy dropped the connection before the response — check proxy idle-recycle/payload limits (BILI_PROXY_KEEPALIVE_MAX_MS can shorten our reuse window); a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
     "upstream-reset": "upstream/network reset before the response — check upstream and local network; a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
     "connect-refused": "TCP refused (proxy when configured, else upstream) — endpoint down or wrong port",

@@ -26,7 +26,7 @@ process.env.NODE_TEST_CONTEXT = "1";
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1958-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const CONFLICT_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+const CONFLICT_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;

@@ -477,7 +477,7 @@ function makeReject(st: HoldState, now: number): ThrottleLocalReject {
         return {
             status: 424,
             code: "bili_throttle_terminal",
-            message: `upstream rate-limited ${st.streak} consecutive request(s) to ${st.host}${modelText}; bili stops amplifying after ${maxC} consecutive rate limits — resend manually once the provider recovers (a background probe keeps checking at most every ${capSec}s) (#4204)`,
+            message: `upstream rate-limited ${st.streak} consecutive request(s) to ${st.host}${modelText}; trillion stops amplifying after ${maxC} consecutive rate limits — resend manually once the provider recovers (a background probe keeps checking at most every ${capSec}s) (#4204)`,
             retryAfterSec: null,
             streak: st.streak,
             maxConsecutive: maxC,
@@ -489,7 +489,7 @@ function makeReject(st: HoldState, now: number): ThrottleLocalReject {
     return {
         status: 429,
         code: "bili_throttle_hold",
-        message: `upstream rate-limited ${st.streak} consecutive request(s) to ${st.host}${modelText}; bili is holding outbound sends until ${new Date(st.nextAttemptAt).toISOString()} (~${secsLeft}s, exponential backoff) instead of amplifying — zero egress while held, auto-resumes when the limit clears (#4204)`,
+        message: `upstream rate-limited ${st.streak} consecutive request(s) to ${st.host}${modelText}; trillion is holding outbound sends until ${new Date(st.nextAttemptAt).toISOString()} (~${secsLeft}s, exponential backoff) instead of amplifying — zero egress while held, auto-resumes when the limit clears (#4204)`,
         retryAfterSec: secsLeft,
         streak: st.streak,
         maxConsecutive: maxC,

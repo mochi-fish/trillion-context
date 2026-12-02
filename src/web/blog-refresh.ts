@@ -47,9 +47,9 @@ import {
     registerRemoteBlogFeed,
 } from "./blogfeed.js";
 
-const GITHUB_CONTENTS_URL = "https://api.github.com/repos/ranxianglei/billion-context/contents";
-const GITHUB_RAW_BASE = "https://raw.githubusercontent.com/ranxianglei/billion-context";
-const BRANCH = "master";
+const GITHUB_CONTENTS_URL = "https://api.github.com/repos/mochi-fish/trillion-context/contents";
+const GITHUB_RAW_BASE = "https://raw.githubusercontent.com/mochi-fish/trillion-context";
+const BRANCH = "fish/main";
 const POST_DIR = "website/blog/posts";
 const MANIFEST_REL = "website/articles.json";
 const FETCH_TIMEOUT_MS = 5_000;
@@ -459,7 +459,7 @@ async function getImageChain(rel: string, chain: ChainState, account?: (bytes: n
 }
 
 function ghHeaders(accept?: string): Record<string, string> {
-    const h: Record<string, string> = { "user-agent": "billion-context-blog-refresh" };
+    const h: Record<string, string> = { "user-agent": "trillion-context-blog-refresh" };
     if (accept !== undefined) h.Accept = accept;
     return h;
 }

@@ -1,0 +1,137 @@
+# trillion-context：发 npm 包 @mochi-fish/trillion-context（npm 可信发布 / OIDC，自动带来源证明 provenance）。
+#
+# 触发：
+#   - 推送标签 v<版本>，版本里要有 "-fish."，而且和 package.json 的 version 逐字相同 → 构建、测试、真的发布；
+#   - 手动触发（workflow_dispatch）→ 缺省只构建、测试、npm publish --dry-run；勾上 publish 才真的发。
+# 不用 NPM_TOKEN：发布那一步靠 GitHub 签发的 OIDC 令牌，npm 那边要先把
+#   组织 mochi-fish / 仓库 trillion-context / 工作流文件 release-npm-trillion.yml / 环境 npm
+# 登记成这个包的可信发布者。npm 上还没有这个包时登记不了，所以第一次要手动发。
+#
+# 0.1.213-fish.1202 起源码本身就是 @mochi-fish/trillion-context（包名、命令、目录都改过来了），
+# 不再在发包前的临时拷贝上改名：这里直接 npm run build、npm pack。
+#
+# 构建和发布分两个 job：装依赖、跑测试、构建、打包都在没有 id-token 权限的 build 里做；
+# publish 只下载 build 打好的包、核 sha256、发布，不跑仓里的任何代码。
+# 上游带过来的工作流只留了 ci.yml，和这里互不相干（不同触发、不同 concurrency 组）。
+name: release-npm-trillion
+
+on:
+  push:
+    tags:
+      - "v*-fish.*"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: "真的发布到 npm（不勾 = 只演练：npm publish --dry-run）"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-npm-trillion-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.2
+          package-manager-cache: false
+
+      - name: Tag matches package.json version
+        if: github.event_name == 'push'
+        run: |
+          V="$(node -p "require('./package.json').version")"
+          case "$V" in *-fish.*) ;; *) echo "::error::version $V is not a -fish.N version"; exit 1 ;; esac
+          if [ "$GITHUB_REF_NAME" != "v$V" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match package.json version v$V"
+            exit 1
+          fi
+
+      - name: Package identity
+        run: |
+          node -e '
+            const p = require("./package.json");
+            const bins = Object.keys(p.bin ?? {}).sort().join(",");
+            if (p.name !== "@mochi-fish/trillion-context") throw new Error(`name is ${p.name}`);
+            if (bins !== "trillion,trillion-proxy") throw new Error(`bin is ${bins}`);
+            if (!String(p.repository?.url ?? "").includes("mochi-fish/trillion-context")) throw new Error("repository is not mochi-fish/trillion-context");
+          '
+          node scripts/sync-codex-plugin-version.mjs --check
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+      - name: Fork tests (files this fork added or changed since v0.1.213)
+        run: |
+          FILES="$(git diff --name-only --diff-filter=AM v0.1.213 -- 'tests/*.test.ts' | tr '\n' ' ')"
+          node --import ./tests/preload-storage-baseline.mjs --import ./tests/preload-test-env.mjs --import tsx --test --test-concurrency=4 $FILES
+          KFILES="$(git diff --name-only --diff-filter=AM v0.1.213 -- 'kernel/tests/*.test.ts' | sed 's#^kernel/##' | tr '\n' ' ')"
+          if [ -n "$KFILES" ]; then (cd kernel && node --import tsx --test $KFILES); fi
+
+      - name: Build
+        run: npm run build
+
+      - name: Pack
+        run: |
+          mkdir -p "$RUNNER_TEMP/npm-out"
+          npm pack --pack-destination "$RUNNER_TEMP/npm-out"
+          cd "$RUNNER_TEMP/npm-out"
+          TGZ="$(ls ./*.tgz)"
+          sha256sum "$TGZ" > "$TGZ.sha256"
+          cat ./*.sha256
+
+      - name: Install the tarball into an empty dir and smoke-test it
+        run: node scripts/npm/smoke-installed.mjs "$(ls "$RUNNER_TEMP"/npm-out/*.tgz)" "$RUNNER_TEMP/smoke"
+
+      - name: npm publish --dry-run
+        run: npm publish "$(ls "$RUNNER_TEMP"/npm-out/*.tgz)" --access public --tag latest --dry-run
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-package
+          path: ${{ runner.temp }}/npm-out/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    if: github.event_name == 'push' || inputs.publish == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+          path: npm-out
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24.22.2
+          registry-url: https://registry.npmjs.org
+          package-manager-cache: false
+
+      - name: Verify the tarball checksum from the build job
+        working-directory: npm-out
+        run: sha256sum -c ./*.sha256
+
+      - name: Publish (trusted publishing, provenance)
+        run: |
+          npm --version
+          npm publish "$(ls npm-out/*.tgz)" --access public --tag latest --provenance

@@ -23,7 +23,7 @@ function readPkgField(field: string, fallback: string): string {
 }
 
 export const VERSION = readPkgField("version", "dev");
-export const PACKAGE_NAME = readPkgField("name", "billion-context");
+export const PACKAGE_NAME = readPkgField("name", "@mochi-fish/trillion-context");
 
 // Which git commit this running code was built from. Display-only (never used
 // for update decisions — the updater compares package.json semver).

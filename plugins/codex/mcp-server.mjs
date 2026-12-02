@@ -2,14 +2,14 @@
 // Codex 插件的 MCP server 启动器。
 //
 // Codex 把插件装到 ~/.codex/plugins/cache/<marketplace>/<plugin>/<version>/，
-// 这个目录里只有插件自身的文件。billion-context 的 MCP 外壳（dist/mcp.js）
+// 这个目录里只有插件自身的文件。trillion-context（billion-context 的分支）的 MCP 外壳（dist/mcp.js）
 // 来自 npm 包或者仓库源码，两者都不在这个目录里，所以这里按优先级探测：
 //
-//   1) BILI_MCP_ENTRY —— 显式指定 dist/mcp.js 的绝对路径（最高优先级）
+//   1) TRILLION_MCP_ENTRY（旧名 BILI_MCP_ENTRY）—— 显式指定 dist/mcp.js 的绝对路径（最高优先级）
 //   2) 仓库源码布局：<插件目录>/../../dist/mcp.js（开发检出时优先用本仓库
 //      自己的构建，而不是可能过期的全局安装）
 //   3) 插件目录自身（dist/mcp.js 就在插件目录里的布局）
-//   4) 全局 npm 安装的 billion-context（npm root -g 下的包目录；npm 不在
+//   4) 全局 npm 安装的 @mochi-fish/trillion-context，再是旧的 billion-context（npm root -g 下的包目录；npm 不在
 //      PATH 上时兜底 AppData\npm\node_modules）
 //
 // 找到之后以 child_process 的 stdio 管道原样转发：Codex 说 JSON-RPC，
@@ -56,7 +56,7 @@ function globalNpmRoots() {
 function candidates() {
   const out = [];
 
-  const explicit = process.env.BILI_MCP_ENTRY?.trim();
+  const explicit = (process.env.TRILLION_MCP_ENTRY || process.env.BILI_MCP_ENTRY)?.trim();
   if (explicit) out.push(explicit);
 
   // 仓库源码布局：插件目录的上两级是仓库根，dist/mcp.js 在那里
@@ -65,6 +65,7 @@ function candidates() {
   out.push(path.join(HERE, "dist", "mcp.js"));
 
   for (const root of globalNpmRoots()) {
+    out.push(path.join(root, "@mochi-fish", "trillion-context", "dist", "mcp.js"));
     out.push(path.join(root, "billion-context", "dist", "mcp.js"));
   }
 
@@ -80,7 +81,7 @@ function resolveEntry() {
 
 // Codex 启动 MCP server 时给的 cwd 可能是插件目录，也可能不是（不同版本的
 // 行为不一样）。mcp-server.mjs 用 import.meta.url 定位自己的位置，所以
-// cwd 无关；但 dist/mcp.js 内部会按 cwd 找配置（~/.config/billion-context 等），
+// cwd 无关；但 dist/mcp.js 内部会按 cwd 找配置（~/.config/trillion-context 或旧的 billion-context 等），
 // 那里是绝对路径，所以也不受影响。这里只做一件事：把 cwd 钉到插件目录，
 // 让相对路径的引用（比如 README、scripts/）在任何宿主下都指向插件自己的文件。
 process.chdir(HERE);
@@ -91,14 +92,14 @@ if (!entry) {
   // 不能静默退出：Codex 会看到一个"启动了但立刻消失"的 MCP server，
   // 报错信息还指向一个不存在的端口。把缺失说清楚。
   process.stderr.write(
-    "[bili-codex] 找不到 billion-context 的 MCP 入口（dist/mcp.js）。\n" +
-      "[bili-codex] 已尝试：\n" +
+    "[trillion-codex] 找不到 trillion-context 的 MCP 入口（dist/mcp.js）。\n" +
+      "[trillion-codex] 已尝试：\n" +
       candidates()
         .map((c) => `  - ${c}`)
         .join("\n") +
       "\n" +
-      "[bili-codex] 请安装 CLI：npm install -g billion-context\n" +
-      "[bili-codex] 或设置 BILI_MCP_ENTRY 指向 dist/mcp.js 的绝对路径。\n",
+      "[trillion-codex] 请安装 CLI：npm install -g @mochi-fish/trillion-context\n" +
+      "[trillion-codex] 或设置 TRILLION_MCP_ENTRY 指向 dist/mcp.js 的绝对路径。\n",
   );
   process.exit(1);
 }
@@ -110,7 +111,7 @@ const child = spawn(process.execPath, [entry], {
 
 child.on("error", (err) => {
   // spawn 本身失败（极少见）时给一个可定位的报错，而不是裸的未处理事件。
-  process.stderr.write(`[bili-codex] 无法启动 MCP 入口 ${entry}: ${err.message}\n`);
+  process.stderr.write(`[trillion-codex] 无法启动 MCP 入口 ${entry}: ${err.message}\n`);
   process.exit(1);
 });
 

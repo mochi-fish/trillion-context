@@ -118,7 +118,7 @@ test("#2421: Buffer passthrough lane (x-bili-plugin-bypass) gets a dumps/req-*.j
         assert.equal(resp.status, 200);
         await resp.text();
 
-        const files = listFiles(path.join(tmpRoot, "billion-context"));
+        const files = listFiles(path.join(tmpRoot, "trillion-context"));
         const jsonDumps = files.filter((f) => /req-\d+-unknown\.json$/.test(f));
         assert.equal(jsonDumps.length, 1, `expected exactly one dumps/req-*-unknown.json for the Buffer passthrough, got: ${files.filter((f) => f.includes("dumps")).join(", ") || "(none)"}`);
         assert.ok(fs.readFileSync(jsonDumps[0], "utf8").includes(BODY_MARKER), "dump should contain the forwarded body");
@@ -150,7 +150,7 @@ test("#2421: non-JSON Buffer body stays skipped by dumps/ (valid-JSON-only contr
         assert.equal(resp.status, 200);
         await resp.text();
 
-        const files = listFiles(path.join(tmpRoot, "billion-context"));
+        const files = listFiles(path.join(tmpRoot, "trillion-context"));
         const jsonDumps = files.filter((f) => /req-.*\.json$/.test(f));
         assert.equal(jsonDumps.length, 0, `non-JSON body must not produce a dumps/ entry: ${jsonDumps.join(", ")}`);
         assert.ok(!files.some((f) => fs.readFileSync(f, "utf8").includes(NON_JSON_MARKER) && /req-.*\.json$/.test(f)), "non-JSON body leaked into a dumps/ JSON file");

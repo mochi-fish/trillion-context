@@ -18,13 +18,15 @@ import http from "node:http";
 import { apply, _resetRegisterForTest, _setSpawnForTest, _settleNativeForTest, _stateOnGiveUpForTest, _nativeStateForTest, _registerStateForTest } from "../src/agent/dsh-native.ts";
 import { createLiveOriginResolver, installNativeFetchIntercept, _resetForTest, type NativeInterceptState } from "../src/agent/native-intercept.ts";
 import { rmrf } from "./tmp-rm.ts";
+import { LOG_FILE_NAME } from "../src/paths.ts";
 
 // Hermetic log capture: every host-side event in this file lands in a
-// throwaway bili.log (node --test runs each file in its own process).
+// throwaway trillion.log (node --test runs each file in its own process).
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4125-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const CLIENT_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+// trillion: a fresh state root has neither dir, so the new dir and log name are used.
+const CLIENT_LOG_FILE = path.join(STATE_ROOT, "trillion-context", LOG_FILE_NAME);
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;

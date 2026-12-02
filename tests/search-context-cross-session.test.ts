@@ -181,7 +181,7 @@ test("#841 resident historical session served from memory without disk", () => {
     const out = executeSearchContextTarget({ query: "auth token", conversation_id: "pfa-resident" }, core, "pfa-other", makeSession("pfa-other").state).text;
     assert.match(out, /^Found \d+ block\(s\) for "auth token" in session pfa-resident:/);
     assert.ok(out.includes("Read-only search of historical session pfa-resident"));
-    assert.ok(out.includes("bili export pfa-resident [--full]"));
+    assert.ok(out.includes("trillion export pfa-resident [--full]"));
 });
 
 test("#841 cold-loaded historical session: read-only, file untouched, no save scheduled", async () => {

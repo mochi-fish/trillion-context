@@ -1,7 +1,7 @@
 // #1196-class fix for the pi lane: the npm copy under <piHome>/npm is
 // host-managed (#991 keeps the global updater out) and pi has no background
 // package updater — the proxy running FROM the copy must drive pi's own
-// `pi update --extension npm:billion-context` channel itself. isPiNpmCopy
+// `pi update --extension npm:@mochi-fish/trillion-context` channel itself. isPiNpmCopy
 // classifies install dirs; piNpmEntrySpec gates on the unpinned settings
 // entry; refreshPiNpmCopy adds staleness + the shared update lock + registry
 // reachability before ever spawning pi.
@@ -79,7 +79,7 @@ test("isPiNpmCopy: pi npm layouts yes, everything else no", () => {
     const base = fs.mkdtempSync(path.join(root, "classify-"));
     try {
         const piHome = path.join(base, "pi");
-        const copy = path.join(piHome, "npm", "node_modules", "billion-context");
+        const copy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
         assert.equal(isPiNpmCopy(copy, { PI_CODING_AGENT_DIR: piHome }), true);
         // nested file inside the copy (findInstallDir walks up to the root,
         // but deeper paths still classify for robustness)
@@ -87,13 +87,13 @@ test("isPiNpmCopy: pi npm layouts yes, everything else no", () => {
         // PI_HOME relocation is honored
         assert.equal(isPiNpmCopy(copy, { PI_HOME: piHome }), true);
         // pi home WITHOUT the npm/node_modules segment is not the npm copy
-        assert.equal(isPiNpmCopy(path.join(piHome, "extensions", "billion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
+        assert.equal(isPiNpmCopy(path.join(piHome, "extensions", "@mochi-fish", "trillion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
         // a different package under the same tree is not ours
         assert.equal(isPiNpmCopy(path.join(piHome, "npm", "node_modules", "other-pkg"), { PI_CODING_AGENT_DIR: piHome }), false);
         // npm global layout
-        assert.equal(isPiNpmCopy(path.join(base, "home", ".local", "lib", "node_modules", "billion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
+        assert.equal(isPiNpmCopy(path.join(base, "home", ".local", "lib", "node_modules", "@mochi-fish", "trillion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
         // dsh profile copy is not a pi copy
-        assert.equal(isPiNpmCopy(path.join(base, "dsh", "profiles", "a", "node_modules", "billion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
+        assert.equal(isPiNpmCopy(path.join(base, "dsh", "profiles", "a", "node_modules", "@mochi-fish", "trillion-context"), { PI_CODING_AGENT_DIR: piHome }), false);
     } finally {
         rmrf(base);
     }
@@ -107,9 +107,10 @@ test("isPiNpmCopy: follows a symlinked copy into the pi npm tree", (t) => {
     const base = fs.mkdtempSync(path.join(root, "classify-sym-"));
     try {
         const piHome = path.join(base, "pi");
-        const real = path.join(piHome, "npm", "node_modules", ".store", "billion-context");
-        const link = path.join(piHome, "npm", "node_modules", "billion-context");
+        const real = path.join(piHome, "npm", "node_modules", ".store", "@mochi-fish", "trillion-context");
+        const link = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
         fs.mkdirSync(real, { recursive: true });
+        fs.mkdirSync(path.dirname(link), { recursive: true });
         fs.symlinkSync(real, link, process.platform === "win32" ? "junction" : "dir");
         assert.equal(isPiNpmCopy(link, { PI_CODING_AGENT_DIR: piHome }), true);
     } finally {
@@ -125,11 +126,11 @@ test("piNpmEntrySpec: unpinned and pinned entries, missing file, no entry", () =
         const piHome = path.join(base, "pi");
         fs.mkdirSync(piHome, { recursive: true });
         const file = path.join(piHome, "settings.json");
-        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:other", "npm:billion-context"] }));
-        assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), "npm:billion-context");
-        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:billion-context@0.1.150"] }));
-        assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), "npm:billion-context@0.1.150");
-        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:billion-context-pi"] }));
+        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:other", "npm:@mochi-fish/trillion-context"] }));
+        assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), "npm:@mochi-fish/trillion-context");
+        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context@0.1.150"] }));
+        assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), "npm:@mochi-fish/trillion-context@0.1.150");
+        fs.writeFileSync(file, JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context-pi"] }));
         assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), undefined, "prefixed package is not ours");
         fs.writeFileSync(file, JSON.stringify({}));
         assert.equal(piNpmEntrySpec({ PI_CODING_AGENT_DIR: piHome }), undefined);
@@ -152,12 +153,12 @@ interface Fixture {
 
 /** A pi home with the settings entry (default: the unpinned npm form; null
  *  writes no packages entry) and the running copy at `version`. */
-function makeFixture(version: string, entry: string | null = "npm:billion-context"): Fixture {
+function makeFixture(version: string, entry: string | null = "npm:@mochi-fish/trillion-context"): Fixture {
     const base = fs.mkdtempSync(path.join(root, "fx-"));
     const piHome = path.join(base, "pi");
-    const installDir = path.join(piHome, "npm", "node_modules", "billion-context");
+    const installDir = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
     fs.mkdirSync(installDir, { recursive: true });
-    fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version }));
+    fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version }));
     const file = path.join(piHome, "settings.json");
     const setEntry = (e: string | null | undefined): void => {
         fs.writeFileSync(file, JSON.stringify(e === null ? {} : { packages: [e] }));
@@ -228,7 +229,7 @@ test("refreshPiNpmCopy: stale unpinned copy refreshes via pi's channel", async (
             await refreshPiNpmCopy(fx.installDir, OPTS, fx.env, log);
             assert.equal(fetches.count, 1, "one registry lookup");
         });
-        assert.deepEqual(calls, ["update --extension npm:billion-context"]);
+        assert.deepEqual(calls, ["update --extension npm:@mochi-fish/trillion-context"]);
         assert.ok(entries.some((l) => l.includes("stale (0.1.139") && l.includes("0.1.140")), "stale transition logged");
         assert.ok(entries.some((l) => l.includes("refreshed to 0.1.140") && l.includes("restart pi")), "restart hint logged");
     } finally {
@@ -255,7 +256,7 @@ test("refreshPiNpmCopy: up-to-date copy never spawns pi", async () => {
 });
 
 test("refreshPiNpmCopy: pinned settings entry is left alone before any registry fetch", async () => {
-    const fx = makeFixture("0.1.139", "npm:billion-context@0.1.139");
+    const fx = makeFixture("0.1.139", "npm:@mochi-fish/trillion-context@0.1.139");
     const calls: string[] = [];
     const { log, entries } = makeLog();
     try {
@@ -265,7 +266,7 @@ test("refreshPiNpmCopy: pinned settings entry is left alone before any registry 
             assert.equal(fetches.count, 0, "pinned entry never consults the registry");
         });
         assert.deepEqual(calls, []);
-        assert.ok(entries.some((l) => l.includes("npm:billion-context@0.1.139") && l.includes("leaving the pi copy alone")));
+        assert.ok(entries.some((l) => l.includes("npm:@mochi-fish/trillion-context@0.1.139") && l.includes("leaving the pi copy alone")));
     } finally {
         _setPiRunnersForTest(undefined);
         fx.cleanup();
@@ -308,9 +309,9 @@ test("refreshPiNpmCopy: registry unreachable → warn, no spawn, no throw", asyn
 test("refreshPiNpmCopy: non-pi install dir returns before any registry fetch", async () => {
     const base = fs.mkdtempSync(path.join(root, "noop-"));
     try {
-        const installDir = path.join(base, "lib", "node_modules", "billion-context");
+        const installDir = path.join(base, "lib", "node_modules", "@mochi-fish", "trillion-context");
         fs.mkdirSync(installDir, { recursive: true });
-        fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.139" }));
+        fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.139" }));
         const env = { ...process.env, PI_CODING_AGENT_DIR: path.join(base, "pi") };
         const calls: string[] = [];
         _setPiRunnersForTest({ async: recordingAsyncRunner(calls) });
@@ -333,7 +334,7 @@ test("refreshPiNpmCopy: a failed pi run warns with the manual fix and never thro
         await withRegistry("0.1.140", async () => {
             await refreshPiNpmCopy(fx.installDir, OPTS, fx.env, log);
         });
-        assert.ok(entries.some((l) => l.startsWith("warn") && l.includes("failed") && l.includes("pi update --extension npm:billion-context") && l.includes("BILI_PI_BIN")), "actionable warn logged");
+        assert.ok(entries.some((l) => l.startsWith("warn") && l.includes("failed") && l.includes("pi update --extension npm:@mochi-fish/trillion-context") && l.includes("BILI_PI_BIN")), "actionable warn logged");
     } finally {
         _setPiRunnersForTest(undefined);
         fx.cleanup();
@@ -344,7 +345,7 @@ test("refreshPiNpmCopy: a live update lock defers the refresh to the next cycle"
     const fx = makeFixture("0.1.139");
     const calls: string[] = [];
     const { log, entries } = makeLog();
-    const lockDir = path.join(process.env.XDG_CACHE_HOME!, "billion-context");
+    const lockDir = path.join(process.env.XDG_CACHE_HOME!, "trillion-context");
     const lockFile = path.join(lockDir, ".update-lock");
     fs.mkdirSync(lockDir, { recursive: true });
     fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, ts: Date.now() }), { flag: "wx" });

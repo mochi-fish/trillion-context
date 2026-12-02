@@ -97,7 +97,7 @@ export function newerClientBuildMessage(
     const cap = maxTestedVersion(check, env);
     if (found === undefined || cap === undefined) return null;
     if (!isVersionNewer(found, cap)) return null;
-    return `[${check.label}] You are running ${check.pkgId} v${found} — NEWER than the newest build billion-context has tested against (v${cap}). Everything keeps running as usual, but compression may misbehave on a build we have not tested; if you hit compression conflicts or lose history, roll the client back to v${cap} until support lands. （当前运行的 ${check.pkgId} v${found} 高于我们测试过的最高版本 v${cap}：功能照常运行，但压缩能力在该构建上未经我们验证、可能不稳定；如出现压缩冲突或历史丢失，请先将客户端回滚到 v${cap}。）`;
+    return `[${check.label}] You are running ${check.pkgId} v${found} — NEWER than the newest build trillion-context has tested against (v${cap}). Everything keeps running as usual, but compression may misbehave on a build we have not tested; if you hit compression conflicts or lose history, roll the client back to v${cap} until support lands. （当前运行的 ${check.pkgId} v${found} 高于我们测试过的最高版本 v${cap}：功能照常运行，但压缩能力在该构建上未经我们验证、可能不稳定；如出现压缩冲突或历史丢失，请先将客户端回滚到 v${cap}。）`;
 }
 
 /** One-shot emission shared by native lanes (#4545; today only dsh calls it):

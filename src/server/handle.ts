@@ -43,6 +43,7 @@ import { agentProviderRecipes } from "../agent-providers.js";
 import { affinityToken, anthropicFirstUserFrag, claudeAnthropicPersonaOrderApplies, conversationHeaderSource, claudeSubagentAgentId, claudeSubagentSplit, claudeSubagentLaneTokenOf, clientConversationHeader, codexTurnIdentity, dshPersonaFingerprintApplies, instructionsFingerprintApplies, openaiSystemTextForPersona, preferPromptCacheKeyIdentity, zcodeMemoryConversation } from "../session-id.js";
 import { preferKiroConversationIdentity } from "../kiro.js";
 import { personaConversationOrder, type SessionOrderResolution } from "../session-resolve.js";
+import { canonicalRouteUrl } from "../own-route.js";
 
 /** #5686: fork/migration visibility on the server side. personaConversation
  *  used to throw away every outcome but the key, so a production fork
@@ -168,6 +169,10 @@ export async function handle(
     initialWatcherPid: number | null,
     adminCtx: Parameters<typeof handleAdminRoute>[2],
 ): Promise<void> {
+    // trillion-context: /__trillion/… and /trillion/<upstream> are aliases of the
+    // inherited /__bili/… and /bili/<upstream> routes — rewrite once here, before
+    // the admin dispatch and the management-plane gate, so every table matches one form.
+    if (req.url !== undefined) req.url = canonicalRouteUrl(req.url);
     const admission = new DecodedRequestAdmission();
     const decodingAbort = new AbortController();
     const close = () => { if (!res.writableEnded) decodingAbort.abort(); };
@@ -332,7 +337,7 @@ async function handleRequest(
     // sees the same origin-form request a direct connection would send. Must run
     // before handleAdminRoute so the admin gate judges the stripped path.
     const selfLocalPath = selfAddressedLocalPath(req.url ?? "", req.socket.localPort);
-    if (selfLocalPath !== undefined) req.url = selfLocalPath;
+    if (selfLocalPath !== undefined) req.url = canonicalRouteUrl(selfLocalPath);
 
     // #1440 P2 cut 1: the /__bili/* + /__acp/* management surface (security gates +
     // endpoint dispatch) moved to src/server/admin.ts behind the loopback +
@@ -511,7 +516,7 @@ async function handleRequest(
             // would have written thousands of lines). This log line, not the
             // #2490 ledger, is the only record on this lane.
             if (dshPassthroughGuardStats.refusals === 1 || dshPassthroughGuardStats.refusals % DSH_REFUSAL_STORM_LOG_EVERY === 0) {
-                log(dshPassthroughGuardStats.refusals === 1 ? "warn" : "info", `[passthrough] dsh native compaction call identified on the unattributed passthrough lane (#1117/#2709) — REFUSED, not forwarded: bili owns compression on this lane; a landed dsh checkpoint would durably shadow the raw history (#1729, cf. #1772/#1206). No session exists on this lane, so this log line (not the #2490 ledger) is the record; passthrough refusals so far: ${dshPassthroughGuardStats.refusals}` + (dshPassthroughGuardStats.refusals === 1 ? "" : ` — retrying will keep failing (terminal, bili_final; #3013): disable dsh auto-compaction (#2474)`));
+                log(dshPassthroughGuardStats.refusals === 1 ? "warn" : "info", `[passthrough] dsh native compaction call identified on the unattributed passthrough lane (#1117/#2709) — REFUSED, not forwarded: trillion owns compression on this lane; a landed dsh checkpoint would durably shadow the raw history (#1729, cf. #1772/#1206). No session exists on this lane, so this log line (not the #2490 ledger) is the record; passthrough refusals so far: ${dshPassthroughGuardStats.refusals}` + (dshPassthroughGuardStats.refusals === 1 ? "" : ` — retrying will keep failing (terminal, bili_final; #3013): disable dsh auto-compaction (#2474)`));
             }
             const refusal = dshCompactionRefusal(protocol);
             if (!res.headersSent && !res.writableEnded && !res.destroyed) {
@@ -555,7 +560,7 @@ async function handleRequest(
         const selfLoop = hopMarker === instanceId;
         log("warn", selfLoop
             ? `[chain] inbound request carries THIS instance's ${BILI_HOP_HEADER} marker (${hopMarker}) — self-loop detected. Passing through without processing; check your upstream config (it may point back to this instance).`
-            : `[chain] inbound request carries ${BILI_HOP_HEADER} from another bili instance (${hopMarker}) — bili→bili chain detected. Passing through without processing to avoid double compression; keep only one bili instance in the chain.`);
+            : `[chain] inbound request carries ${BILI_HOP_HEADER} from another trillion instance (${hopMarker}) — trillion→trillion chain detected. Passing through without processing to avoid double compression; keep only one trillion instance in the chain.`);
     }
     // #1086: byte pre-filter for the ACP-artifact content fallback — the only
     // remaining signal when a middlebox strips x-bili-hop. The DECISION is
@@ -1593,7 +1598,7 @@ async function handleRequest(
                 const firstVerdict = recordChainVerdict(sessionId, artifactKind, protocol);
                 if (clientConv !== undefined && clientConv !== sessionId) recordChainVerdict(clientConv, artifactKind, protocol);
                 if (firstVerdict) {
-                    log("warn", `[chain] inbound ${protocol} request carries ACP compression artifacts (${artifactKind}) but neither ${BILI_HOP_HEADER} nor local compression state for session ${sessionId}. Historical ACP content is advisory-only — continuing to processTurn so this session establishes ownership (#1357); a header-stripping bili→bili relay may now double-process until both sides ship the request checkpoint (#1421).`);
+                    log("warn", `[chain] inbound ${protocol} request carries ACP compression artifacts (${artifactKind}) but neither ${BILI_HOP_HEADER} nor local compression state for session ${sessionId}. Historical ACP content is advisory-only — continuing to processTurn so this session establishes ownership (#1357); a header-stripping trillion→trillion relay may now double-process until both sides ship the request checkpoint (#1421).`);
                 }
             } else if (artifactKind !== null) {
                 log("debug", `[chain] ACP artifacts (${artifactKind}) belong to this instance's own session ${sessionId} — self-produced, processing normally (#1086)`);
@@ -1893,10 +1898,10 @@ async function handleRequest(
                     for (const f of res.findings) {
                         if (isDesignBenign(f, pluginAgent)) continue;
                         const risk = f.match === "known"
-                            ? "it is bili's sibling compressor — two compressors on one conversation will double-compress and corrupt message refs"
+                            ? "it is trillion's sibling compressor — two compressors on one conversation will double-compress and corrupt message refs"
                             : "its name matches compression keywords — IF it also compresses context, the two compressors will double-compress and corrupt message refs";
                         recordConflict(session, "third-party-plugin", `${f.client}: ${f.entry} (${f.source})${f.match === "keyword" ? " [suspected]" : ""}`);
-                        log("warn", `[conflict] co-resident compression plugin detected on ${f.client}: ${f.entry} (${f.source}) — ${risk} (#1206). Remove or disable the other plugin, or route this client exclusively through bili.`);
+                        log("warn", `[conflict] co-resident compression plugin detected on ${f.client}: ${f.entry} (${f.source}) — ${risk} (#1206). Remove or disable the other plugin, or route this client exclusively through trillion.`);
                     }
                 }
             } catch (err) {
@@ -2293,11 +2298,11 @@ async function handleRequest(
                 ? buildDshCompactionForgeBody(protocol as "openai" | "anthropic" | "responses", forgeText, { inputTokens: Math.max(1, estimateCjkTokens(forgeText)), outputTokens: 0 }, (parsed as { stream?: unknown }).stream === true)
                 : null;
             if (authored !== null) {
-                log("info", `[${session.id}] dsh compaction call identified (final user message = COMPACTION_INSTRUCTION, ${inboundMsgs} msgs) — ANSWERED LOCALLY with the bili snapshot (#3733 authored checkpoint): upstream not contacted, dsh records our tagged checkpoint; originals stay recoverable via CCR/export`);
+                log("info", `[${session.id}] dsh compaction call identified (final user message = COMPACTION_INSTRUCTION, ${inboundMsgs} msgs) — ANSWERED LOCALLY with the trillion snapshot (#3733 authored checkpoint): upstream not contacted, dsh records our tagged checkpoint; originals stay recoverable via CCR/export`);
             } else if (session.metadata.dshCompactionRefused !== true) {
                 session.metadata.dshCompactionRefused = true;
                 const shapeDrift = inboundMsgs !== null && inboundMsgs > DSH_COMPACTION_SHAPE_MSGS ? `, shape drifted from the ≤${DSH_COMPACTION_SHAPE_MSGS}-msg rc.1 envelope — rc.2 replays the full shadowed region (#2193)` : "";
-                log("warn", `[${session.id}] dsh native compaction call identified (final user message = COMPACTION_INSTRUCTION, ${inboundMsgs} msgs${shapeDrift}) — REFUSED, not forwarded: bili owns compression on this lane; a landed dsh checkpoint would durably shadow the raw history (#1729, cf. #1206/#1772)`);
+                log("warn", `[${session.id}] dsh native compaction call identified (final user message = COMPACTION_INSTRUCTION, ${inboundMsgs} msgs${shapeDrift}) — REFUSED, not forwarded: trillion owns compression on this lane; a landed dsh checkpoint would durably shadow the raw history (#1729, cf. #1206/#1772)`);
             }
             // #2490: remember the replayed envelope SIZE. The host's raw ledger is
             // invisible to bili's folded view (folds never shrink what dsh itself
@@ -2331,7 +2336,7 @@ async function handleRequest(
             // DSH_REFUSAL_STORM_LOG_EVERY-th refusal re-surfaces with the
             // running count and the actual levers.
             if ((session.metadata["dshCompactionRefusals"] as number) % DSH_REFUSAL_STORM_LOG_EVERY === 0) {
-                log("info", `[${session.id}] dsh native compaction refusal #${session.metadata["dshCompactionRefusals"]} on this session (raw-ledger high-water ${(session.metadata["dshCompactionRefusedBytes"] as number)} bytes) — dsh keeps retrying because its own raw pressure ledger never shrinks (#2490), and every retry of this call will be refused (terminal, #3013). Disable dsh auto-compaction (profile recipe #2474) or manage context via bili's compress. If bili's own compression looks idle while this repeats, the nudge channel may be dead — report it (#3004/#3013).`);
+                log("info", `[${session.id}] dsh native compaction refusal #${session.metadata["dshCompactionRefusals"]} on this session (raw-ledger high-water ${(session.metadata["dshCompactionRefusedBytes"] as number)} bytes) — dsh keeps retrying because its own raw pressure ledger never shrinks (#2490), and every retry of this call will be refused (terminal, #3013). Disable dsh auto-compaction (profile recipe #2474) or manage context via trillion's compress. If trillion's own compression looks idle while this repeats, the nudge channel may be dead — report it (#3004/#3013).`);
             }
             markDirty(session);
             const refusal = dshCompactionRefusal(protocol);
@@ -2481,7 +2486,7 @@ async function handleRequest(
                 const { items, replaced, dropped } = replaceBiliCompactionItems(sideInput);
                 if (replaced + dropped > 0) {
                     sideBody = Buffer.from(JSON.stringify({ ...parsed, input: items }));
-                    log("info", `[${session.id}] side request normalized bili compaction handoffs (replaced=${replaced}, dropped=${dropped})`);
+                    log("info", `[${session.id}] side request normalized trillion compaction handoffs (replaced=${replaced}, dropped=${dropped})`);
                 }
             }
             sideBody = scrubCompatDrop(sideBody, compatDropPaths, log);
@@ -2981,7 +2986,7 @@ async function handleRequest(
                     const normalized = replaced + dropped > 0;
                     const forwardBody = normalized ? Buffer.from(JSON.stringify({ ...original, input: items })) : bodyBuffer;
                     const why = mode !== "intercept" ? "BILI_CODEX_COMPACT=pass" : !gatePre ? "gate preconditions not met" : "transform/forge failed";
-                    log("info", `[${session.id}] codex compaction_trigger request not intercepted (${why}) — forwarding ${normalized ? `with bili summaries normalized (replaced=${replaced}, dropped=${dropped})` : "verbatim"} (no preflight, no rebuild, no window clamp)`);
+                    log("info", `[${session.id}] codex compaction_trigger request not intercepted (${why}) — forwarding ${normalized ? `with trillion summaries normalized (replaced=${replaced}, dropped=${dropped})` : "verbatim"} (no preflight, no rebuild, no window clamp)`);
                     logRequestCost(log, session.id, inboundMsgs, inboundBytes, reqT0, forwardBody);
                     return { body: forwardBody, prepared: null };
                 }
@@ -3238,7 +3243,7 @@ async function handleRequest(
                     return;
                 }
                 recordSignedRefusal(guardScheme, upstreamOrigin);
-                log("warn", `[signed-refused] request carries a ${guardScheme} body-covering signature without a working re-sign arm${resignMarker === APIG_RESIGN_SCHEME ? " (arm marker present but credential does not decode)" : ""} — refusing per the compress-or-refuse contract (${guardScheme === APIG_RESIGN_SCHEME ? "provide a signing credential to make bili re-sign, #1884" : "no re-signer exists for this scheme yet — it stays refused until bili ships one; passthrough settings do not apply"}). Remembered — bili will keep reminding at startup.`);
+                log("warn", `[signed-refused] request carries a ${guardScheme} body-covering signature without a working re-sign arm${resignMarker === APIG_RESIGN_SCHEME ? " (arm marker present but credential does not decode)" : ""} — refusing per the compress-or-refuse contract (${guardScheme === APIG_RESIGN_SCHEME ? "provide a signing credential to make trillion re-sign, #1884" : "no re-signer exists for this scheme yet — it stays refused until trillion ships one; passthrough settings do not apply"}). Remembered — trillion will keep reminding at startup.`);
                 const refusal = signedRefusal(guardScheme, (req.url ?? "").endsWith("/messages") ? "anthropic" : "openai");
                 forwarded = true;
                 res.writeHead(refusal.status, { "content-type": refusal.contentType, "x-bili-resign": "unavailable" });

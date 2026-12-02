@@ -44,7 +44,7 @@ test("#1577: /acp panel surfaces an active advisory before the footer (stripper-
         const p1 = JSON.parse(r1.body).panel as string;
         assert.ok(p1.includes("⚠️ CRITICAL ADVISORY:"), "advisory line present");
         assert.match(p1, /\[bc-2026-001\] version 0\.1\.156 is affected \(corrupts tool-call arguments\)/, "carries the reason");
-        assert.ok(p1.includes("npm install -g billion-context@0.1.157"), "carries the manual command");
+        assert.ok(p1.includes("npm install -g @mochi-fish/trillion-context@0.1.157"), "carries the manual command");
         assert.ok(p1.includes(PANEL_BOX_FOOTER), "footer still present with the advisory");
         assert.ok(p1.indexOf("CRITICAL ADVISORY") < p1.indexOf(PANEL_BOX_FOOTER), "advisory sits BEFORE the footer so the stripper still matches");
 

@@ -229,7 +229,7 @@ function degradeReason(): string {
         // starts WITHOUT it — envelope-served until an operator repairs the
         // files or moves them aside by hand; the reason carries that fix.
         if (/StorageIntegrityError|integrity quick_check failed/i.test(state.sidecarOpenError)) {
-            return `index database failed its integrity check and was left UNTOUCHED (${e}) — bili is starting WITHOUT the index (envelope-served); fix: back up index.db{,-wal,-shm}, move those files aside by hand, start again`;
+            return `index database failed its integrity check and was left UNTOUCHED (${e}) — trillion is starting WITHOUT the index (envelope-served); fix: back up index.db{,-wal,-shm}, move those files aside by hand, start again`;
         }
         return `index database failed to open (${e})${sqliteOpenFailureHint(state.sidecarOpenError)}`;
     }

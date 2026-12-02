@@ -29,7 +29,8 @@ process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
 process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
 
 const { refreshDshProfileCopy } = await import("../src/update.ts");
-const { isDshProfileCopy, _setDshRunnersForTest } = await import("../src/dsh-channel.ts");
+const { isDshProfileCopy, _setDshRunnersForTest, DSH_PACKAGE } = await import("../src/dsh-channel.ts");
+const { cacheDir } = await import("../src/paths.ts");
 
 after(() => {
     delete process.env.XDG_CACHE_HOME;
@@ -100,18 +101,18 @@ function makeFixture(version: string): Fixture {
     const base = fs.mkdtempSync(path.join(root, "fx-"));
     const dshHome = path.join(base, "dsh");
     const aDir = path.join(dshHome, "profiles", "a");
-    const installDir = path.join(aDir, "node_modules", "billion-context");
+    const installDir = path.join(aDir, "node_modules", DSH_PACKAGE);
     fs.mkdirSync(installDir, { recursive: true });
     fs.mkdirSync(path.join(dshHome, "profiles", "b"), { recursive: true });
     fs.writeFileSync(
         path.join(aDir, "package.json"),
-        JSON.stringify({ private: true, dependencies: { "billion-context": `^${version}` } }),
+        JSON.stringify({ private: true, dependencies: { [DSH_PACKAGE]: `^${version}` } }),
     );
     fs.writeFileSync(
         path.join(dshHome, "profiles", "b", "package.json"),
-        JSON.stringify({ private: true, dependencies: { "billion-context": `link:${path.join(base, "dev-bc")}` } }),
+        JSON.stringify({ private: true, dependencies: { [DSH_PACKAGE]: `link:${path.join(base, "dev-bc")}` } }),
     );
-    fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version }));
+    fs.writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: DSH_PACKAGE, version }));
     return {
         base,
         dshHome,
@@ -154,11 +155,11 @@ function recordingAsyncRunner(dshHome: string, calls: string[]): (plan: DshPlan)
         calls.push(tokens.join(" "));
         const name = tokens[tokens.indexOf("--profile") + 1];
         const spec = tokens[tokens.length - 1];
-        const version = spec.startsWith("billion-context@") ? spec.slice("billion-context@".length) : undefined;
+        const version = spec.startsWith(`${DSH_PACKAGE}@`) ? spec.slice(DSH_PACKAGE.length + 1) : undefined;
         if (name !== undefined && version !== undefined) {
-            const copy = path.join(dshHome, "profiles", name, "node_modules", "billion-context");
+            const copy = path.join(dshHome, "profiles", name, "node_modules", DSH_PACKAGE);
             fs.mkdirSync(copy, { recursive: true });
-            fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version }));
+            fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: DSH_PACKAGE, version }));
         }
         return { stdout: "", stderr: "" };
     };
@@ -169,7 +170,7 @@ function makeLog(): { log: Logger; entries: string[] } {
     return { log: (level, msg) => { entries.push(`${level}: ${msg}`); }, entries };
 }
 
-const OPTS = { packageName: "billion-context", currentVersion: "0.1.139", autoUpdate: true };
+const OPTS = { packageName: DSH_PACKAGE, currentVersion: "0.1.139", autoUpdate: true };
 
 test("refreshDshProfileCopy: stale registry-pinned profile refreshes via dsh's channel; link: pins untouched", async () => {
     const fx = makeFixture("0.1.139");
@@ -181,7 +182,7 @@ test("refreshDshProfileCopy: stale registry-pinned profile refreshes via dsh's c
             await refreshDshProfileCopy(fx.installDir, OPTS, fx.env, log);
             assert.equal(fetches.count, 1, "one registry lookup");
         });
-        assert.deepEqual(calls, ["plugin --profile a add billion-context@0.1.140"]);
+        assert.deepEqual(calls, [`plugin --profile a add ${DSH_PACKAGE}@0.1.140`]);
         assert.ok(entries.some((l) => l.includes("stale (0.1.139") && l.includes("0.1.140")), "stale transition logged");
     } finally {
         _setDshRunnersForTest(undefined);
@@ -247,7 +248,9 @@ test("refreshDshProfileCopy: a live update lock defers the refresh to the next c
     const fx = makeFixture("0.1.139");
     const calls: string[] = [];
     const { log, entries } = makeLog();
-    const lockDir = path.join(process.env.XDG_CACHE_HOME!, "billion-context");
+    // trillion-context: the fresh XDG cache root resolves to the new dir name (src/paths.ts decides once per process)
+    const lockDir = cacheDir();
+    assert.equal(path.basename(lockDir), "trillion-context");
     const lockFile = path.join(lockDir, ".update-lock");
     fs.mkdirSync(lockDir, { recursive: true });
     fs.writeFileSync(lockFile, JSON.stringify({ pid: process.pid, ts: Date.now() }), { flag: "wx" });

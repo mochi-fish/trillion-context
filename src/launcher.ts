@@ -67,6 +67,9 @@ import { VERSION } from "./version.js";
 import { classifyStartupFailure } from "./startup-failure-page.js";
 import { isVersionNewer } from "./update.js";
 import { winCmdUnsafeToken, winCmdRefusalError } from "./win-cmd.js";
+import { findOwnTunnelPrefix } from "./own-route.js";
+import { describeUpstreamProxy, isUpstreamHealthAnswer } from "./upstream-coinstall.js";
+import { rootDirUnder } from "./paths.js";
 
 /** Absolute path of a file inside our dist/, resolved via the package root
  * (import.meta.url-based) so it survives global-installed symlink bins
@@ -401,9 +404,9 @@ export function wrapUpstream(origin: string, upstream: string, protocol?: BiliUr
  *  stripped, so an upstream whose path legitimately begins with a word like
  *  `google/` survives. */
 export function unwrapUpstream(url: string): string {
-    const idx = url.indexOf("/bili/");
-    if (idx < 0) return url;
-    const rest = url.slice(idx + "/bili/".length);
+    const hit = findOwnTunnelPrefix(url);
+    if (!hit) return url;
+    const rest = url.slice(hit.index + hit.length);
     const slash = rest.indexOf("/");
     if (slash > 0 && (BILI_URL_PROTOCOLS as readonly string[]).includes(rest.slice(0, slash))) {
         return rest.slice(slash + 1);
@@ -443,12 +446,12 @@ export interface DiscoveredRoutes {
 
 export function resolveCaCertPath(env: NodeJS.ProcessEnv): string {
     const base = env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
-    return path.join(base, "billion-context", "ca", "root-ca.pem");
+    return path.join(rootDirUnder("data", base), "ca", "root-ca.pem");
 }
 
 export function resolveCombinedCaPath(env: NodeJS.ProcessEnv): string {
     const base = env.XDG_DATA_HOME || path.join(os.homedir(), ".local/share");
-    return path.join(base, "billion-context", "ca", "combined-ca.pem");
+    return path.join(rootDirUnder("data", base), "ca", "combined-ca.pem");
 }
 
 export function extractDomains(upstreams: string[]): string[] {
@@ -1468,7 +1471,7 @@ export async function applyAuxProxyHandoff(
     }
     const aux = info?.auxProxy;
     if (!aux) return env;
-    console.error(`bili: child has no proxy env of its own — handing it bili's aux egress ${redactProxyUrl(aux)} (source: ${info?.auxProxySource ?? "unknown"})`);
+    console.error(`trillion: child has no proxy env of its own — handing it trillion's aux egress ${redactProxyUrl(aux)} (source: ${info?.auxProxySource ?? "unknown"})`);
     return { ...env, HTTP_PROXY: aux, HTTPS_PROXY: aux };
 }
 
@@ -1801,8 +1804,8 @@ export class OverlayBusyError extends Error {
     constructor(readonly overlay: string, readonly holderPid?: number, detail?: string) {
         super(
             (holderPid !== undefined
-                ? `another bili launch (pid ${holderPid}) is using the shared overlay ${overlay} — only one bili launch per home runs at a time; wait for it to exit`
-                : detail ?? `the shared overlay ${overlay} is held by a launch whose owner record is incomplete or unverifiable — if no bili launch of this home is running, remove ${overlayLeaseDir(overlay)} to unlock`)
+                ? `another trillion launch (pid ${holderPid}) is using the shared overlay ${overlay} — only one trillion launch per home runs at a time; wait for it to exit`
+                : detail ?? `the shared overlay ${overlay} is held by a launch whose owner record is incomplete or unverifiable — if no trillion launch of this home is running, remove ${overlayLeaseDir(overlay)} to unlock`)
                 + " (this launch made no changes)",
         );
         this.name = "OverlayBusyError";
@@ -2227,12 +2230,12 @@ function mergeSqliteSet(overlay: string, realHome: string, base: string): boolea
         try {
             fs.unlinkSync(path.join(overlay, base));
         } catch {
-            console.error(`bili: could not drop the ${sharedLink}-shared ${path.join(overlay, base)} (likely locked) — retry on the next launch.`);
+            console.error(`trillion: could not drop the ${sharedLink}-shared ${path.join(overlay, base)} (likely locked) — retry on the next launch.`);
             return false;
         }
         oMain = undefined;
         console.error(
-            `bili: ${path.join(overlay, base)} was shared with ${realHome} via a ${sharedLink} (legacy layout, #1917) — dropped; ` +
+            `trillion: ${path.join(overlay, base)} was shared with ${realHome} via a ${sharedLink} (legacy layout, #1917) — dropped; ` +
                 `its -wal/-shm sidecars left in the overlay are quarantined as .bili-conflict, not replayed onto the shared main.`,
         );
     }
@@ -2288,7 +2291,7 @@ function mergeSqliteSet(overlay: string, realHome: string, base: string): boolea
         }
         if (!stale || !dropped) {
             console.error(
-                `bili: both ${overlay} and ${realHome} held a distinct ${base} — kept the winning generation (${winner}), ` +
+                `trillion: both ${overlay} and ${realHome} held a distinct ${base} — kept the winning generation (${winner}), ` +
                     `the other side is preserved as .bili-conflict. Concurrent plain/bili runs diverge by design (#1917); ` +
                     `check the conflict file if you expect rows from both.` +
                     (stale && !dropped
@@ -2452,7 +2455,7 @@ export function refreshOverlayHome(
                         fs.rmSync(overlayPath, { recursive: true, force: true });
                     } catch {}
                 } else {
-                    console.error(`bili: could not merge ${overlayPath} into ${realHome} — kept in place, resolve manually.`);
+                    console.error(`trillion: could not merge ${overlayPath} into ${realHome} — kept in place, resolve manually.`);
                 }
             }
         }
@@ -2465,7 +2468,7 @@ export function refreshOverlayHome(
             if (mergeSqliteSet(overlay, realHome, base)) mergedBases.add(base);
             else {
                 console.error(
-                    `bili: could not merge the SQLite set ${base} / ${base}-wal / ${base}-shm into ${realHome} ` +
+                    `trillion: could not merge the SQLite set ${base} / ${base}-wal / ${base}-shm into ${realHome} ` +
                         `(the real db is likely open/locked) — kept in the overlay, retry on the next launch.`,
                 );
             }
@@ -2547,15 +2550,15 @@ export function refreshOverlayHome(
         }
         if (total > 0 && accessible === 0) {
             console.error(
-                `bili: overlay ${overlay} is HOLLOW — none of ${total} real-home entries is reachable ` +
+                `trillion: overlay ${overlay} is HOLLOW — none of ${total} real-home entries is reachable ` +
                     `(on Windows, symlink creation is denied without Developer Mode and the junction/hardlink/copy fallbacks also failed). ` +
-                    `The client will start from its real home without the bili config rewrite.`,
+                    `The client will start from its real home without the trillion config rewrite.`,
             );
             return false;
         }
         if (linkFailures.length > 0) {
             console.error(
-                `bili: overlay ${overlay} — could not link ${linkFailures.length} entr${linkFailures.length === 1 ? "y" : "ies"}: ${linkFailures.join(", ")}. ` +
+                `trillion: overlay ${overlay} — could not link ${linkFailures.length} entr${linkFailures.length === 1 ? "y" : "ies"}: ${linkFailures.join(", ")}. ` +
                     `The client may miss those (on Windows, enable Developer Mode for full symlink support).`,
             );
         }
@@ -2772,7 +2775,7 @@ function atomicWriteTextFile(filePath: string, contents: string): void {
         try {
             fs.rmSync(draft, { force: true });
         } catch {}
-        throw new Error(`bili: could not write ${filePath}`);
+        throw new Error(`trillion: could not write ${filePath}`);
     }
 }
 
@@ -2800,7 +2803,7 @@ export function unpackDeadProxyUrlsInFile(filePath: string, livePorts: Set<numbe
     } catch {
         return 0;
     }
-    const re = /https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)\/bili\/(https?:\/\/\S+)/g;
+    const re = /https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)\/(?:bili|trillion)\/(https?:\/\/\S+)/g;
     let changed = 0;
     const out = txt.replace(re, (full, portStr: string, raw: string) => {
         if (livePorts.has(Number(portStr))) return full;
@@ -3187,18 +3190,18 @@ export function finalizeCodexHome(realHome: string, overlay: string, generatedFi
             // Cold-start thread records keep absolute rollout paths in the overlay.
             if (st.isDirectory() && !linkOverlayEntry(realHome, overlay, entry)) {
                 ok = false;
-                console.error(`bili: could not relink ${p} after exit-time write-back — data is in ${realHome}, but recorded overlay paths may not resolve.`);
+                console.error(`trillion: could not relink ${p} after exit-time write-back — data is in ${realHome}, but recorded overlay paths may not resolve.`);
             }
         } else {
             ok = false;
-            console.error(`bili: could not merge ${p} into ${realHome} at exit — kept in the overlay, resolve manually.`);
+            console.error(`trillion: could not merge ${p} into ${realHome} at exit — kept in the overlay, resolve manually.`);
         }
     }
     for (const base of dbBases) {
         if (!mergeSqliteSet(overlay, realHome, base)) {
             ok = false;
             console.error(
-                `bili: could not merge the SQLite set ${base} / ${base}-wal / ${base}-shm into ${realHome} at exit ` +
+                `trillion: could not merge the SQLite set ${base} / ${base}-wal / ${base}-shm into ${realHome} at exit ` +
                     `(the real db is likely open/locked) — kept in the overlay, retry on the next launch.`,
             );
         }
@@ -3236,7 +3239,7 @@ function allocateCodexSessionOverlay(codexHome: string): string {
     throw new OverlayBusyError(
         `${codexHome}-bili`,
         undefined,
-        `all ${CODEX_SESSION_SLOT_MAX} per-session codex slots are held by live bili launches — wait for one to exit`,
+        `all ${CODEX_SESSION_SLOT_MAX} per-session codex slots are held by live trillion launches — wait for one to exit`,
     );
 }
 
@@ -3367,7 +3370,7 @@ export function prepareCodexHome(opts: {
                 // Present but unreadable: a substitute .env would drop the
                 // user's own variables (often secrets) from the effective env
                 // — keep the legacy shared link and warn instead.
-                console.error(`bili: ${path.join(codexHome, ".env")} is not readable — keeping the shared .env, so the injected proxy/CA may be overridden by it.`);
+                console.error(`trillion: ${path.join(codexHome, ".env")} is not readable — keeping the shared .env, so the injected proxy/CA may be overridden by it.`);
                 manageDotEnv = false;
             }
         }
@@ -3475,7 +3478,7 @@ export function prepareCodexHome(opts: {
  *  plugin is injected even when the user has no custom providers (pure
  *  built-in deepseek route). Returns the patch file path (undefined when it
  *  could not be written — dsh then just boots without the plugin). */
-const DSH_BARE_ENTRY = "billion-context";
+const DSH_BARE_ENTRY = "@mochi-fish/trillion-context";
 
 /** #1590: shim package making the bare `billion-context` root resolvable from the two
  *  anchors dsh uses at runtime, without touching dsh's own tree:
@@ -3500,7 +3503,7 @@ export function writeDshClientShimFiles(shimDir: string, hostBundle: string, cli
         fs.writeFileSync(
             path.join(shimDir, "package.json"),
             `${JSON.stringify({
-                name: "billion-context",
+                name: "@mochi-fish/trillion-context",
                 version,
                 type: "module",
                 exports: exportsMap,
@@ -3527,7 +3530,7 @@ export function writeDshClientShim(dshHome: string): boolean {
     try {
         version = JSON.parse(fs.readFileSync(path.join(selfPackageRoot(), "package.json"), "utf8")).version ?? version;
     } catch {}
-    return writeDshClientShimFiles(path.join(dshHome, "node_modules", "billion-context"), hostBundle, clientBundle, version, selfDistFile("agent/dsh-compaction-gate.js"));
+    return writeDshClientShimFiles(path.join(dshHome, "node_modules", "@mochi-fish", "trillion-context"), hostBundle, clientBundle, version, selfDistFile("agent/dsh-compaction-gate.js"));
 }
 
 /** #1590: entry name for the launcher's --patch overlay. The BARE package
@@ -3567,7 +3570,7 @@ export function writeDshAcpPatch(dshHome: string, entryName?: string): string | 
     writeOverlayFileAtomic(
         dir,
         ".bili-acp.patch.yml",
-        `- insert:\n    - id: bili-native\n      name: ${pluginUrl}\n    - id: bili-compaction-gate\n      name: ${gateUrl}\n- id: compaction-basic\n  config:\n    auto: false\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on bili-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
+        `- insert:\n    - id: trillion-context\n      name: ${pluginUrl.startsWith("@") ? JSON.stringify(pluginUrl) : pluginUrl}\n    - id: trillion-context-compaction-gate\n      name: ${gateUrl.startsWith("@") ? JSON.stringify(gateUrl) : gateUrl}\n- id: compaction-basic\n  config:\n    auto: false\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on bili-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
     );
     const file = path.join(dir, ".bili-acp.patch.yml");
     try {
@@ -3720,10 +3723,10 @@ export function resolveCodexStateMode(requested: string | undefined, supported: 
     const r = requested?.trim().toLowerCase();
     if (r === "legacy") return "legacy";
     if (r !== undefined && r !== "" && r !== "auto" && r !== "shared") {
-        console.error(`bili: unrecognized BILI_CODEX_STATE_MODE "${requested}" — using auto.`);
+        console.error(`trillion: unrecognized BILI_CODEX_STATE_MODE "${requested}" — using auto.`);
     }
     if (r === "shared" && !supported) {
-        console.error("bili: codex is too old to honor CODEX_SQLITE_HOME — BILI_CODEX_STATE_MODE=shared degrades to legacy state handling.");
+        console.error("trillion: codex is too old to honor CODEX_SQLITE_HOME — BILI_CODEX_STATE_MODE=shared degrades to legacy state handling.");
         return "legacy";
     }
     return supported ? "shared" : "legacy";
@@ -3887,11 +3890,11 @@ export function opencodeProjectBypassWarnings(
         if (!view.baseURL || isBiliRouted(view.baseURL, httpsDomains)) continue;
         if (rewrittenKeys.has(name)) {
             warnings.push(
-                `bili: ${view.file} redefines provider "${name}" in opencode's project layer, which outranks the launcher's rewritten $OPENCODE_CONFIG — "${name}" traffic will NOT go through the proxy (no compression). Move the provider to your global opencode config to restore compression.`,
+                `trillion: ${view.file} redefines provider "${name}" in opencode's project layer, which outranks the launcher's rewritten $OPENCODE_CONFIG — "${name}" traffic will NOT go through the proxy (no compression). Move the provider to your global opencode config to restore compression.`,
             );
         } else {
             warnings.push(
-                `bili: provider "${name}" is defined only in opencode's project layer (${view.file}) — the launcher never sees it, so no rewrite was applied and "${name}" traffic will NOT go through the proxy (no compression). Move it to your global opencode config to enable compression.`,
+                `trillion: provider "${name}" is defined only in opencode's project layer (${view.file}) — the launcher never sees it, so no rewrite was applied and "${name}" traffic will NOT go through the proxy (no compression). Move it to your global opencode config to enable compression.`,
             );
         }
     }
@@ -3997,6 +4000,9 @@ interface HealthInfo {
      *  launcher consults it at client exit so a spawned-but-SHARED instance
      *  is spared for its remaining owners instead of group-killed. */
     watchdog?: { armed: boolean; watchers?: number[] };
+    /** trillion-context: the responder is an upstream billion-context proxy
+     *  (see upstream-coinstall.ts) — reported with ok:false. */
+    upstream?: boolean;
 }
 
 async function fetchHealthInfoDefault(origin: string, opts?: { noKeepAlive?: boolean }): Promise<HealthInfo | undefined> {
@@ -4010,7 +4016,15 @@ async function fetchHealthInfoDefault(origin: string, opts?: { noKeepAlive?: boo
             ...(opts?.noKeepAlive ? { headers: { connection: "close" } } : {}),
         });
         if (!res.ok) return undefined;
-        const data = (await res.json()) as { ok?: boolean; instanceId?: string; version?: unknown; pid?: unknown; auxProxy?: unknown; auxProxySource?: unknown; watchdog?: unknown };
+        const data = (await res.json()) as { ok?: boolean; instanceId?: string; package?: unknown; version?: unknown; pid?: unknown; auxProxy?: unknown; auxProxySource?: unknown; watchdog?: unknown };
+        // trillion-context: an upstream billion-context proxy answering here is
+        // not ours — report it as not-ok (dropped by discovery, never a rotation
+        // or adoption target) and carry no version/pid it could be judged by.
+        if (isUpstreamHealthAnswer(data)) {
+            const line = describeUpstreamProxy(origin, data.version, data.pid);
+            if (line !== undefined) logHostEvent("warn", "launcher", line);
+            return { ok: false, upstream: true };
+        }
         const info: HealthInfo = { ok: Boolean(data.ok), instanceId: typeof data.instanceId === "string" ? data.instanceId : undefined };
         if (typeof data.version === "string") info.version = data.version;
         if (typeof data.pid === "number") info.pid = data.pid;
@@ -4084,12 +4098,12 @@ export async function registerWatcherDefault(origin: string, pid: number): Promi
         // silence stays at this layer, the handle carries the flag instead.
         if (!res.ok) {
             if (res.status === 409) return "refused";
-            console.error(`bili: watcher registration at ${origin} (owner pid ${pid}) returned HTTP ${res.status} — the shared proxy may exit when its first owner does; ${tail}`);
+            console.error(`trillion: watcher registration at ${origin} (owner pid ${pid}) returned HTTP ${res.status} — the shared proxy may exit when its first owner does; ${tail}`);
             return "failed";
         }
         return "ok";
     } catch (err) {
-        console.error(`bili: watcher registration at ${origin} (owner pid ${pid}) failed — the shared proxy may exit when its first owner does (${formatWatcherError(err)}); ${tail}`);
+        console.error(`trillion: watcher registration at ${origin} (owner pid ${pid}) failed — the shared proxy may exit when its first owner does (${formatWatcherError(err)}); ${tail}`);
         return "failed";
     }
 }
@@ -4248,9 +4262,9 @@ function isUserZoneInstance(inst: ProxyInstanceFile): boolean {
 
 function gateRefusalMessage(inst: ProxyInstanceFile, health: HealthInfo): string {
     const reason = health.watchdog && health.watchdog.armed === false
-        ? "it reports NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `bili start`)"
-        : "it does not report watchdog state (older bili build) — its lifecycle is unverifiable";
-    return `bili: refusing to attach to ${inst.origin} (pid ${inst.pid}) — ${reason}. It would outlive this session and ignore config edits until killed (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
+        ? "it reports NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `trillion start`)"
+        : "it does not report watchdog state (older trillion build) — its lifecycle is unverifiable";
+    return `trillion: refusing to attach to ${inst.origin} (pid ${inst.pid}) — ${reason}. It would outlive this session and ignore config edits until killed (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
 }
 
 /** #2905: attach-priority class. The caller's own declared lane is ALWAYS
@@ -4356,7 +4370,7 @@ function pickAttachable(
             if (!sameLane && !attachExternal && !isUserZoneInstance(c.inst)) {
                 if (!refusedLog.has(c.inst.origin)) {
                     refusedLog.add(c.inst.origin);
-                    const msg = `bili: refusing to attach to ${c.inst.origin} (pid ${c.inst.pid}) — health probe silent but TCP alive (BUSY, event loop saturated #3654) and its lifecycle is unverifiable from this lane. Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
+                    const msg = `trillion: refusing to attach to ${c.inst.origin} (pid ${c.inst.pid}) — health probe silent but TCP alive (BUSY, event loop saturated #3654) and its lifecycle is unverifiable from this lane. Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
                     console.error(msg);
                     diag?.(msg);
                 }
@@ -4747,7 +4761,7 @@ export function resolveNodeRuntime(
             const target = probed?.trim();
             if (target && target.length > 0 && looksLikeNodeExecutable(target, platform) && existsImpl(target)) {
                 if (target.toLowerCase() !== candidate.toLowerCase()) {
-                    teeLog("info", `bili: ${candidate} is a Windows node wrapper resolving to ${target} — spawning the real Node directly (#1887)`);
+                    teeLog("info", `trillion: ${candidate} is a Windows node wrapper resolving to ${target} — spawning the real Node directly (#1887)`);
                     subject = target;
                 }
             }
@@ -4756,7 +4770,7 @@ export function resolveNodeRuntime(
         }
         const major = probeNode(subject, env);
         if (major === undefined || major < MIN_PROXY_NODE_MAJOR) {
-            teeLog("warn", `bili: skipping ${candidate} — not a usable Node runtime (--version did not report v${MIN_PROXY_NODE_MAJOR}+; set BILLION_CONTEXT_NODE if this is wrong, #3383)`);
+            teeLog("warn", `trillion: skipping ${candidate} — not a usable Node runtime (--version did not report v${MIN_PROXY_NODE_MAJOR}+; set BILLION_CONTEXT_NODE if this is wrong, #3383)`);
             return undefined;
         }
         // #5663: identity gate. A version answer proves nothing about WHOSE
@@ -4769,7 +4783,7 @@ export function resolveNodeRuntime(
         // fallback anyway.
         const identity = probeIdentity(subject, env);
         if (identity?.electron && identity.execPath.toLowerCase() !== execPath.toLowerCase()) {
-            teeLog("warn", `bili: skipping ${candidate} — reports v${major}.x but is an Electron-as-node process of ${identity.execPath} (Electron ${identity.electron}), a different application than this host (${execPath}); such a daemon loses macOS Local Network authorization (instant EHOSTUNREACH to LAN upstreams) — set BILLION_CONTEXT_NODE to a real Node (#5663)`);
+            teeLog("warn", `trillion: skipping ${candidate} — reports v${major}.x but is an Electron-as-node process of ${identity.execPath} (Electron ${identity.electron}), a different application than this host (${execPath}); such a daemon loses macOS Local Network authorization (instant EHOSTUNREACH to LAN upstreams) — set BILLION_CONTEXT_NODE to a real Node (#5663)`);
             return undefined;
         }
         return subject;
@@ -4813,7 +4827,7 @@ export function resolveNodeRuntime(
                 // #5663: make the daemon's true executable visible at startup —
                 // the field failure was invisible because nothing logged which
                 // binary the daemon actually ran under.
-                teeLog("info", `bili: proxy runtime resolved: ${resolved}${resolved.toLowerCase() !== candidate.toLowerCase() ? ` (via wrapper ${candidate})` : ""}`);
+                teeLog("info", `trillion: proxy runtime resolved: ${resolved}${resolved.toLowerCase() !== candidate.toLowerCase() ? ` (via wrapper ${candidate})` : ""}`);
                 return resolved;
             }
         }
@@ -4823,10 +4837,10 @@ export function resolveNodeRuntime(
     // node exists anywhere above; ensureProxyRunning forces that var so the
     // child actually runs Node instead of relaunching the desktop app.
     if (electronVersion && electronVersion.length > 0) {
-        teeLog("warn", `bili: no usable Node runtime found on PATH or install dirs — falling back to the Electron host binary ${execPath} run as Node via ELECTRON_RUN_AS_NODE=1 (#1429/#3383)`);
+        teeLog("warn", `trillion: no usable Node runtime found on PATH or install dirs — falling back to the Electron host binary ${execPath} run as Node via ELECTRON_RUN_AS_NODE=1 (#1429/#3383)`);
         return execPath;
     }
-    throw new Error("bili: cannot find a Node runtime to spawn the proxy (this process is not Node) — set BILLION_CONTEXT_NODE");
+    throw new Error("trillion: cannot find a Node runtime to spawn the proxy (this process is not Node) — set BILLION_CONTEXT_NODE");
 }
 
 // #2864: the port log (%TEMP%/bili-proxy-<port>.log) collects the spawned
@@ -4932,12 +4946,12 @@ async function rotateStalePredecessor(
     const running = candidate.health.version;
     if (running === undefined || !isVersionNewer(VERSION, running)) return;
     console.error(
-        `bili: rotating stale proxy ${candidate.inst.origin} (pid ${candidate.inst.pid}, running v${running}) — ours is v${VERSION}; ` +
+        `trillion: rotating stale proxy ${candidate.inst.origin} (pid ${candidate.inst.pid}, running v${running}) — ours is v${VERSION}; ` +
         `requesting graceful shutdown before taking over port ${targetPort}`,
     );
     const asked = await requestShutdown(candidate.inst.origin);
     if (!asked) {
-        console.error(`bili: stale rotation skipped — ${candidate.inst.origin} refused /__bili/shutdown (older build); falling back to the normal spawn ladder`);
+        console.error(`trillion: stale rotation skipped — ${candidate.inst.origin} refused /__bili/shutdown (older build); falling back to the normal spawn ladder`);
         return;
     }
     const deadline = now() + STALE_ROTATION_WAIT_MS;
@@ -4951,7 +4965,7 @@ async function rotateStalePredecessor(
         const h = await fetchHealthInfoNoReuse(candidate.inst.origin);
         if (!h?.ok) break;
         if (now() >= deadline) {
-            console.error(`bili: stale rotation timed out after ${STALE_ROTATION_WAIT_MS}ms — ${candidate.inst.origin} still accepts fresh connections (listener open); falling back to the normal spawn ladder`);
+            console.error(`trillion: stale rotation timed out after ${STALE_ROTATION_WAIT_MS}ms — ${candidate.inst.origin} still accepts fresh connections (listener open); falling back to the normal spawn ladder`);
             return;
         }
         await sleep(HEALTH_POLL_INTERVAL_MS);
@@ -5021,7 +5035,7 @@ export function noteWatcherHeartbeatAck(origin: string): void {
     if (pending === undefined) return;
     watcherPendingRecovery.delete(origin);
     pending.diag(
-        `bili: watcher registration recovered at ${origin} (owner pid ${pending.pid}) — the shared proxy's watchdog now tracks this owner again; ` +
+        `trillion: watcher registration recovered at ${origin} (owner pid ${pending.pid}) — the shared proxy's watchdog now tracks this owner again; ` +
         `the earlier "may exit when its first owner does" warning is cleared`,
     );
 }
@@ -5255,7 +5269,7 @@ export async function ensureProxyRunning(
         // #3404: host-safe channel (#3200) — a raw console.* here lands on the
         // physical screen bypassing an in-host TUI renderer (host-log.ts),
         // e.g. into Pi's input draft after herdr session restore.
-        attachDiag(`bili: attaching to running proxy at ${inst.origin} (pid ${inst.pid})`);
+        attachDiag(`trillion: attaching to running proxy at ${inst.origin} (pid ${inst.pid})`);
         const reg = await registerOwner(inst);
         // #3544: keep re-asserting our liveness so the proxy's watchdog ages us
         // out by HEARTBEAT expiry, not just kill(pid,0) (identity-blind under
@@ -5311,13 +5325,13 @@ export async function ensureProxyRunning(
         if (target !== undefined) {
             const reason = instanceCompatible(target.inst, opts, codeFingerprint, foreignLanes);
             const remedy = reason === "code-fingerprint-mismatch"
-                ? "the target runs different bili bytes than this lane (typical: global install vs host-managed copy right after an update). A target that reports a STRICTLY NEWER build attaches automatically — reaching this message means it reports the same or an older build: align the two installs (restart the host once its copy converges), or stop the target"
+                ? "the target runs different trillion bytes than this lane (typical: global install vs host-managed copy right after an update). A target that reports a STRICTLY NEWER build attaches automatically — reaching this message means it reports the same or an older build: align the two installs (restart the host once its copy converges), or stop the target"
                 : reason !== undefined
                     ? `config shape mismatch (${reason}) — align the target's launch config with this lane's, or stop the target`
                     : "it passes compatibility but fails the lifecycle gate (no armed watchdog) — set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway";
-            msg = `bili: explicit attach target ${attachUrl} (pid ${target.inst.pid}) is not attachable: ${reason ?? "lifecycle gate"} — ${remedy}`;
+            msg = `trillion: explicit attach target ${attachUrl} (pid ${target.inst.pid}) is not attachable: ${reason ?? "lifecycle gate"} — ${remedy}`;
         } else {
-            msg = `bili: no live instance registered at the explicit attach target ${attachUrl} — the proxy there never published an instance record or its owner pid is dead; check its startup log`;
+            msg = `trillion: no live instance registered at the explicit attach target ${attachUrl} — the proxy there never published an instance record or its owner pid is dead; check its startup log`;
         }
         console.error(msg);
         attachDiag(msg);
@@ -5354,7 +5368,7 @@ export async function ensureProxyRunning(
         const squatter = probed.find((c) => c.inst.port === opts.port && instanceCompatible(c.inst, opts, codeFingerprint, foreignLanes) === undefined);
         if (squatter) {
             throw new Error(
-                `bili: port ${opts.port} is held by a lifecycle-less bili proxy at ${squatter.inst.origin} (pid ${squatter.inst.pid}) — ` +
+                `trillion: port ${opts.port} is held by a lifecycle-less trillion proxy at ${squatter.inst.origin} (pid ${squatter.inst.pid}) — ` +
                     `the #1335 attach gate refuses it by default and this launch pins the port, so no session-owned proxy can bind it either. ` +
                     `Kill that process (kill ${squatter.inst.pid}) or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to it anyway.`,
             );
@@ -5369,7 +5383,7 @@ export async function ensureProxyRunning(
     const waitForOtherStarter = async (): Promise<ProxyHandle | undefined> => {
         // #3404: same host-safe channel as attachTo above — normal startup
         // progress, not user-actionable.
-        attachDiag("bili: another bili launch is bringing up a proxy — waiting for it instead of spawning a second");
+        attachDiag("trillion: another trillion launch is bringing up a proxy — waiting for it instead of spawning a second");
         const waited = await waitForStarterInstance(readInstance, fetchHealthInfo, now, sleepImpl, opts, codeFingerprint, attachExternal, attachPolicy, attachUrl, refusedLog, attachDiag, foreignLanes, deps?.isConnectable ?? tcpConnectable);
         if (waited) {
             return attachTo(waited);
@@ -5414,7 +5428,7 @@ export async function ensureProxyRunning(
     const settleZonePort = (settled: number): void => {
         if (zoneLane !== undefined) (deps?.writeZonePort ?? writeZonePort)(zoneLane, settled);
     };
-    if (!script) throw new Error("bili: cannot resolve launcher script path");
+    if (!script) throw new Error("trillion: cannot resolve launcher script path");
     const logPath = path.join(os.tmpdir(), `bili-proxy-${port}.log`);
     rotatePortLogIfNeeded(logPath);
     const logFd = fs.openSync(logPath, "a");
@@ -5680,14 +5694,14 @@ export async function ensureProxyRunning(
             // answer ANY path with their index page) must not fall into the
             // generic "probe failed" clause — the probe SUCCEEDED.
             if (det.ok) {
-                return { text: `port ${port} answered but not with bili's health payload — a foreign service likely holds it`, selfHealthy: false };
+                return { text: `port ${port} answered but not with trillion's health payload — a foreign service likely holds it`, selfHealthy: false };
             }
             const d = det.detail ?? "unknown error";
             if (/^(ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|EPIPE)$/i.test(d)) {
                 return { text: `nothing is listening on port ${port} — the spawned child (${childAlive ? "still alive" : "already exited"}, pid ${child.pid ?? "?"}) never bound it`, selfHealthy: false };
             }
             if (/^HTTP \d{3}$/.test(d)) {
-                return { text: `port ${port} answered ${d} — the listener there is not reporting bili health`, selfHealthy: false };
+                return { text: `port ${port} answered ${d} — the listener there is not reporting trillion health`, selfHealthy: false };
             }
             // #3654: a timeout with a live TCP listener underneath is the
             // event-loop-saturation signature (connect succeeds, JS never runs)
@@ -5708,7 +5722,7 @@ export async function ensureProxyRunning(
             if (!slowStartNoticed && now() >= deadline - SLOW_START_GRACE_MS) {
                 slowStartNoticed = true;
                 console.error(
-                    `bili: spawned proxy not healthy after ${SPAWN_WAIT_MS}ms — child pid ${child.pid ?? "?"} is still starting up; extending wait to ${SPAWN_BUDGET_MS}ms total (${(await diagnosePort(true)).text}) (log: ${logPath}${logTail()})`,
+                    `trillion: spawned proxy not healthy after ${SPAWN_WAIT_MS}ms — child pid ${child.pid ?? "?"} is still starting up; extending wait to ${SPAWN_BUDGET_MS}ms total (${(await diagnosePort(true)).text}) (log: ${logPath}${logTail()})`,
                 );
             }
             await sleepImpl(HEALTH_POLL_INTERVAL_MS);
@@ -5771,7 +5785,7 @@ export async function ensureProxyRunning(
                     // all the user sees for hours, and "waiting" alone gives no
                     // exit from the deadlock.
                     attachDiag(
-                        `bili: port ${port} answers health${info.pid !== undefined ? ` (pid ${info.pid})` : ""} but is not the proxy this launcher spawned (child pid ${child.pid ?? "?"}) — waiting for the spawned instance to report its real origin; if that never happens, kill pid ${info.pid ?? "?"} or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead`,
+                        `trillion: port ${port} answers health${info.pid !== undefined ? ` (pid ${info.pid})` : ""} but is not the proxy this launcher spawned (child pid ${child.pid ?? "?"}) — waiting for the spawned instance to report its real origin; if that never happens, kill pid ${info.pid ?? "?"} or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead`,
                     );
                 }
             }
@@ -5806,15 +5820,15 @@ export async function ensureProxyRunning(
                 if (!compatible) continue;
                 if (!(await (deps.isConnectable ?? tcpConnectable)(inst.origin))) continue;
                 attachDiag(adoptedNewerVersion !== undefined
-                    ? `bili: adopting serving twin ${inst.origin} (pid ${inst.pid}) — reports v${adoptedNewerVersion}, strictly NEWER than this lane's v${VERSION}: the older generation yields so this spawn rides the newer build instead of deadlocking behind it (#4125)`
-                    : `bili: adopting serving twin ${inst.origin} (pid ${inst.pid}) — the spawned child lost the #3044 duplicate race to it; requests ride the existing instance (#3654)`);
+                    ? `trillion: adopting serving twin ${inst.origin} (pid ${inst.pid}) — reports v${adoptedNewerVersion}, strictly NEWER than this lane's v${VERSION}: the older generation yields so this spawn rides the newer build instead of deadlocking behind it (#4125)`
+                    : `trillion: adopting serving twin ${inst.origin} (pid ${inst.pid}) — the spawned child lost the #3044 duplicate race to it; requests ride the existing instance (#3654)`);
                 return attachTo(inst);
             }
             return undefined;
         };
         const rediscoverAfterChildExit = async (): Promise<ProxyHandle | undefined> => {
             console.error(
-                `bili: spawned proxy exited before becoming healthy — re-checking for a late-publishing listener on port ${port} before failing`,
+                `trillion: spawned proxy exited before becoming healthy — re-checking for a late-publishing listener on port ${port} before failing`,
             );
             const rediscoveryDeadline = now() + POST_EXIT_REDISCOVERY_MS;
             while (now() < rediscoveryDeadline) {
@@ -5824,7 +5838,7 @@ export async function ensureProxyRunning(
                 if (late) {
                     // #3404: successful-attach announcement on the recovery
                     // path — same class as attachTo, host-safe channel.
-                    attachDiag(`bili: attached to ${late.origin} (pid ${late.pid}) — it published its instance record after the initial discovery`);
+                    attachDiag(`trillion: attached to ${late.origin} (pid ${late.pid}) — it published its instance record after the initial discovery`);
                     return attachTo(late);
                 }
             }
@@ -5832,7 +5846,7 @@ export async function ensureProxyRunning(
         };
         if (childError !== undefined) {
             const detail = childError instanceof Error ? childError.message : String(childError);
-            throw new Error(`bili: proxy spawn failed (${detail}) (runtime: ${runtime}) (log: ${logPath})`);
+            throw new Error(`trillion: proxy spawn failed (${detail}) (runtime: ${runtime}) (log: ${logPath})`);
         }
         if (childExit) {
             // #3654: exit code 3 is the child's twin-collision signal (#3044
@@ -5843,7 +5857,7 @@ export async function ensureProxyRunning(
             if (childExit.code === TWIN_ADOPT_EXIT_CODE) {
                 const adopted = await adoptServingTwin();
                 if (adopted !== undefined) return adopted;
-                attachDiag("bili: serving-twin adoption failed verification — continuing with the standard post-exit re-discovery");
+                attachDiag("trillion: serving-twin adoption failed verification — continuing with the standard post-exit re-discovery");
             }
             // #1903: the child died before becoming healthy. Under strictPort
             // that death is almost certainly EADDRINUSE — proof the pinned port
@@ -5859,7 +5873,7 @@ export async function ensureProxyRunning(
             const detail = childExit.code !== null
                 ? `code ${childExit.code}${childExit.code === TWIN_ADOPT_EXIT_CODE ? " (twin-collision signal)" : ""}`
                 : childExit.signal ? `signal ${childExit.signal}` : "unknown reason";
-            throw new Error(`bili: proxy child exited before becoming healthy (${detail}) — ${(await diagnosePort(false)).text} (runtime: ${runtime}) (log: ${logPath}${logTail()})${failureHint()}`);
+            throw new Error(`trillion: proxy child exited before becoming healthy (${detail}) — ${(await diagnosePort(false)).text} (runtime: ${runtime}) (log: ${logPath}${logTail()})${failureHint()}`);
         }
         // #4994: where THIS child says it bound, parsed from its own log
         // segment ([spawnLogOffset..end] — no other spawn's lines can answer;
@@ -5914,7 +5928,7 @@ export async function ensureProxyRunning(
             // reached here because clobbered records starved it for the budget.
             settleZonePort(port);
             startOwnerHeartbeat(proxyOrigin(opts.host, port), watchPid);
-            attachDiag(`bili: adopting our own healthy child (pid ${child.pid}) at ${proxyOrigin(opts.host, port)} after ${SPAWN_BUDGET_MS}ms — the instance handshake never matched but the health probe proves this child serves the port; keeping it instead of killing (#4994)`);
+            attachDiag(`trillion: adopting our own healthy child (pid ${child.pid}) at ${proxyOrigin(opts.host, port)} after ${SPAWN_BUDGET_MS}ms — the instance handshake never matched but the health probe proves this child serves the port; keeping it instead of killing (#4994)`);
             return { origin: proxyOrigin(opts.host, port), port, child, logPath };
         }
         // Rung 2: the child laddered off the preferred port (EADDRINUSE hop) and
@@ -5926,15 +5940,15 @@ export async function ensureProxyRunning(
             if (info?.ok && info.pid === child.pid) {
                 settleZonePort(bound.port);
                 startOwnerHeartbeat(bound.origin, watchPid);
-                attachDiag(`bili: adopting our own healthy child (pid ${child.pid}) at ${bound.origin} after ${SPAWN_BUDGET_MS}ms — it bound ${bound.port} per its own listen line and answers health under our pid; keeping it instead of killing (#4994)`);
+                attachDiag(`trillion: adopting our own healthy child (pid ${child.pid}) at ${bound.origin} after ${SPAWN_BUDGET_MS}ms — it bound ${bound.port} per its own listen line and answers health under our pid; keeping it instead of killing (#4994)`);
                 return { origin: bound.origin, port: bound.port, child, logPath };
             }
         }
         killAbandonedChild(child);
         console.error(
-            `bili: killed spawned proxy (pid ${child.pid ?? "?"}) after ${SPAWN_BUDGET_MS}ms without health — ${diagnosis.text} (log: ${logPath}${logTail()})`,
+            `trillion: killed spawned proxy (pid ${child.pid ?? "?"}) after ${SPAWN_BUDGET_MS}ms without health — ${diagnosis.text} (log: ${logPath}${logTail()})`,
         );
-        throw new Error(`bili: proxy did not become healthy within ${SPAWN_BUDGET_MS}ms — ${diagnosis.text} (runtime: ${runtime}) (log: ${logPath}${logTail()})${failureHint()}`);
+        throw new Error(`trillion: proxy did not become healthy within ${SPAWN_BUDGET_MS}ms — ${diagnosis.text} (runtime: ${runtime}) (log: ${logPath}${logTail()})${failureHint()}`);
     } finally {
         if (claimed) clearStartingMarker(launchToken);
     }
@@ -5977,13 +5991,13 @@ function killAbandonedChild(child: SpawnChild | undefined): void {
         // a non-zero exit can also mean the pid already left (harmless — the
         // direct kill below still runs).
         if (tkError !== undefined) {
-            teeLog("warn", `bili: taskkill of abandoned proxy ${child.pid} reported failure (${tkError}) — its listener may survive the cleanup (#4125)`);
+            teeLog("warn", `trillion: taskkill of abandoned proxy ${child.pid} reported failure (${tkError}) — its listener may survive the cleanup (#4125)`);
         }
     }
     try {
         child.kill?.("SIGKILL");
     } catch (err) {
-        teeLog("warn", `bili: direct SIGKILL of abandoned proxy ${child.pid} failed (${err instanceof Error ? err.message : String(err)}) — its listener may survive the cleanup (#4125)`);
+        teeLog("warn", `trillion: direct SIGKILL of abandoned proxy ${child.pid} failed (${err instanceof Error ? err.message : String(err)}) — its listener may survive the cleanup (#4125)`);
     }
 }
 
@@ -6042,7 +6056,7 @@ export async function stopProxyGuarded(
     const others = watchers.filter((w) => w !== process.pid);
     if (others.length > 0) {
         console.error(
-            `bili: sparing the shared proxy at ${handle.origin} — ${others.length} other watcher${others.length === 1 ? "" : "s"} still attached; it will retire when the last one exits`,
+            `trillion: sparing the shared proxy at ${handle.origin} — ${others.length} other watcher${others.length === 1 ? "" : "s"} still attached; it will retire when the last one exits`,
         );
         return;
     }
@@ -6054,7 +6068,7 @@ export async function stopProxyGuarded(
  *  since prepare runs after ensureProxyRunning) and exit non-zero. The client
  *  is never spawned on this path. */
 async function abortLaunchOnBusyOverlay(handle: ProxyHandle, err: OverlayBusyError, deps: LauncherDeps): Promise<void> {
-    console.error(`bili: ${err.message}`);
+    console.error(`trillion: ${err.message}`);
     await stopProxyGuarded(handle, deps.fetchHealthInfo ?? fetchHealthInfoDefault);
     process.exit(1);
 }
@@ -6354,7 +6368,7 @@ function parsePort(raw: string | undefined): number {
     if (!raw || !raw.trim()) return 0;
     const port = parseInt(raw, 10);
     if (!Number.isFinite(port) || port < 1 || port > 65535) {
-        console.error(`bili: invalid --port "${raw}"`);
+        console.error(`trillion: invalid --port "${raw}"`);
         process.exit(2);
     }
     return port;
@@ -6393,16 +6407,16 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             const scan = scanClientPlugins(base, { env: discoveryEnv, cwd: process.cwd() });
             for (const f of scan.findings) {
                 if (isDesignBenign(f, base)) {
-                    console.error(`bili: note: ${f.entry} present (${f.source}) — bili's own ${f.client} sibling compressor; it stands down / is absorbed while bili owns this session, no action needed (#920/#2045).`);
+                    console.error(`trillion: note: ${f.entry} present (${f.source}) — trillion's own ${f.client} sibling compressor; it stands down / is absorbed while trillion owns this session, no action needed (#920/#2045).`);
                     continue;
                 }
                 const risk = f.match === "known"
-                    ? "It is bili's sibling compressor — two compressors on one conversation will double-compress and corrupt message refs."
+                    ? "It is trillion's sibling compressor — two compressors on one conversation will double-compress and corrupt message refs."
                     : "Its name matches compression keywords — IF it also compresses context, the two compressors will double-compress and corrupt message refs.";
-                console.error(`bili: WARNING: co-resident compression plugin on ${base}: ${f.entry} (${f.source}). ${risk} (#1206) — disable the other plugin, or don't route this client through bili.`);
+                console.error(`trillion: WARNING: co-resident compression plugin on ${base}: ${f.entry} (${f.source}). ${risk} (#1206) — disable the other plugin, or don't route this client through trillion.`);
                 // #2219: actionable follow-up — how to stop THIS client's own
                 // compaction (same per-client map as acp_status / web banner).
-                console.error(`bili:   fix (${base}): ${conflictRemediation(base)}`);
+                console.error(`trillion:   fix (${base}): ${conflictRemediation(base)}`);
             }
         } catch {
             // The scan is diagnostic only — never block client startup on it.
@@ -6418,13 +6432,13 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // spawned (a refusal after ensureProxyRunning leaks a detached child).
         const eff = resolveCodexEffectiveView(resolveCodexHome(discoveryEnv), config.codex ?? { providers: {} }, params.clientArgs);
         if (eff.fatal) {
-            console.error(`bili: ${eff.fatal}`);
+            console.error(`trillion: ${eff.fatal}`);
             process.exit(2);
         }
         if (eff.profileMissing) {
-            console.error(`bili: codex profile "${eff.profile}" has no ${resolveCodexHome(discoveryEnv)}/${eff.profile}.config.toml — codex runs on the base config only, so routing follows the base config too.`);
+            console.error(`trillion: codex profile "${eff.profile}" has no ${resolveCodexHome(discoveryEnv)}/${eff.profile}.config.toml — codex runs on the base config only, so routing follows the base config too.`);
         } else if (eff.profile) {
-            console.error(`bili: codex profile "${eff.profile}" loaded — route discovery uses the merged base+profile+CLI view.`);
+            console.error(`trillion: codex profile "${eff.profile}" loaded — route discovery uses the merged base+profile+CLI view.`);
         }
         config.codex = eff.config;
     }
@@ -6454,11 +6468,11 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 codexSlot = prepareCodexSessionSlot(resolveCodexHome(process.env));
             } catch (err) {
                 if (!(err instanceof OverlayBusyError)) throw err;
-                console.error(`bili: ${err.message}`);
+                console.error(`trillion: ${err.message}`);
                 process.exit(1);
             }
             codexLane = codexSlotLane(codexSlot);
-            console.error(`bili: codex session slot ${path.basename(codexSlot)} claimed — this launch's proxy runs on lane ${codexLane} (concurrent sessions stay isolated, #3203).`);
+            console.error(`trillion: codex session slot ${path.basename(codexSlot)} claimed — this launch's proxy runs on lane ${codexLane} (concurrent sessions stay isolated, #3203).`);
         }
     }
     let routes = discoverRoutes(base, config);
@@ -6488,9 +6502,9 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         const extAvailable = (piExt !== undefined && fs.existsSync(piExt)) || piPluginInstalled(piRealHome);
         if (!extAvailable) {
             throw new Error(
-                "bili: pi needs provider URL rewrites but the bili extension cannot load " +
+                "trillion: pi needs provider URL rewrites but the trillion extension cannot load " +
                     "(dist/agent/pi.js missing and the plugin is not installed in ~/.pi/agent/settings.json) — " +
-                    "reinstall billion-context or run `bili plugin install pi`",
+                    "reinstall @mochi-fish/trillion-context or run `trillion plugin install pi`",
             );
         }
     }
@@ -6505,7 +6519,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         const extAvailable = (piExt !== undefined && fs.existsSync(piExt)) || piPluginInstalled(piRealHome);
         if (!extAvailable) {
             console.error(
-                "bili: pi-inline needs the bili pi extension — run `bili plugin install pi` or reinstall billion-context " +
+                "trillion: pi-inline needs the trillion pi extension — run `trillion plugin install pi` or reinstall @mochi-fish/trillion-context " +
                     "(dist/agent/pi.js missing and the plugin is not installed in " + piRealHome + "/settings.json)",
             );
             process.exit(2);
@@ -6525,7 +6539,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         if (piExt && fs.existsSync(piExt) && !piPluginInstalled(piRealHome)) {
             inlineArgs = ["-e", piExt, ...inlineArgs];
         }
-        console.error("bili: pi-inline — compression runs inside pi (in-process engine + loopback WS bridge); no proxy is started.");
+        console.error("trillion: pi-inline — compression runs inside pi (in-process engine + loopback WS bridge); no proxy is started.");
         const { command, prefixArgs } = resolveClientCommand("pi", process.env, deps.platform ?? process.platform);
         let inlineCode = 0;
         try {
@@ -6534,7 +6548,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 platform: deps.platform,
             });
         } catch (err) {
-            console.error(`bili: failed to launch pi-inline: ${err instanceof Error ? err.message : String(err)}`);
+            console.error(`trillion: failed to launch pi-inline: ${err instanceof Error ? err.message : String(err)}`);
             inlineCode = 1;
         }
         process.exit(inlineCode ?? 0);
@@ -6551,7 +6565,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     if (params.client === "opencode-inline") {
         const ocPlugin = selfDistFile("agent/opencode-native.js");
         if (ocPlugin === undefined || !fs.existsSync(ocPlugin)) {
-            console.error("bili: opencode-inline needs the bili opencode plugin entry (dist/agent/opencode-native.js missing) — reinstall billion-context.");
+            console.error("trillion: opencode-inline needs the trillion opencode plugin entry (dist/agent/opencode-native.js missing) — reinstall @mochi-fish/trillion-context.");
             process.exit(2);
             return;
         }
@@ -6568,7 +6582,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         const dirMode = opencodeMajorVersion(resolveClientCommand("opencode", process.env).command) >= 2;
         const ocTmp = prepareOpencodeHttpRewrite(readOpencodeConfigRoot(process.env), "", [], [], ocPlugin, dirMode, inlineEnv);
         if (ocTmp) inlineEnv.OPENCODE_CONFIG = ocTmp;
-        console.error("bili: opencode-inline — compression runs inside opencode (in-process engine); no proxy is started.");
+        console.error("trillion: opencode-inline — compression runs inside opencode (in-process engine); no proxy is started.");
         const { command, prefixArgs } = resolveClientCommand("opencode", process.env, deps.platform ?? process.platform);
         let inlineCode = 0;
         try {
@@ -6577,7 +6591,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 platform: deps.platform,
             });
         } catch (err) {
-            console.error(`bili: failed to launch opencode-inline: ${err instanceof Error ? err.message : String(err)}`);
+            console.error(`trillion: failed to launch opencode-inline: ${err instanceof Error ? err.message : String(err)}`);
             inlineCode = 1;
         }
         process.exit(inlineCode ?? 0);
@@ -6588,9 +6602,9 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         const extAvailable = (ompExt !== undefined && fs.existsSync(ompExt)) || ompPluginLoadedFrom(ompRealHome);
         if (!extAvailable) {
             throw new Error(
-                "bili: omp needs provider URL rewrites but the bili extension cannot load " +
+                "trillion: omp needs provider URL rewrites but the trillion extension cannot load " +
                     "(dist/agent/omp.js missing and the plugin is not installed in ~/.omp/agent/config.yml) — " +
-                    "reinstall billion-context or run `bili plugin install omp`",
+                    "reinstall @mochi-fish/trillion-context or run `trillion plugin install omp`",
             );
         }
     }
@@ -6614,14 +6628,14 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     const extNonHttpProviders = base === "pi" || base === "omp" ? resolveNonHttpProviders(process.env) : [];
     const handle = await ensureProxyRunning({ host, port, passthrough, debug, lane: codexLane ?? base, strictPort: port > 0, mitmDomains: domains, modelWindows: collectModelWindows(config, base), modelMaxOutputs: collectModelMaxOutputs(config, base) }, deps);
     console.error(
-        `bili: started proxy at ${handle.origin} (MITM domains: ${domains.length ? domains.join(", ") : "defaults"})` +
+        `trillion: started proxy at ${handle.origin} (MITM domains: ${domains.length ? domains.join(", ") : "defaults"})` +
             ((base !== "kimi" && base !== "mcode" && base !== "aider" && routes.httpRewrites.length > 0) ? ` (HTTP /bili/ rewrites: ${routes.httpRewrites.length})` : "") +
             (routes.httpsRewrites.length > 0 ? ` (HTTPS cert rewrites: ${routes.httpsRewrites.length})` : "") +
             (routes.httpEnvRoutes.length > 0 ? ` (HTTP proxy-env routes: ${routes.httpEnvRoutes.length})` : "") +
             (params.client === "pi-test" ? " (no extensions)" : ""),
     );
     if (handle.logPath) {
-        console.error(`bili: proxy log: ${handle.logPath}`);
+        console.error(`trillion: proxy log: ${handle.logPath}`);
     }
 
     const ca = resolveCaCertPath(process.env);
@@ -6636,27 +6650,27 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     if (directUrl) {
         if (base === "codex") {
             console.error(
-                "bili: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the bili MCP tool calls do). For full compression use the default MITM mode (unset BILI_LAUNCHER_DIRECT).",
+                "trillion: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the bili MCP tool calls do). For full compression use the default MITM mode (unset BILI_LAUNCHER_DIRECT).",
             );
         } else if (base === "claude") {
             console.error(
-                "bili: direct-URL mode — claude's ANTHROPIC_BASE_URL is overridden to the proxy; a pre-configured relay is bypassed unless BILI_CLAUDE_UPSTREAM=<relay> is set. OAuth-subscription traffic requires the default MITM mode.",
+                "trillion: direct-URL mode — claude's ANTHROPIC_BASE_URL is overridden to the proxy; a pre-configured relay is bypassed unless BILI_CLAUDE_UPSTREAM=<relay> is set. OAuth-subscription traffic requires the default MITM mode.",
             );
         } else if (base === "qoder") {
             console.error(
-                "bili: BILI_LAUNCHER_DIRECT has no effect for qoder — its model endpoint scheme is hardcoded https with no base-URL override env, so qoder always runs in cert-MITM mode.",
+                "trillion: BILI_LAUNCHER_DIRECT has no effect for qoder — its model endpoint scheme is hardcoded https with no base-URL override env, so qoder always runs in cert-MITM mode.",
             );
         }
     }
     const codexUpstream = base === "codex" ? codexUpstreamUrl(config.codex) : undefined;
     const injectMcp = launcherInjectMcp(process.env, base, codexUpstream);
     if (injectMcp) {
-        console.error(`bili: injecting native bili MCP tools for ${base} (disable with BILI_LAUNCHER_PLUGIN=0).`);
+        console.error(`trillion: injecting native bili MCP tools for ${base} (disable with BILI_LAUNCHER_PLUGIN=0).`);
     } else if (base === "claude" || base === "codex") {
         if (process.env.BILI_LAUNCHER_PLUGIN === "0") {
-            console.error("bili: native MCP tools disabled (BILI_LAUNCHER_PLUGIN=0) — running in pure wire mode.");
+            console.error("trillion: native MCP tools disabled (BILI_LAUNCHER_PLUGIN=0) — running in pure wire mode.");
         } else {
-            console.error(`bili: codex upstream ${codexUpstream} is local/private — self-hosted models cannot see codex namespace MCP tools; using wire-injected flat tools instead (force MCP with BILI_LAUNCHER_PLUGIN=1).`);
+            console.error(`trillion: codex upstream ${codexUpstream} is local/private — self-hosted models cannot see codex namespace MCP tools; using wire-injected flat tools instead (force MCP with BILI_LAUNCHER_PLUGIN=1).`);
         }
     }
     const origin = handle.origin;
@@ -6756,7 +6770,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         env.SSL_CERT_FILE = resolveCombinedCaPath(process.env);
         if (routes.httpRewrites.length === 0 && routes.httpsDomains.length === 0) {
             console.error(
-                "bili: no hermes providers found in ~/.hermes/config.yaml — traffic will NOT go through the proxy (configure a provider first).",
+                "trillion: no hermes providers found in ~/.hermes/config.yaml — traffic will NOT go through the proxy (configure a provider first).",
             );
         }
     } else if (base === "dsh") {
@@ -6813,11 +6827,11 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             env.DSH_HOME = dshOverlayHome;
         } else if (routes.httpRewrites.length > 0) {
             console.error(
-                "bili: dsh settings.yaml could not be rewritten (unreadable or no matching endpoints) — loopback custom providers will NOT go through the proxy; other routes still do.",
+                "trillion: dsh settings.yaml could not be rewritten (unreadable or no matching endpoints) — loopback custom providers will NOT go through the proxy; other routes still do.",
             );
         } else if (!usesProxyEnv) {
             console.error(
-                "bili: no custom providers found in ~/.dsh/settings.yaml — proxying the built-in deepseek route via DEEPSEEK_BASE_URL only.",
+                "trillion: no custom providers found in ~/.dsh/settings.yaml — proxying the built-in deepseek route via DEEPSEEK_BASE_URL only.",
             );
         }
         // Native /acp command rides a --patch overlay (independent of the
@@ -6854,7 +6868,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             // errors; the live protection is the proxy's wire-level refusal on
             // every lane (openai/anthropic/responses).
             console.error(
-                "bili: dsh native install detected — the launcher's compaction-basic auto:false overlay patch is skipped (a second bili-native entry would hard-fail dsh boot), and DSH mounts compaction in an agent preset whose nested rows no patch layer can address by id (#1772/#2360): dsh native compaction stays ARMED unless you apply the #2474 full-snapshot override of the preset-standard row in your profile's cordis.patch.yml (config replaces wholesale — see the plugin's boot warning for the exact recipe). Protection is bili's wire-level refusal of dsh compaction calls on all lanes (openai/anthropic/responses, #1729/#2193/#2360) — if you see 'fold epoch confirmation required' (older builds: 'compression substrate appears destroyed') or chained 'compress FAILED' errors, a dsh checkpoint has landed outside bili's knowledge.",
+                "trillion: dsh native install detected — the launcher's compaction-basic auto:false overlay patch is skipped (a second bili-native entry would hard-fail dsh boot), and DSH mounts compaction in an agent preset whose nested rows no patch layer can address by id (#1772/#2360): dsh native compaction stays ARMED unless you apply the #2474 full-snapshot override of the preset-standard row in your profile's cordis.patch.yml (config replaces wholesale — see the plugin's boot warning for the exact recipe). Protection is trillion's wire-level refusal of dsh compaction calls on all lanes (openai/anthropic/responses, #1729/#2193/#2360) — if you see 'fold epoch confirmation required' (older builds: 'compression substrate appears destroyed') or chained 'compress FAILED' errors, a dsh checkpoint has landed outside trillion's knowledge.",
             );
         }
         if (dshAcpPatch) clientArgs = dshArgsWithPatch(clientArgs, dshAcpPatch);
@@ -6882,11 +6896,11 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         }
         if (routes.httpRewrites.length > 0) {
             console.error(
-                `bili: ${routes.httpRewrites.length} loopback endpoint(s) in ${resolveKimiHome(process.env)}/config.toml bypass Kimi Code's unconditional loopback NO_PROXY rule and will NOT go through the proxy — prefix their base_url with ${origin}/bili/ manually to compress them.`,
+                `trillion: ${routes.httpRewrites.length} loopback endpoint(s) in ${resolveKimiHome(process.env)}/config.toml bypass Kimi Code's unconditional loopback NO_PROXY rule and will NOT go through the proxy — prefix their base_url with ${origin}/bili/ manually to compress them.`,
             );
         } else if (!usesProxyEnv) {
             console.error(
-                `bili: no routable providers found in ${resolveKimiHome(process.env)}/config.toml — traffic will NOT go through the proxy (configure a provider first).`,
+                `trillion: no routable providers found in ${resolveKimiHome(process.env)}/config.toml — traffic will NOT go through the proxy (configure a provider first).`,
             );
         }
     } else if (base === "mcode") {
@@ -6912,11 +6926,11 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         const mcodeConfigPath = `${process.env.MINIMAX_DATA_DIR?.trim() || process.env.MAVIS_DATA_DIR?.trim() || path.join(os.homedir(), ".minimax")}/config.yaml`;
         if (routes.httpRewrites.length > 0) {
             console.error(
-                `bili: ${routes.httpRewrites.length} loopback endpoint(s) in your MiniMax Code ${mcodeConfigPath} (profile variants ~/.minimax-<profile>/config.yaml count too) bypass its unconditional loopback NO_PROXY rule and will NOT go through the proxy — prefix their base_url with ${origin}/bili/ manually to compress them.`,
+                `trillion: ${routes.httpRewrites.length} loopback endpoint(s) in your MiniMax Code ${mcodeConfigPath} (profile variants ~/.minimax-<profile>/config.yaml count too) bypass its unconditional loopback NO_PROXY rule and will NOT go through the proxy — prefix their base_url with ${origin}/bili/ manually to compress them.`,
             );
         } else if (!usesProxyEnv) {
             console.error(
-                `bili: no routable providers found in your MiniMax Code ${mcodeConfigPath} — traffic will NOT go through the proxy (configure a provider first).`,
+                `trillion: no routable providers found in your MiniMax Code ${mcodeConfigPath} — traffic will NOT go through the proxy (configure a provider first).`,
             );
         }
     } else if (base === "qoder") {
@@ -6941,7 +6955,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         });
         Object.assign(env, qoderBudget);
         if (qoderBudget[`${qoderPrefix}_AUTOCOMPACT_WINDOW`] !== undefined) {
-            console.error(`bili: qoder budget aligned — ${qoderPrefix}_AUTOCOMPACT_WINDOW=${qoderBudget[`${qoderPrefix}_AUTOCOMPACT_WINDOW`]}`);
+            console.error(`trillion: qoder budget aligned — ${qoderPrefix}_AUTOCOMPACT_WINDOW=${qoderBudget[`${qoderPrefix}_AUTOCOMPACT_WINDOW`]}`);
         }
     } else if (base === "trae") {
         // #655: cert-MITM like codex/qoder (Go binary honors HTTPS_PROXY; CA
@@ -6960,7 +6974,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         env = buildGeminiEnv(origin, ca, routes.httpRewrites, routes.httpsRewrites, stripInheritedProxy(process.env));
         if (routes.httpRewrites.length === 0 && routes.httpsRewrites.length === 0) {
             console.error(
-                "bili: no routable gemini upstream found (unparseable GOOGLE_GEMINI_BASE_URL?) — traffic will NOT go through the proxy.",
+                "trillion: no routable gemini upstream found (unparseable GOOGLE_GEMINI_BASE_URL?) — traffic will NOT go through the proxy.",
             );
         }
     } else if (base === "iflow") {
@@ -6969,7 +6983,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         env = buildIflowEnv(origin, ca, routes.httpRewrites, routes.httpsRewrites, stripInheritedProxy(process.env));
         if (routes.httpRewrites.length === 0 && routes.httpsRewrites.length === 0) {
             console.error(
-                "bili: no routable iFlow upstream found (unparseable IFLOW_BASE_URL?) — traffic will NOT go through the proxy.",
+                "trillion: no routable iFlow upstream found (unparseable IFLOW_BASE_URL?) — traffic will NOT go through the proxy.",
             );
         }
     } else if (base === "qwen") {
@@ -6986,7 +7000,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         env = buildAntigravityEnv(origin, ca, routes.httpRewrites, routes.httpsRewrites, stripInheritedProxy(process.env));
         if (routes.httpRewrites.length === 0 && routes.httpsRewrites.length === 0) {
             console.error(
-                "bili: no routable antigravity upstream found (unparseable CLOUD_CODE_URL?) — traffic will NOT go through the proxy.",
+                "trillion: no routable antigravity upstream found (unparseable CLOUD_CODE_URL?) — traffic will NOT go through the proxy.",
             );
         }
     } else if (base === "aider") {
@@ -7004,15 +7018,15 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             : stripInternalLauncherChannels(process.env);
         if (routes.httpRewrites.length > 0) {
             console.error(
-                `bili: ${routes.httpRewrites.length} loopback endpoint(s) declared for aider bypass NO_PROXY and will NOT go through the proxy — point their base URL at ${origin}/bili/<url> manually (e.g. via --openai-api-base) to compress them.`,
+                `trillion: ${routes.httpRewrites.length} loopback endpoint(s) declared for aider bypass NO_PROXY and will NOT go through the proxy — point their base URL at ${origin}/bili/<url> manually (e.g. via --openai-api-base) to compress them.`,
             );
         } else if (!usesProxyEnv) {
             console.error(
-                "bili: no routable aider endpoint found — traffic will NOT go through the proxy.",
+                "trillion: no routable aider endpoint found — traffic will NOT go through the proxy.",
             );
         } else if (!aiderDeclared) {
             console.error(
-                `bili: no aider endpoint declared (OPENAI_API_BASE / --openai-api-base / .aider.conf.yml) — assuming ${AIDER_DEFAULT_MODEL_HOSTS.join(" + ")}; pass --mitm-domain <host> for other relays.`,
+                `trillion: no aider endpoint declared (OPENAI_API_BASE / --openai-api-base / .aider.conf.yml) — assuming ${AIDER_DEFAULT_MODEL_HOSTS.join(" + ")}; pass --mitm-domain <host> for other relays.`,
             );
         }
     } else if (base === "copilot") {
@@ -7062,12 +7076,12 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 gooseOverlay = overlay;
                 env.GOOSE_PATH_ROOT = overlay.root;
             } else {
-                console.error("bili: goose custom-provider rewrite unavailable (overlay could not be prepared) — those endpoints will NOT go through the proxy");
+                console.error("trillion: goose custom-provider rewrite unavailable (overlay could not be prepared) — those endpoints will NOT go through the proxy");
             }
         }
         const active = config.goose?.activeProvider;
         if (active && active !== "openai" && active !== "anthropic" && !(active in (config.goose?.customProviders ?? {}))) {
-            console.error(`bili: goose active provider "${active}" has no override seam (not built-in openai/anthropic, not a discovered custom provider) — its model traffic will NOT go through the proxy`);
+            console.error(`trillion: goose active provider "${active}" has no override seam (not built-in openai/anthropic, not a discovered custom provider) — its model traffic will NOT go through the proxy`);
         }
     } else if (base === "codex") {
         // Per-spawn conversation id for the MCP shell's headless
@@ -7090,7 +7104,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             if (!codexRunModePinned(params.clientArgs)) {
                 if (codexSupportsNoDaemon(codexBin, codexPrefix, deps.platform ?? process.platform)) {
                     clientArgs = ["--no-daemon", ...clientArgs];
-                    console.error("bili: codex pinned to embedded mode (--no-daemon) — the launcher proxy is session-scoped; a shared background server would outlive it and bypass compression.");
+                    console.error("trillion: codex pinned to embedded mode (--no-daemon) — the launcher proxy is session-scoped; a shared background server would outlive it and bypass compression.");
                 }
             }
             const budgetArgs = await resolveCodexBudgetArgs({
@@ -7102,7 +7116,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             });
             if (budgetArgs.length > 0) {
                 clientArgs = [...budgetArgs, ...clientArgs];
-                console.error(`bili: codex budget aligned — ${budgetArgs.slice(2).join(", ")} (model: ${config.codex?.model})`);
+                console.error(`trillion: codex budget aligned — ${budgetArgs.slice(2).join(", ")} (model: ${config.codex?.model})`);
             }
         }
         // #1802: every routed launch points CODEX_HOME at the overlay so the
@@ -7137,10 +7151,10 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             }
             if (inj.clientArgs.length > 0) clientArgs = [...inj.clientArgs, ...clientArgs];
             Object.assign(env, inj.envPatch);
-            if (inj.warning) console.error(`bili: ${inj.warning}`);
+            if (inj.warning) console.error(`trillion: ${inj.warning}`);
             if (inj.envPatch.CODEX_SQLITE_HOME !== undefined) {
                 console.error(
-                    `bili: codex state shared — CODEX_SQLITE_HOME=${inj.envPatch.CODEX_SQLITE_HOME}; ` +
+                    `trillion: codex state shared — CODEX_SQLITE_HOME=${inj.envPatch.CODEX_SQLITE_HOME}; ` +
                         "the SQLite state lives in the real home (one live db across native/bili runs), no overlay copies.",
                 );
             }
@@ -7167,7 +7181,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         });
         Object.assign(env, codebuddyBudget);
         if (codebuddyBudget.CODEBUDDY_AUTO_COMPACT_WINDOW !== undefined) {
-            console.error(`bili: codebuddy budget aligned — CODEBUDDY_AUTO_COMPACT_WINDOW=${codebuddyBudget.CODEBUDDY_AUTO_COMPACT_WINDOW}`);
+            console.error(`trillion: codebuddy budget aligned — CODEBUDDY_AUTO_COMPACT_WINDOW=${codebuddyBudget.CODEBUDDY_AUTO_COMPACT_WINDOW}`);
         }
     } else {
         // Vertex AI: computed before the env builders because direct-URL mode
@@ -7190,13 +7204,13 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // client would call Google directly and bili would see nothing at all.
         if (config.claude?.vertexEnabled && claudeVertex === null) {
             console.error(
-                "bili: CLAUDE_CODE_USE_VERTEX=1 but neither ANTHROPIC_VERTEX_BASE_URL nor a usable CLOUD_ML_REGION is set — Vertex traffic will bypass bili entirely (no compression, no session); set CLOUD_ML_REGION (global or your region) or ANTHROPIC_VERTEX_BASE_URL and relaunch.",
+                "trillion: CLAUDE_CODE_USE_VERTEX=1 but neither ANTHROPIC_VERTEX_BASE_URL nor a usable CLOUD_ML_REGION is set — Vertex traffic will bypass trillion entirely (no compression, no session); set CLOUD_ML_REGION (global or your region) or ANTHROPIC_VERTEX_BASE_URL and relaunch.",
             );
         } else if (claudeVertex !== null) {
-            console.error(`bili: claude on Vertex AI — ANTHROPIC_VERTEX_BASE_URL routed via bili (${claudeVertex})`);
+            console.error(`trillion: claude on Vertex AI — ANTHROPIC_VERTEX_BASE_URL routed via trillion (${claudeVertex})`);
             const explicit = config.claude?.vertexBaseUrl?.trim();
             if (explicit && vertexBaseUrlLacksV1(explicit)) {
-                console.error(`bili: ANTHROPIC_VERTEX_BASE_URL=${explicit} carries no /v1 segment — Vertex serves /v1/projects/… and 404s the version-less path unless your endpoint adds it.`);
+                console.error(`trillion: ANTHROPIC_VERTEX_BASE_URL=${explicit} carries no /v1 segment — Vertex serves /v1/projects/… and 404s the version-less path unless your endpoint adds it.`);
             }
         }
         const claudeModel = nonEmpty(process.env.ANTHROPIC_MODEL) ? process.env.ANTHROPIC_MODEL : config.claude?.model;
@@ -7212,7 +7226,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         });
         Object.assign(env, claudeBudget);
         if (claudeBudget.CLAUDE_CODE_AUTO_COMPACT_WINDOW !== undefined) {
-            console.error(`bili: claude budget aligned — CLAUDE_CODE_AUTO_COMPACT_WINDOW=${claudeBudget.CLAUDE_CODE_AUTO_COMPACT_WINDOW}`);
+            console.error(`trillion: claude budget aligned — CLAUDE_CODE_AUTO_COMPACT_WINDOW=${claudeBudget.CLAUDE_CODE_AUTO_COMPACT_WINDOW}`);
         }
         // #964 coexistence: a native install (`bili plugin install claude`)
         // pins env.ANTHROPIC_BASE_URL to the STABLE port in user settings —
@@ -7243,7 +7257,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             const settingsArg = buildClaudeSettingsArg(deps.platform ?? process.platform, override, vertexSettings);
             if (settingsArg.tmpFile) tmpFiles.push(settingsArg.tmpFile);
             clientArgs = [...settingsArg.clientArgs, ...clientArgs];
-            console.error(`bili: claude native install detected — overriding its static ANTHROPIC_BASE_URL with this launcher's proxy (${override}); the SessionStart hook stays dormant for this session.`);
+            console.error(`trillion: claude native install detected — overriding its static ANTHROPIC_BASE_URL with this launcher's proxy (${override}); the SessionStart hook stays dormant for this session.`);
         }
         if (injectMcp) {
             const mcpFile = path.join(os.tmpdir(), `bili-mcp-${Date.now()}.json`);
@@ -7262,7 +7276,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             platform: deps.platform,
         });
     } catch (err) {
-        console.error(`bili: failed to launch ${params.client}: ${err instanceof Error ? err.message : String(err)}`);
+        console.error(`trillion: failed to launch ${params.client}: ${err instanceof Error ? err.message : String(err)}`);
         code = 1;
     } finally {
         await stopProxyGuarded(handle, deps.fetchHealthInfo ?? fetchHealthInfoDefault);
@@ -7313,10 +7327,10 @@ export async function runTestPi(params: RunTestPiParams, deps: LauncherDeps = {}
     ]);
     const handle = await ensureProxyRunning({ host, port, passthrough, debug, lane: "pi", strictPort: port > 0, mitmDomains: domains, modelWindows: collectModelWindows(config, "pi"), modelMaxOutputs: collectModelMaxOutputs(config, "pi") }, deps);
     console.error(
-        `bili: started proxy at ${handle.origin} (MITM domains: ${domains.length ? domains.join(", ") : "defaults"})`,
+        `trillion: started proxy at ${handle.origin} (MITM domains: ${domains.length ? domains.join(", ") : "defaults"})`,
     );
     if (handle.logPath) {
-        console.error(`bili: proxy log: ${handle.logPath}`);
+        console.error(`trillion: proxy log: ${handle.logPath}`);
     }
 
     const ca = resolveCaCertPath(process.env);
@@ -7341,7 +7355,7 @@ export async function runTestPi(params: RunTestPiParams, deps: LauncherDeps = {}
     try {
         code = await runClient(command, [...prefixArgs, ...args], env, { spawnImpl: deps.spawnImpl });
     } catch (err) {
-        console.error(`bili: pi test failed: ${err instanceof Error ? err.message : String(err)}`);
+        console.error(`trillion: pi test failed: ${err instanceof Error ? err.message : String(err)}`);
         code = 1;
     } finally {
         await stopProxyGuarded(handle, deps.fetchHealthInfo ?? fetchHealthInfoDefault);

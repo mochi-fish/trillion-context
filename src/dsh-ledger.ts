@@ -68,7 +68,7 @@ interface LedgerConvergenceResult {
 }
 
 const PKG_ESCAPED = DSH_PACKAGE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const PKG_ENTRY_RE = new RegExp(`^([ \\t]+)${PKG_ESCAPED}:([ \\t]*(\\S+))?[ \\t]*$`);
+const PKG_ENTRY_RE = new RegExp(`^([ \\t]+)['"]?${PKG_ESCAPED}['"]?:([ \\t]*(\\S+))?[ \\t]*$`);
 
 function readJsonFile(file: string): unknown {
     try {
@@ -199,7 +199,7 @@ export function specAdmits(spec: string, version: string): boolean | undefined {
 }
 
 function remediation(profile: string): string {
-    return `run \`bili doctor --fix\` to converge the ledgers to the on-disk copy, or reinstall through the host channel (\`dsh plugin --profile ${profile} add ${DSH_PACKAGE}\` / \`bili plugin install dsh\`)`;
+    return `run \`trillion doctor --fix\` to converge the ledgers to the on-disk copy, or reinstall through the host channel (\`dsh plugin --profile ${profile} add ${DSH_PACKAGE}\` / \`trillion plugin install dsh\`)`;
 }
 
 /** Pure per-profile audit: compare manifest spec / lockfile resolution /
@@ -302,11 +302,11 @@ function patchNestedEntries(lines: string[], from: number, to: number, spec: str
             }
         }
         if (!sawSpecifier || !sawVersion) {
-            return { kind: "fail", reason: "the lockfile's billion-context entry lacks both specifier: and version: fields — structure not recognized, manual repair needed" };
+            return { kind: "fail", reason: "the lockfile's trillion-context entry lacks both specifier: and version: fields — structure not recognized, manual repair needed" };
         }
         patched++;
     }
-    if (patched === 0) return { kind: "fail", reason: "no billion-context entry found in the lockfile — run 'dsh plugin --profile <name> add billion-context' once so the package manager records the resolution, then retry" };
+    if (patched === 0) return { kind: "fail", reason: "no trillion-context entry found in the lockfile — run 'dsh plugin --profile <name> add @mochi-fish/trillion-context' once so the package manager records the resolution, then retry" };
     return { kind: "ok", next: lines.join("\n"), details };
 }
 
@@ -323,7 +323,7 @@ function patchFlatEntries(lines: string[], spec: string, version: string): PnpmP
             if (m === null || m[3] === undefined) continue;
             const cur = unquote(m[3]);
             if (cur !== value) {
-                lines[i] = `${m[1]}${DSH_PACKAGE}: ${yamlScalar(value)}`;
+                lines[i] = `${m[1]}${DSH_PACKAGE.startsWith("@") ? `'${DSH_PACKAGE}'` : DSH_PACKAGE}: ${yamlScalar(value)}`;
                 details.push({ file: "pnpm-lock.yaml", field, before: cur, after: value });
             }
             return undefined;
@@ -360,14 +360,14 @@ export function patchPnpmLock(text: string, spec: string, version: string): Pnpm
             const sub = patchNestedEntries(lines.slice(range[0], range[1]), 0, range[1] - range[0], spec, version);
             if (sub.kind === "fail") {
                 // an entry-less section is fine when another section holds the entry
-                if (patched === 0 && !sub.reason.startsWith("no billion-context entry")) return sub;
+                if (patched === 0 && !sub.reason.startsWith("no trillion-context entry")) return sub;
                 continue;
             }
             lines.splice(range[0], range[1] - range[0], ...sub.next.split("\n"));
             details.push(...sub.details);
             patched++;
         }
-        if (patched === 0) return { kind: "fail", reason: "no billion-context entry found in the lockfile — run 'dsh plugin --profile <name> add billion-context' once so the package manager records the resolution, then retry" };
+        if (patched === 0) return { kind: "fail", reason: "no trillion-context entry found in the lockfile — run 'dsh plugin --profile <name> add @mochi-fish/trillion-context' once so the package manager records the resolution, then retry" };
         return { kind: "ok", next: lines.join("\n"), details };
     }
     return { kind: "fail", reason: "lockfile shape not recognized (no importers/specifiers/dependencies sections)" };
@@ -390,7 +390,7 @@ export function patchNpmLock(raw: string, spec: string, version: string): PnpmPa
     if (root === undefined) return { kind: "fail", reason: "package-lock.json has no root (\"\") package entry" };
     const deps = (typeof root.dependencies === "object" && root.dependencies !== null ? root.dependencies : {}) as Record<string, unknown>;
     if (typeof deps[DSH_PACKAGE] === "string" && deps[DSH_PACKAGE] !== spec) {
-        details.push({ file: "package-lock.json", field: "root dependencies[billion-context]", before: String(deps[DSH_PACKAGE]), after: spec });
+        details.push({ file: "package-lock.json", field: "root dependencies[trillion-context]", before: String(deps[DSH_PACKAGE]), after: spec });
     }
     deps[DSH_PACKAGE] = spec;
     root.dependencies = deps;
@@ -399,8 +399,8 @@ export function patchNpmLock(raw: string, spec: string, version: string): PnpmPa
     if (typeof entry.version === "string" && entry.version !== version) {
         details.push({ file: "package-lock.json", field: "version", before: entry.version, after: version });
         entry.version = version;
-        if (typeof entry.resolved === "string" && entry.resolved.includes(`/${DSH_PACKAGE}/-/${DSH_PACKAGE}-`)) {
-            const nextResolved = entry.resolved.replace(new RegExp(`${PKG_ESCAPED}-[^/"]*\\.tgz$`), `${DSH_PACKAGE}-${version}.tgz`);
+        if (typeof entry.resolved === "string" && entry.resolved.includes(`/${DSH_PACKAGE}/-/${DSH_PACKAGE.split("/").pop()}-`)) {
+            const nextResolved = entry.resolved.replace(new RegExp(`${PKG_ESCAPED.split("/").pop()}-[^/"]*\\.tgz$`), `${DSH_PACKAGE.split("/").pop()}-${version}.tgz`);
             if (nextResolved !== entry.resolved) details.push({ file: "package-lock.json", field: "resolved", before: entry.resolved, after: nextResolved });
             entry.resolved = nextResolved;
         }
@@ -458,7 +458,7 @@ export function convergeDshLedger(profileDir: string, targetVersion: string): Le
     const fail = (error: string): LedgerConvergenceResult => ({ changed: [], details: [], notes, error });
 
     const spec = state.spec;
-    if (spec === undefined) return fail("no billion-context dependency declared in the profile manifest — nothing to converge");
+    if (spec === undefined) return fail("no trillion-context dependency declared in the profile manifest — nothing to converge");
     if (!isRegistryDepSpec(spec)) {
         notes.push(`local pin ${spec} respected — nothing written`);
         return { changed: [], details: [], notes };
@@ -478,7 +478,7 @@ export function convergeDshLedger(profileDir: string, targetVersion: string): Le
         // unjudgeable) specs can still ride along — the lockfile converges and
         // the declaration stays the user's.
         if (specAdmits(spec, targetVersion) === false) {
-            return fail(`manifest spec ${spec} does not admit the on-disk v${targetVersion} and is outside bili's rewrite authority (only ^x.y.z / x.y.z forms are converged) — align the declaration yourself, or reinstall through the host channel`);
+            return fail(`manifest spec ${spec} does not admit the on-disk v${targetVersion} and is outside trillion's rewrite authority (only ^x.y.z / x.y.z forms are converged) — align the declaration yourself, or reinstall through the host channel`);
         }
         notes.push(`spec ${spec} kept as declared (not a convergable form)`);
     } else if (plan.reason !== undefined) {
@@ -519,7 +519,7 @@ export function convergeDshLedger(profileDir: string, targetVersion: string): Le
         const err = atomicWriteText(path.join(profileDir, "package.json"), plan.nextRaw ?? "");
         if (err !== undefined) return { changed, details, notes, error: `manifest write failed: ${err}` };
         changed.push("package.json");
-        details.push({ file: "package.json", field: "dependencies[billion-context]", before: spec, after: finalSpec });
+        details.push({ file: "package.json", field: "dependencies[trillion-context]", before: spec, after: finalSpec });
     }
     if (lockNext !== undefined) {
         const lockFile = state.lockKind === "pnpm" ? "pnpm-lock.yaml" : "package-lock.json";

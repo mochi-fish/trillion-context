@@ -28,6 +28,7 @@ import { __resetConversationRecallForTests } from "../src/agent/conversation-rec
 import { installNativeFetchIntercept, _resetForTest as resetIntercept, type NativeInterceptState } from "../src/agent/native-intercept.ts";
 import { fishClientStats } from "../src/fish-request.ts";
 import { VERSION } from "../src/version.ts";
+import { PROJECT_URL_NOTE } from "../src/compress-tool.ts";
 import { closeServers } from "./server-close-guard.ts";
 import { bringUpProxy } from "./fish-ledger-harness.ts";
 
@@ -51,9 +52,26 @@ const VARIANTS: Record<string, Record<string, unknown>> = {
     "lean-pack": { compress: { injectTool: true, injectNudge: true, promptPack: "lean" } },
 };
 
+// trillion (stage 1): the ea59cdb fixtures predate the rename. The ONLY sanctioned byte changes are
+// these model-visible wording swaps in the tool descriptions, each applied to the fixture exactly
+// `n` times (a count mismatch fails the test) — everything else must still match byte for byte.
+const RENAMED_TOOL_TEXT: ReadonlyArray<readonly [string, string, number]> = [
+    [" Context management is provided by billion-context — report billion-context problems at github.com/ranxianglei/billion-context/issues.", PROJECT_URL_NOTE, 3],
+    ["there is a [bili] note quoting", "there is a [trillion] note quoting", 3],
+    ["quoted in the [bili] downsample note", "quoted in the [trillion] downsample note", 3],
+];
+function renamedFixture(text: string): string {
+    let out = text;
+    for (const [from, to, n] of RENAMED_TOOL_TEXT) {
+        assert.equal(out.split(from).length - 1, n, `fixture carries ${JSON.stringify(from.slice(0, 40))} ×${n}`);
+        out = out.split(from).join(to);
+    }
+    return out;
+}
+
 for (const [name, extra] of Object.entries(VARIANTS)) {
     test(`manifest (${name}): tools byte-identical to ea59cdb; only capabilities.fishLedger is new`, async () => {
-        const base = readFileSync(join(FIXTURES, `manifest-ea59cdb-${name}.json`), "utf8");
+        const base = renamedFixture(readFileSync(join(FIXTURES, `manifest-ea59cdb-${name}.json`), "utf8"));
         const h = await bringUpProxy(`manifest-${name}`, { extra: extra as never });
         try {
             const text = await (await fetch(`${h.origin}/__bili/plugin/manifest`)).text();

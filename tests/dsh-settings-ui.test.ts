@@ -301,7 +301,7 @@ test("#1809: route registration rides the injected context's effect lifecycle", 
             };
             apply(ctx as Parameters<typeof apply>[0]);
             assert.equal(effects.length, 1, "registration must be wrapped in the context effect");
-            assert.equal(effects[0].label, "bili: panel routes (origin + admin relay)");
+            assert.equal(effects[0].label, "trillion: panel routes (origin + admin relay)");
             const cleanup = effects[0].fn();
             assert.equal(routes.length, 2);
             // #3373 review: the effect fn must hand back a combined disposer —
@@ -524,7 +524,7 @@ async function mountClient(extra: Record<string, unknown>, slotName = "settings.
     vm.runInContext(code, sandbox, { filename: "dsh-native-client.bundle.js" });
     assert.equal(registrations.length, 1);
     // Must equal the loader entry name the scanner keys its graph row by.
-    assert.equal(registrations[0].id, "billion-context");
+    assert.equal(registrations[0].id, "@mochi-fish/trillion-context");
     type EffectSlot = { deps: readonly unknown[] | undefined; cleanup: (() => void) | undefined };
     let hookStates: unknown[] = [];
     let hookIndex = 0;
@@ -657,10 +657,10 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
     assert.equal(settings.order, 100);
     assert.equal(settings.locale, "bili");
     assert.equal(typeof settings.label, "function");
-    assert.equal((settings.label as () => string)(), "bili设置");
+    assert.equal((settings.label as () => string)(), "trillion设置");
     const bundle = m.optionsBySlot.get("plugins.bundle.config")!;
     assert.equal(bundle.name, "plugins.bundle.config");
-    assert.equal(bundle.key, "billion-context");
+    assert.equal(bundle.key, "@mochi-fish/trillion-context");
     assert.equal(bundle.locale, "bili");
     // Keyed slot: the host matches the key against its own package name — no
     // list-slot fields may ride along.
@@ -1376,13 +1376,13 @@ test("#3100: embed pre-flight — a stale proxy build gets the restart notice in
         const first = m.component() as ElementNode;
         const preText: string[] = [];
         collectText(first, preText);
-        assert.ok(preText.join(" ").includes("未绑定 bili 代理"), "before any resolution the entry is still degraded");
+        assert.ok(preText.join(" ").includes("未绑定 trillion 代理"), "before any resolution the entry is still degraded");
         await tick();
         const second = m.component() as ElementNode;
         assert.equal(findTag(second, "iframe"), undefined);
         const pendText: string[] = [];
         collectText(second, pendText);
-        assert.ok(pendText.join(" ").includes("正在连接 bili 代理"), "#3100: a failed probe reads as connecting, not as stale");
+        assert.ok(pendText.join(" ").includes("正在连接 trillion 代理"), "#3100: a failed probe reads as connecting, not as stale");
         assert.equal(embedCalls, 2, "the resolution and the origin-change effect each probed once; both failed");
         let upgraded = false;
         for (let i = 0; i < 5 && !upgraded; i++) {
@@ -1391,7 +1391,7 @@ test("#3100: embed pre-flight — a stale proxy build gets the restart notice in
             if (!upgraded) {
                 const midText: string[] = [];
                 collectText(mid, midText);
-                assert.ok(midText.join(" ").includes("正在连接 bili 代理"), `probe slot ${i + 1}: still down reads as connecting, never stale`);
+                assert.ok(midText.join(" ").includes("正在连接 trillion 代理"), `probe slot ${i + 1}: still down reads as connecting, never stale`);
                 if (pending.length === 0) throw new Error("the origin poll stopped before the probe could retry");
                 const t = pending.shift()!;
                 assert.equal(t.delay, 10000, "post-resolution follow-ups use the slow cadence");
@@ -1444,7 +1444,7 @@ test("#3816: remote page + loopback origin (relay off) shows the adminRelay guid
         collectText(tree, texts);
         const joined = texts.join(" ");
         assert.ok(joined.includes("adminRelay"), "the guidance names the adminRelay knob");
-        assert.ok(joined.includes("~/.config/billion-context/billion-context.json"), "the guidance names the config file");
+        assert.ok(joined.includes("~/.config/trillion-context/trillion-context.json"), "the guidance names the config file");
         assert.ok(!joined.includes("正在连接"), "the endless connecting state is replaced by actionable guidance");
         assert.equal(findTag(tree, "iframe"), undefined, "no frame while the origin is unreachable by construction");
         // #3816 owner follow-up: the hint offers a jump straight to the panel's
@@ -1816,7 +1816,7 @@ test("#3862: conversation.view Context tab embeds the web UI session page, polls
     assert.ok(frame !== undefined && frame !== null, "verdict ok + resolved session id ⇒ the session page is framed");
     assert.ok(frame.props !== null, "frame carries props");
     assert.equal(frame.props.src, EXPECTED_SRC, "frame navigates to #/session/<id> on the ?embed=1 face");
-    assert.equal(frame.props.title, "billion-context 压缩代理", "frame keeps the shared bili frame title");
+    assert.equal(frame.props.title, "trillion-context 压缩代理", "frame keeps the shared bili frame title");
     // #4281: the tab FILLS the conversation view — full-height column root
     // with no outer padding, a borderless frame stretched by flex, and the
     // actions riding a slim TOP row instead of a footer below the frame.

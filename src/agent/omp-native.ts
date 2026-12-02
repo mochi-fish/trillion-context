@@ -21,6 +21,7 @@
 // /bili/ rewrite launch (BILI_PROVIDER_REWRITES) or an opt-out
 // (BILLION_CONTEXT_PLUGIN=0 / BILI_NATIVE_OMP=0).
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST } from "../launcher.js";
 import { createBiliPlugin } from "./pi.js";
 import { applyOmpFirstEventTimeout, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, setNativeOriginWaiter, singleFlight } from "./native-bootstrap.js";
@@ -262,7 +263,7 @@ async function bootstrap(): Promise<string | undefined> {
         process.env.BILLION_CONTEXT_PROXY = origin;
         return origin;
     } catch (err) {
-        logHostEvent("error", "[native-client]", `bili-native: proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`);
+        logHostEvent("error", "[native-client]", `trillion-native: proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`);
         return undefined;
     }
 }
@@ -318,8 +319,8 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native(omp): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; bili keeps re-checking and self-heals when it comes back.`
-                : `bili-native(omp): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (bili tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; bili keeps re-checking and self-heals when it comes back.`,
+                ? `bili-native(omp): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `bili-native(omp): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
@@ -377,7 +378,7 @@ export function armNativeOmp(p: typeof plan): void {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
                     process.env.BILLION_CONTEXT_PROXY = origin;
-                    logHostEvent("warn", "[native-client]", `bili-native(omp): model channel pinned to ${origin} — rebinding bili tools there`);
+                    logHostEvent("warn", "[native-client]", `bili-native(omp): model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
             state.ready = start();

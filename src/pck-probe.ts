@@ -85,7 +85,7 @@ export function recordPckAblation(facts: {
         entries.set(k, e);
         evictStaleEntries();
         const snippet = facts.errSnippet.replace(/\s+/g, " ").slice(0, 200);
-        loggerLog("warn", `[pck] ${where} rejected prompt_cache_key — A/B confirmed (with key: HTTP ${facts.statusWithKey}; identical request without the key was accepted). bili now withholds the cache-routing key from this destination until proxy restart (#2645 probe-and-remember). Affected session(s): ${facts.sessionId}. Upstream error: ${snippet || "(empty body)"}. CAVEAT: if this destination is a relay/account pool keyed by prompt_cache_key, its prefix-cache affinity for these conversations may degrade for the rest of this process's lifetime (a transient unrelated 400 can be misattributed); restart resets.`);
+        loggerLog("warn", `[pck] ${where} rejected prompt_cache_key — A/B confirmed (with key: HTTP ${facts.statusWithKey}; identical request without the key was accepted). trillion now withholds the cache-routing key from this destination until proxy restart (#2645 probe-and-remember). Affected session(s): ${facts.sessionId}. Upstream error: ${snippet || "(empty body)"}. CAVEAT: if this destination is a relay/account pool keyed by prompt_cache_key, its prefix-cache affinity for these conversations may degrade for the rest of this process's lifetime (a transient unrelated 400 can be misattributed); restart resets.`);
     } else {
         e.confirmations += 1;
         e.lastAt = now;

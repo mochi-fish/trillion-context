@@ -61,16 +61,16 @@ test("conflictClientOf: codex UA truncations normalize to codex, look-alikes do 
 test("conflictRemediation: one line per known client, generic fallback for the rest (#2219)", () => {
     const oc = conflictRemediation("opencode");
     assert.ok(oc.includes('"compaction": { "auto": false }'), oc);
-    assert.ok(oc.includes("bili opencode"), oc);
+    assert.ok(oc.includes("trillion opencode"), oc);
     const cl = conflictRemediation("claude");
     assert.ok(cl.includes("CLAUDE_CODE_AUTO_COMPACT_WINDOW"), cl);
-    assert.ok(cl.includes("bili claude"), cl);
+    assert.ok(cl.includes("trillion claude"), cl);
     const cx = conflictRemediation("codex");
     assert.ok(cx.includes("BILI_CODEX_COMPACT=intercept"), cx);
     assert.ok(cx.includes("#3008"), cx);
     assert.ok(!cx.includes("never transits"), "#3008: the inline auto-compact DOES transit as an ordinary turn — the old copy was false");
     assert.equal(conflictRemediation("pi"), conflictRemediation("omp"), "pi and omp share the carriage-evidence hint");
-    assert.ok(conflictRemediation("pi").includes("report client + bili version"));
+    assert.ok(conflictRemediation("pi").includes("report client + trillion version"));
     const gen = conflictRemediation(undefined);
     assert.ok(gen.includes("fresh session"), gen);
     for (const c of ["dsh", "kimi", "hermes", "zcode", "gemini-cli"]) {

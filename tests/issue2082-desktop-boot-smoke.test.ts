@@ -23,6 +23,7 @@ import * as tar from "tar";
 const __cacheRoot = mkdtempSync(path.join(tmpdir(), "bc-2082-smoke-cache-"));
 process.env.XDG_CACHE_HOME = path.join(__cacheRoot, "cache");
 const { installViaTarball, readDiskVersion, refreshDshDesktopCopy } = await import("../src/update.ts");
+const { DSH_PACKAGE } = await import("../src/dsh-channel.ts");
 import { rmrf } from "./tmp-rm.ts";
 
 function integrityField(buf: Buffer, alg = "sha512"): string {
@@ -33,7 +34,7 @@ function writePkg(dir: string, version: string, entry: string): void {
     mkdirSync(path.join(dir, "dist"), { recursive: true });
     writeFileSync(
         path.join(dir, "package.json"),
-        JSON.stringify({ name: "billion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" } }),
+        JSON.stringify({ name: DSH_PACKAGE, version, type: "module", main: "dist/index.js", bin: { trillion: "./dist/index.js" } }),
     );
     writeFileSync(path.join(dir, "dist", "index.js"), entry);
 }
@@ -52,10 +53,11 @@ interface Fixture { root: string; dshHome: string; storeCopy: string; flat: stri
 function buildFixture(root: string, storeVersion: string, tarballVersion: string, tarballEntry: string): Fixture {
     const dshHome = path.join(root, "dsh-home");
     const profileDir = path.join(dshHome, "profiles", "desktop");
-    const storeCopy = path.join(profileDir, ".pnpm", `billion-context@${storeVersion}`, "node_modules", "billion-context");
+    // trillion-context: the desktop copy is our scoped package (pnpm store dir name uses "+" for the scope slash)
+    const storeCopy = path.join(profileDir, ".pnpm", `${DSH_PACKAGE.replace("/", "+")}@${storeVersion}`, "node_modules", DSH_PACKAGE);
     writePkg(storeCopy, storeVersion, GOOD_ENTRY.replace("__VERSION__", storeVersion));
-    mkdirSync(path.join(profileDir, "node_modules"), { recursive: true });
-    const flat = path.join(profileDir, "node_modules", "billion-context");
+    const flat = path.join(profileDir, "node_modules", DSH_PACKAGE);
+    mkdirSync(path.dirname(flat), { recursive: true });
     makePnpmLink(storeCopy, flat);
     const src = path.join(root, "pkg", "package");
     writePkg(src, tarballVersion, tarballEntry.replace("__VERSION__", tarballVersion));
@@ -67,7 +69,7 @@ function buildFixture(root: string, storeVersion: string, tarballVersion: string
 function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, integrity: string): void {
     globalThis.fetch = ((url: unknown) => {
         const u = String(url);
-        if (u.endsWith(`/billion-context/${version}`)) {
+        if (u.endsWith(`/${encodeURIComponent(DSH_PACKAGE)}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {
@@ -117,7 +119,7 @@ test("installViaTarball bootSmoke: an entry that throws at boot fails the instal
         assert.equal(readFileSync(path.join(fx.storeCopy, "dist", "index.js"), "utf8"), "export const loaded = '1.2.3';\n");
         // no displaced-link litter
         for (const entry of readdirSync(path.dirname(fx.flat))) {
-            assert.ok(!entry.startsWith("billion-context.pnpm-"), `leftover displaced link: ${entry}`);
+            assert.ok(!entry.startsWith(`${path.basename(fx.flat)}.pnpm-`), `leftover displaced link: ${entry}`);
         }
     } catch (e) {
         if (String(e).includes("EPERM")) {

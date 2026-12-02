@@ -125,7 +125,7 @@ test("body dumps are OFF by default even with --debug (#276)", async () => {
     try {
         h = await startHarness(true, tmpRoot);
         await sendRequest(h.proxyPort, h.upstreamPort);
-        const dumpFiles = listFiles(path.join(tmpRoot, "billion-context")).filter((f) => DUMP_FILE_RE.test(f));
+        const dumpFiles = listFiles(path.join(tmpRoot, "trillion-context")).filter((f) => DUMP_FILE_RE.test(f));
         assert.equal(dumpFiles.length, 0, `expected no body dumps by default, got: ${dumpFiles.join(", ")}`);
     } finally {
         restoreEnv(prev);
@@ -143,7 +143,7 @@ test("ACP_DUMP_BODY=1: dumps written, no credentials, no non-public host (#276)"
     try {
         h = await startHarness(true, tmpRoot);
         await sendRequest(h.proxyPort, h.upstreamPort);
-        const files = listFiles(path.join(tmpRoot, "billion-context"));
+        const files = listFiles(path.join(tmpRoot, "trillion-context"));
         const dumpFiles = files.filter((f) => DUMP_FILE_RE.test(f));
         assert.ok(dumpFiles.some((f) => /req-.*\.json$/.test(f)), `missing req-*.json dump: ${dumpFiles.join(", ")}`);
         assert.ok(dumpFiles.some((f) => /-REQ\.txt$/.test(f)), `missing *-REQ.txt dump: ${dumpFiles.join(", ")}`);
@@ -176,7 +176,7 @@ test("ACP_DUMP_BODY=1 works without --debug (dumps decoupled from verbose loggin
     try {
         h = await startHarness(false, tmpRoot);
         await sendRequest(h.proxyPort, h.upstreamPort);
-        const dumpFiles = listFiles(path.join(tmpRoot, "billion-context")).filter((f) => DUMP_FILE_RE.test(f));
+        const dumpFiles = listFiles(path.join(tmpRoot, "trillion-context")).filter((f) => DUMP_FILE_RE.test(f));
         assert.ok(dumpFiles.some((f) => /-REQ\.txt$/.test(f)), `raw REQ dump missing without --debug: ${dumpFiles.join(", ")}`);
         assert.ok(dumpFiles.some((f) => /-RES\.txt$/.test(f)), `raw RES dump missing without --debug: ${dumpFiles.join(", ")}`);
         assert.ok(dumpFiles.some((f) => /-INCOMING\.txt$/.test(f)), `INCOMING dump missing without --debug: ${dumpFiles.join(", ")}`);

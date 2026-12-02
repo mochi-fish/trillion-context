@@ -4,6 +4,7 @@ import type { SummaryBudget } from "./external-summary.js";
 import type { PreflightProtocol } from "./preflight.js";
 import { plainHttpTrusted } from "./private-host.js";
 import { allowPrivateHttpProviders } from "./knobs.js";
+import { containsOwnTunnelPath } from "./own-route.js";
 
 interface ExternalSummaryTarget {
     name: string;
@@ -243,7 +244,7 @@ function derivedSummaryEndpoint(recipe: NamedProviderRecipe, model: string, stre
     const url = new URL(`${base}${path}`);
     if ((url.protocol !== "https:" && !(url.protocol === "http:" && plainHttpTrusted(url, allowPrivateHttpProviders()))) || url.username || url.password || url.hash
         || [...url.searchParams.keys()].some((key) => key !== "alt")
-        || url.pathname.includes("/bili/") || url.pathname.startsWith("/__bili/")) throw new Error(`External summary endpoint derived from "${recipe.baseUrl}" is not usable; use HTTPS and no embedded credentials or proxy recursion`);
+        || containsOwnTunnelPath(url.pathname) || url.pathname.startsWith("/__bili/") || url.pathname.startsWith("/__trillion/")) throw new Error(`External summary endpoint derived from "${recipe.baseUrl}" is not usable; use HTTPS and no embedded credentials or proxy recursion`);
     return url.href;
 }
 
@@ -281,7 +282,7 @@ export function parseExternalSummarySettings(value: unknown, options: { inlineKe
         try { url = new URL(endpoint); } catch { throw new Error("Invalid external summary endpoint"); }
         if ((url.protocol !== "https:" && !(url.protocol === "http:" && plainHttpTrusted(url, allowPrivateHttpProviders()))) || url.username || url.password || url.hash
             || [...url.searchParams.keys()].some((key) => key !== "alt")
-            || url.pathname.includes("/bili/") || url.pathname.startsWith("/__bili/")) throw new Error("Invalid external summary endpoint; use HTTPS and no embedded credentials or proxy recursion");
+            || containsOwnTunnelPath(url.pathname) || url.pathname.startsWith("/__bili/") || url.pathname.startsWith("/__trillion/")) throw new Error("Invalid external summary endpoint; use HTTPS and no embedded credentials or proxy recursion");
         const inlineKey = inlineKeys ? target.apiKey : undefined;
         if (inlineKey !== undefined && (typeof inlineKey !== "string" || inlineKey.length === 0 || inlineKey.length > 8192 || /[\x00-\x20\x7f]/.test(inlineKey))) throw new Error("Invalid external summary api key");
         if (inlineKey !== undefined && target.credentialRef !== undefined) throw new Error("External summary target carries both apiKey and credentialRef — exactly one credential is allowed");

@@ -8,6 +8,8 @@
       "env_vars": [
         "BILI_MCP_PROXY",
         "BILI_CONVERSATION_ID",
+        "TRILLION_MCP_PROXY",
+        "TRILLION_CONVERSATION_ID",
         "PATH",
         "APPDATA",
         "LOCALAPPDATA",

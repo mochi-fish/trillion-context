@@ -10,6 +10,7 @@ import path from "node:path";
 import { dshBundleShadowWarning, globalVerdict, laneVerdict, renderDoctorReport, runDoctor, type DoctorLane, type DoctorProcess, type DoctorReport } from "../src/doctor.ts";
 import { PLUGIN_AGENTS, inspectLanePresence } from "../src/plugin-install.ts";
 import { rmrf } from "./tmp-rm.ts";
+import { PACKAGE_NAME } from "../src/version.ts";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>): Promise<void> | void {
     const effective: Record<string, string | undefined> = { ...vars };
@@ -97,12 +98,12 @@ test("#2891: runDoctor wires the shadow warning onto the divergent dsh profile l
             for (const [profileName, copyVersion] of cases) {
                 const home = path.join(base, profileName);
                 const profileDir = path.join(home, "dsh", "profiles", profileName);
-                const copyDir = path.join(profileDir, "node_modules", "billion-context");
+                const copyDir = path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context");
                 mkdirSync(copyDir, { recursive: true });
-                writeFileSync(path.join(profileDir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "^0.1.140" }, dsh: { profile: { bundles: ["billion-context"] } } }));
-                writeFileSync(path.join(copyDir, "package.json"), JSON.stringify({ name: "billion-context", version: copyVersion }));
+                writeFileSync(path.join(profileDir, "package.json"), JSON.stringify({ dependencies: { "@mochi-fish/trillion-context": "^0.1.140" }, dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } } }));
+                writeFileSync(path.join(copyDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: copyVersion }));
                 await withEnv({ ...doctorSandboxEnv(home), DSH_HOME: path.join(home, "dsh") }, async () => {
-                    const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                    const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                     const lane = report.lanes.find((l) => l.agent === `dsh:${profileName}`);
                     assert.ok(lane !== undefined, `dsh:${profileName} lane present`);
                     if (copyVersion === repoVersion) {
@@ -185,12 +186,12 @@ test("inspectLanePresence dsh: local pin flags a frozen dev lane, registry pin r
         const dshHome = path.join(base, "dsh");
         const devDir = path.join(dshHome, "profiles", "dev");
         const mainDir = path.join(dshHome, "profiles", "main");
-        const mainCopy = path.join(mainDir, "node_modules", "billion-context");
+        const mainCopy = path.join(mainDir, "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(devDir, { recursive: true });
         mkdirSync(mainCopy, { recursive: true });
-        writeFileSync(path.join(devDir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "link:/local/x" }, dsh: { profile: { bundles: ["billion-context"] } } }));
-        writeFileSync(path.join(mainDir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "^0.1.140" }, dsh: { profile: { bundles: ["billion-context"] } } }));
-        writeFileSync(path.join(mainCopy, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.140" }));
+        writeFileSync(path.join(devDir, "package.json"), JSON.stringify({ dependencies: { "@mochi-fish/trillion-context": "link:/local/x" }, dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } } }));
+        writeFileSync(path.join(mainDir, "package.json"), JSON.stringify({ dependencies: { "@mochi-fish/trillion-context": "^0.1.140" }, dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } } }));
+        writeFileSync(path.join(mainCopy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.140" }));
         withEnv({ DSH_HOME: dshHome }, () => {
             const p = inspectLanePresence("dsh");
             assert.equal(p.installed, true);
@@ -213,16 +214,16 @@ test("#2850: inspectLanePresence pi: npm lane resolves the real copy root for ev
     const base = mkdtempSync(path.join(tmpdir(), "bc-doctor-pi-npm-"));
     try {
         const piHome = path.join(base, "pi");
-        const realCopy = path.join(piHome, "npm", "node_modules", "billion-context");
+        const realCopy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(realCopy, { recursive: true });
-        writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.143" }));
+        writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.143" }));
         // Decoy at the OLD buggy probe path (<piHome>/agent/npm/...) — must never be read.
-        const decoy = path.join(piHome, "agent", "npm", "node_modules", "billion-context");
+        const decoy = path.join(piHome, "agent", "npm", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(decoy, { recursive: true });
-        writeFileSync(path.join(decoy, "package.json"), JSON.stringify({ name: "billion-context", version: "9.9.9" }));
+        writeFileSync(path.join(decoy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "9.9.9" }));
         mkdirSync(piHome, { recursive: true });
         const settings = (packages: string[]): void => writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages }));
-        for (const spec of ["npm:billion-context", "npm:billion-context@0.1.150", "npm:billion-context@latest"]) {
+        for (const spec of ["npm:@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@0.1.150", "npm:@mochi-fish/trillion-context@latest"]) {
             settings([spec]);
             withEnv({ PI_CODING_AGENT_DIR: piHome }, () => {
                 const p = inspectLanePresence("pi");
@@ -233,7 +234,7 @@ test("#2850: inspectLanePresence pi: npm lane resolves the real copy root for ev
             });
         }
         // Copy not materialized yet → empty targets (the doctor hint applies), still installed/npm.
-        settings(["npm:billion-context"]);
+        settings(["npm:@mochi-fish/trillion-context"]);
         rmrf(realCopy);
         withEnv({ PI_CODING_AGENT_DIR: piHome }, () => {
             const p = inspectLanePresence("pi");
@@ -251,12 +252,12 @@ test("#2850: inspectLanePresence pi: absolute-path entry keeps local-path semant
     const base = mkdtempSync(path.join(tmpdir(), "bc-doctor-pi-abs-"));
     try {
         const piHome = path.join(base, "pi");
-        // A real dev checkout is named billion-context — the recognition regex
-        // keys off that basename (or a node_modules/billion-context segment).
-        const absRoot = path.join(base, "billion-context");
+        // A real dev checkout is named trillion-context — the recognition regex
+        // keys off that basename (or a node_modules/@mochi-fish/trillion-context segment).
+        const absRoot = path.join(base, "trillion-context");
         mkdirSync(absRoot, { recursive: true });
         mkdirSync(piHome, { recursive: true });
-        writeFileSync(path.join(absRoot, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.142" }));
+        writeFileSync(path.join(absRoot, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.142" }));
         writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: [absRoot] }));
         withEnv({ PI_CODING_AGENT_DIR: piHome }, () => {
             const p = inspectLanePresence("pi");
@@ -278,15 +279,15 @@ test("#2850: inspectLanePresence pi: absolute-path entry keeps local-path semant
 test("#2850: runDoctor pi npm lane verdicts off the real copy and drops the false materialize hint", async () => {
     const base = mkdtempSync(path.join(tmpdir(), "bc-doctor-pi-run-"));
     const piHome = path.join(base, "pi");
-    const realCopy = path.join(piHome, "npm", "node_modules", "billion-context");
+    const realCopy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
     mkdirSync(realCopy, { recursive: true });
-    writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.143" }));
-    writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:billion-context"] }));
+    writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.143" }));
+    writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
     const registryDoc = (version: string): Response => new Response(JSON.stringify({ name: "billion-context", version }), { status: 200, headers: { "Content-Type": "application/json" } });
     try {
         await mockFetch(() => registryDoc("999.0.0"))(async () => {
             await withEnv({ ...doctorSandboxEnv(base), PI_CODING_AGENT_DIR: piHome }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const pi = report.lanes.find((l) => l.agent === "pi");
                 assert.equal(pi?.installed, true);
                 assert.equal(pi?.copyVersion, "0.1.143");
@@ -299,7 +300,7 @@ test("#2850: runDoctor pi npm lane verdicts off the real copy and drops the fals
         rmrf(realCopy);
         await mockFetch(() => registryDoc("999.0.0"))(async () => {
             await withEnv({ ...doctorSandboxEnv(base), PI_CODING_AGENT_DIR: piHome }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const pi = report.lanes.find((l) => l.agent === "pi");
                 assert.equal(pi?.installed, true);
                 assert.match(pi?.detail ?? "", /pi materializes the npm copy on next startup/);
@@ -379,7 +380,7 @@ test("runDoctor: corrupt lane config surfaces as a broken probe row, not absent"
                 CLAUDE_CONFIG_DIR: undefined,
                 OPENCODE_CONFIG: ocCfg,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const oc = report.lanes.find((l) => l.agent === "opencode");
                 assert.equal(oc?.verdict, "broken");
                 assert.match(oc?.detail ?? "", /probe failed: .*not valid JSON/);
@@ -397,10 +398,10 @@ test("runDoctor: corrupt lane config surfaces as a broken probe row, not absent"
 test("#2199: opencode npm lane surfaces the cache copy path + disk version and goes stale only when the registry leads", async () => {
     const base = mkdtempSync(path.join(tmpdir(), "bc-doctor-oc-cache-"));
     const ocCfg = path.join(base, "opencode.json");
-    writeFileSync(ocCfg, JSON.stringify({ plugin: ["billion-context"] }));
-    const cacheRoot = path.join(base, "xdg-cache", "opencode", "npm", "billion-context@latest", "1760000000000", "node_modules", "billion-context");
+    writeFileSync(ocCfg, JSON.stringify({ plugin: ["@mochi-fish/trillion-context"] }));
+    const cacheRoot = path.join(base, "xdg-cache", "opencode", "npm", "@mochi-fish", "trillion-context@latest", "1760000000000", "node_modules", "@mochi-fish", "trillion-context");
     mkdirSync(cacheRoot, { recursive: true });
-    writeFileSync(path.join(cacheRoot, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.143" }));
+    writeFileSync(path.join(cacheRoot, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.143" }));
     const registryDoc = (version: string): Response => new Response(JSON.stringify({ name: "billion-context", version }), { status: 200, headers: { "Content-Type": "application/json" } });
     try {
         await mockFetch(() => registryDoc("999.0.0"))(async () => {
@@ -418,7 +419,7 @@ test("#2199: opencode npm lane surfaces the cache copy path + disk version and g
                 assert.equal(presence.form, "npm");
                 assert.equal(presence.targets[0], cacheRoot);
                 assert.equal(presence.copyVersion, "0.1.143");
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const oc = report.lanes.find((l) => l.agent === "opencode");
                 assert.equal(oc?.copyVersion, "0.1.143");
                 assert.equal(oc?.verdict, "stale");
@@ -440,7 +441,7 @@ test("#2199: opencode npm lane surfaces the cache copy path + disk version and g
                 HERMES_HOME: undefined, KIMI_CODE_HOME: undefined, CODEX_HOME: undefined, CLAUDE_CONFIG_DIR: undefined,
                 OPENCODE_CONFIG: ocCfg,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const oc = report.lanes.find((l) => l.agent === "opencode");
                 assert.equal(oc?.verdict, "ok");
             });
@@ -482,7 +483,7 @@ test("#2290: claude lane surfaces the last hook-detected routing bypass from the
                 CLAUDE_CONFIG_DIR: cfgDir,
                 OPENCODE_CONFIG: undefined,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const cl = report.lanes.find((l) => l.agent === "claude");
                 assert.equal(cl?.installed, true);
                 assert.ok(cl?.warnings?.some((w) => w.includes("routing bypass") && w.includes("CLAUDE_CODE_ENTRYPOINT=claude-desktop")), `warnings: ${JSON.stringify(cl?.warnings)}`);
@@ -503,7 +504,7 @@ test("#2290: claude lane surfaces the last hook-detected routing bypass from the
                 CLAUDE_CONFIG_DIR: cfgDir,
                 OPENCODE_CONFIG: undefined,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 const cl = report.lanes.find((l) => l.agent === "claude");
                 assert.equal(cl?.verdict, "ok");
                 assert.ok(!cl?.warnings?.some((w) => w.includes("routing bypass")), `corrupt marker must not surface: ${JSON.stringify(cl?.warnings)}`);
@@ -538,8 +539,8 @@ test("runDoctor: full report against a mocked registry, sandboxed homes", async 
                 CLAUDE_CONFIG_DIR: undefined,
                 OPENCODE_CONFIG: undefined,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
-                assert.ok(urls.some((u) => u.includes("registry.npmjs.org/billion-context/latest")), `registry URL hit: ${urls.join(", ")}`);
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
+                assert.ok(urls.some((u) => u.includes(`registry.npmjs.org/${PACKAGE_NAME}/latest`)), `registry URL hit: ${urls.join(", ")}`);
                 assert.equal(report.global.registryVersion, "999.0.0");
                 assert.equal(report.global.updateTag, "latest");
                 assert.deepEqual(report.lanes.map((l) => l.agent).sort(), [...PLUGIN_AGENTS].sort());
@@ -556,7 +557,7 @@ test("runDoctor: full report against a mocked registry, sandboxed homes", async 
                 }
                 const parsed = JSON.parse(JSON.stringify(report, null, 2)) as DoctorReport;
                 assert.equal(parsed.global.registryVersion, "999.0.0");
-                assert.ok(renderDoctorReport(parsed).includes("bili doctor"));
+                assert.ok(renderDoctorReport(parsed).includes("trillion doctor"));
             });
         });
     } finally {
@@ -584,7 +585,7 @@ test("runDoctor: unreachable registry never produces a false-stale verdict", asy
                 CLAUDE_CONFIG_DIR: undefined,
                 OPENCODE_CONFIG: undefined,
             }, async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143" });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
                 assert.equal(report.global.registryVersion, undefined);
                 assert.match(report.global.reason ?? "", /registry unreachable/);
                 for (const lane of report.lanes) {
@@ -626,13 +627,13 @@ test("#1577: bili doctor reports an active advisory against the on-disk version"
     try {
         await runWithFetch(async () => {
             await withEnv(doctorSandboxEnv(base), async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
                 assert.equal(report.global.advisory?.error, undefined);
                 assert.equal(report.global.advisory?.active?.id, "bc-2026-001");
                 assert.equal(report.global.advisory?.active?.currentVersion, report.global.diskVersion ?? "0.1.143");
                 const text = renderDoctorReport(report);
                 assert.match(text, /advisory      ⚠️ \[bc-2026-001\] .*corrupts tool-call arguments/);
-                assert.ok(text.includes("npm install -g billion-context@99.0.0"));
+                assert.ok(text.includes("npm install -g @mochi-fish/trillion-context@99.0.0"));
             });
         });
     } finally {
@@ -651,7 +652,7 @@ test("#1577: bili doctor reports a clean advisory state as 'none' and a failed s
     try {
         await runClean(async () => {
             await withEnv(doctorSandboxEnv(base), async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
                 assert.equal(report.global.advisory?.active, undefined);
                 assert.equal(report.global.advisory?.error, undefined);
                 assert.match(renderDoctorReport(report), /advisory      none/);
@@ -660,7 +661,7 @@ test("#1577: bili doctor reports a clean advisory state as 'none' and a failed s
         const runFail = mockFetch(() => Promise.reject(new Error("ENOTFOUND")));
         await runFail(async () => {
             await withEnv(doctorSandboxEnv(base), async () => {
-                const report = await runDoctor({ packageName: "billion-context", runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
+                const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143", advisoryUrl: ADVISORY_URL });
                 assert.equal(report.global.advisory?.active, undefined);
                 assert.match(report.global.advisory?.error ?? "", /ENOTFOUND|fetch/i);
                 assert.match(renderDoctorReport(report), /advisory      check failed .*— status unknown/);

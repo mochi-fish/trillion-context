@@ -21,7 +21,7 @@ const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-con
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 
 const { checkForUpdate, convergeDshProfileBundles } = await import("../src/update.ts");
-const { _setDshRunnersForTest } = await import("../src/dsh-channel.ts");
+const { _setDshRunnersForTest, DSH_PACKAGE } = await import("../src/dsh-channel.ts");
 
 after(() => {
     delete process.env.XDG_CACHE_HOME;
@@ -49,7 +49,7 @@ function makeWorld(webVersion: string): World {
         fs.mkdirSync(dir, { recursive: true });
         fs.writeFileSync(
             path.join(dir, "package.json"),
-            JSON.stringify({ private: true, ...(dep === undefined ? {} : { dependencies: { "billion-context": dep } }) }),
+            JSON.stringify({ private: true, ...(dep === undefined ? {} : { dependencies: { [DSH_PACKAGE]: dep } }) }),
         );
         return dir;
     };
@@ -58,18 +58,23 @@ function makeWorld(webVersion: string): World {
     const devDir = mkProfile("dev", `link:${path.join(base, "dev-bc")}`);
     mkProfile("ghost", "^0.1.176");
     mkProfile("unrelated", undefined);
-    const webCopyPkg = path.join(webDir, "node_modules", "billion-context", "package.json");
+    // trillion-context: upstream billion-context co-installed in its own profile (stale copy) — never converged, never logged
+    const upstreamDir = path.join(dshHome, "profiles", "upstream");
+    fs.mkdirSync(path.join(upstreamDir, "node_modules", "billion-context"), { recursive: true });
+    fs.writeFileSync(path.join(upstreamDir, "package.json"), JSON.stringify({ private: true, dependencies: { "billion-context": "^0.1.170" } }));
+    fs.writeFileSync(path.join(upstreamDir, "node_modules", "billion-context", "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.170" }));
+    const webCopyPkg = path.join(webDir, "node_modules", DSH_PACKAGE, "package.json");
     const installCopy = (dir: string, version: string) => {
-        const copy = path.join(dir, "node_modules", "billion-context");
+        const copy = path.join(dir, "node_modules", DSH_PACKAGE);
         fs.mkdirSync(copy, { recursive: true });
-        fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version }));
+        fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: DSH_PACKAGE, version }));
     };
     installCopy(webDir, webVersion);
     installCopy(headlessDir, "0.1.176");
     installCopy(devDir, "0.1.175");
     const globalDir = path.join(base, "global-install");
     fs.mkdirSync(path.join(globalDir, "dist"), { recursive: true });
-    fs.writeFileSync(path.join(globalDir, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.176", type: "module", bin: { bili: "./dist/index.js" } }));
+    fs.writeFileSync(path.join(globalDir, "package.json"), JSON.stringify({ name: DSH_PACKAGE, version: "0.1.176", type: "module", bin: { trillion: "./dist/index.js" } }));
     fs.writeFileSync(path.join(globalDir, "dist", "index.js"), "export const loaded = true;\n");
     return {
         base,
@@ -94,11 +99,11 @@ function recordingAsyncRunner(dshHome: string, calls: string[]): (plan: DshPlan)
         calls.push(tokens.join(" "));
         const name = tokens[tokens.indexOf("--profile") + 1];
         const spec = tokens[tokens.length - 1];
-        const version = spec.startsWith("billion-context@") ? spec.slice("billion-context@".length) : undefined;
+        const version = spec.startsWith(`${DSH_PACKAGE}@`) ? spec.slice(DSH_PACKAGE.length + 1) : undefined;
         if (name !== undefined && version !== undefined) {
-            const copy = path.join(dshHome, "profiles", name, "node_modules", "billion-context");
+            const copy = path.join(dshHome, "profiles", name, "node_modules", DSH_PACKAGE);
             fs.mkdirSync(copy, { recursive: true });
-            fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version }));
+            fs.writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: DSH_PACKAGE, version }));
         }
         return { stdout: "", stderr: "" };
     };
@@ -126,7 +131,7 @@ test("convergeDshProfileBundles: stale registry copy + declared-but-missing moun
     try {
         _setDshRunnersForTest({ async: recordingAsyncRunner(w.dshHome, calls) });
         await convergeDshProfileBundles(w.globalDir, "0.1.176", w.env, log);
-        assert.deepEqual(calls, ["plugin --profile ghost add billion-context@0.1.176", "plugin --profile web add billion-context@0.1.176"]);
+        assert.deepEqual(calls, [`plugin --profile ghost add ${DSH_PACKAGE}@0.1.176`, `plugin --profile web add ${DSH_PACKAGE}@0.1.176`]);
         assert.ok(entries.some((l) => l.includes("behind the global copy (web@0.1.175") && l.includes("0.1.176")), "stale transition logged");
     } finally {
         _setDshRunnersForTest(undefined);
@@ -172,9 +177,9 @@ test("checkForUpdate: an up-to-date global still converges stale dsh profile cop
         _setDshRunnersForTest({ async: recordingAsyncRunner(w.dshHome, calls) });
         process.env.XDG_CACHE_HOME = path.join(w.base, "cache");
         await withRegistry("0.1.176", async () => {
-            await checkForUpdate({ packageName: "billion-context", currentVersion: "0.1.176", autoUpdate: true, installDir: w.globalDir }, true);
+            await checkForUpdate({ packageName: DSH_PACKAGE, currentVersion: "0.1.176", autoUpdate: true, installDir: w.globalDir }, true);
         });
-        assert.deepEqual(calls, ["plugin --profile ghost add billion-context@0.1.176", "plugin --profile web add billion-context@0.1.176"]);
+        assert.deepEqual(calls, [`plugin --profile ghost add ${DSH_PACKAGE}@0.1.176`, `plugin --profile web add ${DSH_PACKAGE}@0.1.176`]);
     } finally {
         _setDshRunnersForTest(undefined);
         process.env.XDG_CACHE_HOME = path.join(root, "cache");
@@ -193,7 +198,7 @@ test("checkForUpdate: in-step profiles spawn nothing on the up-to-date path", as
         _setDshRunnersForTest({ async: recordingAsyncRunner(w.dshHome, calls) });
         process.env.XDG_CACHE_HOME = path.join(w.base, "cache");
         await withRegistry("0.1.176", async () => {
-            await checkForUpdate({ packageName: "billion-context", currentVersion: "0.1.176", autoUpdate: true, installDir: w.globalDir }, true);
+            await checkForUpdate({ packageName: DSH_PACKAGE, currentVersion: "0.1.176", autoUpdate: true, installDir: w.globalDir }, true);
         });
         assert.deepEqual(calls, []);
     } finally {

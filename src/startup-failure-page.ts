@@ -14,7 +14,7 @@ import http from "node:http";
 const PERMISSION_DENIED_SIGNATURE =
     /\b(?:EPERM|EACCES|EROFS|EBUSY)\b|operation not permitted|permission denied|read-only file system|readonly database/i;
 const BILI_DATA_PATH_SIGNATURE =
-    /billion-context|combined-ca\.pem|index\.db|\.local[\\/](?:share|state)[\\/]/i;
+    /(?:trillion|billion)-context|combined-ca\.pem|index\.db|\.local[\\/](?:share|state)[\\/]/i;
 
 /** #5096: classify sampled child output for known startup-failure signatures.
  *  Returns "" when nothing matches — the launcher/page then stay silent
@@ -22,11 +22,11 @@ const BILI_DATA_PATH_SIGNATURE =
  *  path and the failure page share one wording. */
 export function classifyStartupFailure(sample: string): string {
     if (!PERMISSION_DENIED_SIGNATURE.test(sample) || !BILI_DATA_PATH_SIGNATURE.test(sample)) return "";
-    return "possible cause: the proxy could not write its own data files (EPERM/EACCES/read-only on the bili data dir) — most often antivirus (e.g. Windows Defender Controlled Folder Access) blocking the node runtime, a read-only flag or ACL on the directory, or another process holding the files; add the bili data dir and the node runtime to AV exclusions (see #367) or fix the directory permissions, then retry";
+    return "possible cause: the proxy could not write its own data files (EPERM/EACCES/read-only on the trillion data dir) — most often antivirus (e.g. Windows Defender Controlled Folder Access) blocking the node runtime, a read-only flag or ACL on the directory, or another process holding the files; add the trillion data dir and the node runtime to AV exclusions (see #367) or fix the directory permissions, then retry";
 }
 
 const HINT_ZH =
-    "大概率是 bili 的数据目录(如 .local/share/billion-context)被系统拦住了:杀毒软件(如 Windows Defender「受控文件夹访问」)拦截 node 进程、目录被设为只读 / ACL 拒绝,或文件被其他进程占用。请把 bili 数据目录和 node 运行时加入杀毒排除项(见 issue #367),或修复目录权限,然后重启会话让 bili 重新拉起。";
+    "大概率是 trillion 的数据目录(如 .local/share/trillion-context)被系统拦住了:杀毒软件(如 Windows Defender「受控文件夹访问」)拦截 node 进程、目录被设为只读 / ACL 拒绝,或文件被其他进程占用。请把 trillion 数据目录和 node 运行时加入杀毒排除项(见 issue #367),或修复目录权限,然后重启会话让 trillion 重新拉起。";
 
 interface StartupFailureInfo {
     message: string;
@@ -72,7 +72,7 @@ export function renderStartupFailurePage(info: StartupFailureInfo): string {
 <head>
 <meta charset="utf-8">
 <meta http-equiv="refresh" content="10">
-<title>bili 启动失败</title>
+<title>trillion 启动失败</title>
 <style>
 body{font-family:system-ui,sans-serif;background:#16181d;color:#e6e6e6;display:flex;justify-content:center;padding:40px 16px;margin:0}
 .card{max-width:720px;width:100%}
@@ -84,12 +84,12 @@ code{display:block;white-space:pre-wrap;word-break:break-all;background:#0d0f13;
 </head>
 <body>
 <div class="card">
-<h1>bili 代理启动失败(端口占位提示页)</h1>
+<h1>trillion 代理启动失败(端口占位提示页)</h1>
 ${hint}
 <h2>错误信息</h2>
 <code>${escapeHtml(info.message)}</code>
 <p class="meta">${lane}<br>
-本页由 bili 在启动失败后绑定代理端口提供,每 10 秒自动刷新;环境修复、bili 成功启动后,本页会被正常面板自动替换。<br>
+本页由 trillion 在启动失败后绑定代理端口提供,每 10 秒自动刷新;环境修复、trillion 成功启动后,本页会被正常面板自动替换。<br>
 详细日志见启动器写入的 bili-proxy-&lt;port&gt;.log(Windows %TEMP% 下)。</p>
 </div>
 </body>
@@ -99,7 +99,7 @@ ${hint}
 export function createStartupFailureHandler(info: StartupFailureInfo): http.RequestListener {
     return (req, res) => {
         const url = new URL(req.url ?? "/", info.origin);
-        if (url.pathname === "/__bili/health") {
+        if (url.pathname === "/__bili/health" || url.pathname === "/__trillion/health") {
             // 503 + ok:false — a probe must never adopt this placeholder as a
             // healthy instance (probeHealth/fetchHealthInfo treat !res.ok as
             // not-bili), it only explains why the port answers at all.
@@ -133,8 +133,8 @@ export function serveStartupFailurePage(opts: { host: string; port: number }, er
         const server = http.createServer(createStartupFailureHandler(info));
         server.once("error", () => resolve(false));
         server.listen(opts.port, opts.host, () => {
-            console.error("bili: failed to start:", err);
-            console.error(`bili: serving the startup-failure page on ${info.origin} until the launcher reclaims this child (#5096)`);
+            console.error("trillion: failed to start:", err);
+            console.error(`trillion: serving the startup-failure page on ${info.origin} until the launcher reclaims this child (#5096)`);
             const exit = (code: number): void => {
                 server.close();
                 process.exit(code);

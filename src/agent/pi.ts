@@ -5,6 +5,7 @@
 // minimal structural declarations — the bundled artifact imports NOTHING
 // from the host at runtime (the host duck-types us in).
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import type { MessageRenderer } from "@earendil-works/pi-coding-agent";
 import { Box, Markdown, Spacer, Text } from "@earendil-works/pi-tui";
 import fs from "node:fs";
@@ -212,7 +213,7 @@ export async function reportAgentProviders(ctx: Ctx, agent: string): Promise<boo
             // generic because it also covers public hosts. No url in the warn:
             // a baseUrl may carry inline credentials.
             if (u.protocol === "http:" && !plainHttpTrusted(u, allowPrivateHttpProviders())) {
-                logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): agent-providers: provider "${id}" not reported — plain-HTTP non-loopback baseUrl (bili refuses to register it, its apiKey would travel over plaintext) (#2585)`);
+                logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): agent-providers: provider "${id}" not reported — plain-HTTP non-loopback baseUrl (trillion refuses to register it, its apiKey would travel over plaintext) (#2585)`);
                 continue;
             }
             selfLoop = u.origin === new URL(proxyBase).origin;
@@ -255,7 +256,7 @@ export async function reportAgentProviders(ctx: Ctx, agent: string): Promise<boo
     for (const s of Array.isArray(body.skipped) ? body.skipped : []) {
         const item = s as { name?: unknown; reason?: unknown };
         if (typeof item.name === "string" && typeof item.reason === "string") {
-            logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): agent-providers: provider "${item.name}" not registered by bili: ${item.reason} — bili-side references to it stay unresolved (#2585)`);
+            logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): agent-providers: provider "${item.name}" not registered by trillion: ${item.reason} — trillion-side references to it stay unresolved (#2585)`);
         }
     }
     return true;
@@ -466,7 +467,7 @@ function noteOmpCoworkBypass(modelId: string): void {
     const key = modelId || "<unknown>";
     if (coworkBypassNoted.has(key) || coworkBypassNoted.size >= 64) return;
     coworkBypassNoted.add(key);
-    logHostEvent("warn", "[native-client]", `bili-plugin(omp): ${key} leaves this host through the host-native direct TLS transport (OMP Cowork transport, #2583) — those requests bypass bili's fetch interception and go DIRECT (uncompressed, invisible to the proxy). The prompt_cache_key identity stamp is withheld so the field can never leak into the upstream body.`);
+    logHostEvent("warn", "[native-client]", `trillion-plugin(omp): ${key} leaves this host through the host-native direct TLS transport (OMP Cowork transport, #2583) — those requests bypass trillion's fetch interception and go DIRECT (uncompressed, invisible to the proxy). The prompt_cache_key identity stamp is withheld so the field can never leak into the upstream body.`);
 }
 
 // omp's chat-completions payloads carry NO conversation signal (no
@@ -631,7 +632,7 @@ function manifestToTool(proxyBase: string, tool: ManifestTool, agent: string): T
                 if (output.failed) return { content: [{ type: "text", text: output.text }], isError: true, details };
                 return { content: [{ type: "text", text: output.text }], details };
             } catch (err) {
-                return { content: [{ type: "text", text: `bili tool error: ${err instanceof Error ? err.message : String(err)}` }], isError: true };
+                return { content: [{ type: "text", text: `trillion tool error: ${err instanceof Error ? err.message : String(err)}` }], isError: true };
             }
         },
     };
@@ -644,7 +645,7 @@ function parseProviderRewrites(env: NodeJS.ProcessEnv): Record<string, string> |
     try {
         parsed = JSON.parse(raw);
     } catch {
-        console.error("bili-plugin: BILI_PROVIDER_REWRITES is not valid JSON — provider URLs left untouched");
+        console.error("trillion-plugin: BILI_PROVIDER_REWRITES is not valid JSON — provider URLs left untouched");
         return undefined;
     }
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
@@ -661,11 +662,11 @@ function parseProviderRewrites(env: NodeJS.ProcessEnv): Record<string, string> |
 // in-process instead), so offer both exits instead of assuming proxy intent.
 function noProxyWarning(agent: string): string {
     const removeHint = agent === "pi"
-        ? ", or remove this plugin (`bili plugin remove pi`) if you use billion-context-pi or don't want a proxy"
+        ? ", or remove this plugin (`trillion plugin remove pi`) if you use billion-context-pi or don't want a proxy"
         : agent === "omp"
-            ? ", or remove this plugin (`bili plugin remove omp`) if you don't want a proxy"
+            ? ", or remove this plugin (`trillion plugin remove omp`) if you don't want a proxy"
             : "";
-    return `bili: no proxy detected — run via \`bili ${agent}\` (or set a /bili/ baseURL) to use proxy mode${removeHint}`;
+    return `trillion: no proxy detected — run via \`trillion ${agent}\` (or set a /bili/ baseURL) to use proxy mode${removeHint}`;
 }
 
 const RETRY_INTERVAL_MS = 10000;
@@ -695,7 +696,7 @@ function reassertDroppedTools(pi: ExtensionAPI, state: RegisterState, agent: str
     }
     const missing = tools.map((t) => t.name).filter((name) => !present.has(name));
     if (missing.length === 0) return;
-    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): ${missing.length} bili tool(s) dropped from the host registry (${missing.join(", ")}) — re-registering (#2708)`);
+    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): ${missing.length} trillion tool(s) dropped from the host registry (${missing.join(", ")}) — re-registering (#2708)`);
     for (const t of tools) pi.registerTool(manifestToTool(proxyBase, t, agent));
 }
 
@@ -732,7 +733,7 @@ function reassertLoadoutAfterTree(pi: ExtensionAPI, state: RegisterState, agent:
     } catch {
         return; // setter rejected — never break the navigation
     }
-    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): ${missing.length} bili tool(s) dropped from the active loadout by a tree navigation (${missing.join(", ")}) — re-asserting (#3542)`);
+    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): ${missing.length} trillion tool(s) dropped from the active loadout by a tree navigation (${missing.join(", ")}) — re-asserting (#3542)`);
 }
 
 async function registerTools(pi: ExtensionAPI, ctx: Ctx, state: RegisterState, agent: string, awaitNativeOrigin = true): Promise<void> {
@@ -766,7 +767,7 @@ async function registerTools(pi: ExtensionAPI, ctx: Ctx, state: RegisterState, a
                 tools = await fetchManifest(proxyBase);
             } catch (err) {
                 state.retryAt = Date.now() + wait;
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): manifest fetch failed: ${err instanceof Error ? err.message : String(err)} — retrying in ${wait / 1000}s`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): manifest fetch failed: ${err instanceof Error ? err.message : String(err)} — retrying in ${wait / 1000}s`);
                 return;
             }
         }
@@ -805,7 +806,7 @@ async function registerTools(pi: ExtensionAPI, ctx: Ctx, state: RegisterState, a
                     // wire mode forever (the early return above blocks every
                     // retry).
                     state.retryAt = Date.now() + wait;
-                    logHostEvent("error", "[native-client]", `bili-plugin(${agent}): identity register failed (${err instanceof Error ? err.message : String(err)}) — retrying in ${wait / 1000}s`);
+                    logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): identity register failed (${err instanceof Error ? err.message : String(err)}) — retrying in ${wait / 1000}s`);
                     return;
                 }
             }
@@ -818,7 +819,7 @@ async function registerTools(pi: ExtensionAPI, ctx: Ctx, state: RegisterState, a
             state.sid = undefined;
             state.toolsFor = undefined;
             state.retryAt = Date.now() + wait;
-            logHostEvent("error", "[native-client]", `bili-plugin(${agent}): tool registration deferred (${err instanceof Error ? err.message : String(err)}) — retrying in ${wait / 1000}s`);
+            logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): tool registration deferred (${err instanceof Error ? err.message : String(err)}) — retrying in ${wait / 1000}s`);
         }
     })();
     try {
@@ -932,8 +933,8 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         const rewrites = parseProviderRewrites(process.env);
         if (rewrites !== undefined && typeof pi.registerProvider !== "function") {
             console.error(
-                "bili-plugin: BILI_PROVIDER_REWRITES is set but this pi build has no registerProvider API — " +
-                    "provider traffic goes DIRECT (uncompressed). Update pi, or reinstall the bili plugin: `bili plugin install pi`.",
+                "trillion-plugin: BILI_PROVIDER_REWRITES is set but this pi build has no registerProvider API — " +
+                    "provider traffic goes DIRECT (uncompressed). Update pi, or reinstall the trillion plugin: `trillion plugin install pi`.",
             );
         }
         if (rewrites !== undefined && typeof pi.registerProvider === "function") {
@@ -941,7 +942,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                 try {
                     pi.registerProvider(key, { baseUrl: url });
                 } catch (err) {
-                    console.error(`bili-plugin: registerProvider(${key}) failed: ${err instanceof Error ? err.message : String(err)} — traffic for this provider goes direct`);
+                    console.error(`trillion-plugin: registerProvider(${key}) failed: ${err instanceof Error ? err.message : String(err)} — traffic for this provider goes direct`);
                 }
             }
         }
@@ -1009,7 +1010,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             try {
                 return (await fetchStatus(proxyBase, sid)) !== undefined;
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): compaction ownership probe failed (${err instanceof Error ? err.message : String(err)}) — leaving native compaction enabled`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): compaction ownership probe failed (${err instanceof Error ? err.message : String(err)}) — leaving native compaction enabled`);
                 return false;
             }
         };
@@ -1060,10 +1061,10 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                 try {
                     const switched = await pi.setModel?.({ ...model, baseUrl: rewritten });
                     if (switched === false) {
-                        logHostEvent("error", "[native-client]", `bili-plugin: omp setModel(${provider}/${String(model.id)}) rejected (no API key) — traffic for this provider goes direct`);
+                        logHostEvent("error", "[native-client]", `trillion-plugin: omp setModel(${provider}/${String(model.id)}) rejected (no API key) — traffic for this provider goes direct`);
                     }
                 } catch (err) {
-                    logHostEvent("error", "[native-client]", `bili-plugin: omp setModel failed: ${err instanceof Error ? err.message : String(err)} — traffic goes direct`);
+                    logHostEvent("error", "[native-client]", `trillion-plugin: omp setModel failed: ${err instanceof Error ? err.message : String(err)} — traffic goes direct`);
                 }
             };
             pi.on("session_start", (_event, ctx) => repin(ctx));
@@ -1123,7 +1124,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     try {
                         status = await fetchStatus(proxyBase, conversationId);
                     } catch (err) {
-                        notify(`bili: status fetch failed: ${err instanceof Error ? err.message : String(err)}`, "error");
+                        notify(`trillion: status fetch failed: ${err instanceof Error ? err.message : String(err)}`, "error");
                         return;
                     }
                     if (status === undefined) {
@@ -1156,7 +1157,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                             pi.sendMessage({ customType: "bili-acp-status", content: text, display: true });
                             return;
                         } catch (err) {
-                            logHostEvent("error", "[native-client]", `bili-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
+                            logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
                         }
                     }
                     notify(text, "info");
@@ -1187,12 +1188,12 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     try {
                         const out = await forwardTool(proxyBase, conversationId, "acp_cache", toolArgs, undefined, conversationId !== "unknown");
                         if (out.failed) {
-                            notify(`bili: cache report failed: ${out.text}`, "error");
+                            notify(`trillion: cache report failed: ${out.text}`, "error");
                             return;
                         }
                         text = out.text;
                     } catch (err) {
-                        notify(`bili: cache report failed: ${err instanceof Error ? err.message : String(err)}`, "error");
+                        notify(`trillion: cache report failed: ${err instanceof Error ? err.message : String(err)}`, "error");
                         return;
                     }
                     // Persistent transcript output (TUI + web hosts like pi-web). The proxy strips
@@ -1204,7 +1205,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                             pi.sendMessage({ customType: "bili-acp-cache", content: wrapCacheReport(text), display: true });
                             return;
                         } catch (err) {
-                            logHostEvent("error", "[native-client]", `bili-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
+                            logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
                         }
                     }
                     notify(text, "info");
@@ -1253,19 +1254,19 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     try {
                         const out = await forwardTool(proxyBase, conversationId, "acp_rule", toolArgs, undefined, conversationId !== "unknown");
                         if (out.failed) {
-                            notify(`bili: acp_rule failed: ${out.text}`, "error");
+                            notify(`trillion: acp_rule failed: ${out.text}`, "error");
                             return;
                         }
                         text = out.text;
                     } catch (err) {
-                        notify(`bili: acp_rule failed: ${err instanceof Error ? err.message : String(err)}`, "error");
+                        notify(`trillion: acp_rule failed: ${err instanceof Error ? err.message : String(err)}`, "error");
                         return;
                     }
                     // #1192 note channel (disabledOptionalToolNote): the feature is off in
                     // this session's effective config — surface the enablement hint instead
                     // of echoing the model-facing note into the transcript.
                     if (text.startsWith("acp_rule is not enabled")) {
-                        notify("bili: acp_rule is not enabled on this bili proxy — set compress.rules.enabled: true in your bili config", "warning");
+                        notify("trillion: acp_rule is not enabled on this trillion proxy — set compress.rules.enabled: true in your trillion config", "warning");
                         return;
                     }
                     // Persistent transcript output (TUI + web hosts like pi-web). The proxy strips
@@ -1277,7 +1278,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                             pi.sendMessage({ customType: "bili-acp-rule", content: wrapRuleReport(text), display: true });
                             return;
                         } catch (err) {
-                            logHostEvent("error", "[native-client]", `bili-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
+                            logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): sendMessage failed (${err instanceof Error ? err.message : String(err)}) — falling back to notify`);
                         }
                     }
                     notify(text, "info");
@@ -1296,7 +1297,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             try {
                 await registerTools(pi, ctx, state, agent);
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this turn`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this turn`);
             }
         });
         pi.on("before_provider_headers", async (event, ctx) => {
@@ -1323,7 +1324,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                 try {
                     await registerTools(pi, ctx, state, agent);
                 } catch (err) {
-                    logHostEvent("error", "[native-client]", `bili-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this request`);
+                    logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this request`);
                 }
                 // The x-bili-plugin marker tells the proxy "the client owns the
                 // ACP tools natively — skip wire-level injection". Ownership is
@@ -1364,7 +1365,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     }
                 }
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): header stamp skipped (${err instanceof Error ? err.message : String(err)})`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): header stamp skipped (${err instanceof Error ? err.message : String(err)})`);
             }
         });
         // omp never emits before_provider_headers — where pi stamps the
@@ -1403,7 +1404,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         // the shared coordinator; the per-sid parent cache avoids re-reading
         // the parent session file (64KB sync read in parentConversationIdOf)
         // on every model request.
-        const forkAdopter = createForkAdopter((line) => logHostEvent("error", "[native-client]", `bili-plugin(${agent}): ${line}`));
+        const forkAdopter = createForkAdopter((line) => logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): ${line}`));
         const forkParents = new Map<string, string | undefined>();
         const forkSeedVerdicts = new Map<string, "seeded" | "lineage-only" | "unknown">();
         // #3248 incremental turns: outbound plans awaiting their ack. Keyed by
@@ -1494,7 +1495,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                 const verdict = count === undefined ? "unknown" : count >= FORK_SEED_MIN_REPLAYED_MESSAGES ? "seeded" : "lineage-only";
                 forkSeedVerdicts.set(sid, verdict);
                 if (verdict === "lineage-only") {
-                    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): fork adoption for ${sid} skipped — lineage-only child (${count} message(s) in its own branch, no replayed parent history); the derivedFrom link stays read-only (#2469)`);
+                    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): fork adoption for ${sid} skipped — lineage-only child (${count} message(s) in its own branch, no replayed parent history); the derivedFrom link stays read-only (#2469)`);
                 }
             }
             if (forkSeedVerdicts.get(sid) === "lineage-only") return;
@@ -1557,7 +1558,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             try {
                 await registerTools(pi, ctx, state, agent);
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this request`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): tool registration failed (${err instanceof Error ? err.message : String(err)}) — riding wire mode for this request`);
             }
             if (agent === "omp") {
                 // #1531: awaited so the report lands BEFORE this request's
@@ -1565,7 +1566,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                 try {
                     await reportOmpRuntimeInfo(ctx);
                 } catch (err) {
-                    logHostEvent("error", "[native-client]", `bili-plugin(omp): runtime-info report failed (${err instanceof Error ? err.message : String(err)}) — riding legacy window resolution`);
+                    logHostEvent("error", "[native-client]", `trillion-plugin(omp): runtime-info report failed (${err instanceof Error ? err.message : String(err)}) — riding legacy window resolution`);
                 }
             }
             // #2399 stage 2: adoption must win the race with the child's first
@@ -1575,7 +1576,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             try {
                 await maybeAdoptForkChild(event, ctx);
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): fork adoption failed (${err instanceof Error ? err.message : String(err)}) — starting the session fresh (#2399)`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): fork adoption failed (${err instanceof Error ? err.message : String(err)}) — starting the session fresh (#2399)`);
             }
             // #3248 incremental turns: pi only (the divert needs the
             // x-bili-plugin marker this extension stamps in
@@ -1588,7 +1589,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     const replaced = await maybeIncrementalTurn(event, ctx);
                     if (replaced !== undefined) return replaced;
                 } catch (err) {
-                    logHostEvent("error", "[native-client]", `bili-plugin(${agent}): incremental turn skipped (${err instanceof Error ? err.message : String(err)}) — full resend this turn`);
+                    logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): incremental turn skipped (${err instanceof Error ? err.message : String(err)}) — full resend this turn`);
                 }
             }
             return stampPromptCacheKey(event, ctx, agent);
@@ -1631,7 +1632,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     // permanently downgrading to full resend. Only a streak of
                     // consecutive 409s (no ack between) trips the sticky kill.
                     const verdict = noteIncrementalRejection(sid);
-                    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): incremental turn rejected (seq drift) for ${sid} — ${verdict === "dead" ? "sticky fallback to full resend (rejection circuit)" : "re-seeding with a full resync next turn"} (#3369)`);
+                    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): incremental turn rejected (seq drift) for ${sid} — ${verdict === "dead" ? "sticky fallback to full resend (rejection circuit)" : "re-seeding with a full resync next turn"} (#3369)`);
                     return;
                 }
                 if (status === 503) {
@@ -1640,10 +1641,10 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     // state is still valid, so do NOT kill it. Just drop the
                     // probe cache; the next turn re-probes and resumes.
                     clearIncrementalProbe(pending.base);
-                    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): incremental turns unavailable on the lane — re-probing next turn (conversation state preserved, #3369)`);
+                    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): incremental turns unavailable on the lane — re-probing next turn (conversation state preserved, #3369)`);
                 }
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-plugin(${agent}): incremental ack handling failed (${err instanceof Error ? err.message : String(err)})`);
+                logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): incremental ack handling failed (${err instanceof Error ? err.message : String(err)})`);
             }
         }) as unknown as (...args: unknown[]) => void);
         pi.on("session_start", (_event, ctx) => {
@@ -1655,7 +1656,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     agentProvidersDone = false;
                 }).catch((err: unknown) => {
                     agentProvidersDone = false;
-                    logHostEvent("warn", "[native-client]", `bili-plugin(${agent}): agent-providers report failed (${err instanceof Error ? err.message : String(err)}) — bili-side provider references to host models stay unresolved`);
+                    logHostEvent("warn", "[native-client]", `trillion-plugin(${agent}): agent-providers report failed (${err instanceof Error ? err.message : String(err)}) — trillion-side provider references to host models stay unresolved`);
                 });
             }
             if (agent === "pi") {
@@ -1664,10 +1665,10 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
                     agent,
                     sessionId: sessionIdOf(ctx),
                     filePath: entryFile,
-                    log: (m) => logHostEvent("warn", "[native-client]", `bili-plugin(pi): ${m}`),
+                    log: (m) => logHostEvent("warn", "[native-client]", `trillion-plugin(pi): ${m}`),
                 });
                 if (regReason !== "registered" && regReason !== "registered-already") {
-                    logHostEvent("warn", "[native-client]", `bili-plugin(pi): subagent self-registration skipped (${regReason})`);
+                    logHostEvent("warn", "[native-client]", `trillion-plugin(pi): subagent self-registration skipped (${regReason})`);
                 }
             }
             state.sid = undefined;
@@ -1679,7 +1680,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             // per-event handlers below get a fresh ctx each time and are the
             // ones that await the origin (#1243 pattern); launcher mode is
             // unaffected (its base resolves synchronously).
-            void registerTools(pi, ctx, state, agent, false).catch((err: unknown) => logHostEvent("error", "[native-client]", `bili-plugin(${agent}): ${err instanceof Error ? err.message : String(err)}`));
+            void registerTools(pi, ctx, state, agent, false).catch((err: unknown) => logHostEvent("error", "[native-client]", `trillion-plugin(${agent}): ${err instanceof Error ? err.message : String(err)}`));
             // #2322: a resumed session may carry a name without ever firing
             // session_info_changed (nothing changed) — stamp the current
             // value once per session start so the proxy label follows it.

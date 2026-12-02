@@ -60,7 +60,7 @@ const DATE_STAMP = "20261002T103000Z";
 // user's ~/.local/state/billion-context and can assert on the file directly.
 const STATE_TMP = mkdtempSync(path.join(tmpdir(), "apig-resign-state-"));
 process.env.XDG_STATE_HOME = STATE_TMP;
-const PENDING_FILE = path.join(STATE_TMP, "billion-context", "resign-pending.json");
+const PENDING_FILE = path.join(STATE_TMP, "trillion-context", "resign-pending.json");
 function pendingMap(): Record<string, { origin: string; firstSeen: string; lastSeen: string; count: number }> {
     try { return JSON.parse(readFileSync(PENDING_FILE, "utf8")) as Record<string, { origin: string; firstSeen: string; lastSeen: string; count: number }>; } catch { return {}; }
 }

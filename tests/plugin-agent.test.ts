@@ -774,7 +774,7 @@ test("pi extension registers manifest tools and stamps headers when proxied", as
         // native caller — the captured wire body carries the flag.
         assert.deepEqual(proxy.toolCalls, [{ conversationId: "sess-42", tool: "compress", args: { content: [] }, nativeCaller: true, toolCallId: "call-1" }]);
         const errOut = await pi.tools[1]!.execute("call-2", {}, undefined, undefined, fakeCtx(proxy));
-        assert.match(errOut.content[0]!.text, /bili tool error:.*boom/);
+        assert.match(errOut.content[0]!.text, /trillion tool error:.*boom/);
         assert.equal(errOut.isError, true);
     } finally {
         await proxy.close();
@@ -915,7 +915,7 @@ test("#2708: a mid-session registry rebuild that drops bili tools self-heals on 
         assert.equal(headers["x-bili-plugin"], "pi", "ownership header still stamped after recovery");
         assert.equal(headers["x-bili-plugin-conversation"], "sess-42");
         assert.equal(pi.registerCalls, before + 2, "exactly the two dropped tools were re-asserted");
-        const dropLogPath = path.join(stateHome, "billion-context", "bili.log");
+        const dropLogPath = path.join(stateHome, "trillion-context", "trillion.log");
         const dropLines = (fs.existsSync(dropLogPath) ? fs.readFileSync(dropLogPath, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("dropped from the host registry"));
         assert.ok(dropLines.length >= 1, `the silent drop is logged in bili.log, got: ${JSON.stringify(dropLines)}`);
         assert.ok(dropLines.some((l) => l.includes("compress")), "the dropped tool name is named in the log");
@@ -1023,7 +1023,7 @@ test("#3542: a /tree rewind that resets the active loadout self-heals on session
 
         assert.deepEqual([...pi.activeTools].sort(), ["acp_status", "bash", "compress", "read"], "the dropped tools are back in the active loadout");
         assert.equal(pi.registerCalls, before, "no re-registration needed — the definitions never left the registry");
-        const dropLogPath = path.join(stateHome, "billion-context", "bili.log");
+        const dropLogPath = path.join(stateHome, "trillion-context", "trillion.log");
         const dropLines = (fs.existsSync(dropLogPath) ? fs.readFileSync(dropLogPath, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("dropped from the active loadout"));
         assert.ok(dropLines.length >= 1, `the silent loadout reset is logged in bili.log, got: ${JSON.stringify(dropLines)}`);
         assert.ok(dropLines.some((l) => l.includes("compress")), "the dropped tool name is named in the log");
@@ -1381,8 +1381,8 @@ test("/acp command warns when no proxy is detected", async () => {
         // #788: neutral wording — offers BOTH exits (proxy mode or remove the
         // plugin) instead of assuming proxy intent.
         assert.match(notes[0]!.msg, /no proxy detected/);
-        assert.match(notes[0]!.msg, /run via `bili pi` \(or set a \/bili\/ baseURL\) to use proxy mode/);
-        assert.match(notes[0]!.msg, /`bili plugin remove pi`/);
+        assert.match(notes[0]!.msg, /run via `trillion pi` \(or set a \/bili\/ baseURL\) to use proxy mode/);
+        assert.match(notes[0]!.msg, /`trillion plugin remove pi`/);
         assert.match(notes[0]!.msg, /billion-context-pi/);
     });
 });
@@ -1402,8 +1402,8 @@ test("/acp no-proxy warning offers the remove exit for omp without billion-conte
         assert.equal(notes.length, 1);
         assert.equal(notes[0]!.type, "warning");
         assert.match(notes[0]!.msg, /no proxy detected/);
-        assert.match(notes[0]!.msg, /run via `bili omp`/);
-        assert.match(notes[0]!.msg, /`bili plugin remove omp`/);
+        assert.match(notes[0]!.msg, /run via `trillion omp`/);
+        assert.match(notes[0]!.msg, /`trillion plugin remove omp`/);
         assert.doesNotMatch(notes[0]!.msg, /billion-context-pi/);
     });
 });
@@ -1471,7 +1471,7 @@ test("/acp shows armed info when the proxy is live but the session is unknown", 
         await cmd.handler("", ctx);
         assert.equal(notes.length, 1);
         assert.equal(notes[0]!.type, "info");
-        assert.match(notes[0]!.msg, /billion-context@9\.9\.9/);
+        assert.match(notes[0]!.msg, /trillion-context@9\.9\.9/);
         assert.match(notes[0]!.msg, /compression armed/);
     } finally {
         await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -2001,7 +2001,7 @@ test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HO
         assert.equal(piEntryFor(devRoot), devRoot);
         const npmRoot = "/home/x/.local/lib/node_modules/billion-context";
         assert.equal(piEntryFor(npmRoot), PI_NPM_ENTRY);
-        assert.equal(PI_NPM_ENTRY, "npm:billion-context");
+        assert.equal(PI_NPM_ENTRY, "npm:@mochi-fish/trillion-context");
         assert.equal(isPiEntry(PI_NPM_ENTRY, devRoot), true);
         assert.equal(isPiEntry(PI_NPM_ENTRY, npmRoot), true);
         assert.equal(isPiEntry("npm:billion-context@0.1.40", devRoot), true);
@@ -2383,10 +2383,10 @@ test("resolveProxyOrigin discovers the running proxy via the state file", async 
     const state = fs.mkdtempSync(path.join(os.tmpdir(), "bili-state-"));
     await withEnv({ XDG_STATE_HOME: state, BILI_MCP_PROXY: undefined }, () => {
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
-        fs.mkdirSync(path.join(state, "billion-context"), { recursive: true });
-        fs.writeFileSync(path.join(state, "billion-context", "proxy-origin"), "http://127.0.0.1:8792\n");
+        fs.mkdirSync(path.join(state, "trillion-context"), { recursive: true });
+        fs.writeFileSync(path.join(state, "trillion-context", "proxy-origin"), "http://127.0.0.1:8792\n");
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8792");
-        fs.writeFileSync(path.join(state, "billion-context", "proxy-origin"), "ftp://bad\ngarbage");
+        fs.writeFileSync(path.join(state, "trillion-context", "proxy-origin"), "ftp://bad\ngarbage");
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
     });
     await withEnv({ XDG_STATE_HOME: state, BILI_MCP_PROXY: "http://10.0.0.5:9000" }, () => {

@@ -205,6 +205,7 @@ const LEGACY_STATUS_SECTION_STARTS = [
     "PRE-COMPACTION ARCHIVE — ",
     "COMPRESSION CONFLICTS — ",
     "Every event above names bili's OWN sibling extension",
+    "Every event above names trillion's OWN sibling extension",
     "Keep exactly ONE compressor per conversation",
     "The confirmed event(s) above are older than 7 days",
     "The events above point at the client's OWN native compaction landing",

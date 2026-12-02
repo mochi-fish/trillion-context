@@ -1,7 +1,7 @@
 import { DEFAULT_ABSORB_CONFIG, DEFAULT_CCR_CONFIG, defaultPrompts, resolvePrompts, createPackResolver, builtinSource, createDirPackSource, isValidPackName, type AbsorbConfig, type Config, type CcrConfig, type Pack, type PackSurface, type Prompts } from "acp-kernel";
 import * as path from "node:path";
 import { findRoute, resolveModelEntryOnRoute, sanitizeSessionCompressOverride, type CompressSettings, type NamedProviderRecipe, type ProviderRoutes, type SessionCompressOverride } from "./config.js";
-import { configDir } from "./paths.js";
+import { configDir, projectDir } from "./paths.js";
 import { log as loggerLog } from "./logger.js";
 import { expandExternalSummaryChainTolerant, type ExternalSummarySettings } from "./external-summary-settings.js";
 import { resolveCompressAtFoldPoint, resolveCompressAtFoldPointClearThinking } from "./knobs.js";
@@ -287,7 +287,7 @@ function packResolver(
     // kernel registry itself stays untouched (Kernel Boundary: adding a pack
     // must not require a kernel/** change).
     return createPackResolver([
-        createDirPackSource("project", dirs?.projectDir ?? path.join(process.cwd(), ".billion-context", "packs")),
+        createDirPackSource("project", dirs?.projectDir ?? path.join(projectDir(), "packs")),
         ...(dirs?.userDirs ?? [path.join(configDir(), "packs")]).map((dir) => createDirPackSource("user", dir)),
         shippedPacksSource,
         builtinSource,

@@ -17,7 +17,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { stateDir } from "./paths.js";
+import { rootDirUnder, stateDir } from "./paths.js";
 import {
     addDismissedKeyInMemory,
     dismissedCache,
@@ -35,7 +35,7 @@ const DISMISS_FILE = "upgrade-notices.json";
 
 function stateDirFor(env: NodeJS.ProcessEnv): string {
     const v = env.XDG_STATE_HOME;
-    return v && v.length > 0 ? path.join(path.resolve(v), "billion-context") : stateDir();
+    return v && v.length > 0 ? rootDirUnder("state", path.resolve(v)) : stateDir();
 }
 
 /** Legacy-file read: the pre-hydration fallback AND the carrier for

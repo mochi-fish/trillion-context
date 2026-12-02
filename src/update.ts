@@ -462,12 +462,12 @@ export function backoffMs(count: number): number {
 function remediationHint(error: string): string {
     if (/not writable/i.test(error)) {
         if (process.platform === "win32") {
-            return "the install dir is not writable by this user. On Windows the default npm prefix (%APPDATA%\\npm) is user-writable \u2014 repair that dir's ownership/permissions and reinstall (npm install -g billion-context), or disable auto-update (config autoUpdate:false / env ACP_AUTO_UPDATE=0)";
+            return "the install dir is not writable by this user. On Windows the default npm prefix (%APPDATA%\\npm) is user-writable \u2014 repair that dir's ownership/permissions and reinstall (npm install -g @mochi-fish/trillion-context), or disable auto-update (config autoUpdate:false / env ACP_AUTO_UPDATE=0)";
         }
-        return "the install dir is not writable by this user. Fix its ownership/permissions, or reinstall into a user-level prefix \u2014 npm install -g billion-context --prefix=\"$HOME/.local\" (put \"$HOME/.local/bin\" on PATH; pass --prefix again on future npm reinstalls) \u2014 or disable auto-update (config autoUpdate:false / env ACP_AUTO_UPDATE=0)";
+        return "the install dir is not writable by this user. Fix its ownership/permissions, or reinstall into a user-level prefix \u2014 npm install -g @mochi-fish/trillion-context --prefix=\"$HOME/.local\" (put \"$HOME/.local/bin\" on PATH; pass --prefix again on future npm reinstalls) \u2014 or disable auto-update (config autoUpdate:false / env ACP_AUTO_UPDATE=0)";
     }
     if (/git working tree/i.test(error)) {
-        return "this copy runs from a source checkout. Install globally instead (npm install -g billion-context) so auto-update has a writable target";
+        return "this copy runs from a source checkout. Install globally instead (npm install -g @mochi-fish/trillion-context) so auto-update has a writable target";
     }
     if (/managed by/i.test(error)) {
         return "this copy is managed by its host. Update it through the host's own channel rather than in place";
@@ -596,7 +596,7 @@ export function reportNotNewer(
         const key = `${runningVersion}->${diskVersion}`;
         if (key !== staleWarnKey) {
             staleWarnKey = key;
-            log("warn", `[update] running v${runningVersion} but v${diskVersion} is installed — restart bili to activate (auto-update replaced the on-disk install; this process is still on the old code)`);
+            log("warn", `[update] running v${runningVersion} but v${diskVersion} is installed — restart trillion to activate (auto-update replaced the on-disk install; this process is still on the old code)`);
         }
     } else {
         staleWarnKey = undefined;
@@ -817,17 +817,17 @@ export function hostManagedInstall(installDir: string, env: NodeJS.ProcessEnv = 
         if (dir.split(path.sep).some((seg) => seg === ".pnpm")) {
             return {
                 owner: "pnpm",
-                channel: "dsh profiles refresh automatically (on the next global bili self-update, or from the profile proxy's own periodic check when no global is running, #1196); a pnpm-global install upgrades via `pnpm add -g billion-context@latest`",
+                channel: "dsh profiles refresh automatically (on the next global trillion self-update, or from the profile proxy's own periodic check when no global is running, #1196); a pnpm-global install upgrades via `pnpm add -g @mochi-fish/trillion-context@latest`",
             };
         }
     }
     const xdgData = env.XDG_DATA_HOME && env.XDG_DATA_HOME.trim().length > 0 ? env.XDG_DATA_HOME : path.join(os.homedir(), ".local", "share");
     const homes: Array<[string, string, string]> = [
-        ["pi", resolvePiHome(env), "`pi update --extension npm:billion-context` (the pi copy's own proxy drives pi's update channel every check cycle, #1196; manual: `pi update --all`)"],
-        ["opencode", path.join(xdgData, "opencode"), "opencode's own plugin manager (reload/reinstall the billion-context plugin)"],
-        ["dsh", resolveDshHome(env), "the dsh plugin channel (the global bili self-update refreshes profiles, and so does the profile proxy's own periodic check; or `dsh plugin add billion-context@latest`)"],
-        ["kimi", resolveKimiHome(env), "`bili plugin install kimi` after updating the global bili install"],
-        ["omp", resolveOmpHome(env), "the global bili install (the extensions entry points at it)"],
+        ["pi", resolvePiHome(env), "`pi update --extension npm:@mochi-fish/trillion-context` (the pi copy's own proxy drives pi's update channel every check cycle, #1196; manual: `pi update --all`)"],
+        ["opencode", path.join(xdgData, "opencode"), "opencode's own plugin manager (reload/reinstall the trillion-context plugin)"],
+        ["dsh", resolveDshHome(env), "the dsh plugin channel (the global trillion self-update refreshes profiles, and so does the profile proxy's own periodic check; or `dsh plugin add @mochi-fish/trillion-context@latest`)"],
+        ["kimi", resolveKimiHome(env), "`trillion plugin install kimi` after updating the global trillion install"],
+        ["omp", resolveOmpHome(env), "the global trillion install (the extensions entry points at it)"],
     ];
     for (const [owner, home, channel] of homes) {
         if (!home) continue;
@@ -1161,7 +1161,7 @@ export async function fetchRegistryVersion(opts: Pick<UpdateOptions, "resolvePro
  *  exhausts its strikes — each names that lane's manual fix instead of the
  *  generic global-install advice. */
 const DESKTOP_LANE_HINT = "the dsh desktop profile layout is likely broken \u2014 recreate the desktop profile from dsh (or move DSH_HOME to a shorter path if pnpm virtual-store path limits are hit); retries resume automatically";
-const PROFILE_LANE_HINT = "run `dsh plugin --profile <name> add billion-context@<version>` from a shell where `dsh` resolves (or point BILI_DSH_BIN at dsh's executable)";
+const PROFILE_LANE_HINT = "run `dsh plugin --profile <name> add @mochi-fish/trillion-context@<version>` from a shell where `dsh` resolves (or point BILI_DSH_BIN at dsh's executable)";
 const PI_LANE_HINT = `run \`pi update --extension ${PI_NPM_SPEC}\` from a shell where \`pi\` resolves (or point BILI_PI_BIN at pi's executable)`;
 
 /** #2192: drive the dsh profile-bundle refresh through the shared #1603
@@ -1269,7 +1269,7 @@ export async function refreshDshDesktopCopy(
         const result = await installViaTarball(targetVersion, doc.tarball, flat, doc.integrity, doc.shasum, egressDispatcher({ resolveProxy }, doc.tarball), env, { bootSmoke: true });
         if (result.ok) {
             await clearInstallBackoff(bkey);
-            log("info", `[update] refreshed dsh ${DSH_DESKTOP_PROFILE} profile copy in place (${diskVersion ?? "?"} \u2192 ${targetVersion}) \u2014 restart dsh to load it (the running app keeps the old code in memory; across the handoff bili tools may fail once until dsh restarts, #2082)`);
+            log("info", `[update] refreshed dsh ${DSH_DESKTOP_PROFILE} profile copy in place (${diskVersion ?? "?"} \u2192 ${targetVersion}) \u2014 restart dsh to load it (the running app keeps the old code in memory; across the handoff trillion tools may fail once until dsh restarts, #2082)`);
         } else {
             log("warn", `[update] dsh ${DSH_DESKTOP_PROFILE}: in-place refresh to ${targetVersion} failed: ${result.error}; retrying next cycle`);
             await recordInstallFailure(bkey, `dsh ${DSH_DESKTOP_PROFILE} in-place refresh to ${targetVersion} failed: ${result.error}`, undefined, DESKTOP_LANE_HINT);
@@ -1457,7 +1457,7 @@ async function passUpdatePolicyGate(args: {
         const doc = policy.doc;
         if (!force && !args.skipPacing && doc?.hold) {
             setPlannedUpgrade(undefined);
-            policyGateLogOnce("policy:hold", `[update] HOLD active in the remote update policy — ${args.latest} is available but auto-upgrade is frozen fleet-wide until the owner lifts it; manual escape: \`bili update\` (bypasses hold) or npm install -g ${args.packageName}@${args.latest} (#3619)`);
+            policyGateLogOnce("policy:hold", `[update] HOLD active in the remote update policy — ${args.latest} is available but auto-upgrade is frozen fleet-wide until the owner lifts it; manual escape: \`trillion update\` (bypasses hold) or npm install -g ${args.packageName}@${args.latest} (#3619)`);
             return { reason: "hold" };
         }
         let candidate = args.latest;
@@ -2159,7 +2159,7 @@ export async function installViaTarball(
         const profileDir = path.join(resolveDshHome(env), "profiles", DSH_DESKTOP_PROFILE);
         const conv = convergeDshLedger(profileDir, version);
         if (conv.error !== undefined) {
-            loggerLog("warn", `[update] dsh ${DSH_DESKTOP_PROFILE} profile copy replaced at ${version} but its ledgers were not converged (${conv.error}) — dsh may revert the copy on its next plugin install; rerun 'bili doctor --fix'`);
+            loggerLog("warn", `[update] dsh ${DSH_DESKTOP_PROFILE} profile copy replaced at ${version} but its ledgers were not converged (${conv.error}) — dsh may revert the copy on its next plugin install; rerun 'trillion doctor --fix'`);
         } else if (conv.changed.length > 0) {
             loggerLog("info", `[update] dsh ${DSH_DESKTOP_PROFILE} profile ledgers converged to ${version}: ${conv.details.map((d) => `${d.file} ${d.field} ${d.before} → ${d.after}`).join("; ")}`);
         }

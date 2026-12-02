@@ -217,7 +217,7 @@ test("install id: persisted once, stable across calls, lanes share the file", ()
     const id1 = rollout.rolloutInstallId();
     const id2 = rollout.rolloutInstallId();
     assert.equal(id1, id2);
-    const raw = JSON.parse(readFileSync(path.join(stateRoot, "billion-context", "rollout-id.json"), "utf8"));
+    const raw = JSON.parse(readFileSync(path.join(stateRoot, "trillion-context", "rollout-id.json"), "utf8"));
     assert.equal(raw.id, id1);
     assert.match(id1, /^[0-9a-f-]{36}$/);
 });

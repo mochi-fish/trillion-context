@@ -84,7 +84,7 @@ test("default config archives inbound images by ref without stripping", async ()
     const base = `http://127.0.0.1:${proxyPort}/bili/http://127.0.0.1:${upstreamPort}`;
     const img = { type: "input_image", image_url: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", detail: "high" };
     const msg = (id: string, content: unknown[]) => ({ type: "message", id, status: "completed", role: "user", content });
-    const dir = join(stateRoot, "billion-context", "retrieve", "img", "fold-archive-1");
+    const dir = join(stateRoot, "trillion-context", "retrieve", "img", "fold-archive-1");
     try {
         // Turn 1: a single image message. It has NO ref at entry time, so only
         // the post-prepare refresh can archive it — if the spill file exists
@@ -394,7 +394,7 @@ test("google wire: inlineData folds out of rebuilt contents, spills by ref, deco
         // Pixels spilled by ref; restore them through the google session.
         const session = listSessions().find((x) => x.meta.label === "google-img-1");
         assert.ok(session, "google session exists");
-        const dir = join(stateRoot, "billion-context", "retrieve", "img", "google-img-1");
+        const dir = join(stateRoot, "trillion-context", "retrieve", "img", "google-img-1");
         const files = readdirSync(dir);
         assert.ok(files.length >= 1, `spill dir has files: ${files.join(", ")}`);
         const ref = files[0]!.split("-")[0]!;

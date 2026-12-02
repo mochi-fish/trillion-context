@@ -2989,7 +2989,7 @@ export class SessionStore {
                 this.staleWarnAt.set(record.id, now);
                 this.log(
                     "warn",
-                    `[persist] rejected stale snapshot for session ${record.id}: in-memory copy is older than the on-disk one (another bili instance holds newer state) — keeping disk state and converging in-memory state to it, so subsequent requests serve the fuller fold coverage instead of the stale view (#405/#2401)`,
+                    `[persist] rejected stale snapshot for session ${record.id}: in-memory copy is older than the on-disk one (another trillion instance holds newer state) — keeping disk state and converging in-memory state to it, so subsequent requests serve the fuller fold coverage instead of the stale view (#405/#2401)`,
                 );
             }
             // #2401: the guard proved the disk record is strictly newer — but

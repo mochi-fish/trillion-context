@@ -187,7 +187,7 @@ test("e2e export: real proxy compresses via real tool call, block persists, bili
         assert.ok(sessions[0]!.blocks >= 1, "real compression block did not persist");
 
         const md = await exportSession(sessions[0]!.id, { dir });
-        assert.match(md, /# billion-context session handoff/);
+        assert.match(md, /# trillion-context session handoff/);
         assert.match(md, new RegExp(SUMMARY_MARKER), "model-written summary missing from folded handoff doc");
         assert.match(md, /final question/, "uncompressed tail missing from handoff doc");
         assert.doesNotMatch(md, /DEEPMARKER778899/, "folded handoff view should omit compressed originals (deep body text leaked)");

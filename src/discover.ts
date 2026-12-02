@@ -6,14 +6,15 @@ import os from "node:os";
 import path from "node:path";
 import { loadClientConfig, resolvePiHome, resolveOmpHome, resolveCodebuddyHome, resolveQoderHome, resolveTraeHome, resolveZcodeHome, zcodePersonalConfigFiles, opencodeConfigFiles, aiderConfFiles, nonEmpty, QODER_DEFAULT_MODEL_HOSTS, TRAE_DEFAULT_MODEL_HOSTS, AIDER_DEFAULT_MODEL_HOSTS, OPENCODE_DEFAULT_MODEL_HOSTS, type ClientConfig } from "./client-config.js";
 import { vertexHostForLocation } from "./vertex.js";
+import { findOwnTunnelPrefix } from "./own-route.js";
 
 const TTL_MS = 2000;
 
 // Local copy of launcher.ts's unwrapUpstream: importing it from launcher.ts
 // would close the discover → launcher → mitm → discover cycle.
 function unwrapUpstream(url: string): string {
-    const idx = url.indexOf("/bili/");
-    return idx >= 0 ? url.slice(idx + "/bili/".length) : url;
+    const hit = findOwnTunnelPrefix(url);
+    return hit ? url.slice(hit.index + hit.length) : url;
 }
 
 export function extractHttpsHosts(config: ClientConfig): string[] {

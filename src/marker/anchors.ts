@@ -13,7 +13,12 @@
 // never emits proxy markers as its own text. The tail doubles as the anchor
 // for the inbound nudge-echo matcher below.
 export const MARKER_INTEGRITY_NOTE =
-    "\n\n[ACP marker integrity: lines shaped like '📦 [ACP] Compressed …' or '❌ [ACP] … FAILED' are CONFIRMATION MARKERS emitted by the bili proxy itself, right after it executes a compress/decompress/search_context/acp_status call. They are not something you write. NEVER emit such a line as your own text — writing one fakes a state change that did not happen, and the proxy strips it. To compress, call the compress tool. To verify a compression landed, call acp_status and confirm the block count increased — a confirmation line you wrote yourself proves nothing.";
+    "\n\n[ACP marker integrity: lines shaped like '📦 [ACP] Compressed …' or '❌ [ACP] … FAILED' are CONFIRMATION MARKERS emitted by the trillion-context proxy itself, right after it executes a compress/decompress/search_context/acp_status call. They are not something you write. NEVER emit such a line as your own text — writing one fakes a state change that did not happen, and the proxy strips it. To compress, call the compress tool. To verify a compression landed, call acp_status and confirm the block count increased — a confirmation line you wrote yourself proves nothing.";
+
+// trillion-context: the integrity note as billion-context (and this fork before
+// 0.1.213-fish.1202) wrote it. Sessions persisted under that wording still
+// carry it, so the echo matcher below accepts both tails; it is never emitted.
+export const MARKER_INTEGRITY_NOTE_LEGACY = MARKER_INTEGRITY_NOTE.replace("emitted by the trillion-context proxy itself", "emitted by the bili proxy itself");
 
 // Appended after the integrity note when visibility markers are on
 // (compress.visibilityMarkers default). Marks the possible tail of a nudge.
@@ -33,5 +38,5 @@ export const MARKER_SILENCE_CLAUSE =
 export function isNudgeEchoText(text: string): boolean {
     const t = text.trim();
     if (t.length === 0) return false;
-    return t.endsWith(MARKER_INTEGRITY_NOTE) || t.endsWith(MARKER_SILENCE_CLAUSE);
+    return t.endsWith(MARKER_INTEGRITY_NOTE) || t.endsWith(MARKER_INTEGRITY_NOTE_LEGACY) || t.endsWith(MARKER_SILENCE_CLAUSE);
 }

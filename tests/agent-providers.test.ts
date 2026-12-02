@@ -31,7 +31,7 @@ process.env.NODE_ENV = "test";
 const STATE_ROOT = mkdtempSync(path.join(tmpdir(), "bili-agent-providers-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const PROVIDERS_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+const PROVIDERS_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;
@@ -416,8 +416,8 @@ test("#2585 pi reportAgentProviders surfaces server refusal details and per-entr
         assert.equal(await reportAgentProviders(ctx, "pi"), true);
         // #2831: the server-side skip is named locally in bili.log, terminal stays clean
         const logLines = (existsSync(PROVIDERS_LOG_FILE) ? readFileSync(PROVIDERS_LOG_FILE, "utf8") : "").slice(logBefore.length).split("\n").filter((l) => l.length > 0);
-        assert.ok(logLines.some((l) => l.includes('provider "tailscale-ollama" not registered by bili') && l.includes("stay unresolved")), "server-side skip named locally");
-        assert.equal(termLines.filter((l) => l.includes("not registered by bili")).length, 0, "#2831: must not reach the terminal surface");
+        assert.ok(logLines.some((l) => l.includes('provider "tailscale-ollama" not registered by trillion') && l.includes("stay unresolved")), "server-side skip named locally");
+        assert.equal(termLines.filter((l) => l.includes("not registered by trillion")).length, 0, "#2831: must not reach the terminal surface");
         // pre-fix server body shape (no skipped field) still fine
         globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as typeof fetch;
         assert.equal(await reportAgentProviders(ctx, "pi"), true);

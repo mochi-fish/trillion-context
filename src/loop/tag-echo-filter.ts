@@ -1,5 +1,5 @@
 import { parseChainCheckpoint, TAG_OPEN } from "../chain-checkpoint.js";
-import { CODEX_FORGED_HANDOFF_HEADER, FORGED_SUMMARY_HEADER } from "../codex-compact.js";
+import { CODEX_FORGED_HANDOFF_HEADER, CODEX_FORGED_HANDOFF_HEADER_TRILLION, FORGED_SUMMARY_HEADER } from "../codex-compact.js";
 
 // Streaming-safe stripper for model-emitted literal ACP render tags (#206).
 // Compressed history is rendered to the model as render tags; models sometimes
@@ -829,11 +829,11 @@ function nextChainSpan(s: string): { start: number; end: number } | null {
  *  from the cut to the END of the text field is the block (streaming flush
  *  discards the remainder; whole-text slicing mirrors it). */
 function headBlockCut(s: string): number {
-    if (s.startsWith(CODEX_FORGED_HANDOFF_HEADER) || s.startsWith(FORGED_SUMMARY_HEADER)) return 0;
+    if (s.startsWith(CODEX_FORGED_HANDOFF_HEADER) || s.startsWith(CODEX_FORGED_HANDOFF_HEADER_TRILLION) || s.startsWith(FORGED_SUMMARY_HEADER)) return 0;
     let nl = s.indexOf("\n");
     while (nl >= 0) {
         const p = nl + 1;
-        if (s.startsWith(CODEX_FORGED_HANDOFF_HEADER, p) || s.startsWith(FORGED_SUMMARY_HEADER, p)) return p;
+        if (s.startsWith(CODEX_FORGED_HANDOFF_HEADER, p) || s.startsWith(CODEX_FORGED_HANDOFF_HEADER_TRILLION, p) || s.startsWith(FORGED_SUMMARY_HEADER, p)) return p;
         nl = s.indexOf("\n", nl + 1);
     }
     return -1;
@@ -857,6 +857,7 @@ export function containsBiliInternalText(s: string): boolean {
     return s.includes(TAG_OPEN)
         || s.includes(CHAIN_OPEN_ESCAPED)
         || s.includes(CODEX_FORGED_HANDOFF_HEADER)
+        || s.includes(CODEX_FORGED_HANDOFF_HEADER_TRILLION)
         || s.includes(FORGED_SUMMARY_HEADER);
 }
 
@@ -884,6 +885,7 @@ const CHAIN_PARTIAL_TAIL = new RegExp("(" + [...new Set([
 ])].join("|") + ")$");
 const HEAD_PREFIX_TAIL = new RegExp("(?:^|\n)(" + [...new Set([
     ...prefixAlts(CODEX_FORGED_HANDOFF_HEADER, 1),
+    ...prefixAlts(CODEX_FORGED_HANDOFF_HEADER_TRILLION, 1),
     ...prefixAlts(FORGED_SUMMARY_HEADER, 1),
 ])].join("|") + ")$");
 

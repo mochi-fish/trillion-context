@@ -23,14 +23,14 @@ const OPTS = { packageName: "billion-context" };
 test("pluginUpdate: reference lanes point at the global install", async () => {
     const lines = await pluginUpdate(["omp", "claude", "codex", "kimi"], OPTS);
     assert.equal(lines.length, 4);
-    for (const line of lines) assert.match(line, /global bili install/);
+    for (const line of lines) assert.match(line, /global trillion install/);
 });
 
 test("pluginUpdate: global check runs once when injected", async () => {
     let ran = 0;
     const lines = await pluginUpdate(["omp"], { ...OPTS, globalCheck: async () => { ran += 1; } });
     assert.equal(ran, 1);
-    assert.match(lines[0], /global bili copy: update check ran/);
+    assert.match(lines[0], /global trillion copy: update check ran/);
     assert.match(lines[1], /omp: /);
 });
 
@@ -45,7 +45,7 @@ test("pluginUpdate: pi lane reports its owner by entry form", async () => {
         // npm entry → host-managed, bili never overwrites
         const settings = path.join(home, "agent", "settings.json");
         mkdirSync(path.join(home, "agent"), { recursive: true });
-        writeFileSync(settings, JSON.stringify({ packages: ["npm:billion-context"] }));
+        writeFileSync(settings, JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
         lines = await pluginUpdate(["pi"], OPTS);
         assert.match(lines[0], /pi-managed/);
         assert.match(lines[0], /pi update/);
@@ -86,18 +86,21 @@ test("opencodeCacheCopyRoot: resolves newest spec slot / newest timestamp, undef
         const cacheHome = path.join(base, "cache");
         // no cache dir at all → undefined
         assert.equal(opencodeCacheCopyRoot({ XDG_CACHE_HOME: cacheHome }), undefined);
-        const latest = path.join(cacheHome, "opencode", "npm", "billion-context@latest");
+        const latest = path.join(cacheHome, "opencode", "npm", "@mochi-fish", "trillion-context@latest");
         const older = path.join(latest, "1700000000000");
         const newer = path.join(latest, "1800000000000");
-        mkdirSync(path.join(newer, "node_modules", "billion-context"), { recursive: true });
-        writeFileSync(path.join(newer, "node_modules", "billion-context", "package.json"), JSON.stringify({ name: "billion-context", version: "2.0.0" }));
-        mkdirSync(path.join(older, "node_modules", "billion-context"), { recursive: true });
-        writeFileSync(path.join(older, "node_modules", "billion-context", "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
-        const newerRoot = path.join(newer, "node_modules", "billion-context");
+        mkdirSync(path.join(newer, "node_modules", "@mochi-fish", "trillion-context"), { recursive: true });
+        writeFileSync(path.join(newer, "node_modules", "@mochi-fish", "trillion-context", "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "2.0.0" }));
+        mkdirSync(path.join(older, "node_modules", "@mochi-fish", "trillion-context"), { recursive: true });
+        writeFileSync(path.join(older, "node_modules", "@mochi-fish", "trillion-context", "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
+        const newerRoot = path.join(newer, "node_modules", "@mochi-fish", "trillion-context");
         assert.equal(opencodeCacheCopyRoot({ XDG_CACHE_HOME: cacheHome }), newerRoot, "newest timestamp wins");
         // a non-bili slot (even numerically newer) is ignored
         const otherSlot = path.join(cacheHome, "opencode", "npm", "zzz-pkg@latest", "9999999999999", "node_modules", "zzz-pkg");
         mkdirSync(otherSlot, { recursive: true });
+        // trillion: the slots now sit under the scope dir — a foreign slot there is ignored too
+        const otherScoped = path.join(cacheHome, "opencode", "npm", "@mochi-fish", "zzz-pkg@latest", "9999999999999", "node_modules", "@mochi-fish", "zzz-pkg");
+        mkdirSync(otherScoped, { recursive: true });
         assert.equal(opencodeCacheCopyRoot({ XDG_CACHE_HOME: cacheHome }), newerRoot);
     } finally {
         rmrf(base);
@@ -112,9 +115,9 @@ test("opencodeCacheCopyRoot: version-ordered spec slots (0.1.186 beats 0.1.9); n
         const cacheHome = path.join(base, "cache");
         const npm = path.join(cacheHome, "opencode", "npm");
         const make = (spec: string, version: string): string => {
-            const root = path.join(npm, `billion-context@${spec}`, "1700000000000", "node_modules", "billion-context");
+            const root = path.join(npm, "@mochi-fish", `trillion-context@${spec}`, "1700000000000", "node_modules", "@mochi-fish", "trillion-context");
             mkdirSync(root, { recursive: true });
-            writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "billion-context", version }));
+            writeFileSync(path.join(root, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version }));
             return root;
         };
         make("0.1.9", "0.1.9");
@@ -134,11 +137,11 @@ test("pluginUpdate: opencode lane reports self-update-in-place (#1234), surfaces
         const cfgDir = path.join(base, "cfg");
         mkdirSync(cfgDir, { recursive: true });
         const cfgFile = path.join(cfgDir, "opencode.json");
-        writeFileSync(cfgFile, JSON.stringify({ plugins: ["billion-context"] }));
+        writeFileSync(cfgFile, JSON.stringify({ plugins: ["@mochi-fish/trillion-context"] }));
         const cacheHome = path.join(base, "cache");
-        const copy = path.join(cacheHome, "opencode", "npm", "billion-context@latest", "1700000000000", "node_modules", "billion-context");
+        const copy = path.join(cacheHome, "opencode", "npm", "@mochi-fish", "trillion-context@latest", "1700000000000", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(copy, { recursive: true });
-        writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version: "9.9.9" }));
+        writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "9.9.9" }));
         process.env.OPENCODE_CONFIG = cfgFile;
         process.env.XDG_CACHE_HOME = cacheHome;
         try {

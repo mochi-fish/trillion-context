@@ -53,7 +53,9 @@ const SECTION_HEADS: readonly string[] = [
     "Tip: ",
     "Breakdown: ",
     "Live state: GET /__bili/status",
+    "Live state: GET /__trillion/status",
     "Update with: npm install -g billion-context@",
+    "Update with: npm install -g @mochi-fish/trillion-context@",
 ];
 
 // Lines that continue a section without starting one.

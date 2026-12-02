@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { homedir } from "node:os";
+import { mkdtempSync, rmSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
@@ -42,7 +43,7 @@ test("dumpsDir: respects XDG_STATE_HOME", () => {
         delete process.env.ACP_DUMP_DIR;
         process.env.XDG_STATE_HOME = "/custom/state";
         // mirrors stateDir()'s path.resolve of the env override; a bare path.join disagrees on win32 (drive-relative fixture)
-        assert.equal(dumpsDir(), path.join(path.resolve("/custom/state"), "billion-context", "dumps"));
+        assert.equal(dumpsDir(), path.join(path.resolve("/custom/state"), "trillion-context", "dumps"));
         assert.equal(dumpsDir(), path.join(stateDir(), "dumps"), "co-located with bili.log state dir");
     } finally {
         restoreEnv(prev);
@@ -51,12 +52,23 @@ test("dumpsDir: respects XDG_STATE_HOME", () => {
 
 test("dumpsDir: default is under ~/.local/state/billion-context/dumps (no raw $HOME, no /tmp)", () => {
     const prev = saveEnv();
+    const prevHome = process.env.HOME;
+    const prevProfile = process.env.USERPROFILE;
+    const fakeHome = mkdtempSync(path.join(tmpdir(), "dumps-dir-home-"));
     try {
         delete process.env.ACP_DUMP_DIR;
         delete process.env.XDG_STATE_HOME;
-        assert.equal(dumpsDir(), path.join(homedir(), ".local", "state", "billion-context", "dumps"));
+        // trillion-context: the state root is decided per base dir (src/paths.ts) and an existing
+        // ~/.local/state/billion-context is kept in place — so the answer would depend on the
+        // machine. Point the home at a fresh dir: neither name exists there → the new name.
+        process.env.HOME = fakeHome;
+        process.env.USERPROFILE = fakeHome;
+        assert.equal(dumpsDir(), path.join(homedir(), ".local", "state", "trillion-context", "dumps"));
         assert.ok(!dumpsDir().startsWith("/tmp"), "must not fall back to /tmp");
     } finally {
         restoreEnv(prev);
+        if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
+        if (prevProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = prevProfile;
+        rmSync(fakeHome, { recursive: true, force: true });
     }
 });

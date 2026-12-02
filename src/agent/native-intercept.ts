@@ -17,6 +17,7 @@ import { probeLiveness, type LivenessVerdict } from "../liveness.js";
 import { BILI_PASSTHROUGH_HEADER, CALIBRATED_TEXT_TOKEN_RATIO, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { DSH_COMPACTION_MARKER_SNIFF, isDshCompactionCall } from "../server/dsh-compaction-guard.js";
 import { APIG_RESIGN_HEADER, APIG_RESIGN_CREDENTIAL_HEADER, APIG_RESIGN_SCHEME, clearSignedRefusal, encodeApigCredential, inboundSignedScheme, recordSignedRefusal, resignEnabled, resignPassthroughEnabled, signedRefusal } from "../apig-resign.js";
+import { containsOwnAdminPath, isOwnTunnelSegment } from "../own-route.js";
 
 /** #2924: takeover-gate verdict. `true` claims the request; `false` keeps the
  *  host's #1117 semantics (raw URL → direct, routed URL → passthrough);
@@ -250,7 +251,7 @@ function noteSignedDirect(url: string, scheme: string, why: string): void {
     } catch { /* keep the raw query-stripped form */ }
     if (signedDirectSeen.has(key) || signedDirectSeen.size >= 128) return;
     signedDirectSeen.add(key);
-    logHostEvent("warn", "[native-client]", `bili-native: ${scheme}-signed model request forwarded DIRECT (${why}): ${key}`);
+    logHostEvent("warn", "[native-client]", `trillion-native: ${scheme}-signed model request forwarded DIRECT (${why}): ${key}`);
 }
 
 // Model-API endpoint suffixes across the wires bili proxies: Anthropic
@@ -290,11 +291,11 @@ export function nativeInterceptInstalled(): boolean {
 
 export function isModelApiUrl(url: string): boolean {
     if (!/^https?:\/\//i.test(url)) return false;
-    if (url.includes("/__bili/") || url.includes("/__acp/")) return false;
+    if (containsOwnAdminPath(url)) return false;
     try {
         const u = new URL(url);
         const segments = u.pathname.split("/").filter((s) => s.length > 0);
-        if (segments[0] === "bili") return false;
+        if (isOwnTunnelSegment(segments[0])) return false;
         const pathname = u.pathname.replace(/\/+$/, "");
         return MODEL_API_SUFFIX.test(pathname);
     } catch {
@@ -351,10 +352,10 @@ export function inboundApigAccessKey(input: string | URL | Request, init?: Reque
  *  traffic, not an unrecognized endpoint (#1290): reporting it as "not a
  *  recognized model endpoint" would flag bili's own requests. */
 function isBiliControlUrl(url: string): boolean {
-    if (url.includes("/__bili/") || url.includes("/__acp/")) return true;
+    if (containsOwnAdminPath(url)) return true;
     try {
         const segments = new URL(url).pathname.split("/").filter((s) => s.length > 0);
-        return segments[0] === "bili";
+        return isOwnTunnelSegment(segments[0]);
     } catch {
         return false;
     }
@@ -366,8 +367,8 @@ function isBiliControlUrl(url: string): boolean {
  *  produces these; the patch does not rewrite them (routing is already
  *  done) but DOES stamp plugin headers on them. */
 export function routedBiliModelUrl(url: string): string | undefined {
-    if (!/^https?:\/\//i.test(url) || url.includes("/__bili/") || url.includes("/__acp/")) return undefined;
-    const m = /^https?:\/\/[^/]+\/bili\/(?:responses\/)?(https?:\/.+)$/i.exec(url);
+    if (!/^https?:\/\//i.test(url) || containsOwnAdminPath(url)) return undefined;
+    const m = /^https?:\/\/[^/]+\/(?:bili|trillion)\/(?:responses\/)?(https?:\/.+)$/i.exec(url);
     if (m === null) return undefined;
     return isModelApiUrl(m[1]) ? m[1] : undefined;
 }
@@ -661,7 +662,7 @@ async function streamBytesCapped(stream: ReadableStream<Uint8Array>, cap: number
  *  restart (session state is persisted on disk), not another attempt (#3589). */
 function oversizeRefusal(url: string): Response {
     const message =
-        "billion-context refused this request locally: the host's attribution lookup threw mid-request (its agent scope is disposed/closing), so this body cannot be folded into the model's context window — forwarding it uncompressed would be rejected upstream (#2924). " +
+        "trillion-context refused this request locally: the host's attribution lookup threw mid-request (its agent scope is disposed/closing), so this body cannot be folded into the model's context window — forwarding it uncompressed would be rejected upstream (#2924). " +
         "While that scope stays dead, retrying this same call will keep failing; restart the client host once (its session state is persisted on disk, so nothing is lost) so the oversized history can be folded back under the window. If you cannot restart, start a fresh session instead.";
     const headers = { "content-type": "application/json", "x-bili-gate": "oversize-refusal" };
     if (url.endsWith("/messages")) {
@@ -681,8 +682,8 @@ function oversizeRefusal(url: string): Response {
  *  (there is no broken scope to restart). */
 function unattributedOversizeRefusal(url: string): Response {
     const message =
-        "billion-context refused this request locally: it is not attributed to any bili-managed session, and its body provably exceeds even a 1,000,000-token window — sending it directly to the provider can only be rejected (every retry re-sends the same oversized history, #4068). " +
-        "Route the conversation through a bili-managed session so it can be compressed (check the client's bili plugin attribution), or trim/remove the oversized content (e.g. a giant paste or tool result), or start a fresh session.";
+        "trillion-context refused this request locally: it is not attributed to any trillion-managed session, and its body provably exceeds even a 1,000,000-token window — sending it directly to the provider can only be rejected (every retry re-sends the same oversized history, #4068). " +
+        "Route the conversation through a trillion-managed session so it can be compressed (check the client's trillion plugin attribution), or trim/remove the oversized content (e.g. a giant paste or tool result), or start a fresh session.";
     const headers = { "content-type": "application/json", "x-bili-gate": "oversize-refusal-unattributed" };
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
@@ -702,7 +703,7 @@ function unattributedOversizeRefusal(url: string): Response {
  *  ONE request; dsh logs 'step compaction failed' and continues the turn. */
 function compactionDirectRefusal(url: string): Response {
     const message =
-        "billion-context refused this request locally: it is a dsh native-compaction summarize call (final user message starts with the COMPACTION_INSTRUCTION directive), and no usable bili proxy was available at this moment \u2014 sending it directly to the provider would make the summarization checkpoint land durably and shadow this conversation's raw history, destroying bili's compression base (#1729/#5686). This ONE compaction attempt fails; dsh continues the turn normally. Restore or start the bili proxy (or restart the host) so the next compaction can run under bili.";
+        "trillion-context refused this request locally: it is a dsh native-compaction summarize call (final user message starts with the COMPACTION_INSTRUCTION directive), and no usable trillion proxy was available at this moment \u2014 sending it directly to the provider would make the summarization checkpoint land durably and shadow this conversation's raw history, destroying trillion's compression base (#1729/#5686). This ONE compaction attempt fails; dsh continues the turn normally. Restore or start the trillion proxy (or restart the host) so the next compaction can run under trillion.";
     const headers = { "content-type": "application/json", "x-bili-gate": "dsh-compaction-refused" };
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
@@ -718,7 +719,7 @@ function compactionDirectRefusal(url: string): Response {
  *  so retryable:true is honest. */
 function emptySlotOversizeRefusal(url: string): Response {
     const message =
-        "billion-context refused this request locally: the native interceptor's live-state slot is empty (the plugin is between activations or was deactivated), and this model request is larger than the silent-direct byte ceiling — forwarding it would send the prompt to the provider uncompressed (#5405). " +
+        "trillion-context refused this request locally: the native interceptor's live-state slot is empty (the plugin is between activations or was deactivated), and this model request is larger than the silent-direct byte ceiling — forwarding it would send the prompt to the provider uncompressed (#5405). " +
         "The slot normally rebinds on the next plugin activation; retry shortly. If it persists, restart the host so the interceptor can rebind.";
     const headers = { "content-type": "application/json", "x-bili-gate": "oversize-refusal-no-live-state" };
     if (url.endsWith("/messages")) {
@@ -732,8 +733,8 @@ function emptySlotOversizeRefusal(url: string): Response {
  *  its own marker and wording; retryable:true because attribution can return. */
 function unattributedByteOversizeRefusal(url: string): Response {
     const message =
-        "billion-context refused this request locally: it is not attributed to a bili-managed session and its body is larger than the silent-direct byte ceiling, so forwarding it would send a multi-megabyte prompt to the provider uncompressed (#5405). " +
-        "Route the conversation through a bili-managed session so it can be compressed, or retry after the host re-establishes attribution.";
+        "trillion-context refused this request locally: it is not attributed to a trillion-managed session and its body is larger than the silent-direct byte ceiling, so forwarding it would send a multi-megabyte prompt to the provider uncompressed (#5405). " +
+        "Route the conversation through a trillion-managed session so it can be compressed, or retry after the host re-establishes attribution.";
     const headers = { "content-type": "application/json", "x-bili-gate": "oversize-refusal-unattributed-bytes" };
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message, retryable: true } }), { status: 422, headers });
@@ -880,17 +881,17 @@ function fallbackOversizeRefusal(
     // about died-vs-never-came-up-vs-busy.
     const why =
         reason === "dead" || reason === "send-failed"
-            ? "the bili proxy died and no replacement came up"
+            ? "the trillion proxy died and no replacement came up"
             : reason === "busy-exhausted"
-              ? "the bili proxy is alive but unresponsive within the wait budget (#3654)"
-              : "the bili proxy did not come up (spawn failed or is still starting past the wait budget)";
+              ? "the trillion proxy is alive but unresponsive within the wait budget (#3654)"
+              : "the trillion proxy did not come up (spawn failed or is still starting past the wait budget)";
     const windowNote =
         doom.declaredWindow === doom.window
             ? `the model context window (${doom.window.toLocaleString("en-US")})`
             : `the model context window (${doom.declaredWindow.toLocaleString("en-US")} declared; the local bar never assumes below ${doom.window.toLocaleString("en-US")}, #4079)`;
     const message =
-        `billion-context refused this request locally: ${why}, so this body would go to the provider uncompressed — but its core text alone (est ~${doom.estTokens.toLocaleString("en-US")} tok; ${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor${doom.provablyOver ? ", which already exceeds the window on its own" : ""}) exceeds ${windowNote}; the provider rejects it and every retry re-sends the same oversized history, so the turn cannot succeed while the proxy stays down (#4516/#5613). ` +
-        "bili keeps retrying the proxy automatically — retry shortly; if this conversation has outgrown the window, start a fresh session.";
+        `trillion-context refused this request locally: ${why}, so this body would go to the provider uncompressed — but its core text alone (est ~${doom.estTokens.toLocaleString("en-US")} tok; ${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor${doom.provablyOver ? ", which already exceeds the window on its own" : ""}) exceeds ${windowNote}; the provider rejects it and every retry re-sends the same oversized history, so the turn cannot succeed while the proxy stays down (#4516/#5613). ` +
+        "trillion keeps retrying the proxy automatically — retry shortly; if this conversation has outgrown the window, start a fresh session.";
     const headers = { "content-type": "application/json", "x-bili-gate": "oversize-refusal-fallback" };
     if (url.endsWith("/messages")) {
         return new Response(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }), { status: 422, headers });
@@ -908,7 +909,7 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined>
     } catch (err) {
         // #983: a rejected bootstrap used to vanish silently here — surface
         // the real error so a dead-spawn looks different from a slow one.
-        logHostEvent("error", "[native-client]", `bili-native: proxy bootstrap failed (${err instanceof Error ? err.message : String(err)}) — falling back after timeout`);
+        logHostEvent("error", "[native-client]", `trillion-native: proxy bootstrap failed (${err instanceof Error ? err.message : String(err)}) — falling back after timeout`);
         return undefined;
     } finally {
         if (timer !== undefined) clearTimeout(timer);
@@ -956,7 +957,7 @@ export function noteRoutedOrigin(state: NativeInterceptState, url: string): void
         if (held !== undefined && normalizedHeld !== origin.toLowerCase() && !routedMismatchWarned.has(origin)) {
             if (routedMismatchWarned.size >= 128) routedMismatchWarned.clear();
             routedMismatchWarned.add(origin);
-            logHostEvent("error", "[native-client]", `bili-native: model traffic observed at ${origin} but this process's proxy is ${held} — requests will split across two bili instances and same-conversation state will desync (#394); align your client's /bili/ base URL with ${held} or stop one of the instances (#3923)`);
+            logHostEvent("error", "[native-client]", `trillion-native: model traffic observed at ${origin} but this process's proxy is ${held} — requests will split across two trillion instances and same-conversation state will desync (#394); align your client's /bili/ base URL with ${held} or stop one of the instances (#3923)`);
         }
     }
     state.onRoutedOriginObserved?.(origin);
@@ -1110,7 +1111,7 @@ export function createLiveOriginResolver(state: NativeInterceptState, deps: Live
                     return held;
                 }
                 if (v.state === "dead") {
-                    logHostEvent("info", "[native-client]", `bili-native: liveness: ${held} dead (${v.detail ?? "no answer"}) — clearing origin`);
+                    logHostEvent("info", "[native-client]", `trillion-native: liveness: ${held} dead (${v.detail ?? "no answer"}) — clearing origin`);
                     // Proxy died mid-session. Clearing origin first makes concurrent
                     // callers share the same state.ready (dedup).
                     ownedThenLost = true;
@@ -1126,7 +1127,7 @@ export function createLiveOriginResolver(state: NativeInterceptState, deps: Live
                     const ep = busyEpisodes.get(held) ?? { attempts: 0 };
                     busyEpisodes.set(held, ep);
                     if (freshEpisode) {
-                        logHostEvent("info", "[native-client]", `bili-native: liveness: ${held} BUSY (${v.detail ?? "no health answer"}) — holding origin, re-probing (budget ${busyWaitCapMs}ms) (#3654)`);
+                        logHostEvent("info", "[native-client]", `trillion-native: liveness: ${held} BUSY (${v.detail ?? "no health answer"}) — holding origin, re-probing (budget ${busyWaitCapMs}ms) (#3654)`);
                     }
                     const deadline = Date.now() + busyWaitCapMs;
                     for (;;) {
@@ -1139,25 +1140,25 @@ export function createLiveOriginResolver(state: NativeInterceptState, deps: Live
                         if (gen !== generation || state.origin !== held) break;
                         if (again.state === "alive") {
                             busyEpisodes.delete(held);
-                            logHostEvent("info", "[native-client]", `bili-native: liveness: ${held} alive again after ${ep.attempts} busy re-probe(s)`);
+                            logHostEvent("info", "[native-client]", `trillion-native: liveness: ${held} alive again after ${ep.attempts} busy re-probe(s)`);
                             state.lastUnavailableReason = undefined;
                             return held;
                         }
                         if (again.state === "dead") {
                             busyEpisodes.delete(held);
-                            logHostEvent("info", "[native-client]", `bili-native: liveness: ${held} dead during busy episode (${again.detail ?? "no answer"}, attempt ${ep.attempts}) — respawning`);
+                            logHostEvent("info", "[native-client]", `trillion-native: liveness: ${held} dead during busy episode (${again.detail ?? "no answer"}, attempt ${ep.attempts}) — respawning`);
                             ownedThenLost = true;
                             lossReason = "dead";
                             state.origin = undefined;
                             break;
                         }
-                        logHostEvent("info", "[native-client]", `bili-native: liveness: ${held} still busy — re-probe attempt ${ep.attempts}`);
+                        logHostEvent("info", "[native-client]", `trillion-native: liveness: ${held} still busy — re-probe attempt ${ep.attempts}`);
                     }
                     if (state.origin === held && gen === generation) {
                         // Window exhausted while still busy: lost-for-this-request,
                         // but record WHY so the refusal says "saturated", not "dead".
                         busyEpisodes.delete(held);
-                        logHostEvent("warn", "[native-client]", `bili-native: liveness: ${held} still busy after ${ep.attempts} re-probe(s) over ${busyWaitCapMs}ms — letting go, respawning (#3654)`);
+                        logHostEvent("warn", "[native-client]", `trillion-native: liveness: ${held} still busy after ${ep.attempts} re-probe(s) over ${busyWaitCapMs}ms — letting go, respawning (#3654)`);
                         ownedThenLost = true;
                         lossReason = "busy-exhausted";
                         state.origin = undefined;
@@ -1191,7 +1192,7 @@ export function createLiveOriginResolver(state: NativeInterceptState, deps: Live
                 // ALIVE — routing to it queues the request behind the saturating
                 // fold; refusing here would fail the very request the adoption
                 // existed to save.
-                logHostEvent("info", "[native-client]", `bili-native: liveness: replacement ${o} BUSY (${v.detail ?? "no health answer"}) — routing anyway, the request will queue (#3654)`);
+                logHostEvent("info", "[native-client]", `trillion-native: liveness: replacement ${o} BUSY (${v.detail ?? "no health answer"}) — routing anyway, the request will queue (#3654)`);
                 state.lastUnavailableReason = undefined;
                 return o;
             }
@@ -1325,9 +1326,9 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
         const prev = dispatchMode;
         dispatchMode = next;
         if (next === "proxy") {
-            if (prev !== undefined) logHostEvent("info", "[native-client]", `bili-native: proxy recovered — model requests resume compression (was ${prev})`);
+            if (prev !== undefined) logHostEvent("info", "[native-client]", `trillion-native: proxy recovered — model requests resume compression (was ${prev})`);
         } else {
-            logHostEvent("error", "[native-client]", detail ?? `bili-native: model requests now go ${next}`);
+            logHostEvent("error", "[native-client]", detail ?? `trillion-native: model requests now go ${next}`);
         }
     };
     // #4516: timestamp of the last cooldown-gated respawn retry (main branch)
@@ -1364,7 +1365,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                 const cap = silentDirectBodyCapBytes();
                 const size = await outgoingBodyBytesCapped(input, init, cap);
                 if (size !== undefined && size > cap) {
-                    logHostEvent("error", "[native-client]", `bili-native: intercept state missing — refusing oversized direct model request (${size.toLocaleString("en-US")} B > ${cap.toLocaleString("en-US")} B) with a local 422; the slot will rebind on the next activation (#5405/#5408)`);
+                    logHostEvent("error", "[native-client]", `trillion-native: intercept state missing — refusing oversized direct model request (${size.toLocaleString("en-US")} B > ${cap.toLocaleString("en-US")} B) with a local 422; the slot will rebind on the next activation (#5405/#5408)`);
                     return emptySlotOversizeRefusal(url);
                 }
                 const seq = g[ACTIVE_STATE_SEQ];
@@ -1373,7 +1374,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                     let host = "unknown";
                     try { host = new URL(url).host; } catch { /* unparseable URL — host stays "unknown" */ }
                     const bytes = size === undefined ? "unknown" : `${size.toLocaleString("en-US")} B`;
-                    logHostEvent("warn", "[native-client]", `bili-native: intercept state missing — model request goes direct (uncompressed, ${bytes}, ${host}); bili is not bound to a live state`);
+                    logHostEvent("warn", "[native-client]", `trillion-native: intercept state missing — model request goes direct (uncompressed, ${bytes}, ${host}); trillion is not bound to a live state`);
                 }
             }
             return send(input, init);
@@ -1392,7 +1393,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             const held = Date.now() - t0;
             if (!gateLogged && held >= 50) {
                 gateLogged = true;
-                logHostEvent("warn", "[native-client]", `[bili-native] held model request ${held}ms for ACP tool registration (#1268)`);
+                logHostEvent("warn", "[native-client]", `[trillion-native] held model request ${held}ms for ACP tool registration (#1268)`);
             }
         };
         // Rebuild a Request-object input against a different target. A
@@ -1427,7 +1428,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             try {
                 return await hook(url, input, init);
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-native: prepareDirectSend hook failed (${err instanceof Error ? err.message : String(err)}) — refusing the direct send (#3304)`);
+                logHostEvent("error", "[native-client]", `trillion-native: prepareDirectSend hook failed (${err instanceof Error ? err.message : String(err)}) — refusing the direct send (#3304)`);
                 return { outcome: "unrestorable" };
             }
         };
@@ -1454,9 +1455,9 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                 // again (re-probe / re-plan) instead of burning the turn on
                 // an upstream 400.
                 state.onDispatch?.(dispatchUrl, "refused");
-                if (degradeLog !== undefined) noteDispatchMode("refused", `bili-native: ${degradeLog} — lane-only payload refused locally instead (#3304)`);
-                logHostEvent("error", "[native-client]", `bili-native: no usable proxy and the request carries a lane-only payload — failing locally instead of sending it to the provider; retry the turn (#3304): ${dispatchUrl}`);
-                throw new TypeError("billion-context: proxy unavailable — the request payload is lane-specific (incremental turn) and cannot be forwarded to the provider directly; retry the turn (#3304)");
+                if (degradeLog !== undefined) noteDispatchMode("refused", `trillion-native: ${degradeLog} — lane-only payload refused locally instead (#3304)`);
+                logHostEvent("error", "[native-client]", `trillion-native: no usable proxy and the request carries a lane-only payload — failing locally instead of sending it to the provider; retry the turn (#3304): ${dispatchUrl}`);
+                throw new TypeError("trillion-context: proxy unavailable — the request payload is lane-specific (incremental turn) and cannot be forwarded to the provider directly; retry the turn (#3304)");
             }
             // #5686: the last leak window of the #1729 doctrine — every
             // degraded direct send (no live proxy / respawn exhausted /
@@ -1494,8 +1495,8 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                         }
                         if (parsed !== undefined && isDshCompactionCall(hint, parsed)) {
                             state.onDispatch?.(dispatchUrl, "refused");
-                            if (degradeLog !== undefined) noteDispatchMode("refused", `bili-native: ${degradeLog} — dsh native compaction summarize call refused locally (#5686)`);
-                            logHostEvent("error", "[native-client]", `bili-native: dsh native compaction summarize call refused LOCALLY (422) instead of a direct send — no usable bili proxy at this moment, and forwarding would let the checkpoint land upstream and durably shadow this session's raw history (#1729/#5686); dsh logs 'step compaction failed' and continues the turn: ${dispatchUrl}`);
+                            if (degradeLog !== undefined) noteDispatchMode("refused", `trillion-native: ${degradeLog} — dsh native compaction summarize call refused locally (#5686)`);
+                            logHostEvent("error", "[native-client]", `trillion-native: dsh native compaction summarize call refused LOCALLY (422) instead of a direct send — no usable trillion proxy at this moment, and forwarding would let the checkpoint land upstream and durably shadow this session's raw history (#1729/#5686); dsh logs 'step compaction failed' and continues the turn: ${dispatchUrl}`);
                             return compactionDirectRefusal(dispatchUrl);
                         }
                     }
@@ -1525,8 +1526,8 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             const doom = measured !== undefined ? bodyOverWindowDetail(measured.bytes, measured.raw, declaredWindow) : undefined;
             if (doom !== undefined) {
                 state.onDispatch?.(dispatchUrl, "refused");
-                if (degradeLog !== undefined) noteDispatchMode("refused", `bili-native: ${degradeLog} — oversized request refused locally instead (core text est ~${doom.estTokens.toLocaleString("en-US")} tok, ${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor > ${doom.window.toLocaleString("en-US")} tok window)`);
-                logHostEvent("error", "[native-client]", `bili-native: oversized request refused locally instead of direct send — core text est ~${doom.estTokens.toLocaleString("en-US")} tok (${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor; ${doom.coreBytes.toLocaleString("en-US")} B / 4 × ${CALIBRATED_TEXT_TOKEN_RATIO}${doom.mediaBytes > 0 ? `, media ${doom.mediaBytes.toLocaleString("en-US")} B excluded` : ""}, #4111/#5613) exceeds the ${doom.window.toLocaleString("en-US")} tok window: ${dispatchUrl}`);
+                if (degradeLog !== undefined) noteDispatchMode("refused", `trillion-native: ${degradeLog} — oversized request refused locally instead (core text est ~${doom.estTokens.toLocaleString("en-US")} tok, ${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor > ${doom.window.toLocaleString("en-US")} tok window)`);
+                logHostEvent("error", "[native-client]", `trillion-native: oversized request refused locally instead of direct send — core text est ~${doom.estTokens.toLocaleString("en-US")} tok (${doom.floorTokens.toLocaleString("en-US")} tok optimistic floor; ${doom.coreBytes.toLocaleString("en-US")} B / 4 × ${CALIBRATED_TEXT_TOKEN_RATIO}${doom.mediaBytes > 0 ? `, media ${doom.mediaBytes.toLocaleString("en-US")} B excluded` : ""}, #4111/#5613) exceeds the ${doom.window.toLocaleString("en-US")} tok window: ${dispatchUrl}`);
                 return fallbackOversizeRefusal(dispatchUrl, doom, state.lastUnavailableReason);
             }
             // #5405/#5408: when no window source exists at all, or the gate's
@@ -1546,20 +1547,20 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                       : await outgoingBodyBytesCapped(defaultInput, init, cap);
                 if (silentBytes !== undefined && silentBytes > cap) {
                     state.onDispatch?.(dispatchUrl, "refused");
-                    logHostEvent("error", "[native-client]", `bili-native: unattributed oversized model request refused locally with a 422 (${silentBytes.toLocaleString("en-US")} B > ${cap.toLocaleString("en-US")} B); would be sent uncompressed (#5405/#5408)`);
+                    logHostEvent("error", "[native-client]", `trillion-native: unattributed oversized model request refused locally with a 422 (${silentBytes.toLocaleString("en-US")} B > ${cap.toLocaleString("en-US")} B); would be sent uncompressed (#5405/#5408)`);
                     return unattributedByteOversizeRefusal(dispatchUrl);
                 }
             }
             if (prep.outcome === "as-is") {
                 state.onDispatch?.(dispatchUrl, "direct");
                 const resp = await send(defaultInput, init);
-                if (degradeLog !== undefined) noteDispatchMode("direct", `bili-native: ${degradeLog}: ${dispatchUrl}`);
+                if (degradeLog !== undefined) noteDispatchMode("direct", `trillion-native: ${degradeLog}: ${dispatchUrl}`);
                 return resp;
             }
             const restored = withRestoredBody(defaultInput, init, prep.body);
             state.onDispatch?.(dispatchUrl, "direct");
             const resp = await send(restored.input, restored.init);
-            if (degradeLog !== undefined) noteDispatchMode("direct", `bili-native: ${degradeLog}: ${dispatchUrl}`);
+            if (degradeLog !== undefined) noteDispatchMode("direct", `trillion-native: ${degradeLog}: ${dispatchUrl}`);
             return resp;
         };
 
@@ -1603,7 +1604,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                 try {
                     await state.beforeSend(url, init);
                 } catch (err) {
-                    logHostEvent("error", "[native-client]", `bili-native: beforeSend hook failed (${err instanceof Error ? err.message : String(err)}) — request continues (#2399)`);
+                    logHostEvent("error", "[native-client]", `trillion-native: beforeSend hook failed (${err instanceof Error ? err.message : String(err)}) — request continues (#2399)`);
                 }
             }
             const routedExtra = state.headersFor?.(routedTarget);
@@ -1820,7 +1821,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // #4516 observability: this wait can hold a request for the whole
             // budget (pi: ~70s) — say so BEFORE entering it, so a hung-looking
             // turn leaves a trace in bili.log instead of silence.
-            logHostEvent("info", "[native-client]", `bili-native: proxy not ready — waiting up to ${Math.round(waitBudgetMs / 1000)}s for the in-flight respawn attempt before degrading this request to direct (#4516)`);
+            logHostEvent("info", "[native-client]", `trillion-native: proxy not ready — waiting up to ${Math.round(waitBudgetMs / 1000)}s for the in-flight respawn attempt before degrading this request to direct (#4516)`);
             origin = await withTimeout(attempt, waitBudgetMs);
         }
         if (origin === undefined) {
@@ -1855,7 +1856,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             try {
                 await state.beforeSend(url, init);
             } catch (err) {
-                logHostEvent("error", "[native-client]", `bili-native: beforeSend hook failed (${err instanceof Error ? err.message : String(err)}) — request continues (#2399)`);
+                logHostEvent("error", "[native-client]", `trillion-native: beforeSend hook failed (${err instanceof Error ? err.message : String(err)}) — request continues (#2399)`);
             }
         }
         const first = makeTarget(`${origin}/bili/${url}`);
@@ -1935,7 +1936,7 @@ export function liveStateSlotEffect(state: NativeInterceptState): () => (() => v
             if (g[ACTIVE_STATE_SEQ] === seq && g[ACTIVE_STATE] === state) {
                 delete g[ACTIVE_STATE];
                 lastMissingStateLogSeq = undefined;
-                logHostEvent("warn", "[native-client]", `bili-native: live-state cleared seq=${String(seq)} — model requests will direct-send until rebound`);
+                logHostEvent("warn", "[native-client]", `trillion-native: live-state cleared seq=${String(seq)} — model requests will direct-send until rebound`);
             }
         };
     };

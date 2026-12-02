@@ -18,7 +18,7 @@ process.env.NODE_ENV = "test";
 const testRoot = mkdtempSync(join(tmpdir(), "bili-issue4215-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;
-const logFile = join(testRoot, "billion-context", "bili.log");
+const logFile = join(testRoot, "trillion-context", "trillion.log");
 
 type SessionShape = { id?: unknown; header?: { parentSession?: unknown; isSeeded?: unknown } };
 type AgentShape = { session?: SessionShape };
@@ -84,7 +84,9 @@ test("seeded child blocked at tools-ready: one warn naming the gate; repeats sta
     await _maybeForkAdoptBeforeSendForTest(ctxSeeded(), validInit);
     let lines = logLines();
     assert.equal(lines.filter((l) => GATE_LINE.test(l)).length, 1, JSON.stringify(lines));
-    assert.match(lines[0]!, /\[warn\].*bili-native-dsh: fork adoption for child-sid skipped at the tools-ready gate.*#4215/);
+    // trillion-context: the process's first log write is preceded by env-compat's one-time
+    // "legacy billion-context names in use" notice (the suite preload pins BILI_* names).
+    assert.match(lines.find((l) => GATE_LINE.test(l))!, /\[warn\].*trillion-native-dsh: fork adoption for child-sid skipped at the tools-ready gate.*#4215/);
     await _maybeForkAdoptBeforeSendForTest(ctxSeeded(), validInit);
     lines = logLines();
     assert.equal(lines.filter((l) => GATE_LINE.test(l)).length, 1, "throttle holds across requests");

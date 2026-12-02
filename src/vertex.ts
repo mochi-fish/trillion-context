@@ -112,7 +112,7 @@ export function normalizeVertexModelId(id: string): string {
 export function stripBiliWrappers(value: string): string {
     let out = value.trim();
     for (let i = 0; i < 8; i += 1) {
-        const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/bili\/(?:[a-z]+\/)?(https?:\/\/.+)$/.exec(out);
+        const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(?:[a-z]+\/)?(https?:\/\/.+)$/.exec(out);
         if (m === null) return out;
         out = m[1].trim();
     }

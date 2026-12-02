@@ -89,7 +89,7 @@ test("/acp on an armed-but-idle proxy renders the idle notice", async () => {
         },
     );
     assert.equal(outcome.kind, "success");
-    assert.match(outcome.text, /billion-context@9\.9\.9 — proxy connected via .+, compression armed/);
+    assert.match(outcome.text, /trillion-context@9\.9\.9 — proxy connected via .+, compression armed/);
 });
 
 test("/acp when the proxy is unreachable reports an error", async () => {
@@ -104,7 +104,7 @@ test("/acp when the proxy is unreachable reports an error", async () => {
 test("/acp without a proxy env gives the launch hint", async () => {
     const { outcome } = await runHandler({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, {});
     assert.equal(outcome.kind, "error");
-    assert.match(outcome.text, /launch dsh through `bili dsh`/);
+    assert.match(outcome.text, /launch dsh through `trillion dsh`/);
 });
 
 // — #1146: /acp-cache — resolves the latest conversation id via the status
@@ -154,7 +154,7 @@ test("/acp-cache when the proxy is unreachable reports an error", async () => {
 test("/acp-cache without a proxy env gives the launch hint", async () => {
     const { outcome } = await runHandler({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, {}, "acp-cache");
     assert.equal(outcome.kind, "error");
-    assert.match(outcome.text, /launch dsh through `bili dsh`/);
+    assert.match(outcome.text, /launch dsh through `trillion dsh`/);
 });
 
 test("/acp-cache renders proxy-side failures unwrapped", async () => {

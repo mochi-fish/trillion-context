@@ -316,8 +316,11 @@ async function waitUntil(cond: () => boolean | Promise<boolean>, timeoutMs: numb
     }
 }
 
-function readMarkers(stateHome: string): Array<Record<string, unknown>> {
-    const dir = path.join(stateHome, "billion-context", "instances");
+// trillion-context: the state root is decided once per base dir (src/paths.ts). A fresh
+// sandbox gets the new trillion-context dir; the unstamped-claim test below pre-creates
+// the old billion-context registry, so that child keeps using the old dir in place.
+function readMarkers(stateHome: string, root = "trillion-context"): Array<Record<string, unknown>> {
+    const dir = path.join(stateHome, root, "instances");
     let names: string[];
     try {
         names = fs.readdirSync(dir);
@@ -352,13 +355,13 @@ function spawnBili(sandbox: string, port: number): { child: ChildProcess; out: {
 
 /** Wait for the child's own registry marker, then for it to serve health on
  *  the port IT registered (laddering may have moved it off the requested one). */
-async function waitUntilLadderedHealthy(stateHome: string, child: ChildProcess, label: string): Promise<number> {
+async function waitUntilLadderedHealthy(stateHome: string, child: ChildProcess, label: string, root = "trillion-context"): Promise<number> {
     let port = 0;
     await waitUntil(async () => {
         if (child.exitCode !== null || child.signalCode !== null) {
             throw new Error(`${label} exited before becoming healthy`);
         }
-        const m = readMarkers(stateHome).find((e) => e.pid === child.pid);
+        const m = readMarkers(stateHome, root).find((e) => e.pid === child.pid);
         if (!m || typeof m.port !== "number") return false;
         port = m.port as number;
         return waitForStatus(port, 5_000);
@@ -409,7 +412,7 @@ test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders 
                 signal: AbortSignal.timeout(10_000),
             });
         } catch {}
-        const p1MarkerFile = path.join(stateHome, "billion-context", "instances", `${p1Marker.instanceId}.json`);
+        const p1MarkerFile = path.join(stateHome, "trillion-context", "instances", `${p1Marker.instanceId}.json`);
         await waitUntil(async () => {
             let stamped = false;
             try {
@@ -442,7 +445,7 @@ test("#4982 e2e: draining same-lane predecessor + squatter → newcomer ladders 
         const p2Marker = readMarkers(stateHome).find((m) => m.pid === p2.child.pid);
         assert.equal(p2Marker?.lane, "pi");
         assert.equal(p2Marker?.port, result.servedPort);
-        assert.doesNotMatch(p2.out.value, /already served by a same-build bili instance/, "the stale claim must not produce a twin-collision verdict");
+        assert.doesNotMatch(p2.out.value, /already served by a same-build trillion instance/, "the stale claim must not produce a twin-collision verdict");
     } finally {
         // Cleanup lives in finally so an assertion failure reports its reason
         // instead of leaking the children + squatter and hanging the runner.
@@ -505,7 +508,7 @@ test("#4982 e2e: unverified registry twin claim (unstamped marker) → pre-persi
                 p2.child.once("exit", (code) => resolve({ kind: "exited", code })),
             ),
             (async () => {
-                const servedPort = await waitUntilLadderedHealthy(stateHome, p2.child, "P2");
+                const servedPort = await waitUntilLadderedHealthy(stateHome, p2.child, "P2", "billion-context");
                 return { kind: "healthy" as const, servedPort };
             })(),
         ]);
@@ -513,9 +516,9 @@ test("#4982 e2e: unverified registry twin claim (unstamped marker) → pre-persi
             throw new Error(`P2 laddered off instead of taking the early pre-persistence adopt-exit (#5018 option A violated):\n${p2.out.value}`);
         }
         assert.equal(result.code, TWIN_ADOPT_EXIT_CODE, "the exit must carry the twin-collision adopt signal the spawner keys on (#4811)");
-        assert.match(p2.out.value, /still held by a same-build bili instance \(pid \d+, lane pi\) whose health probe is silent/, "the pre-persistence present-twin verdict must be emitted on the stderr leg the spawner reads");
+        assert.match(p2.out.value, /still held by a same-build trillion instance \(pid \d+, lane pi\) whose health probe is silent/, "the pre-persistence present-twin verdict must be emitted on the stderr leg the spawner reads");
         const logText = fs.readFileSync(path.join(stateHome, "billion-context", "bili.log"), "utf8").slice(-1200);
-        assert.doesNotMatch(logText, /already served by a same-build bili instance/, "only a VERIFIED twin may produce the served-by verdict");
+        assert.doesNotMatch(logText, /already served by a same-build trillion instance/, "only a VERIFIED twin may produce the served-by verdict");
         assert.equal(fs.existsSync(path.join(sessions, "index.db")), false, "the duplicate must exit before persistence init — no index.db opened under the zombie (#3923/#3959)");
     } finally {
         if (p2Ref) await killChild(p2Ref.child);

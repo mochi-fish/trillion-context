@@ -16,7 +16,7 @@ import { after, test } from "node:test";
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4516-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const CHAIN_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+const CHAIN_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;

@@ -209,7 +209,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
         originalMessages: ctx.compressMessages ?? ctx.messages,
         meta: {
             pack: ctx.session.meta.activePack ?? "default",
-            host: `billion-context ${VERSION} (${BUILD_COMMIT})`,
+            host: `trillion-context ${VERSION} (${BUILD_COMMIT})`,
         },
     });
     if (scope) return toolOk(base);
@@ -223,7 +223,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
     const forkSkipped = forkAdoptionSkippedOf(ctx.session);
     if (forkSkipped && !ctx.session.state.blocks.some((b) => b.active)) {
         extra.push("");
-        extra.push(`FORK ADOPTION SKIPPED — this session forked from ${forkSkipped.parentId} with ${forkSkipped.blocks} parent block(s) (~${Math.round(forkSkipped.tokens / 1000)}K tokens) NOT inherited because forkAdoption is disabled; the parent's already-folded history replays raw and will re-fold from scratch. Set "forkAdoption": true (or BILI_FORK_ADOPTION=1) and restart bili — the recorded lineage link lets the startup sweep inherit those blocks.`);
+        extra.push(`FORK ADOPTION SKIPPED — this session forked from ${forkSkipped.parentId} with ${forkSkipped.blocks} parent block(s) (~${Math.round(forkSkipped.tokens / 1000)}K tokens) NOT inherited because forkAdoption is disabled; the parent's already-folded history replays raw and will re-fold from scratch. Set "forkAdoption": true (or BILI_FORK_ADOPTION=1) and restart trillion — the recorded lineage link lets the startup sweep inherit those blocks.`);
     }
     // #2366: everything in the report above is LOCAL ESTIMATES (defaultCountTokens);
     // on CJK-heavy routes upstream billing runs 2–4× higher, so an agent judging
@@ -377,11 +377,11 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
             const atIso = new Date(bnd.at).toISOString();
             if (bnd.pendingRebase === true) {
                 extra.push("");
-                extra.push(`HOST-NATIVE COMPACTION — the client (${lane ?? "unknown lane"}) compacted this conversation natively at ${atIso}; bili has NOT yet rebased onto the compacted view (the rebase lands on the next turn). Refs minted before this boundary stop resolving once it completes — compress only live refs.`);
+                extra.push(`HOST-NATIVE COMPACTION — the client (${lane ?? "unknown lane"}) compacted this conversation natively at ${atIso}; trillion has NOT yet rebased onto the compacted view (the rebase lands on the next turn). Refs minted before this boundary stop resolving once it completes — compress only live refs.`);
             } else {
                 const rebasedIso = typeof bnd.rebasedAt === "number" ? new Date(bnd.rebasedAt).toISOString() : "?";
                 extra.push("");
-                extra.push(`HOST-NATIVE COMPACTION — the client (${lane ?? "unknown lane"}) compacted this conversation natively at ${atIso} and bili rebased onto it at ${rebasedIso}. Refs minted before that boundary no longer resolve — compress only the live refs listed above (DEAD REFS names which ones died).`);
+                extra.push(`HOST-NATIVE COMPACTION — the client (${lane ?? "unknown lane"}) compacted this conversation natively at ${atIso} and trillion rebased onto it at ${rebasedIso}. Refs minted before that boundary no longer resolve — compress only the live refs listed above (DEAD REFS names which ones died).`);
             }
         }
     }
@@ -521,7 +521,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
         // user's terminal. acp_status is the one surface they actually look at
         // — surface the active advisory here (instance-level, like #897).
         extra.push("");
-        extra.push(`CRITICAL ADVISORY (instance-level): bili is auto-updating through the self-updater's safety chain — ${describeAdvisory(adv.active, adv.lastError)}. Live state: the advisory field of GET /__bili/status.`);
+        extra.push(`CRITICAL ADVISORY (instance-level): trillion is auto-updating through the self-updater's safety chain — ${describeAdvisory(adv.active, adv.lastError)}. Live state: the advisory field of GET /__bili/status.`);
     }
     // #5221 phase 2 (owner ruling 2026-10-31): suspected persistent local-resolver
     // wedge — detection-only alarm surface, same lane as the advisory above.
@@ -569,7 +569,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
         for (const a of pckAbled.slice(0, 5)) {
             const model = a.model ? ` (model ${a.model})` : "";
             const sessions = a.sessions.length > 0 ? ` Affected session(s): ${a.sessions.join(", ")}.` : "";
-            lines.push(`CACHE ROUTING KEY BLOCKED (instance-level): upstream ${a.origin}${model} rejects OpenAI's prompt_cache_key body field — confirmed ${a.confirmations}× by A/B retry since process start (request with the key \u2192 400, identical request without it \u2192 accepted); bili withholds the key there until restart.${sessions}`);
+            lines.push(`CACHE ROUTING KEY BLOCKED (instance-level): upstream ${a.origin}${model} rejects OpenAI's prompt_cache_key body field — confirmed ${a.confirmations}× by A/B retry since process start (request with the key \u2192 400, identical request without it \u2192 accepted); trillion withholds the key there until restart.${sessions}`);
         }
         if (pckAbled.length > 5) {
             lines.push(`\u2026${pckAbled.length - 5} more destination(s): GET /__bili/status field pckSuppressions.`);
@@ -588,7 +588,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
     try {
         if (pckNoticeActive(loadOptions().promptCache.routing)) {
             extra.push("");
-            extra.push("PCK SELF-STAMPING OFF BY DEFAULT (instance-level, #5079): bili no longer adds OpenAI's prompt_cache_key to requests on its own. If your upstream routes prefix cache by this key (relays such as workbuddy panel/hub, account pools), turn it back on: set \"promptCache\": {\"routing\": \"auto\"} in billion-context.json or use the web UI switch (or ACP_PROMPT_CACHE_ROUTING=auto) — otherwise traffic may route randomly and miss the prefix cache. Direct official-API users can ignore this.");
+            extra.push("PCK SELF-STAMPING OFF BY DEFAULT (instance-level, #5079): trillion no longer adds OpenAI's prompt_cache_key to requests on its own. If your upstream routes prefix cache by this key (relays such as workbuddy panel/hub, account pools), turn it back on: set \"promptCache\": {\"routing\": \"auto\"} in trillion-context.json or use the web UI switch (or ACP_PROMPT_CACHE_ROUTING=auto) — otherwise traffic may route randomly and miss the prefix cache. Direct official-API users can ignore this.");
         }
     } catch {
         // config unreadable — hide the line, never break acp_status
@@ -604,7 +604,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
             .map(([h, n]) => `${h}×${n}`)
             .join(", ");
         extra.push("");
-        extra.push(`UNDECRYPTED TRAFFIC (instance-level): ${blind.total} CONNECT tunnel(s) to host(s) outside the MITM whitelist were blind-relayed since instance start — that traffic was never decrypted, so it never entered any session and CANNOT be compressed (${hosts}). To compress such a client: add its model domain to "mitm".domains in billion-context.json, restart bili, and make the client trust bili's root CA. Exact per-host counts: the blindTunnels field of GET /__bili/stats.`);
+        extra.push(`UNDECRYPTED TRAFFIC (instance-level): ${blind.total} CONNECT tunnel(s) to host(s) outside the MITM whitelist were blind-relayed since instance start — that traffic was never decrypted, so it never entered any session and CANNOT be compressed (${hosts}). To compress such a client: add its model domain to "mitm".domains in trillion-context.json, restart trillion, and make the client trust trillion's root CA. Exact per-host counts: the blindTunnels field of GET /__bili/stats.`);
     }
     const unrec = getUnrecognizedPathStats();
     if (unrec.total > 0) {
@@ -617,7 +617,7 @@ export function handleAcpStatus(args: Record<string, unknown>, ctx: AcpStatusCtx
             .map(([p, n]) => `${p}×${n}`)
             .join(", ");
         extra.push("");
-        extra.push(`UNRECOGNIZED PATHS (instance-level): ${unrec.total} request(s) to ${Object.keys(unrec.paths).length} path(s) matched no known protocol (/chat/completions, /llm_raw_chat, /v1/messages, /responses, …) since instance start — they were relayed byte-for-byte and CANNOT be compressed (${top}). If you expected compression here, that endpoint's path is not in bili's protocol table. Exact per-path counts: the unrecognizedPaths field of GET /__bili/stats.`);
+        extra.push(`UNRECOGNIZED PATHS (instance-level): ${unrec.total} request(s) to ${Object.keys(unrec.paths).length} path(s) matched no known protocol (/chat/completions, /llm_raw_chat, /v1/messages, /responses, …) since instance start — they were relayed byte-for-byte and CANNOT be compressed (${top}). If you expected compression here, that endpoint's path is not in trillion's protocol table. Exact per-path counts: the unrecognizedPaths field of GET /__bili/stats.`);
     }
     return toolOk(extra.length > 0 ? `${base}\n${extra.join("\n")}` : base);
 }

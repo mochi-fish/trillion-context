@@ -169,7 +169,7 @@ const CONTINUATION_MIN_RUN = 8;
 // (src/server/dsh-compaction-guard.ts header) wants detector constants local.
 // If the producer's bytes drift the scan degrades to a MISS — the pre-#5719
 // fork behavior — never to a false claim.
-const BILI_SNAPSHOT_CONV_RE = /\x3cbili-snapshot v1 [^\x3e]*\bconv="([^"]+)"/;
+const BILI_SNAPSHOT_CONV_RE = /\x3c(?:bili|trillion)-snapshot v1 [^\x3e]*\bconv="([^"]+)"/;
 
 /** #5719 E5: does the FIRST user message carry our own authored-checkpoint
  *  identity header declaring exactly `rawId`? A full compaction erases every

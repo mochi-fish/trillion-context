@@ -2,6 +2,7 @@ import type { NamedProviderRecipe } from "./config.js";
 import { validSummaryCredentialName } from "./external-summary-settings.js";
 import { plainHttpTrusted } from "./private-host.js";
 import { allowPrivateHttpProviders } from "./knobs.js";
+import { containsOwnTunnelPath } from "./own-route.js";
 
 /**
  * #2336 agent-registry fallback: a plugin host (pi today) reports its own
@@ -70,7 +71,7 @@ function parseAgentProviderEntry(name: string, value: unknown): AgentProviderRec
     let url: URL;
     try { url = new URL(recipe.baseUrl); } catch { throw new Error(`Provider "${name}" baseUrl is not a valid URL`); }
     if ((url.protocol !== "https:" && !(url.protocol === "http:" && plainHttpTrusted(url, allowPrivateHttpProviders()))) || url.username || url.password || url.hash
-        || url.pathname.includes("/bili/") || url.pathname.startsWith("/__bili/")) throw new Error(`Provider "${name}" baseUrl must be HTTPS (or loopback HTTP) without credentials or proxy recursion`);
+        || containsOwnTunnelPath(url.pathname) || url.pathname.startsWith("/__bili/") || url.pathname.startsWith("/__trillion/")) throw new Error(`Provider "${name}" baseUrl must be HTTPS (or loopback HTTP) without credentials or proxy recursion`);
     if (!recipe.models || typeof recipe.models !== "object" || Array.isArray(recipe.models)) throw new Error(`Provider "${name}" needs a models object`);
     const models = recipe.models as Record<string, { contextWindow?: unknown; outputTokens?: unknown; stream?: unknown }>;
     const modelEntries = Object.entries(models);

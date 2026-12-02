@@ -788,7 +788,7 @@ test("a large never-caused unattributed residual gets an explicit provider-side 
     const text = handleAcpCache(session).text;
     assert.match(text, /CACHE INVALIDATION/);
     assert.match(text, /no observable cause|no cause observed/i);
-    assert.match(text, /NOT a bili bug|not a bili bug/i);
+    assert.match(text, /NOT a trillion bug|not a trillion bug/i);
 });
 
 test("post-switch cold-tail rounds stay attributed, not flagged as seam suspects (#1847)", () => {

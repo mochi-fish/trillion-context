@@ -466,7 +466,7 @@ test("#3959 web: status carries secondProcess/splitBrain; ack endpoint clears; p
         // evidence at each status read — give the recorded contest real
         // evidence in the server's writers dir (fresh mtime keeps it contested
         // even though DEAD_PID is provably not a live process).
-        const peerMarker = writePeerMarker(path.join(base, "state", "billion-context", "writers"), "peer-1", DEAD_PID, { "sess-web": Date.now() - 1000 });
+        const peerMarker = writePeerMarker(path.join(base, "state", "trillion-context", "writers"), "peer-1", DEAD_PID, { "sess-web": Date.now() - 1000 });
 
         const contest: SplitBrainContestInput = {
             sessionId: "sess-web",

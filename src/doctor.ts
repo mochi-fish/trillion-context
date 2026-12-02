@@ -174,9 +174,9 @@ export async function runDoctor(opts: DoctorOpts): Promise<DoctorReport> {
         verdict: globalVerdict({ form, diskVersion, registryVersion }),
         advisory,
     };
-    if (g.verdict === "frozen") g.reason = "source checkout — rebuild manually (npm run build); bili refuses to auto-update a working tree (#580)";
-    else if (g.verdict === "stale") g.reason = managed !== undefined ? `newer on registry ${tag}: update through ${managed.owner}'s updater` : `newer on registry ${tag}: run 'bili update'`;
-    else if (form !== "unknown" && staleInstallStatus(diskVersion, opts.runningVersion) === "restart") g.reason = `running process is behind the on-disk install (v${opts.runningVersion} → v${diskVersion}) — restart bili`;
+    if (g.verdict === "frozen") g.reason = "source checkout — rebuild manually (npm run build); trillion refuses to auto-update a working tree (#580)";
+    else if (g.verdict === "stale") g.reason = managed !== undefined ? `newer on registry ${tag}: update through ${managed.owner}'s updater` : `newer on registry ${tag}: run 'trillion update'`;
+    else if (form !== "unknown" && staleInstallStatus(diskVersion, opts.runningVersion) === "restart") g.reason = `running process is behind the on-disk install (v${opts.runningVersion} → v${diskVersion}) — restart trillion`;
     if (registryVersion === undefined) g.reason = g.reason ? `${g.reason}; registry unreachable — freshness unknown` : "registry unreachable — freshness unknown";
 
     const lanes: DoctorLane[] = [];
@@ -265,7 +265,7 @@ function laneRowsFor(agent: PluginAgent, presence: ReturnType<typeof inspectLane
                 verdict: laneVerdict({ installed: true, targetMissing: missing, frozen: p.pinned, copyVersion: p.copyVersion, registryVersion }),
             };
             if (row.verdict === "frozen") row.reason = "local-pin dep spec — no live update path; point it at a registry version or rebuild manually (AGENTS.md install-lane contract)";
-            else if (row.verdict === "broken") row.reason = "profile depends on billion-context but the bundle copy is missing — rerun 'bili plugin install dsh'";
+            else if (row.verdict === "broken") row.reason = "profile depends on trillion-context but the bundle copy is missing — rerun 'trillion plugin install dsh'";
             const shadow = dshBundleShadowWarning({ packageName: ctx.packageName, globalInstallDir: ctx.global.installDir, globalDiskVersion: ctx.global.diskVersion, profileName: p.name, bundleInstalled: p.bundleInstalled, profileCopyVersion: p.copyVersion });
             if (shadow !== undefined) row.warnings = [...(row.warnings ?? []), shadow];
             return row;
@@ -291,7 +291,7 @@ function laneRowsFor(agent: PluginAgent, presence: ReturnType<typeof inspectLane
         // the stale verdict below is honest, not "version not resolvable".
         const cp = presence.copyVersion !== undefined ? ` v${presence.copyVersion}` : "";
         const p = presence.targets[0] !== undefined ? ` (${presence.targets[0]})` : "";
-        row.detail += `; cache copy${p}${cp} is bili-owned and self-updates in place via its own proxy (#1234) — reload/restart OpenCode to activate a disk update`;
+        row.detail += `; cache copy${p}${cp} is trillion-owned and self-updates in place via its own proxy (#1234) — reload/restart OpenCode to activate a disk update`;
     }
     if (agent === "claude" && presence.installed) {
         // #2290: the lane itself is healthy, but a co-installed Claude Desktop
@@ -301,7 +301,7 @@ function laneRowsFor(agent: PluginAgent, presence: ReturnType<typeof inspectLane
         // hook-detected bypass (its stderr is invisible outside debug mode).
         const warnings: string[] = [];
         if (claudeDesktopPresent()) {
-            warnings.push("Claude Desktop detected on this machine: its Code tab overrides ANTHROPIC_BASE_URL, so desktop sessions bypass bili entirely AND lose native auto-compact (managed block sets DISABLE_AUTO_COMPACT=1) — #2290");
+            warnings.push("Claude Desktop detected on this machine: its Code tab overrides ANTHROPIC_BASE_URL, so desktop sessions bypass trillion entirely AND lose native auto-compact (managed block sets DISABLE_AUTO_COMPACT=1) — #2290");
         }
         try {
             const rec = JSON.parse(fs.readFileSync(claudeRoutingWarningFile(), "utf8")) as { at?: unknown; reasons?: unknown };
@@ -329,7 +329,7 @@ function verdictText(v: LaneVerdict, row: { oldVersion?: string; registryVersion
 export function renderDoctorReport(report: DoctorReport): string {
     const lines: string[] = [];
     const g = report.global;
-    lines.push(`bili doctor — ${report.packageName} (running v${g.runningVersion})`);
+    lines.push(`trillion doctor — ${report.packageName} (running v${g.runningVersion})`);
     lines.push(`generated ${fmtTime(report.generatedAt)}`);
     lines.push("");
     lines.push("global");
@@ -393,6 +393,6 @@ export function renderLedgerFixReport(rows: DshLedgerFixRow[]): string {
         }
     }
     lines.push("");
-    lines.push("rerun 'bili doctor' to confirm every profile is clean");
+    lines.push("rerun 'trillion doctor' to confirm every profile is clean");
     return lines.join("\n") + "\n";
 }

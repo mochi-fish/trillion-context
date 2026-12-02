@@ -13,7 +13,7 @@ import { installNativeFetchIntercept, type NativeInterceptState } from "../src/a
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-selfheal-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const CHAIN_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+const CHAIN_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;
@@ -524,7 +524,7 @@ function withDiagnosticsCapture<T>(fn: () => Promise<T> | T): Promise<{ result: 
  *  through ANY channel (console methods or raw stream writes). */
 function assertNoTerminalBili(out: string[], err: string[]): void {
     const terminal = [...out, ...err].join("");
-    assert.ok(!terminal.includes("[bili-native]"), `terminal streams received bili diagnostics: ${terminal}`);
+    assert.ok(!terminal.includes("[trillion-native]"), `terminal streams received bili diagnostics: ${terminal}`);
 }
 
 test("#2685: bili-first — supported first web-access install is quietly adopted (proxy runs, model routed once)", async () => {
@@ -638,6 +638,6 @@ test("#2827: first web-access adoption writes nothing to the host terminal and r
     assertNoTerminalBili(out, err);
     const diags = lines.filter(l => l.includes("[native-client]"));
     assert.equal(diags.length, 1);
-    assert.match(diags[0], /\[info\] \[v=[^\]]+\] \[native-client\] \[bili-native\] adopted pi-web-access proxy fetch as downstream \(supported coexistence, #2435\)/);
+    assert.match(diags[0], /\[info\] \[v=[^\]]+\] \[native-client\] \[trillion-native\] adopted pi-web-access proxy fetch as downstream \(supported coexistence, #2435\)/);
     assert.deepEqual(nativeSink, ["http://127.0.0.1:40001/bili/https://api.example.invalid/v1/messages"]);
 });

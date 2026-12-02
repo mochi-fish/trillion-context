@@ -17,7 +17,8 @@ const PRESET_ROWS = compactionDisablePatchRows();
 // #3662: both carriers must mount the always-on gate entry alongside
 // bili-native — without it the preset inject rows pend forever whenever
 // bili-native does not run.
-const GATE_INSERT = `- insert:\n    - id: bili-native\n      name: billion-context\n    - id: bili-compaction-gate\n      name: billion-context/dsh-compaction-gate\n`;
+// trillion-context: the bundle entry ids and the bare package name changed (stage 1); scoped names are quoted YAML.
+const GATE_INSERT = `- insert:\n    - id: trillion-context\n      name: "@mochi-fish/trillion-context"\n    - id: trillion-context-compaction-gate\n      name: "@mochi-fish/trillion-context/dsh-compaction-gate"\n`;
 
 test("#3354 disableBasicCompaction: marks both compaction rows at any depth", () => {
     const rows = [
@@ -153,7 +154,7 @@ test("#3354 patch carriers agree: root bundle yml and launcher overlay carry the
 
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-patch-"));
     try {
-        const file = writeDshAcpPatch(home, "billion-context");
+        const file = writeDshAcpPatch(home, "@mochi-fish/trillion-context");
         assert.ok(file, "overlay patch must be written");
         const overlay = fs.readFileSync(file!, "utf8").replaceAll("\r\n", "\n");
         assert.ok(overlay.includes(PRESET_ROWS), "launcher overlay must carry the same gate rows");

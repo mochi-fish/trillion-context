@@ -325,7 +325,7 @@ export function resolveSideLane(s: SideLaneSignals): SideLaneDecision {
         return { lane: "main", demoted: false, reason: "not a model turn" };
     }
     if (s.stripApplied) {
-        return { lane: "side", demoted: true, reason: "leaked bili tools stripped (#1897)" };
+        return { lane: "side", demoted: true, reason: "leaked trillion tools stripped (#1897)" };
     }
     if (s.sideIntent) {
         const reason = s.sideLabel ?? (s.requestAgent !== undefined ? `agent=${s.requestAgent}` : `max_tokens<=${SIDE_REQUEST_MAX_TOKENS}`);
@@ -513,7 +513,7 @@ export function _resetNoOutputCeilingWarningsForTest(): void {
     warnedNoOutputCeiling.clear();
 }
 function noCeilingWarnText(sessionId: string, model: string, from: number, to: number): string {
-    return `[${sessionId}] output-budget restore has NO known output ceiling for model=${model} (raised ${from} -> ${to}) — the target was the client's own raw-history estimate, which decays unbounded; while it stays pathologically small every turn truncates at max-tokens. Declare the model's max output in the bili config (providers.<url>.models."${model}".output) or have the client report it to floor the restore higher (#1840/#3071)`;
+    return `[${sessionId}] output-budget restore has NO known output ceiling for model=${model} (raised ${from} -> ${to}) — the target was the client's own raw-history estimate, which decays unbounded; while it stays pathologically small every turn truncates at max-tokens. Declare the model's max output in the trillion config (providers.<url>.models."${model}".output) or have the client report it to floor the restore higher (#1840/#3071)`;
 }
 
 // #3438: one-shot per SESSION+MODEL warn for the UNRESCUABLE dsh-lane mid-band —

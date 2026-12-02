@@ -143,7 +143,7 @@ export function buildSessionReportMd(d: ReportData, opts: ReportOpts = {}): stri
     const { tot, seam, st, folds, lines, seamEvents, ctxBest, win } = readLedger(d);
     const NL = String.fromCharCode(10);
     const L: string[] = [];
-    L.push("# billion-context session report");
+    L.push("# trillion-context session report");
     L.push("");
     L.push("- generated: " + new Date().toISOString());
     L.push("- masking: " + (mask ? "on (title/label redacted)" : "off"));

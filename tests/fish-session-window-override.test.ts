@@ -234,16 +234,16 @@ test("真起代理：按会话的覆盖比模型一级的 modelContextLimit 还�
 });
 
 test("配置文件改过、会话快照过期：effectiveConfig 的回退路照样带上按会话的上限", () => {
-    const dir = path.join(xdgRoot, "config", "billion-context");
+    const dir = path.join(xdgRoot, "config", "trillion-context");
     mkdirSync(dir, { recursive: true });
-    writeFileSync(path.join(dir, "billion-context.json"), JSON.stringify({ compress: { nudgeGrowthTokens: 60_000, sessions: { [HER]: { modelContextLimit: 256_000 } } } }));
+    writeFileSync(path.join(dir, "trillion-context.json"), JSON.stringify({ compress: { nudgeGrowthTokens: 60_000, sessions: { [HER]: { modelContextLimit: 256_000 } } } }));
     const base = defaultConfig(1_048_576);
     const her = createSession(HER, { protocol: "anthropic" });
     const helper = createSession(HELPER, { protocol: "anthropic" });
     storeEffectiveConfig(her, base);
     storeEffectiveConfig(helper, base);
     // 快照之后配置又改了一次 → 快照过期，effectiveConfig 走「现读文件」那条路
-    writeFileSync(path.join(dir, "billion-context.json"), JSON.stringify({ compress: { nudgeGrowthTokens: 70_000, sessions: { [HER]: { modelContextLimit: 256_000 } } } }));
+    writeFileSync(path.join(dir, "trillion-context.json"), JSON.stringify({ compress: { nudgeGrowthTokens: 70_000, sessions: { [HER]: { modelContextLimit: 256_000 } } } }));
     assert.equal(effectiveConfig(her, base).modelContextLimit, 256_000);
     assert.equal(effectiveConfig(helper, base).modelContextLimit, 1_048_576);
 });

@@ -32,20 +32,24 @@ function fail(msg) {
 if (!existsSync(path.join(root, "dist", "index.js"))) {
     fail("dist/index.js missing — run `npm run build` first");
 }
-const repoVersion = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8")).version;
+const repoPkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
+const repoVersion = repoPkg.version;
+// trillion-context: the package is scoped (@mochi-fish/trillion-context) — npm pack names the
+// tarball mochi-fish-trillion-context-<version>.tgz and installs it under node_modules/@mochi-fish/.
+const tarballPrefix = `${repoPkg.name.replace(/^@/, "").replace("/", "-")}-`;
 
-const scratch = mkdtempSync(path.join(os.tmpdir(), "bili-thin-install-"));
+const scratch = mkdtempSync(path.join(os.tmpdir(), "trillion-thin-install-"));
 try {
     // 1. Pack + install the tarball alone (declared deps come from the
     // registry; nothing from this checkout).
     execFileSync(npmCmd, ["pack", "--pack-destination", scratch, "--loglevel=error"], { cwd: root, stdio: "pipe", shell: process.platform === "win32" });
-    const tarball = readdirSync(scratch).find((f) => f.startsWith("billion-context-") && f.endsWith(".tgz"));
+    const tarball = readdirSync(scratch).find((f) => f.startsWith(tarballPrefix) && f.endsWith(".tgz"));
     if (!tarball) fail("npm pack produced no tarball");
     const installDir = path.join(scratch, "install");
     mkdirSync(installDir, { recursive: true });
-    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "bili-thin-smoke", version: "0.0.0", private: true }, null, 2));
+    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "trillion-thin-smoke", version: "0.0.0", private: true }, null, 2));
     execFileSync(npmCmd, ["install", path.join(scratch, tarball), "--no-audit", "--no-fund", "--loglevel=error"], { cwd: installDir, stdio: "pipe", shell: process.platform === "win32" });
-    const pkgDir = path.join(installDir, "node_modules", "billion-context");
+    const pkgDir = path.join(installDir, "node_modules", ...repoPkg.name.split("/"));
     if (!existsSync(path.join(pkgDir, "dist", "index.js"))) fail("installed tarball has no dist/index.js");
     const installedVersion = JSON.parse(readFileSync(path.join(pkgDir, "package.json"), "utf8")).version;
     if (installedVersion !== repoVersion) fail(`installed version ${installedVersion} != repo version ${repoVersion}`);

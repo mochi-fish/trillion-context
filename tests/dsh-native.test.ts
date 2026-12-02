@@ -156,7 +156,8 @@ delete process.env.BILLION_CONTEXT_ATTACH;
 delete process.env.BILLION_CONTEXT_PROXY;
 
 import { dshNativeInstalled, isNpmInstallForm, pluginInstall, pluginRemove, pluginStatusAll, selfPackageRoot } from "../src/plugin-install.ts";
-import { DSH_PATCH_BEGIN, DSH_PATCH_END, dshBundleInstalled, dshProfileDirs, planDshSpawn, stripDshManagedPatch, stripLegacyManagedBlock, _setDshRunnersForTest, type DshPlan } from "../src/dsh-channel.ts";
+import { DSH_PACKAGE, DSH_PATCH_BEGIN, DSH_PATCH_END, dshBundleInstalled, dshProfileDirs, planDshSpawn, stripDshManagedPatch, stripLegacyManagedBlock, _setDshRunnersForTest, type DshPlan } from "../src/dsh-channel.ts";
+import { LOG_FILE_NAME } from "../src/paths.ts";
 
 test("planNativeDsh: kill-switches > attach > spawn precedence (#941)", () => {
     assert.deepEqual(planNativeDsh({}), { mode: "spawn" });
@@ -266,11 +267,11 @@ function channelRunner(home: string, calls: string[][]): { sync: (p: DshPlan) =>
         const action = tokens[pi + 2];
         const dir = path.join(home, "profiles", name);
         if (action === "add") {
-            fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: `dsh-profile-${name}`, dependencies: { "billion-context": "^0.1.120" }, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "billion-context"] } } }));
+            fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: `dsh-profile-${name}`, dependencies: { [DSH_PACKAGE]: "^0.1.120" }, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", DSH_PACKAGE] } } }));
         } else if (action === "remove") {
             const m = JSON.parse(fs.readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies?: Record<string, string>; dsh?: { profile?: { bundles?: string[] } } };
-            delete m.dependencies?.["billion-context"];
-            if (m.dsh?.profile?.bundles) m.dsh.profile.bundles = m.dsh.profile.bundles.filter((b) => b !== "billion-context");
+            delete m.dependencies?.[DSH_PACKAGE];
+            if (m.dsh?.profile?.bundles) m.dsh.profile.bundles = m.dsh.profile.bundles.filter((b) => b !== DSH_PACKAGE);
             fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify(m));
         }
         return { stdout: "", stderr: "" };
@@ -300,7 +301,7 @@ const USER_ENTRY = '- id: my-thing\n  name: "@deepseek-ai/cordis-plugin-timer"\n
 
 // Mirrors the production spec rule (#925): npm-form install → registry name,
 // checkout/dev build → absolute path the forwarder turns into a link: dep.
-const expectedSpec = (): string => (isNpmInstallForm(selfPackageRoot()) ? "billion-context" : path.resolve(selfPackageRoot()));
+const expectedSpec = (): string => (isNpmInstallForm(selfPackageRoot()) ? DSH_PACKAGE : path.resolve(selfPackageRoot()));
 
 test("dsh install drives the dsh plugin channel per profile, no managed blocks written", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-home-"));
@@ -351,19 +352,19 @@ test("dsh remove uninstalls through the same channel and migrates legacy blocks"
             fs.mkdirSync(path.join(home, "profiles", "web"), { recursive: true });
             fs.writeFileSync(
                 path.join(home, "profiles", "web", "package.json"),
-                JSON.stringify({ name: "dsh-profile-web", dependencies: { "billion-context": "^0.1.120" }, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", "billion-context"] } } }),
+                JSON.stringify({ name: "dsh-profile-web", dependencies: { [DSH_PACKAGE]: "^0.1.120" }, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base", DSH_PACKAGE] } } }),
             );
             fs.writeFileSync(path.join(home, "profiles", "headless", "cordis.patch.yml"), `${HEADER}${legacyBlockOf("/opt/bili")}`);
 
             const removed = pluginRemove("dsh");
-            assert.match(removed, /removed bili from 2 dsh profile/);
+            assert.match(removed, /removed trillion from 2 dsh profile/);
             assert.match(removed, /web: uninstalled via the dsh plugin channel/);
             assert.match(removed, /headless: legacy managed block stripped/);
-            assert.deepEqual(calls.map((c) => c.join(" ")).sort(), [`plugin --profile web remove billion-context`]);
+            assert.deepEqual(calls.map((c) => c.join(" ")).sort(), [`plugin --profile web remove ${DSH_PACKAGE}`]);
 
             assert.equal(fs.readFileSync(path.join(home, "profiles", "headless", "cordis.patch.yml"), "utf8"), `${HEADER}[]\n`);
             const webManifest = JSON.parse(fs.readFileSync(path.join(home, "profiles", "web", "package.json"), "utf8")) as Record<string, unknown>;
-            assert.equal((webManifest.dependencies as Record<string, string>)["billion-context"], undefined);
+            assert.equal((webManifest.dependencies as Record<string, string>)[DSH_PACKAGE], undefined);
             assert.match(pluginStatusAll().find((r) => r.agent === "dsh")?.status ?? "", /not installed/);
             assert.equal(dshNativeInstalled(), false);
 
@@ -399,7 +400,7 @@ test("dsh status: bundle / mixed / legacy / absent", async () => {
             fs.mkdirSync(path.join(home, "profiles", "a"), { recursive: true });
             fs.mkdirSync(path.join(home, "profiles", "b"), { recursive: true });
             const st = (): string => pluginStatusAll().find((r) => r.agent === "dsh")?.status ?? "";
-            const bundleManifest = JSON.stringify({ dsh: { profile: { bundles: ["billion-context"] } } });
+            const bundleManifest = JSON.stringify({ dsh: { profile: { bundles: [DSH_PACKAGE] } } });
 
             assert.match(st(), /not installed/);
             fs.writeFileSync(path.join(home, "profiles", "a", "package.json"), bundleManifest);
@@ -412,7 +413,7 @@ test("dsh status: bundle / mixed / legacy / absent", async () => {
             fs.writeFileSync(path.join(home, "profiles", "a", "cordis.patch.yml"), `${HEADER}${legacyBlockOf("/opt/bili")}`);
             assert.match(st(), /legacy managed block in 1\/2 profiles — rerun/);
             fs.writeFileSync(path.join(home, "profiles", "b", "cordis.patch.yml"), `${HEADER}${legacyBlockOf("/opt/bili")}`);
-            assert.match(st(), /legacy managed block — rerun 'bili plugin install dsh' to migrate/);
+            assert.match(st(), /legacy managed block — rerun 'trillion plugin install dsh' to migrate/);
         });
     } finally {
         rmrf(home);
@@ -429,7 +430,10 @@ test("dshNativeInstalled: true iff any profile has the bundle or a legacy manage
             fs.writeFileSync(path.join(home, "profiles", "headless", "cordis.patch.yml"), legacyBlockOf("/opt/bili"));
             assert.equal(dshNativeInstalled(), true);
             fs.rmSync(path.join(home, "profiles", "headless", "cordis.patch.yml"));
+            // trillion-context: upstream billion-context listed as a bundle is not our install (co-install, stage 1)
             fs.writeFileSync(path.join(home, "profiles", "web", "package.json"), JSON.stringify({ dsh: { profile: { bundles: ["billion-context"] } } }));
+            assert.equal(dshNativeInstalled(), false);
+            fs.writeFileSync(path.join(home, "profiles", "web", "package.json"), JSON.stringify({ dsh: { profile: { bundles: [DSH_PACKAGE] } } }));
             assert.equal(dshNativeInstalled(), true);
         });
         // no profiles root at all — nothing can be installed (keep the env
@@ -452,7 +456,10 @@ test("dshBundleInstalled: true iff the profile manifest lists billion-context as
         assert.equal(dshBundleInstalled(path.join(home, "web")), false); // no dsh block
         fs.writeFileSync(path.join(home, "web", "package.json"), JSON.stringify({ dsh: { profile: { bundles: ["something-else"] } } }));
         assert.equal(dshBundleInstalled(path.join(home, "web")), false);
+        // trillion-context: upstream billion-context listed as a bundle is not ours (co-install, stage 1)
         fs.writeFileSync(path.join(home, "web", "package.json"), JSON.stringify({ dsh: { profile: { bundles: ["billion-context"] } } }));
+        assert.equal(dshBundleInstalled(path.join(home, "web")), false);
+        fs.writeFileSync(path.join(home, "web", "package.json"), JSON.stringify({ dsh: { profile: { bundles: [DSH_PACKAGE] } } }));
         assert.equal(dshBundleInstalled(path.join(home, "web")), true);
     } finally {
         rmrf(home);
@@ -761,7 +768,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
             ctx.setInitiator({ session: { id: "session-7" } });
             const ok = await ctx.registeredCommands[0].handler();
             assert.equal(ok.kind, "success");
-            assert.ok(ok.text.includes("PANEL-OK") || ok.text.includes("billion-context@"));
+            assert.ok(ok.text.includes("PANEL-OK") || ok.text.includes("trillion-context@"));
         });
     } finally {
         proxy.close();
@@ -1141,7 +1148,7 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-webwarn-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-webwarn-state-"));
-    const logFile = path.join(stateHome, "billion-context", "bili.log");
+    const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     // #3651: two durable notes now mention dsh-web-app — the web-profile note
     // ("stays OFF in this profile") and the non-web-profile trace ("do not
     // include …"). Disambiguate on their unique phrases, not the package name.
@@ -1150,7 +1157,7 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
         : [];
     const warnLines = (): string[] => clientLines("stays OFF in this profile");
     const nonWebTraceLines = (): string[] => clientLines("do not include @deepseek-ai/dsh-web-app");
-    const webBundles = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "billion-context"];
+    const webBundles = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", DSH_PACKAGE];
     // #1791: hermetic fallback seam — a deferred probe must never reach a real
     // bootstrap child process after teardown; undefined keeps it base-less.
     _setSpawnForTest(async () => undefined);
@@ -1192,7 +1199,7 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
             _resetWebProfileWarningForTest();
             _resetNonWebTraceForTest();
             const plain = mockCtx();
-            plain.setProfileContext({ startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", "billion-context"] });
+            plain.setProfileContext({ startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", DSH_PACKAGE] });
             apply(plain);
             assert.equal(warnLines().length, 0);
             assert.equal(nonWebTraceLines().length, 1);
@@ -1202,7 +1209,7 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
 
             // once-per-process: a later non-web apply adds no further trace
             const plainAgain = mockCtx();
-            plainAgain.setProfileContext({ startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", "billion-context"] });
+            plainAgain.setProfileContext({ startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", DSH_PACKAGE] });
             _resetRegisterForTest(proxy.origin);
             apply(plainAgain);
             assert.equal(nonWebTraceLines().length, 1);
@@ -1242,7 +1249,7 @@ test("#3806 apply(): a degraded web profile alarms loudly instead of the silent 
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-gap-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-gap-state-"));
-    const logFile = path.join(stateHome, "billion-context", "bili.log");
+    const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     const clientLines = (): string[] => fs.existsSync(logFile)
         ? fs.readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes("[dsh-client]"))
         : [];
@@ -1282,7 +1289,7 @@ test("#5686 P0-2 apply(): a degraded NON-WEB profile alarms loudly too (no silen
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5686-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5686-state-"));
-    const logFile = path.join(stateHome, "billion-context", "bili.log");
+    const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     const clientLines = (): string[] => fs.existsSync(logFile)
         ? fs.readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes("[dsh-client]"))
         : [];
@@ -1298,7 +1305,7 @@ test("#5686 P0-2 apply(): a degraded NON-WEB profile alarms loudly too (no silen
                 tools: { register: () => undefined },
                 commands: { register: () => undefined },
                 agents: {},
-                profileContext: { startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", "billion-context"] },
+                profileContext: { startedBundles: ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-headless", DSH_PACKAGE] },
             };
             apply(bare);
             const lines = clientLines();
@@ -1723,7 +1730,7 @@ test("#983 apply() attach mode: a dead preset falls back to a spawned proxy and 
             // the dead preset was replaced by the fallback-spawned origin…
             assert.equal(spawnCalls, 1);
             // …and the diagnostic lands in bili.log, off the terminal surface (#2831)
-            const logContent = fs.readFileSync(path.join(stateHome, "billion-context", "bili.log"), "utf8");
+            const logContent = fs.readFileSync(path.join(stateHome, "trillion-context", LOG_FILE_NAME), "utf8");
             assert.match(logContent, /attach target http:\/\/127\.0\.0\.1:1 is not healthy — falling back to a spawned proxy/);
             assert.equal(errors.filter((e) => e.includes("not healthy")).length, 0, "#2831: must not reach the terminal surface");
             // …and the env is unfrozen so a later re-apply plans spawn, not attach
@@ -1956,7 +1963,7 @@ test("#1158 apply() gate refusal logs each endpoint once per process with attrib
                 errs.push(args.map(String).join(" "));
             };
             // #2831: refusal diagnostics live in bili.log now, off the terminal surface
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const refusedLines = (): string[] => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("takeover gate refused"));
             try {
                 const url = "https://api.gate-probe.test/v1/chat/completions";
@@ -2012,7 +2019,7 @@ test("#1158 L2 gate three-state: thrown attribution is a distinct state; counts 
                 errs.push(args.map(String).join(" "));
             };
             // #2831: refusal diagnostics live in bili.log now, off the terminal surface
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const refusedLines = (): string[] => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("takeover gate refused"));
             try {
                 const url = "https://api.gate-l2.test/v1/chat/completions";
@@ -2057,7 +2064,7 @@ test("#1158 L2 gate three-state: thrown attribution is a distinct state; counts 
                 // the durable copy carries the same lines into bili.log, [dsh-client]-marked
                 const content = fs.readFileSync(logFile, "utf8");
                 // #3651: the durable line masks non-public upstream hosts (paste-safe sink), loopback stays verbatim.
-                assert.match(content, /\[warn\] \[v=[^\]]+\] \[dsh-client\] bili-native-dsh: model request sent DIRECT \(uncompressed\) — takeover gate refused https:\/\/<private-host>\/v1\/chat\/completions: currentInitiator\(\) threw \(agent initiator scope is disposed\) — agent scope disposed\/closing mid-request\? — refusals so far: 5 \(state none→threw\) \(body size unknown — streamed\/unreadable; the over-window fuse could not run\)$/m);
+                assert.match(content, /\[warn\] \[v=[^\]]+\] \[dsh-client\] trillion-native-dsh: model request sent DIRECT \(uncompressed\) — takeover gate refused https:\/\/<private-host>\/v1\/chat\/completions: currentInitiator\(\) threw \(agent initiator scope is disposed\) — agent scope disposed\/closing mid-request\? — refusals so far: 5 \(state none→threw\) \(body size unknown — streamed\/unreadable; the over-window fuse could not run\)$/m);
                 assert.equal(errs.filter((e) => e.includes("takeover gate refused")).length, 0, "#2831: must not reach the terminal surface");
             } finally {
                 console.error = origErr;
@@ -2085,7 +2092,7 @@ test("#2924 gate `threw` attribution: bounded settle-retry recovers and CLAIMS t
             const gate = _stateTakeoverGateForTest();
             assert.ok(gate !== undefined, "takeoverGate installed");
             _setThrewRetryForTest({ attempts: 3, delayMs: 1 });
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             // The ALS boundary throws twice (disposed scope mid-request), then
             // settles — exactly the field-report shape: the request that would
             // have gone DIRECT (uncompressed) is CLAIMED after recovery.
@@ -2140,7 +2147,7 @@ test("#2924 gate `threw` persists: provably-oversized body refuses LOCALLY, ever
             // cache the same way refreshModelInfo would (production path).
             _setModelInfoForTest({ provider: "p2924", model: "m2924", contextWindow: 1000 });
             const url = "https://api.gate-2924b.test/v1/chat/completions";
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const localLines = (): string[] => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("refused") && l.includes("LOCALLY"));
             // 4,000,004 B / 4 = 1,000,001 tok FLOOR > the floored bar
             // max(1000 declared, 1M assumed, #4079) = 1M → PROVABLY over:
@@ -2206,7 +2213,7 @@ test("#4068 gate `none` oversize arm: an unattributed body that provably cannot 
             assert.ok(gate !== undefined, "takeoverGate installed");
             _setModelInfoForTest({ provider: "p4068", model: "m4068", contextWindow: 1000 });
             const url = "https://api.gate-4068.test/v1/chat/completions";
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const localLines = (): string[] => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("refused") && l.includes("LOCALLY"));
             // 4,000,004 B / 4 = 1,000,001 tok floor > the floored bar = 1M →
             // provably over: a DIRECT send is a guaranteed upstream 400/413
@@ -2265,7 +2272,7 @@ test("#5613 gate DIRECT-send visibility: a continuous leak loop is logged on a b
             const gate = _stateTakeoverGateForTest();
             assert.ok(gate !== undefined, "takeoverGate installed");
             const url = "https://api.gate-5613.test/v1/chat/completions";
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const directLines = (): string[] => (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "")
                 .split("\n")
                 .filter((l) => l.includes("sent DIRECT (uncompressed)") && l.includes("/v1/chat/completions")); // #3651: the durable copy masks the non-public host
@@ -2468,7 +2475,7 @@ test("#3581 gate degradation reports event-driven; give-up latch stops pointless
                 throw new Error("agent initiator scope is disposed");
             };
             const url = "https://api.gate-3581a.test/v1/chat/completions";
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             // #3578 shape: the ALS boundary throws for the host's whole lifetime.
             // Per-request probe cost while settling (attempts: 2): the gate's
             // initial attributionOf, the one settle-retry, the oversize arm's
@@ -2493,7 +2500,7 @@ test("#3581 gate degradation reports event-driven; give-up latch stops pointless
             assert.equal(health.gaveUp, true);
             // event-driven reporting: first refusal, doubling (2), latch (3) — no per-request flood
             await waitFor(() => attrCalls.length >= 3, "attribution health reports");
-            assert.ok(attrCalls.every((c) => c.agent === "bili-native"), "reports carry the agent name");
+            assert.ok(attrCalls.every((c) => c.agent === "trillion-context"), "reports carry the agent name");
             assert.deepEqual({ state: attrCalls[0]!.state, refusals: attrCalls[0]!.refusals }, { state: "threw", refusals: 1 });
             assert.ok(attrCalls[0]!.since > 0);
             assert.equal(attrCalls[1]!.refusals, 2, "doubling report");
@@ -2637,7 +2644,7 @@ test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bil
                 const deadline = Date.now() + 5_000;
                 let ep: { state: string; refusals: number; since: number; error?: string; endpoint?: string } | undefined;
                 for (;;) {
-                    ep = (await statusOf())["bili-native"];
+                    ep = (await statusOf())["trillion-context"];
                     if (ep !== undefined && ep.state === "threw" && ep.refusals >= 1 && ep.since > 0) break;
                     if (Date.now() > deadline) throw new Error(`real status surface never showed the episode (last: ${JSON.stringify(await statusOf())})`);
                     await new Promise((r) => setTimeout(r, 25));
@@ -2687,7 +2694,7 @@ test("#3651 owner contract: agentless `none` lanes NEVER report; none→threw fl
             assert.deepEqual(_attributionHealthForTest(), { state: "ok", refusals: 0, since: 0, threwStreak: 0, gaveUp: false }, "`none` episodes touch no reported state");
             assert.equal(attrCalls.length, 0, "six agentless refusals report nothing — banner cannot light on them");
             // the durable per-endpoint line still fires (diagnostic record), masked
-            const content = fs.readFileSync(path.join(stateHome, "billion-context", "bili.log"), "utf8");
+            const content = fs.readFileSync(path.join(stateHome, "trillion-context", LOG_FILE_NAME), "utf8");
             assert.match(content, /takeover gate refused https:\/\/<private-host>\/v1\/chat\/completions: no active initiator attribution/);
             // 「报告必须可诊断」: flipping to an internal error (`threw`) must
             // report IMMEDIATELY with the thrown message + masked endpoint.
@@ -2738,7 +2745,7 @@ test("#1158 apply() persists bootstrap failures to bili.log (GUI stderr is invis
             apply(ctx);
             // port 1 on loopback: connection refused immediately — a stale preset.
             // #2831: the fallback diagnostic lands in bili.log, not the terminal.
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             await waitFor(() => fs.existsSync(logFile) && fs.readFileSync(logFile, "utf8").includes("is not healthy — falling back"), "attach-unhealthy fallback line in bili.log");
             assert.equal(spawnCalls, 1, "fallback spawn attempted");
             // The same fact must exist durably in the shared bili.log in the
@@ -2765,7 +2772,7 @@ test("#1158 persistClientEvent: standard line shape into bili.log; broken fs nev
             // #3651: paste-safe sink — non-public upstream hosts masked (query
             // dropped), public API hosts and loopback origins stay verbatim.
             persistClientEvent("probe https://relay.internal.example/v1/chat/completions?k=secret http://127.0.0.1:18788/bili/x https://api.deepseek.com/v1/messages");
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const content = fs.readFileSync(logFile, "utf8");
             assert.match(content, /^\d{4}-\d{2}-\d{2}T[\d:.]+ \[warn\] \[v=[^\]]+\] \[dsh-client\] boom-marker-xyz$/m);
             assert.match(content, /probe https:\/\/<private-host>\/v1\/chat\/completions http:\/\/127\.0\.0\.1:18788\/bili\/x https:\/\/api\.deepseek\.com\/v1\/messages$/m);
@@ -2824,7 +2831,7 @@ test("#1130 apply() attach mode: runtime death of the shared proxy re-probes and
             assert.equal(recovered, fallback.origin);
             assert.equal(spawnCalls, 1);
             // #2831: the fallback diagnostic lands in bili.log, not the terminal
-            const logContent = fs.readFileSync(path.join(stateHome, "billion-context", "bili.log"), "utf8");
+            const logContent = fs.readFileSync(path.join(stateHome, "trillion-context", LOG_FILE_NAME), "utf8");
             assert.match(logContent, /attach target .* is not healthy — falling back to a spawned proxy/);
             assert.equal(errors.filter((e) => e.includes("not healthy")).length, 0, "#2831: must not reach the terminal surface");
             // the preset env is unfrozen so a later re-apply plans spawn, not attach
@@ -2922,7 +2929,7 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
             apply(ctx);
             _noteRoutedForTest(`${origin}/bili/${R1365_UPSTREAM}`);
             // #2831: the loud refusal lands in bili.log, not the terminal
-            const logFile = path.join(stateHome, "billion-context", "bili.log");
+            const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
             const t0 = Date.now();
             while (!(fs.existsSync(logFile) && fs.readFileSync(logFile, "utf8").includes("NOT spawning a second instance"))) {
                 if (Date.now() - t0 > POLL_DEADLINE_MS) throw new Error("timed out waiting for the loud refusal");

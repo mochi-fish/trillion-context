@@ -24,7 +24,9 @@ import { WEB_CLIENT } from "../src/web/client.ts";
 import { MESSAGES } from "../src/web/i18n.ts";
 
 const DEP = "dsh-context";
-const BILI = "billion-context";
+const BILI = "@mochi-fish/trillion-context";
+// trillion-context: upstream billion-context in the same profile is not our dsh lane (co-install, stage 1)
+const UPSTREAM = "billion-context";
 
 function tmp(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -84,6 +86,9 @@ test("#2861: gate satisfied but no bili dsh lane in the profile yields no notice
     const root = tmp("bili-2861-nobili-");
     writeProfilePkg(root, "main", { dependencies: { [DEP]: "^0.69.0" }, dsh: { profile: { bundles: [DEP] } } });
     assert.deepEqual(detectHostPluginNotices(hermeticEnv(root)), []);
+    _clearHostPluginNoticeCache();
+    writeProfilePkg(root, "main", { dependencies: { [DEP]: "^0.69.0", [UPSTREAM]: "^0.1.0" }, dsh: { profile: { bundles: [DEP] } } });
+    assert.deepEqual(detectHostPluginNotices(hermeticEnv(root)), [], "upstream billion-context alone is not our lane");
 });
 
 test("#2861: disabled: true override on the loader id suppresses the notice", () => {
@@ -149,7 +154,8 @@ test("#2861: dismissal round-trip — server-side state silences every reader, p
     assert.equal(visibleHostPluginNotices(env).length, 1);
     assert.equal(dismissHostPlugin(DEP, env), true);
     assert.equal(visibleHostPluginNotices(env).length, 0, "dismissed notices are filtered out");
-    const file = path.join(root, "state", "billion-context", "host-plugin-notices.json");
+    // trillion-context: a fresh XDG state root resolves to the new dir name
+    const file = path.join(root, "state", "trillion-context", "host-plugin-notices.json");
     assertTestOwned(file, root);
     const stored: unknown = JSON.parse(fs.readFileSync(file, "utf8"));
     assert.deepEqual(stored, { dismissed: [DEP] });
@@ -165,6 +171,7 @@ test("#2861: dismissing an unknown id fails loud and leaves the state file untou
     const root = tmp("bili-2861-unknown-");
     const env = hermeticEnv(root);
     assert.equal(dismissHostPlugin("not-a-known-plugin", env), false);
+    assert.equal(fs.existsSync(path.join(root, "state", "trillion-context", "host-plugin-notices.json")), false);
     assert.equal(fs.existsSync(path.join(root, "state", "billion-context", "host-plugin-notices.json")), false);
 });
 

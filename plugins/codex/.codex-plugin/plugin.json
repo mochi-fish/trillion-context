@@ -1,11 +1,11 @@
 {
   "name": "billion-context",
-  "version": "0.1.213",
-  "description": "Context-compression plugin for Codex — small context windows (100K is enough), 5x fewer tokens, month-long single sessions (billions of tokens), and high compression quality.",
+  "version": "0.1.213-fish.1202",
+  "description": "trillion-context (a fork of billion-context): context-compression plugin for Codex — small context windows (100K is enough), 5x fewer tokens, month-long single sessions (billions of tokens), and high compression quality.",
   "author": {
     "name": "ranxianglei"
   },
-  "homepage": "https://github.com/ranxianglei/billion-context",
+  "homepage": "https://github.com/mochi-fish/trillion-context",
   "license": "MIT",
   "keywords": [
     "context",
@@ -16,7 +16,7 @@
   ],
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "billion-context",
+    "displayName": "trillion-context",
     "shortDescription": "上下文压缩：100K 窗口跑出十亿 token 的长会话",
     "longDescription": "把 Codex 的对话历史做增量分层压缩：模型自己决定何时压缩、压缩什么，被折叠的区段保持摘要、可随时解压还原，前缀缓存不失效。一个上下文窗口连跑数天、累计数十亿 token 而不爆窗。插件注入四个上下文管理工具（compress / decompress / search_context / acp_status），模型会在上下文变长时自行调用。",
     "developerName": "ranxianglei",

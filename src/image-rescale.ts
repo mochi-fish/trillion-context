@@ -255,7 +255,7 @@ export function buildRescaleNote(opts: {
     origKb: number;
     ratio: number;
 }): string {
-    const head = `[bili][resized] 本图已降采样/downsampled: now ${opts.width}×${opts.height} (${opts.kb}KB), original ${opts.origWidth}×${opts.origHeight} (${opts.origKb}KB)`;
+    const head = `[trillion][resized] 本图已降采样/downsampled: now ${opts.width}×${opts.height} (${opts.kb}KB), original ${opts.origWidth}×${opts.origHeight} (${opts.origKb}KB)`;
     if (opts.ref !== undefined && opts.toolArmed) {
         return `${head}. (≈${opts.ratio.toFixed(1)}×) Call acp_read_original_image("${opts.ref}") to read the original when full-resolution detail matters (small text, colors, alignment). 需要原分辨率细节时调用该工具读取原图,按需读取。`;
     }
@@ -663,7 +663,7 @@ export async function executeReadOriginalImage(
 ): Promise<ProxyToolResult & { image?: { base64: string; mediaType: string } }> {
     const ref = typeof args.ref === "string" ? args.ref.trim() : "";
     if (!REF_PATTERN.test(ref)) {
-        return toolFail(`acp_read_original_image: invalid ref "${ref}" — pass the mNNNNN message ref quoted in the [bili] note beside the shrunken image.`);
+        return toolFail(`acp_read_original_image: invalid ref "${ref}" — pass the mNNNNN message ref quoted in the [trillion] note beside the shrunken image.`);
     }
     const entries = session.incomingImageIndex?.get(ref);
     if (!entries || entries.length === 0) {

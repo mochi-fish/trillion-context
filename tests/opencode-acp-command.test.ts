@@ -104,7 +104,7 @@ test("/acp-cache with no proxy base renders a diagnostic and still handles (#114
     const hooks = createAcpCommandHooks(() => undefined, makeCtx(prompts));
     await assert.rejects(hooks["command.execute.before"]!({ command: "acp-cache", sessionID: "s" }), HANDLED);
     assert.equal(prompts.length, 1);
-    assert.match(prompts[0].text, /no bili proxy detected/);
+    assert.match(prompts[0].text, /no trillion proxy detected/);
 });
 
 test("/acp-cache renders proxy-side failures unwrapped (#1146)", async () => {

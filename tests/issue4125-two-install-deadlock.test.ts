@@ -140,7 +140,7 @@ test("probeOwnerInfo surfaces the holder's reported build version (#4125)", asyn
         async () =>
             ({
                 ok: true,
-                json: async () => ({ ok: true, pid: 4242, instanceId: "i1", version: "9.9.9" }),
+                json: async () => ({ ok: true, package: "@mochi-fish/trillion-context", pid: 4242, instanceId: "i1", version: "9.9.9" }),
             }) as unknown as Response,
     );
     assert.deepEqual(info, { pid: 4242, instanceId: "i1", version: "9.9.9" });

@@ -1,3 +1,4 @@
+import "./env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { readFileSync } from "node:fs";
 import { LANE_TOKEN_MARKER, mintClaudeLaneToken } from "./claude-lane-token.js";
 

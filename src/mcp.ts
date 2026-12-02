@@ -31,6 +31,7 @@
 // stream and routes the call there (id ring, host-stamped authority); an id
 // the proxy never saw falls back to the existing ladder unchanged.
 
+import "./env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -75,7 +76,7 @@ export function resolveProxyOrigin(): string {
         if (isProxyInstanceFile(discovered) && discovered.pid > 0 && !isPidAlive(discovered.pid)) {
             if (!warnedStaleRecord) {
                 warnedStaleRecord = true;
-                process.stderr.write(`[bili-mcp] recorded bili proxy (${discovered.origin}, pid ${discovered.pid}) is not running — falling back to ${DEFAULT_PROXY_ORIGIN}; set BILI_MCP_PROXY if your proxy listens elsewhere\n`);
+                process.stderr.write(`[trillion-mcp] recorded trillion proxy (${discovered.origin}, pid ${discovered.pid}) is not running — falling back to ${DEFAULT_PROXY_ORIGIN}; set BILI_MCP_PROXY if your proxy listens elsewhere\n`);
             }
             return DEFAULT_PROXY_ORIGIN;
         }
@@ -239,7 +240,7 @@ export async function forwardTool(tool: string, args: unknown, timeoutMs: number
             const witnessSeen = typeof data.witnessLastSeen === "number" ? data.witnessLastSeen : NaN;
             if (witnesses.length === 1 && witnesses[0] !== conversationId && Number.isFinite(namedSeen) && Number.isFinite(witnessSeen) && witnessSeen > namedSeen) {
                 process.stderr.write(
-                    `[bili-mcp] captured conversation id ${conversationId} is stale — the host moved this conversation to ${witnesses[0]} (resume/native compaction?); re-binding\n`,
+                    `[trillion-mcp] captured conversation id ${conversationId} is stale — the host moved this conversation to ${witnesses[0]} (resume/native compaction?); re-binding\n`,
                 );
                 conversationId = witnesses[0];
                 continue;
@@ -263,7 +264,7 @@ async function adoptLatestActiveConversation(): Promise<boolean> {
         const data = (await res.json()) as { ok?: boolean; conversationId?: string; fallback?: boolean };
         if (data.ok !== true || data.fallback !== true || !data.conversationId || data.conversationId === conversationId) return false;
         process.stderr.write(
-            `[bili-mcp] conversation id no longer known by the proxy (host resumed its session?); adopting latest active conversation ${data.conversationId}\n`,
+            `[trillion-mcp] conversation id no longer known by the proxy (host resumed its session?); adopting latest active conversation ${data.conversationId}\n`,
         );
         conversationId = data.conversationId;
         return true;
@@ -346,7 +347,7 @@ async function handleMessage(msg: {
                 await ensureManifest();
                 sendResult(id, { tools: manifestTools });
             } catch (err) {
-                sendError(id, -32003, `bili proxy unreachable at ${resolveProxyOrigin()} (${err instanceof Error ? err.message : String(err)}) — start bili or set BILI_MCP_PROXY`);
+                sendError(id, -32003, `trillion proxy unreachable at ${resolveProxyOrigin()} (${err instanceof Error ? err.message : String(err)}) — start trillion or set BILI_MCP_PROXY`);
             }
             return;
         }
@@ -358,7 +359,7 @@ async function handleMessage(msg: {
                 return;
             }
             if (degradedReason !== undefined) {
-                sendResult(id, { content: [{ type: "text", text: `bili is idle: ${degradedReason}` }], isError: true });
+                sendResult(id, { content: [{ type: "text", text: `trillion is idle: ${degradedReason}` }], isError: true });
                 return;
             }
             // #760: per-call conversation_id — the model copies the id the
@@ -432,7 +433,7 @@ async function handleMessage(msg: {
             } catch (err) {
                 // Protocol failures are results (isError), not JSON-RPC
                 // errors, so the host surfaces them to the model.
-                sendResult(id, { content: [{ type: "text", text: `bili tool error: ${err instanceof Error ? err.message : String(err)}` }], isError: true });
+                sendResult(id, { content: [{ type: "text", text: `trillion tool error: ${err instanceof Error ? err.message : String(err)}` }], isError: true });
             }
             return;
         }

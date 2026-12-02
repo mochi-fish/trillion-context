@@ -137,7 +137,7 @@ test("#3040 failed-open surface: status+overview report degraded; diagnostics bl
             assert.deepEqual(o.storage, s.storage, "status/overview storage parity (one shared helper)");
 
             const d = await fetchJson<DiagnosticsWire>(port, "/__bili/diagnostics?topic=storage-legacy-only");
-            assert.ok(d.blob.includes(`bili version: ${VERSION}`), "blob carries the bili version");
+            assert.ok(d.blob.includes(`trillion version: ${VERSION}`), "blob carries the bili version");
             assert.ok(d.blob.includes(`node: ${process.version}`), "blob carries the node version");
             assert.ok(d.blob.includes(`platform: ${process.platform} ${process.arch}`), "blob carries platform/arch");
             assert.ok(d.blob.includes("os: "), "blob carries the OS line");
@@ -149,7 +149,7 @@ test("#3040 failed-open surface: status+overview report degraded; diagnostics bl
             assert.ok(d.blob.includes("sessions on disk:"), "blob carries the session count");
             assert.ok(d.title.startsWith("SQLite unified storage degraded to legacy-only"), "title names the condition");
             assert.ok(d.title.includes(`${process.platform}-${process.arch}`), "title carries the environment");
-            assert.ok(d.url.startsWith("https://github.com/ranxianglei/billion-context/issues/new?title="), "url targets issues/new");
+            assert.ok(d.url.startsWith("https://github.com/mochi-fish/trillion-context/issues/new?title="), "url targets issues/new");
             const u = new URL(d.url);
             assert.equal(u.searchParams.get("body"), d.blob, "issue body decodes back to the exact blob");
             assert.ok((u.searchParams.get("title") ?? "").includes(VERSION), "issue title encodes the same environment facts");
@@ -305,7 +305,7 @@ test("#3235 conflict-banner diagnostics topic serves the ledger summary + prefil
         assert.ok(d.title.startsWith("Compression conflict banner"), "title names the topic");
         assert.ok(d.blob.includes("--- compression conflict ledger ---"), "blob carries the ledger section");
         assert.ok(d.blob.includes("banner policy (#3235)"), "blob documents the alarm rule for reporters");
-        assert.ok(d.url.startsWith("https://github.com/ranxianglei/billion-context/issues/new?title="), "url targets issues/new");
+        assert.ok(d.url.startsWith("https://github.com/mochi-fish/trillion-context/issues/new?title="), "url targets issues/new");
         const u = new URL(d.url);
         assert.equal(u.searchParams.get("body"), d.blob, "issue body decodes back to the exact blob");
         assert.ok((u.searchParams.get("title") ?? "").includes(VERSION), "issue title encodes the version");

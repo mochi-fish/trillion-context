@@ -131,7 +131,7 @@ export function renderHandoff(s: Session, full: boolean): string {
     // v2 fallback: no snapshot persisted. Block summaries (+ originals with
     // --full from the blockContents cache) are all that is recoverable offline.
     const lines: string[] = [];
-    lines.push(`# billion-context session handoff`);
+    lines.push(`# trillion-context session handoff`);
     lines.push("");
     lines.push(`- title: ${s.meta.hostTitle ?? s.meta.title ?? "(untitled)"}`);
     if (s.meta.label) lines.push(`- label: ${s.meta.label}`);
@@ -366,11 +366,11 @@ export async function exportSession(selector: string | undefined, opts: ExportOp
         const rows = list.map((s) =>
             `${s.id}${s.label ? `  label=${s.label}` : ""}${s.protocol ? `  [${s.protocol}]` : ""}  blocks=${s.blocks}${s.contextTokens ? `  ctx~${s.contextTokens}` : ""}  ${s.title ?? ""}`
         );
-        return ["Persisted sessions:", "", ...rows.map((r) => `  ${r}`), "", "Usage: bili export <session-id|label> [--output handoff.md] [--full]"].join("\n");
+        return ["Persisted sessions:", "", ...rows.map((r) => `  ${r}`), "", "Usage: trillion export <session-id|label> [--output handoff.md] [--full]"].join("\n");
     }
     const matches = matchSession(all, selector);
     if (matches.length === 0) {
-        throw new Error(`no session matches "${selector}" (run "bili export" to list sessions)`);
+        throw new Error(`no session matches "${selector}" (run "trillion export" to list sessions)`);
     }
     if (matches.length > 1) {
         const ids = matches.map((s) => s.id).join(", ");

@@ -43,7 +43,7 @@ import {
     type UpdateOptions,
 } from "./update.js";
 
-const ADVISORY_PACKAGE = "billion-context-advisories";
+const ADVISORY_PACKAGE = "@mochi-fish/trillion-context-advisories";
 const SUPPORTED_SCHEMA = 1;
 
 export type AdvisoryEntry = {
@@ -122,7 +122,7 @@ export function describeAdvisory(active: AdvisoryEntry & { currentVersion: strin
     const failed = cannotResolveTarget(lastError);
     const target = failed ? "latest" : active.target;
     const fallback = failed ? " (pinned target unresolvable — use latest)" : "";
-    return `[${active.id}] version ${active.currentVersion} is affected (${active.reason}) — upgrade to ${target}: npm install -g billion-context@${target}${fallback}`;
+    return `[${active.id}] version ${active.currentVersion} is affected (${active.reason}) — upgrade to ${target}: npm install -g @mochi-fish/trillion-context@${target}${fallback}`;
 }
 
 /** Test seam: clear state, warn dedupe, and stop the timer. */
@@ -355,7 +355,7 @@ export async function runAdvisoryCheck(opts: AdvisoryWatcherOptions, force = fal
             // them in sequence in ONE process (force the target, then keep the
             // restart hint alive) — sharing the key would dedupe the restart
             // hint away and leave the rollback silent in the log (#1588-B).
-            warnOnce(log, `${adv.id}:restart`, `[advisory] ⚠️ ${adv.id}: running version ${opts.currentVersion} is affected (${adv.reason}) while the on-disk version ${diskVersion ?? "?"} is outside the range — restart bili to finish`);
+            warnOnce(log, `${adv.id}:restart`, `[advisory] ⚠️ ${adv.id}: running version ${opts.currentVersion} is affected (${adv.reason}) while the on-disk version ${diskVersion ?? "?"} is outside the range — restart trillion to finish`);
             return;
         }
         const adv = matched[0];

@@ -98,7 +98,7 @@ function resolveToFileTarget(target: string): { resolved?: string; refusal?: str
                 return { refusal: `malformed file:// URI "${target}" (${String(e)})` };
             }
         }
-        return { refusal: `unsupported virtual URI scheme "${scheme}" in toFile "${target}" — bili writes to the local filesystem only; pass an actual filesystem path (absolute, or relative to the proxy cwd) or a file:// URI` };
+        return { refusal: `unsupported virtual URI scheme "${scheme}" in toFile "${target}" — trillion writes to the local filesystem only; pass an actual filesystem path (absolute, or relative to the proxy cwd) or a file:// URI` };
     }
     return { resolved: resolvePath(target) };
 }
@@ -1312,7 +1312,7 @@ export function executeSearchContext(
         ? `\n\nOriginal-text hit(s) — verbatim folded content that no summary mentions; decompress the block for the full record:\n${origLines.join("\n")}`
         : "";
     const note = foreignSessionId
-        ? `\n\n[Read-only search of historical session ${foreignSessionId}. Block ids are per-session namespaces — decompress acts on the current session only. For bulk content use bili export ${foreignSessionId} [--full].]`
+        ? `\n\n[Read-only search of historical session ${foreignSessionId}. Block ids are per-session namespaces — decompress acts on the current session only. For bulk content use trillion export ${foreignSessionId} [--full].]`
         : "";
     const header = blocks.length === 0
         ? `Found 0 summary block(s) for "${query}"${scope} — but ${origHits.length} folded original(s) match:`

@@ -54,7 +54,7 @@ test("bili export lists sessions and renders a handoff doc with summaries and or
         assert.match(listing, /Fix auth bug/);
 
         const md = await exportSession("abc123", { dir });
-        assert.match(md, /# billion-context session handoff/);
+        assert.match(md, /# trillion-context session handoff/);
         assert.match(md, /Fix auth bug/);
         assert.match(md, /b0 — auth debug/);
         assert.match(md, /stale token in config\.ts:12/);

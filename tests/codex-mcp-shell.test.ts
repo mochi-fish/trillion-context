@@ -102,11 +102,11 @@ test("no resolvable entry: exit 1, stderr lists every attempted path", async () 
   });
   const r = await withDeadline("no-entry exit", 15000, p.done);
   assert.equal(r.code, 1, `expected exit 1, got ${r.code}\nstdout: ${p.out()}\nstderr: ${p.err()}`);
-  assert.match(p.err(), /\[bili-codex\] 找不到 billion-context 的 MCP 入口/);
+  assert.match(p.err(), /\[trillion-codex\] 找不到 trillion-context 的 MCP 入口/);
   assert.match(p.err(), /已尝试/);
   assert.ok(p.err().includes(path.resolve(inner, "..", "..", "dist", "mcp.js")), "repo-layout candidate must be listed");
   assert.ok(p.err().includes(path.join(inner, "dist", "mcp.js")), "plugin-dir candidate must be listed");
-  assert.match(p.err(), /BILI_MCP_ENTRY/);
+  assert.match(p.err(), /TRILLION_MCP_ENTRY/);
 }, );
 
 test("resolution priority: repo layout wins over plugin-dir self", async () => {

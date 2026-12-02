@@ -16,7 +16,8 @@ import * as gate from "../src/agent/dsh-compaction-gate.ts";
 import { writeDshAcpPatch } from "../src/launcher.ts";
 
 const TESTS_DIR = path.dirname(fileURLToPath(import.meta.url));
-const GATE_INSERT = `- insert:\n    - id: bili-native\n      name: billion-context\n    - id: bili-compaction-gate\n      name: billion-context/dsh-compaction-gate\n`;
+// trillion-context: the bundle entry ids and the bare package name changed (stage 1); scoped names are quoted YAML.
+const GATE_INSERT = `- insert:\n    - id: trillion-context\n      name: "@mochi-fish/trillion-context"\n    - id: trillion-context-compaction-gate\n      name: "@mochi-fish/trillion-context/dsh-compaction-gate"\n`;
 
 type GateHost = {
     on?: (event: string, listener: (raw: unknown, next: () => unknown) => unknown, options?: { global?: boolean }) => void;
@@ -55,7 +56,7 @@ function presetPlugins(): Array<Record<string, unknown>> {
 }
 
 test("#3662: the gate entry exposes its own minimal surface", () => {
-    assert.equal(gate.name, "bili-compaction-gate");
+    assert.equal(gate.name, "trillion-context-compaction-gate");
     // no inject of its own: it must activate whenever the patch layer mounts it,
     // independently of bili-native's state
     assert.deepEqual(gate.inject, []);
@@ -137,12 +138,12 @@ test("#3662: both patch carriers mount the gate entry alongside bili-native", ()
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3662-carrier-"));
     try {
         const bundle = fs.readFileSync(path.join(TESTS_DIR, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
-        assert.ok(bundle.includes(GATE_INSERT), "bundle patch must insert the always-on gate entry after bili-native");
+        assert.ok(bundle.includes(GATE_INSERT), "bundle patch must insert the always-on gate entry after the trillion-context entry");
         for (const id of ["preset-standard", "preset-ptc", "preset-minimal", "preset-cordis"]) {
             assert.ok(bundle.includes(`- id: ${id}\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`));
         }
         // launcher overlay, bare lane (shim resolves the subpath export)
-        const file = writeDshAcpPatch(home, "billion-context");
+        const file = writeDshAcpPatch(home, "@mochi-fish/trillion-context");
         assert.ok(file, "writeDshAcpPatch must produce the overlay file");
         const overlay = fs.readFileSync(file, "utf8").replaceAll("\r\n", "\n");
         assert.ok(overlay.includes(GATE_INSERT));
@@ -150,7 +151,7 @@ test("#3662: both patch carriers mount the gate entry alongside bili-native", ()
         const file2 = writeDshAcpPatch(home, "file:///does/not/matter/agent/dsh-native.js");
         assert.ok(file2);
         const overlay2 = fs.readFileSync(file2, "utf8").replaceAll("\r\n", "\n");
-        assert.match(overlay2, /^ {4}- id: bili-compaction-gate\n {6}name: file:\/\/.+dsh-compaction-gate\.js$/m);
+        assert.match(overlay2, /^ {4}- id: trillion-context-compaction-gate\n {6}name: file:\/\/.+dsh-compaction-gate\.js$/m);
         assert.ok(overlay2.includes(`- id: preset-standard\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`));
     } finally {
         fs.rmSync(home, { recursive: true, force: true });

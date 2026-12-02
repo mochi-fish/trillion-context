@@ -132,7 +132,7 @@ export function reductionKeyOf(session: Session): string {
  * bare ACP names (compress/…, also used by pi/omp extensions) or the
  * MCP-prefixed form (mcp__bili__compress, zcode/claude-code lanes). */
 function isBiliToolName(name: string): boolean {
-    return name.startsWith("mcp__bili__") || PROXY_TOOL_NAMES.has(name);
+    return name.startsWith("mcp__bili__") || name.startsWith("mcp__trillion__") || PROXY_TOOL_NAMES.has(name);
 }
 
 const TOOL_WALK_MAX_DEPTH = 8;
@@ -142,6 +142,11 @@ const TOOL_WALK_MAX_DEPTH = 8;
 // `mcp__bili__<tool>` spelling is the legacy/other-host form. Both declare the
 // same MCP lane (#3522). Exact match only — `mcp__bilibili` must not count.
 const MCP_BILI_NAMESPACE_NAME = "mcp__bili";
+// trillion-context: the same server registered under the name "trillion".
+const MCP_TRILLION_NAMESPACE_NAME = "mcp__trillion";
+function isOwnMcpToolName(name: string): boolean {
+    return name.startsWith("mcp__bili__") || name.startsWith("mcp__trillion__");
+}
 
 function declaresMcpBiliInList(entries: unknown, depth: number): boolean {
     if (!Array.isArray(entries) || depth > TOOL_WALK_MAX_DEPTH) return false;
@@ -149,11 +154,11 @@ function declaresMcpBiliInList(entries: unknown, depth: number): boolean {
         if (entry === null || typeof entry !== "object") continue;
         const rec = entry as Record<string, unknown>;
         const name = rec["name"];
-        if (typeof name === "string" && (name.startsWith("mcp__bili__") || name === MCP_BILI_NAMESPACE_NAME)) return true;
+        if (typeof name === "string" && (isOwnMcpToolName(name) || name === MCP_BILI_NAMESPACE_NAME || name === MCP_TRILLION_NAMESPACE_NAME)) return true;
         const fn = rec["function"];
         if (fn !== null && typeof fn === "object") {
             const name = (fn as Record<string, unknown>)["name"];
-            if (typeof name === "string" && name.startsWith("mcp__bili__")) return true;
+            if (typeof name === "string" && isOwnMcpToolName(name)) return true;
         }
         if (declaresMcpBiliInList(rec["functionDeclarations"], depth + 1)) return true;
         if (declaresMcpBiliInList(rec["tools"], depth + 1)) return true;
@@ -255,7 +260,7 @@ export function evaluateSelfHealRound(session: Session, inputs: SelfHealRoundInp
     if (pluginBound && st.zombieStreak >= SELF_HEAL_WINDOW) {
         if (inputs.degradeAvailable) {
             armSelfHeal(session, "plugin-lane-gone", "degrade-to-proxy");
-            log("warn", `[${session.id}] [self-heal] plugin lane gone for ${st.zombieStreak} nudged rounds (no x-bili-plugin header, no bili tools declared) — session degraded to proxy mode: ACP tools re-injected wire-side, nudge kept`);
+            log("warn", `[${session.id}] [self-heal] plugin lane gone for ${st.zombieStreak} nudged rounds (no x-bili-plugin header, no trillion tools declared) — session degraded to proxy mode: ACP tools re-injected wire-side, nudge kept`);
         } else {
             armSelfHeal(session, "plugin-lane-gone", "suppress-nudge");
             log("warn", `[${session.id}] [self-heal] plugin lane gone for ${st.zombieStreak} nudged rounds — wire injection unavailable (compress.injectTool=false), nudge suppressed for this session`);

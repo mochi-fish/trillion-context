@@ -211,7 +211,7 @@ test("the child's first wire turn sizes on the seeded baseline, not 0 (lane proo
         // nudge line is visible every earlier line of the same request (incl.
         // any preflight warn) is visible too — the negative assertion below
         // stays sound without a separate quiesce wait.
-        const logPath = join(h.dir, "billion-context", "bili.log");
+        const logPath = join(h.dir, "trillion-context", "trillion.log");
         const readLog = (): string => { try { return readFileSync(logPath, "utf8"); } catch { return ""; } };
         const deadline = Date.now() + 5_000;
         let nudgeLine: string | undefined;

@@ -145,6 +145,8 @@ const FORK_PROXY_MESSAGE_ID_PREFIX = "msg-proxy-";
 const FORK_LEGACY_MARKER_MESSAGE_ID_PREFIX = "marker-";
 const FORK_CODEX_COMPACT_ID_PREFIX = "fc_bili_";
 const FORK_CODEX_COMPACT_SENTINEL = "bili:acp:";
+const FORK_CODEX_COMPACT_ID_PREFIX_TRILLION = "fc_trillion_";
+const FORK_CODEX_COMPACT_SENTINEL_TRILLION = "trillion:acp:";
 const FORK_CODEX_FORGED_HANDOFF_HEADER = "[bili] context summary after compaction:";
 const FORK_RENDER_TAG_RE = new RegExp("\x3c" + ACP_NAME_ALT + "\\s[^\x3e]*\x3e[^\x3c]*\x3c\\/" + ACP_NAME_ALT + "\x3e|\x3c" + ACP_NAME_ALT + "\\s[^\x3e]*\\/\x3e", "g");
 
@@ -250,8 +252,8 @@ function forkDropWhitespaceResponsesMessages(input: unknown): number {
 function forkIsBiliCompactionItem(item: unknown): boolean {
     const it = item as { type?: unknown; id?: unknown; encrypted_content?: unknown } | null;
     if (!it || it.type !== "compaction") return false;
-    if (typeof it.id === "string" && it.id.startsWith(FORK_CODEX_COMPACT_ID_PREFIX)) return true;
-    if (typeof it.encrypted_content === "string" && it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL)) return true;
+    if (typeof it.id === "string" && (it.id.startsWith(FORK_CODEX_COMPACT_ID_PREFIX) || it.id.startsWith(FORK_CODEX_COMPACT_ID_PREFIX_TRILLION))) return true;
+    if (typeof it.encrypted_content === "string" && (it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL) || it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL_TRILLION))) return true;
     return false;
 }
 
@@ -259,8 +261,10 @@ function forkIsBiliCompactionItem(item: unknown): boolean {
 function forkExtractBiliSummary(item: unknown): string | undefined {
     const it = item as { encrypted_content?: unknown } | null;
     if (!it || typeof it.encrypted_content !== "string") return undefined;
-    if (!it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL)) return undefined;
-    const text = it.encrypted_content.slice(FORK_CODEX_COMPACT_SENTINEL.length);
+    const sentinel = it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL) ? FORK_CODEX_COMPACT_SENTINEL
+        : it.encrypted_content.startsWith(FORK_CODEX_COMPACT_SENTINEL_TRILLION) ? FORK_CODEX_COMPACT_SENTINEL_TRILLION : undefined;
+    if (sentinel === undefined) return undefined;
+    const text = it.encrypted_content.slice(sentinel.length);
     return text.length > 0 ? text : undefined;
 }
 

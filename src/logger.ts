@@ -1,6 +1,7 @@
 /**
  * Tee logger: writes every log line to BOTH a file (append, default
- * ~/.local/state/billion-context/bili.log) and stderr (so a foreground `bili`
+ * ~/.local/state/trillion-context/trillion.log, or bili.log inside an existing
+ * billion-context state dir) and stderr (so a foreground `trillion`
  * still shows output in the terminal).
  *
  * A single WriteStream is held open for the life of the process (opening the
@@ -42,6 +43,7 @@ import path from "node:path";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { VERSION } from "./version.js";
 import { maskIpsInText, redactSecretsInText } from "./log-mask.js";
+import { takeStartupNotices } from "./startup-notices.js";
 
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB → rotate
 
@@ -337,6 +339,10 @@ export function logTimestamp(d: Date = new Date()): string {
 
 /** Log a line to file + stderr. */
 export const log: Logger = (level, msg) => {
+    // trillion-context: notices queued before the logger existed (legacy dir /
+    // env-name fallbacks, co-installed upstream) go out first, exactly once.
+    const early = takeStartupNotices();
+    for (const n of early) log(n.level, n.msg);
     if (capture) {
         try {
             capture(level, msg);

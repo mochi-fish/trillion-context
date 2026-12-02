@@ -17,7 +17,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { log as loggerLog } from "./logger.js";
-import { stateDir } from "./paths.js";
+import { rootDirUnder, stateDir } from "./paths.js";
 import { getStore, unifiedKvActive } from "./persist.js";
 
 export const PCK_NOTICE_ID = "pck-default-off";
@@ -61,7 +61,7 @@ export function unifiedReceiptsActive(): boolean {
 
 function stateDirFor(env: NodeJS.ProcessEnv): string {
     const v = env.XDG_STATE_HOME;
-    return v && v.length > 0 ? path.join(path.resolve(v), "billion-context") : stateDir();
+    return v && v.length > 0 ? rootDirUnder("state", path.resolve(v)) : stateDir();
 }
 
 function fileKeysOf(env: NodeJS.ProcessEnv): Set<string> {

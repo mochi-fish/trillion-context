@@ -46,6 +46,7 @@
 // boundary is left to the kernel's natural ingest diff (#395 gap, acceptable:
 // manual /compact is rare and auto mode is off).
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { AsyncLocalStorage } from "node:async_hooks";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -73,10 +74,11 @@ import { declareDshCompactionActive, detectCompactionOverlayGap, dshCompactionGa
 import { maskUrlForDiagnostics } from "../log-mask.js";
 import { mediaBytesOfWireBody } from "./media-bytes.js";
 import { conversationRecallStats, learnConversation, recallBoundaryOfMessages, recallConversation, recallHistoryFingerprints, recallLaneHasEntries, recallLaneKey } from "./conversation-recall.js";
+import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
 export { sideShapedBody } from "./fork-adopt.js";
 export { mediaBytesOfWireBody } from "./media-bytes.js";
 
-export const name = "bili-native";
+export const name = "trillion-context";
 export const inject = ["tools", "commands", "agents"];
 
 const RETRY_INTERVAL_MS = 10000;
@@ -397,7 +399,7 @@ async function relayAdminRequest(req: unknown, res: RelayRes): Promise<void> {
     }
     const base = register.base;
     if (base === undefined) {
-        fail(503, "bili proxy not running");
+        fail(503, "trillion proxy not running");
         return;
     }
     const rawMethod = (req as { method?: unknown }).method;
@@ -460,7 +462,7 @@ async function relayAdminRequest(req: unknown, res: RelayRes): Promise<void> {
             signal: AbortSignal.timeout(120_000),
         });
     } catch {
-        fail(502, "bili proxy unreachable");
+        fail(502, "trillion proxy unreachable");
         return;
     }
     const headersOut: Record<string, string> = {};
@@ -973,11 +975,11 @@ function toolDefinition(tool: ManifestTool): ToolDefinition {
             // the origin, and a captured base would keep firing at a dead port.
             const base = register.base;
             if (base === undefined) {
-                throw new Error("bili: proxy is down — recovery in progress, retry shortly");
+                throw new Error("trillion: proxy is down — recovery in progress, retry shortly");
             }
             const sid = exec.agent?.session?.id;
             if (typeof sid !== "string" || sid.length === 0) {
-                throw new Error(`bili tool ${tool.name} requires an owning agent session`);
+                throw new Error(`trillion tool ${tool.name} requires an owning agent session`);
             }
             const out = await forwardTool(base, sid, tool.name, args, exec.signal, true);
             // #2204: dsh tool results are plain strings — a business failure
@@ -1046,7 +1048,8 @@ async function registerTools(ctx: PluginContext): Promise<void> {
                 // that registration is exactly what we want, so skip it and
                 // register the rest (also converges a partial registration
                 // left by an earlier interrupted flight).
-                if (!errMessage(err).includes("already registered")) throw err;
+                if (!errMessage(err).includes("already registered")) throw explainCoinstallError(err, currentUpstreamCoinstall());
+                if (currentUpstreamCoinstall().found) throw explainCoinstallError(err, currentUpstreamCoinstall());
                 adopted += 1;
             }
         }
@@ -1080,7 +1083,7 @@ async function registerTools(ctx: PluginContext): Promise<void> {
             register.failStreak += 1;
             register.lastRegistrationError = errMessage(err);
             if (register.failStreak === REG_GIVE_UP_NOTICE_STREAK) {
-                persistClientEvent(`bili tools still unavailable after ${register.failStreak} failed registrations (last: ${register.lastRegistrationError}) — model requests ride bili WITHOUT identity headers (wire mode: no compression, anonymous sessions). Restart dsh to restore; retries continue in the background.`);
+                persistClientEvent(`trillion tools still unavailable after ${register.failStreak} failed registrations (last: ${register.lastRegistrationError}) — model requests ride trillion WITHOUT identity headers (wire mode: no compression, anonymous sessions). Restart dsh to restore; retries continue in the background.`);
             }
             // Scope the back-off to the base that actually failed: if the
             // register moved on while this manifest fetch was in flight (the
@@ -1331,7 +1334,7 @@ function attributionOf(ctx: PluginContext): GateAttribution {
     if (scoped !== undefined && scoped.sid.length > 0) {
         if (!noticedScopedAttribution) {
             noticedScopedAttribution = true;
-            persistClientEvent("bili-native-dsh: llm/stream attribution active — session id rides the request object (#4082)");
+            persistClientEvent("trillion-native-dsh: llm/stream attribution active — session id rides the request object (#4082)");
         }
         return { state: "ok", sid: scoped.sid };
     }
@@ -1360,7 +1363,7 @@ function sessionIdOf(ctx: PluginContext): string | undefined {
 // retry cap, single-flight) lives in the shared createForkAdopter coordinator
 // (src/agent/fork-adopt.ts).
 const dshForkAdopter = createForkAdopter((line) => {
-    persistClientEvent(`bili-native-dsh: ${line}`);
+    persistClientEvent(`trillion-native-dsh: ${line}`);
 });
 
 // #4215/C10a: structured diagnostics for every skipped fork-adoption entry
@@ -1449,11 +1452,11 @@ function noteForkVerdict(verdict: Extract<ForkChildVerdict, { ok: false }>): voi
             return; // intentional non-inheritance — see forkChildVerdict
         case "parent-missing":
             noteForkGateOnce(`lineage:${verdict.sid}`, "warn",
-                `bili-native-dsh: fork adoption for ${verdict.sid} skipped — the session header says isSeeded but carries no usable parentSession; the child starts without inherited compression state (#4215)`);
+                `trillion-native-dsh: fork adoption for ${verdict.sid} skipped — the session header says isSeeded but carries no usable parentSession; the child starts without inherited compression state (#4215)`);
             return;
         case "parent-is-self":
             noteForkGateOnce(`lineage:${verdict.sid}`, "warn",
-                `bili-native-dsh: fork adoption for ${verdict.sid} skipped — the session header carries its own id as parentSession; the child starts without inherited compression state (#4215)`);
+                `trillion-native-dsh: fork adoption for ${verdict.sid} skipped — the session header carries its own id as parentSession; the child starts without inherited compression state (#4215)`);
             return;
         default: {
             // Blind shapes: the ambient read could not determine whether this
@@ -1476,7 +1479,7 @@ function noteForkVerdict(verdict: Extract<ForkChildVerdict, { ok: false }>): voi
                             : verdict.reason === "sid-missing" ? "the session has no usable id"
                                 : "the session has no epoch header";
             logHostEvent("info", "[dsh-client]",
-                `bili-native-dsh: fork discovery blind on this dispatch — ambient currentInitiator ${shape}${scopedActive ? "; scoped llm/stream attribution WAS active but fork detection does not use it yet (#4082)" : ""}; a seeded fork child dispatched this way leaves NO adoption trace (#4215)`);
+                `trillion-native-dsh: fork discovery blind on this dispatch — ambient currentInitiator ${shape}${scopedActive ? "; scoped llm/stream attribution WAS active but fork detection does not use it yet (#4082)" : ""}; a seeded fork child dispatched this way leaves NO adoption trace (#4215)`);
         }
     }
 }
@@ -1616,7 +1619,7 @@ function emitHostParseDiagnostic(init: RequestInit | undefined): void {
     const rec = bodyParseMemo.get(init);
     if (rec === undefined || rec.consumers === 0) return;
     logHostEvent("info", "[dsh-client]",
-        `bili-native-dsh: host-json-parse=${rec.ms}ms consumers=${rec.consumers} inbound=${rec.inboundBytes}B (#5792)`);
+        `trillion-native-dsh: host-json-parse=${rec.ms}ms consumers=${rec.consumers} inbound=${rec.inboundBytes}B (#5792)`);
 }
 
 export function _resetBodyParseStatsForTest(): void { bodyParseRealCount = 0; }
@@ -1631,24 +1634,24 @@ async function maybeForkAdoptBeforeSend(ctx: PluginContext, init: RequestInit | 
     }
     if (!register.toolsReady) {
         noteForkGateOnce(`gate:tools-ready:${child.sid}`, "warn",
-            `bili-native-dsh: fork adoption for ${child.sid} skipped at the tools-ready gate — this request arrived before bili tool registration completed; later requests can still adopt (#4215)`);
+            `trillion-native-dsh: fork adoption for ${child.sid} skipped at the tools-ready gate — this request arrived before trillion tool registration completed; later requests can still adopt (#4215)`);
         return;
     }
     const body = await parsedBodyOnce(init);
     if (body === undefined) {
         noteForkGateOnce(`gate:body-parse:${child.sid}`, "warn",
-            `bili-native-dsh: fork adoption for ${child.sid} skipped at the body-parse gate — the request body was not parseable JSON after content-encoding decode, so the replay cannot be projected (#4215/#4829)`);
+            `trillion-native-dsh: fork adoption for ${child.sid} skipped at the body-parse gate — the request body was not parseable JSON after content-encoding decode, so the replay cannot be projected (#4215/#4829)`);
         return;
     }
     if (sideShapedBody(body)) {
         noteForkGateOnce(`gate:side-shaped:${child.sid}`, "info",
-            `bili-native-dsh: fork adoption for ${child.sid} deferred for a side-shaped request (no tools, budget <= 200) — the adoption window stays open for the main request (#4215)`);
+            `trillion-native-dsh: fork adoption for ${child.sid} deferred for a side-shaped request (no tools, budget <= 200) — the adoption window stays open for the main request (#4215)`);
         return;
     }
     const base = register.base;
     if (base === undefined) {
         noteForkGateOnce(`gate:proxy-base:${child.sid}`, "warn",
-            `bili-native-dsh: fork adoption for ${child.sid} skipped at the proxy-base gate — the proxy origin is not known yet, so the fork protocol cannot be reached (#4215)`);
+            `trillion-native-dsh: fork adoption for ${child.sid} skipped at the proxy-base gate — the proxy origin is not known yet, so the fork protocol cannot be reached (#4215)`);
         return;
     }
     await dshForkAdopter.maybeAdopt({ base, parent: child.parent, child: child.sid, body });
@@ -1666,8 +1669,8 @@ function invocationSidOf(invocation: CommandInvocation | undefined): string | un
 function latestSessionNote(status: Record<string, unknown>, requestedSid: string | undefined): string {
     const resolved = typeof status.conversationId === "string" && status.conversationId.length > 0 ? status.conversationId : "the most recently active session";
     return requestedSid !== undefined
-        ? `⚠️ bili: session ${requestedSid} is not known to the proxy — showing ${resolved} instead.`
-        : `⚠️ bili: could not identify the current session — showing ${resolved} instead.`;
+        ? `⚠️ trillion: session ${requestedSid} is not known to the proxy — showing ${resolved} instead.`
+        : `⚠️ trillion: could not identify the current session — showing ${resolved} instead.`;
 }
 
 async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation): Promise<CommandOutcome> {
@@ -1679,8 +1682,8 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
         return {
             kind: "error",
             text: register.toolsReady
-                ? "bili: proxy temporarily unreachable — it was serving this session before and recovery is running in the background; compression resumes automatically when it answers."
-                : "bili: no proxy detected — install via `bili plugin install dsh` or launch through `bili dsh`.",
+                ? "trillion: proxy temporarily unreachable — it was serving this session before and recovery is running in the background; compression resumes automatically when it answers."
+                : "trillion: no proxy detected — install via `trillion plugin install dsh` or launch through `trillion dsh`.",
         };
     }
     maybeRetry(ctx);
@@ -1689,7 +1692,7 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
     // (anonymous zero-fold sessions, no compression). Say so in the panel the
     // user already looks at instead of letting it stay silent.
     const wireNote = !register.toolsReady && !register.dead
-        ? `⚠️ bili tools NOT registered — model requests ride bili WITHOUT identity headers (wire mode: no compression, anonymous sessions). Last error: ${register.lastRegistrationError ?? "unknown"}. Restart dsh to restore; retries continue in the background.\n\n`
+        ? `⚠️ trillion tools NOT registered — model requests ride trillion WITHOUT identity headers (wire mode: no compression, anonymous sessions). Last error: ${register.lastRegistrationError ?? "unknown"}. Restart dsh to restore; retries continue in the background.\n\n`
         : "";
     // #1677: the command executor hands us the invoking session via the invocation —
     // DSH never establishes the AsyncLocalStorage boundary on the command path, so
@@ -1721,19 +1724,19 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
         const version = await fetchProxyVersion(base);
         return {
             kind: "success",
-            text: `${wireNote}billion-context${version ? `@${version}` : ""} — proxy connected via ${base}, compression armed. Runtime info${typeof ri.source === "string" ? ` (${ri.source})` : ""}: ${parts.join(" ")}. No model request yet; send one, then run /acp again for the full panel.`,
+            text: `${wireNote}trillion-context${version ? `@${version}` : ""} — proxy connected via ${base}, compression armed. Runtime info${typeof ri.source === "string" ? ` (${ri.source})` : ""}: ${parts.join(" ")}. No model request yet; send one, then run /acp again for the full panel.`,
         };
     }
     const version = await fetchProxyVersion(base);
     if (version) {
         return {
             kind: "success",
-            text: `${wireNote}billion-context@${version} — proxy connected via ${base}, compression armed. No model request seen yet; send one, then run /acp again.`,
+            text: `${wireNote}trillion-context@${version} — proxy connected via ${base}, compression armed. No model request seen yet; send one, then run /acp again.`,
         };
     }
     return {
         kind: "error",
-        text: `bili: proxy not reachable at ${base} — is the bili proxy still running?`,
+        text: `trillion: proxy not reachable at ${base} — is the trillion proxy still running?`,
     };
 }
 
@@ -1747,7 +1750,7 @@ async function cacheOutcome(ctx: PluginContext, invocation?: CommandInvocation):
     if (!base) {
         return {
             kind: "error",
-            text: "bili: no proxy detected — install via `bili plugin install dsh` or launch through `bili dsh`.",
+            text: "trillion: no proxy detected — install via `trillion plugin install dsh` or launch through `trillion dsh`.",
         };
     }
     maybeRetry(ctx);
@@ -1776,11 +1779,11 @@ async function cacheOutcome(ctx: PluginContext, invocation?: CommandInvocation):
             version = undefined;
         }
         if (version) {
-            return { kind: "success", text: `billion-context@${version} — proxy connected via ${base}, compression armed. No model request seen yet; send one, then run /acp-cache again.` };
+            return { kind: "success", text: `trillion-context@${version} — proxy connected via ${base}, compression armed. No model request seen yet; send one, then run /acp-cache again.` };
         }
         return {
             kind: "error",
-            text: `bili: proxy not reachable at ${base} — is the bili proxy still running?`,
+            text: `trillion: proxy not reachable at ${base} — is the trillion proxy still running?`,
         };
     }
     try {
@@ -1790,9 +1793,9 @@ async function cacheOutcome(ctx: PluginContext, invocation?: CommandInvocation):
     } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("no model request has arrived")) {
-            return { kind: "success", text: "bili: no ACP session yet for this conversation (send a model request first, then run /acp-cache)" };
+            return { kind: "success", text: "trillion: no ACP session yet for this conversation (send a model request first, then run /acp-cache)" };
         }
-        return { kind: "error", text: `bili: cache report failed: ${msg}` };
+        return { kind: "error", text: `trillion: cache report failed: ${msg}` };
     }
 }
 
@@ -1889,7 +1892,7 @@ async function maybeNegotiatedClaim(url: string, init: RequestInit | undefined):
     if (sid === undefined) return undefined;
     pendingNegotiatedStamps.set(init, sid);
     const stats = conversationRecallStatsLine();
-    persistClientEvent(`bili-native-dsh: model request NEGOTIATED back onto session — takeover gate recalled ${maskUrlForDiagnostics(laneKey)} as a known continuation${stats}; compression and guards stay armed (#4082)`);
+    persistClientEvent(`trillion-native-dsh: model request NEGOTIATED back onto session — takeover gate recalled ${maskUrlForDiagnostics(laneKey)} as a known continuation${stats}; compression and guards stay armed (#4082)`);
     return sid;
 }
 
@@ -1942,7 +1945,23 @@ async function maybeRecallBeforeSend(ctx: PluginContext, url: string, init: Requ
     init.headers = headers;
 }
 
+/** trillion-context: the host's started-bundle list can arrive after apply()
+ *  began (injected profileContext) — fold it into the co-install finding. */
+function noteLateStartedBundles(bundles: readonly string[] | undefined): void {
+    if (!Array.isArray(bundles) || !bundles.includes(UPSTREAM_PACKAGE)) return;
+    const cur = currentUpstreamCoinstall();
+    if (cur.via.includes("startedBundles")) return;
+    noteUpstreamCoinstall({ ...cur, found: true, via: [...cur.via, "startedBundles"] });
+    if (!cur.found) logHostEvent("warn", "[trillion-native]", `${COINSTALL_MESSAGE} (seen in: startedBundles)`);
+}
+
 export async function apply(ctx: PluginContext): Promise<void> {
+    // trillion-context: detect a co-installed upstream billion-context BEFORE
+    // anything is provided or registered (upstream-coinstall.ts) — the clash
+    // then reads as what it is in the log, /acp and the settings page.
+    const coinstall = detectUpstreamCoinstall({ profileDir: profileDirFromModule(fileURLToPath(import.meta.url)), startedBundles: ctx.profileContext?.startedBundles });
+    noteUpstreamCoinstall(coinstall);
+    if (coinstall.found) logHostEvent("warn", "[trillion-native]", `${COINSTALL_MESSAGE} (seen in: ${coinstall.via.join(", ")})`);
     const plan = planNativeDsh(process.env);
     if (plan.mode === "off") return;
     // #3616: a fresh activation is a fresh origin world — in-flight recoveries
@@ -2000,7 +2019,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // than hitting a disposed context. Guarded: node:test mock ctx has no
     // effect hook, and hosts without one skip it.
     if (typeof ctx.effect === "function") {
-        ctx.effect(liveStateSlotEffect(state), "bili: native-intercept live-state slot");
+        ctx.effect(liveStateSlotEffect(state), "trillion: native-intercept live-state slot");
     }
 
     // #1590: the dsh web-profile settings panel shows a "bili设置" entry
@@ -2014,6 +2033,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // edit lands on the next page load without a proxy restart.
     const withCtxTabFace = (base: Record<string, unknown>): Record<string, unknown> => {
         base.contextTab = dshContextTabEnabled();
+        if (currentUpstreamCoinstall().found) base.coinstallUpstream = true;
         const label = dshContextTabLabel();
         if (label !== undefined) base.contextTabLabel = label;
         return base;
@@ -2146,7 +2166,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
                     offOrigin?.();
                     offRelay?.();
                 };
-            }, "bili: panel routes (origin + admin relay)");
+            }, "trillion: panel routes (origin + admin relay)");
             else {
                 ws.register(originRoute);
                 ws.register(adminRelayRoute);
@@ -2183,7 +2203,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
                     if (version === undefined || register.base === origin) return;
                     register.base = origin;
                     state.origin = origin;
-                    const line = `bili-native-dsh: model channel pinned to ${origin} — rebinding bili tools there`;
+                    const line = `trillion-native-dsh: model channel pinned to ${origin} — rebinding trillion tools there`;
                     persistClientEvent(line);
                 });
             };
@@ -2318,7 +2338,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
             const sizeNote = body?.bytes !== undefined
                 ? ` (this body ${body.bytes.toLocaleString("en-US")} B)`
                 : " (body size unknown — streamed/unreadable; the over-window fuse could not run)";
-            const line = `bili-native-dsh: model request sent DIRECT (uncompressed) — takeover gate refused ${key}: ${reason} — refusals so far: ${count}${suffix}${sizeNote}`;
+            const line = `trillion-native-dsh: model request sent DIRECT (uncompressed) — takeover gate refused ${key}: ${reason} — refusals so far: ${count}${suffix}${sizeNote}`;
             persistClientEvent(line);
         }
         if (attr.state !== "ok") {
@@ -2351,7 +2371,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
                 });
                 const again = attributionOf(ctx);
                 if (again.state === "ok") {
-                    persistClientEvent(`bili-native-dsh: takeover gate attribution recovered after ${attempt} settle-retr${attempt === 1 ? "y" : "ies"} — ${gateKeyOf(url)} claimed (#2924)`);
+                    persistClientEvent(`trillion-native-dsh: takeover gate attribution recovered after ${attempt} settle-retr${attempt === 1 ? "y" : "ies"} — ${gateKeyOf(url)} claimed (#2924)`);
                     noteAttrRecovery();
                     return true;
                 }
@@ -2374,7 +2394,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         // model-catalog fallback) — the bar never assumes below max(declared, 1M).
         const doom = bodyOverWindowDetail(body, init, effectiveContextWindow(ctx));
         if (doom !== undefined) {
-            persistClientEvent(`bili-native-dsh: takeover gate refused ${gateKeyOf(url)} LOCALLY (422) — attribution threw and body est ~${doom.estTokens} tok ${doom.provablyOver ? "(the optimistic floor alone already exceeds the window)" : `(calibrated estimate over; the optimistic floor ${doom.floorTokens} tok still sits under it)`} vs window ${doom.window} (declared ${doom.declaredWindow}; never assumes below ${MIN_ASSUMED_WINDOW_TOKENS}) — core ${doom.coreBytes}B${doom.mediaBytes > 0 ? `, ${doom.mediaBytes}B media excluded` : ""} (#2924/#4111/#5613); a direct send would 400 upstream`);
+            persistClientEvent(`trillion-native-dsh: takeover gate refused ${gateKeyOf(url)} LOCALLY (422) — attribution threw and body est ~${doom.estTokens} tok ${doom.provablyOver ? "(the optimistic floor alone already exceeds the window)" : `(calibrated estimate over; the optimistic floor ${doom.floorTokens} tok still sits under it)`} vs window ${doom.window} (declared ${doom.declaredWindow}; never assumes below ${MIN_ASSUMED_WINDOW_TOKENS}) — core ${doom.coreBytes}B${doom.mediaBytes > 0 ? `, ${doom.mediaBytes}B media excluded` : ""} (#2924/#4111/#5613); a direct send would 400 upstream`);
             noteAttrRefusal("threw", { message, endpoint: maskUrlForDiagnostics(gateKeyOf(url)) });
             return "refuse-oversized";
         }
@@ -2398,7 +2418,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         // media-aware core-text caliber too (see bodyOverWindowDetail).
         const unattributedDoom = bodyOverWindowDetail(body, init, effectiveContextWindow(ctx));
         if (unattributedDoom !== undefined) {
-            persistClientEvent(`bili-native-dsh: takeover gate refused ${gateKeyOf(url)} LOCALLY (422) — unattributed body est ~${unattributedDoom.estTokens} tok ${unattributedDoom.provablyOver ? "(the optimistic floor alone already exceeds the window)" : `(calibrated estimate over; the optimistic floor ${unattributedDoom.floorTokens} tok still sits under it)`} vs window ${unattributedDoom.window} (declared ${unattributedDoom.declaredWindow}; never assumes below ${MIN_ASSUMED_WINDOW_TOKENS}) — core ${unattributedDoom.coreBytes}B${unattributedDoom.mediaBytes > 0 ? `, ${unattributedDoom.mediaBytes}B media excluded` : ""} (#4068/#4079/#4111/#5613); a direct send would be a guaranteed upstream rejection`);
+            persistClientEvent(`trillion-native-dsh: takeover gate refused ${gateKeyOf(url)} LOCALLY (422) — unattributed body est ~${unattributedDoom.estTokens} tok ${unattributedDoom.provablyOver ? "(the optimistic floor alone already exceeds the window)" : `(calibrated estimate over; the optimistic floor ${unattributedDoom.floorTokens} tok still sits under it)`} vs window ${unattributedDoom.window} (declared ${unattributedDoom.declaredWindow}; never assumes below ${MIN_ASSUMED_WINDOW_TOKENS}) — core ${unattributedDoom.coreBytes}B${unattributedDoom.mediaBytes > 0 ? `, ${unattributedDoom.mediaBytes}B media excluded` : ""} (#4068/#4079/#4111/#5613); a direct send would be a guaranteed upstream rejection`);
             noteAttrRefusal(attr.state, { endpoint: maskUrlForDiagnostics(gateKeyOf(url)) });
             return "refuse-oversized-unattributed";
         }
@@ -2450,7 +2470,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
                     threwStreak += 1;
                     if (threwStreak >= threwRetry.giveUpStreak && !threwGiveUpNoticed) {
                         threwGiveUpNoticed = true;
-                        persistClientEvent(`bili-native-dsh: takeover gate stopped settle-retrying after ${threwStreak} consecutive thrown request(s) — refusing immediately until attribution recovers (restart the host if it stays broken) (#3581)`);
+                        persistClientEvent(`trillion-native-dsh: takeover gate stopped settle-retrying after ${threwStreak} consecutive thrown request(s) — refusing immediately until attribution recovers (restart the host if it stays broken) (#3581)`);
                         reportAttrHealth();
                     }
                 }
@@ -2481,7 +2501,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         if (unroutedEndpoints.has(key)) return;
         if (unroutedEndpoints.size >= 256) return;
         unroutedEndpoints.add(key);
-        const line = `bili-native-dsh: request sent DIRECT (uncompressed) — ${key} is not a recognized model endpoint, so bili did not route it through the proxy. bili only compresses known protocol paths (/chat/completions, /v1/messages, /responses, …); a custom-wire endpoint needs its own support.`;
+        const line = `trillion-native-dsh: request sent DIRECT (uncompressed) — ${key} is not a recognized model endpoint, so trillion did not route it through the proxy. trillion only compresses known protocol paths (/chat/completions, /v1/messages, /responses, …); a custom-wire endpoint needs its own support.`;
         persistClientEvent(line);
     };
 
@@ -2563,8 +2583,8 @@ export async function apply(ctx: PluginContext): Promise<void> {
         if (signedUrlSeen.size >= 64) return;
         signedUrlSeen.add(key);
         const line = scheme === APIG_RESIGN_SCHEME
-            ? `bili-native-dsh: signed model request observed (${key}, ${scheme}) — #1884 re-sign arm engaged when a credential resolves; otherwise local refusal (or byte-untouched direct with passthrough configured)`
-            : `bili-native-dsh: signed model request observed (${key}, ${scheme}) — bili cannot re-sign this scheme: refusing per the compress-or-refuse contract (no unsigned pass-through — the link stays unavailable until bili ships a re-signer for it, #2090)`;
+            ? `trillion-native-dsh: signed model request observed (${key}, ${scheme}) — #1884 re-sign arm engaged when a credential resolves; otherwise local refusal (or byte-untouched direct with passthrough configured)`
+            : `trillion-native-dsh: signed model request observed (${key}, ${scheme}) — trillion cannot re-sign this scheme: refusing per the compress-or-refuse contract (no unsigned pass-through — the link stays unavailable until trillion ships a re-signer for it, #2090)`;
         persistClientEvent(line);
     };
 
@@ -2576,7 +2596,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         const entries = Object.entries(unresolved);
         if (entries.length > 0) {
             const list = entries.map(([scheme, e]) => `${scheme} (${e.origin}${e.count > 1 ? `, ${e.count}× since ${e.firstSeen.slice(0, 10)}` : ""})`).join("; ");
-            const line = `bili-native-dsh: ${entries.length} signed scheme(s) were refused earlier and remain UNRESOLVED: ${list}. Per the compress-or-refuse contract they stay refused until bili ships a re-signer for each of them (no configuration passes a signed body through unsigned); see the bili web UI (/__bili/, Configuration → Signed upstreams) for details.`;
+            const line = `trillion-native-dsh: ${entries.length} signed scheme(s) were refused earlier and remain UNRESOLVED: ${list}. Per the compress-or-refuse contract they stay refused until trillion ships a re-signer for each of them (no configuration passes a signed body through unsigned); see the trillion web UI (/__bili/, Configuration → Signed upstreams) for details.`;
             console.warn(line);
             persistClientEvent(line);
         }
@@ -2784,14 +2804,14 @@ export async function apply(ctx: PluginContext): Promise<void> {
             // #3369: one drift re-seeds next turn; only a rejection streak
             // permanently falls back to full resend.
             const verdict = noteIncrementalRejection(pending.sid);
-            logHostEvent("warn", "[native-client]", `bili-native-dsh: incremental turn rejected (409) for ${pending.sid} — ${verdict === "dead" ? "sticky fallback to full resend (rejection circuit)" : "re-seeding with a full resync next turn"} (#3369)`);
+            logHostEvent("warn", "[native-client]", `trillion-native-dsh: incremental turn rejected (409) for ${pending.sid} — ${verdict === "dead" ? "sticky fallback to full resend (rejection circuit)" : "re-seeding with a full resync next turn"} (#3369)`);
             return;
         }
         if (response.status === 503) {
             // #3369: lane temporarily unavailable — keep the conversation's
             // ack state; just force a re-probe on the next turn.
             clearIncrementalProbe(pending.base);
-            logHostEvent("warn", "[native-client]", `bili-native-dsh: incremental turns unavailable (503) — conversation ${pending.sid} state preserved, re-probing next turn (#3369)`);
+            logHostEvent("warn", "[native-client]", `trillion-native-dsh: incremental turns unavailable (503) — conversation ${pending.sid} state preserved, re-probing next turn (#3369)`);
         }
     };
 
@@ -2860,7 +2880,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     if (!dshNewerBuildNoted) {
         try {
             const found = walkUpNodeModuleVersion(path.dirname(fileURLToPath(import.meta.url)), "node_modules/@deepseek-ai/dsh/package.json");
-            if (found !== undefined) logHostEvent("info", "[native-client]", `bili-native-dsh: detected dsh build v${found}`);
+            if (found !== undefined) logHostEvent("info", "[native-client]", `trillion-native-dsh: detected dsh build v${found}`);
             if (emitNewerClientBuildNote(DSH_BUILD_CHECK, found)) dshNewerBuildNoted = true;
         } catch {
             // resolver is fail-open: layout surprises stay silent
@@ -2885,6 +2905,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
             if (typeof ctx.inject === "function") {
                 ctx.inject(["profileContext"], (sub) => {
                     bundles = sub.profileContext?.startedBundles;
+                    noteLateStartedBundles(bundles);
                 });
             } else {
                 bundles = ctx.profileContext?.startedBundles;
@@ -2906,9 +2927,9 @@ export async function apply(ctx: PluginContext): Promise<void> {
         webProfileWarned = true;
         if (gap !== null) {
             // #3806/#5686: overlay failed to latch -> boot-time alarm on ANY profile shape.
-            persistClientEvent(`profile${isWeb ? " bundles include @deepseek-ai/dsh-web-app and" : bundles === undefined ? " shape could not be introspected (older dsh build) and" : " (non-web-app bundle list) and"} the load-time compaction-disable overlay (#3354) could not latch on this dsh build (${gap}) — dsh native auto-compaction is likely ARMED here. bili's wire-level refusal (#1729) refuses routed compaction calls but CANNOT stop dsh writing its checkpoint locally, so a landed checkpoint will destroy the compression substrate and surface later as a 'compression conflict' banner. Apply the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml now (a partial snippet silently drops everything not restated; see CONFIGURATION.md)`);
+            persistClientEvent(`profile${isWeb ? " bundles include @deepseek-ai/dsh-web-app and" : bundles === undefined ? " shape could not be introspected (older dsh build) and" : " (non-web-app bundle list) and"} the load-time compaction-disable overlay (#3354) could not latch on this dsh build (${gap}) — dsh native auto-compaction is likely ARMED here. trillion's wire-level refusal (#1729) refuses routed compaction calls but CANNOT stop dsh writing its checkpoint locally, so a landed checkpoint will destroy the compression substrate and surface later as a 'compression conflict' banner. Apply the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml now (a partial snippet silently drops everything not restated; see CONFIGURATION.md)`);
         } else if (isWeb) {
-            persistClientEvent("profile bundles include @deepseek-ai/dsh-web-app — its agent presets run their own compaction-basic in nested rows no patch layer can address by id (#1772/#2360); bili disables those preset rows at load time via a vendored overlay (deshark42/dsh-compaction-basic-disable, MIT, #3354; since #4147 the match is structural, covering custom presets too), so dsh native auto-compaction stays OFF in this profile (ACP compression unaffected). If you still see a dsh compaction checkpoint land on a newer/older dsh build — the overlay rides cordis' INTERNAL 'internal/config' hook and is version-sensitive — fall back to the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml (a partial snippet silently drops everything not restated; see CONFIGURATION.md)." + gateCoverageSuffix());
+            persistClientEvent("profile bundles include @deepseek-ai/dsh-web-app — its agent presets run their own compaction-basic in nested rows no patch layer can address by id (#1772/#2360); trillion disables those preset rows at load time via a vendored overlay (deshark42/dsh-compaction-basic-disable, MIT, #3354; since #4147 the match is structural, covering custom presets too), so dsh native auto-compaction stays OFF in this profile (ACP compression unaffected). If you still see a dsh compaction checkpoint land on a newer/older dsh build — the overlay rides cordis' INTERNAL 'internal/config' hook and is version-sensitive — fall back to the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml (a partial snippet silently drops everything not restated; see CONFIGURATION.md)." + gateCoverageSuffix());
         } else if (bundles !== undefined && !nonWebTraceLogged) {
             // #3651: the web-profile note above is the ONLY confirmation that
             // the #3354 overlay took effect, and it is scoped to dsh-web-app
@@ -2923,16 +2944,24 @@ export async function apply(ctx: PluginContext): Promise<void> {
 
     // #1677: forward the host-passed invocation — it carries the invoking agent's
     // session id, which the command path cannot recover from currentInitiator().
-    ctx.commands.register({
-        name: "acp",
-        description: "Show bili context-compression status",
-        handler: (invocation) => statusOutcome(ctx, invocation),
-    });
-    ctx.commands.register({
-        name: "acp-cache",
-        description: "Prompt-cache reconciliation (same report as the acp_cache tool)",
-        handler: (invocation) => cacheOutcome(ctx, invocation),
-    });
+    try {
+        ctx.commands.register({
+            name: "acp",
+            description: "Show trillion-context context-compression status",
+            handler: async (invocation) => withCoinstallBanner(await statusOutcome(ctx, invocation)),
+        });
+        ctx.commands.register({
+            name: "acp-cache",
+            description: "Prompt-cache reconciliation (same report as the acp_cache tool)",
+            handler: (invocation) => cacheOutcome(ctx, invocation),
+        });
+    } catch (err) {
+        // trillion-context: a clash here is almost always upstream billion-context
+        // holding the same command names — say so instead of a bare exception.
+        const why = explainCoinstallError(err, currentUpstreamCoinstall());
+        logHostEvent("error", "[trillion-native]", `/acp command registration failed: ${why.message}`);
+        if (!currentUpstreamCoinstall().found) throw err;
+    }
 
     // node:test drives apply() directly with a mock ctx — never patch
     // globalThis.fetch from inside a test run.

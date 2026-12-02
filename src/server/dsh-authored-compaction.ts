@@ -32,6 +32,9 @@ import { renderForgedSummary, buildPromptForgeBody } from "../codex-compact.js";
 /** Identity header prefix of an authored checkpoint. Angle brackets
  *  hex-escaped per KDD #2 (see dsh-compaction-guard.ts). */
 export const BILI_SNAPSHOT_TAG_PREFIX = "\x3cbili-snapshot v1 ";
+/** trillion-context: the spelling a later release may write; recognised now,
+ *  never written by this one (history keeps whatever was written). */
+const TRILLION_SNAPSHOT_TAG_PREFIX = "\x3ctrillion-snapshot v1 ";
 
 /** Renders the full checkpoint text for a session: one identity header line
  *  (conversation id, canonical message count, active block ids — the exact
@@ -61,7 +64,7 @@ export function carriesBiliSnapshotCheckpoint(
         if (m.role !== "user" || (m.contentType !== undefined && m.contentType !== "text")) continue;
         if (knownIds !== undefined && typeof m.id === "string" && knownIds.has(m.id)) continue;
         const text = typeof m.text === "string" && m.text !== "" ? m.text : contentText(m.content);
-        if (text !== "" && text.includes(BILI_SNAPSHOT_TAG_PREFIX)) return true;
+        if (text !== "" && (text.includes(BILI_SNAPSHOT_TAG_PREFIX) || text.includes(TRILLION_SNAPSHOT_TAG_PREFIX))) return true;
     }
     return false;
 }

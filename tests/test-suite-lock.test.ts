@@ -24,7 +24,7 @@ const NODE = process.execPath;
 
 const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 const freshCacheDir = (): string => mkdtempSync(join(tmpdir(), "bili-testsuite-lock-"));
-const lockFile = (cacheDir: string): string => join(cacheDir, "billion-context", "test-suite.lock");
+const lockFile = (cacheDir: string): string => join(cacheDir, "trillion-context", "test-suite.lock");
 const writeFile = (p: string, v: unknown): void => {
     mkdirSync(dirname(p), { recursive: true });
     writeFileSync(p, JSON.stringify(v));
@@ -71,7 +71,7 @@ test("resolveLockPath mirrors paths.ts cacheDir() under XDG_CACHE_HOME", () => {
     const dir = join(tmpdir(), "x", "cache-home");
     assert.equal(
         lck.resolveLockPath({ XDG_CACHE_HOME: dir } as NodeJS.ProcessEnv),
-        join(dir, "billion-context", "test-suite.lock"),
+        join(dir, "trillion-context", "test-suite.lock"),
     );
     assert.ok(
         lck.resolveLockPath({} as NodeJS.ProcessEnv).startsWith(join(homedir(), ".cache")),
@@ -325,7 +325,7 @@ test("resolveProductionSessionsDir mirrors paths.ts sessionsDir() (explicit > XD
     const xdg = join(tmpdir(), "x", "data-home");
     assert.equal(
         lck.resolveProductionSessionsDir({ BILI_SESSIONS_DIR: "", XDG_DATA_HOME: xdg } as NodeJS.ProcessEnv),
-        join(resolve(xdg), "billion-context", "sessions"),
+        join(resolve(xdg), "trillion-context", "sessions"),
     );
     assert.ok(
         lck.resolveProductionSessionsDir({} as NodeJS.ProcessEnv).startsWith(join(homedir(), ".local", "share")),

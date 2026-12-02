@@ -5,9 +5,12 @@
 // discipline as the other agent plugins: no acp-kernel import, every byte of
 // displayed data comes from the proxy's HTTP endpoints.
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { proxyBaseFromEnv, fetchProxyVersion, fetchStatusLatest, forwardTool, armedIdleNotice } from "./shared.js";
+import { detectUpstreamCoinstall, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner } from "../upstream-coinstall.js";
+import { fileURLToPath } from "node:url";
 
-export const name = "bili-acp";
+export const name = "trillion-context-acp";
 export const inject = ["commands"];
 
 export type CommandOutcome = { kind: "success" | "error"; text: string };
@@ -26,7 +29,7 @@ async function statusOutcome(): Promise<CommandOutcome> {
     if (!base) {
         return {
             kind: "error",
-            text: "bili: no proxy detected — launch dsh through `bili dsh` so /acp can read context status.",
+            text: "trillion: no proxy detected — launch dsh through `trillion dsh` so /acp can read context status.",
         };
     }
     const status = await fetchStatusLatest(base);
@@ -40,7 +43,7 @@ async function statusOutcome(): Promise<CommandOutcome> {
     }
     return {
         kind: "error",
-        text: `bili: proxy not reachable at ${base} — is the bili proxy still running?`,
+        text: `trillion: proxy not reachable at ${base} — is the trillion proxy still running?`,
     };
 }
 
@@ -54,7 +57,7 @@ async function cacheOutcome(): Promise<CommandOutcome> {
     if (!base) {
         return {
             kind: "error",
-            text: "bili: no proxy detected — launch dsh through `bili dsh` so /acp-cache can read the cache report.",
+            text: "trillion: no proxy detected — launch dsh through `trillion dsh` so /acp-cache can read the cache report.",
         };
     }
     let status: Record<string, unknown> | undefined;
@@ -72,11 +75,11 @@ async function cacheOutcome(): Promise<CommandOutcome> {
             version = undefined;
         }
         if (version) {
-            return { kind: "success", text: `billion-context@${version} — proxy connected via ${base}, compression armed. No model request yet; send one, then run /acp-cache again.` };
+            return { kind: "success", text: `trillion-context@${version} — proxy connected via ${base}, compression armed. No model request yet; send one, then run /acp-cache again.` };
         }
         return {
             kind: "error",
-            text: `bili: proxy not reachable at ${base} — is the bili proxy still running?`,
+            text: `trillion: proxy not reachable at ${base} — is the trillion proxy still running?`,
         };
     }
     try {
@@ -85,17 +88,18 @@ async function cacheOutcome(): Promise<CommandOutcome> {
     } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         if (msg.includes("no model request has arrived")) {
-            return { kind: "success", text: "bili: no ACP session yet for this conversation (send a model request first, then run /acp-cache)" };
+            return { kind: "success", text: "trillion: no ACP session yet for this conversation (send a model request first, then run /acp-cache)" };
         }
-        return { kind: "error", text: `bili: cache report failed: ${msg}` };
+        return { kind: "error", text: `trillion: cache report failed: ${msg}` };
     }
 }
 
 export function apply(ctx: PluginContext): void {
+    noteUpstreamCoinstall(detectUpstreamCoinstall({ profileDir: profileDirFromModule(fileURLToPath(import.meta.url)) }));
     ctx.commands.register({
         name: "acp",
-        description: "Show bili context-compression status",
-        handler: statusOutcome,
+        description: "Show trillion-context context-compression status",
+        handler: async () => withCoinstallBanner(await statusOutcome()),
     });
     ctx.commands.register({
         name: "acp-cache",

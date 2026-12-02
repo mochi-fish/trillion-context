@@ -76,7 +76,7 @@ test("#2317 unit: findRouteKey returns the matched key or proves a miss", () => 
 });
 
 test("#2317 unit: buildWindowShrinkNote preserves the operator and codex-route-hit texts byte-for-byte", () => {
-    const head = " Note: bili's effective window 100000 is below the model's full window 200000 — ";
+    const head = " Note: trillion's effective window 100000 is below the model's full window 200000 — ";
     assert.equal(
         buildWindowShrinkNote({ reason: "operator", limit: 100_000, nativeWindow: 200_000 }),
         head + "your compress.modelContextLimit setting overrides it; if the upstream actually serves the larger window, raise or remove that setting (hot-reloaded, no session restart needed).",
@@ -102,7 +102,7 @@ test("#2317 unit: buildWindowShrinkNote names the real cause on a codex route-mi
     assert.ok(note.includes("api.openai.com"), `upstream must be named, got: ${note}`);
     assert.ok(note.includes("api.anthropic.com"), `known keys must be listed, got: ${note}`);
     assert.ok(note.includes("Add a providers entry"), note);
-    assert.ok(note.startsWith(" Note: bili's effective window 100000 is below the model's full window 200000"), note);
+    assert.ok(note.startsWith(" Note: trillion's effective window 100000 is below the model's full window 200000"), note);
 });
 
 test("#2317 unit: buildWindowShrinkNote stays silent outside a genuine shrink", () => {

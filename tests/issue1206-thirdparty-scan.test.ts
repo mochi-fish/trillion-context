@@ -82,7 +82,7 @@ test("opencode scan: known conflict + keyword entries, self/context7 skipped", (
     const cwd = tmp("bili-1206-oc-cwd-");
     assertTestOwned(path.join(root, ".config", "opencode", "opencode.json"), root);
     writeFile(path.join(root, ".config", "opencode", "opencode.json"), JSON.stringify({
-        plugin: ["opencode-acp@stable", "@scope/context-compressor", "billion-context", "context7", "context-dashboard", { name: "memory-compactor" }],
+        plugin: ["opencode-acp@stable", "@scope/context-compressor", "@mochi-fish/trillion-context", "context7", "context-dashboard", { name: "memory-compactor" }],
     }));
     assertTestOwned(path.join(cwd, ".opencode", "opencode.json"), cwd);
     writeFile(path.join(cwd, ".opencode", "opencode.json"), JSON.stringify({ plugin: ["compact-helper"] }));
@@ -92,7 +92,7 @@ test("opencode scan: known conflict + keyword entries, self/context7 skipped", (
     assert.ok(names.includes("@scope/context-compressor"));
     assert.ok(names.includes("memory-compactor"));
     assert.ok(names.includes("compact-helper"), "project-layer entry must be scanned");
-    assert.ok(!names.includes("billion-context"), "bili itself must be skipped");
+    assert.ok(!names.includes("@mochi-fish/trillion-context"), "bili itself must be skipped");
     assert.ok(!names.some((n) => n === "context7"), "context7 must NOT be keyword-matched");
     assert.ok(!names.some((n) => n === "context-dashboard"), "bare-'context' read-only tool must NOT be flagged (#1736)");
     const known = res.findings.find((f) => f.entry === "opencode-acp@stable");
@@ -174,7 +174,7 @@ test("pi scan: legacy bcp entry is known-conflict, keyword entries flagged, bili
     const home = resolvePiHome(env);
     assertTestOwned(path.join(home, "settings.json"), root);
     writeFile(path.join(home, "settings.json"), JSON.stringify({
-        packages: ["npm:billion-context-pi", "npm:context-compactor", "npm:context-forge", "/u/node_modules/billion-context/dist/agent/pi.js"],
+        packages: ["npm:billion-context-pi", "npm:context-compactor", "npm:context-forge", "/u/node_modules/@mochi-fish/trillion-context/dist/agent/pi.js"],
     }));
     const res = scanClientPlugins("pi", { env, cwd });
     const bcp = res.findings.find((f) => f.entry === "npm:billion-context-pi");
@@ -224,7 +224,7 @@ test("omp scan: extensions block parsed, bili entry skipped, keyword flagged", (
     writeFile(path.join(home, "config.yml"), [
         "model: m",
         "extensions:",
-        "  - /u/node_modules/billion-context/dist/agent/omp-native.js",
+        "  - /u/node_modules/@mochi-fish/trillion-context/dist/agent/omp-native.js",
         "  - npm:context-compactor",
         "  - npm:context-forger",
         "providers:",
@@ -295,7 +295,7 @@ test("dsh scan: profile deps scanned; bare-'context' dashboard dropped, action-t
     assertTestOwned(path.join(root, "dsh", "profiles", "main", "package.json"), root);
     writeFile(path.join(root, "dsh", "profiles", "main", "package.json"), JSON.stringify({
         dependencies: {
-            "billion-context": "^0.1.0",
+            "@mochi-fish/trillion-context": "^0.1.0",
             "dsh-context": "^0.2.0",
             "@deepseek-ai/dsh-compaction-basic": "0.2.0-rc.2",
             "dsh-context-compressor": "^1.0.0",
@@ -304,7 +304,7 @@ test("dsh scan: profile deps scanned; bare-'context' dashboard dropped, action-t
     const res = scanClientPlugins("dsh", { env, cwd: root });
     const names = res.findings.map((f) => f.entry);
     assert.ok(!names.includes("dsh-context"), "read-only Context Dashboard must NOT be flagged (#1736)");
-    assert.ok(!names.includes("billion-context"), "bili itself must be skipped");
+    assert.ok(!names.includes("@mochi-fish/trillion-context"), "bili itself must be skipped");
     assert.ok(names.includes("@deepseek-ai/dsh-compaction-basic"), "'compaction' carries the compact action token");
     assert.ok(names.includes("dsh-context-compressor"), "'compressor' carries the compress action token");
 });

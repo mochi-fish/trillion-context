@@ -98,7 +98,7 @@ test("#4649 observed UA registry feeds the host client versions section", (t) =>
     assert.ok(section.includes("observed client user-agents: claude: claude-cli/1.0.55 (external, cli)"), "claude UA published");
     assert.ok(section.includes("observed client user-agents: other: curl/8.5.0"), "unidentified client lands in the other bucket");
     // the UA lines sit INSIDE the host client versions section (before config)
-    assert.ok(section.indexOf("observed client user-agents:") < section.indexOf("--- bili config"), "UA lines precede the config section");
+    assert.ok(section.indexOf("observed client user-agents:") < section.indexOf("--- trillion config"), "UA lines precede the config section");
 });
 
 test("#4649 registry: dedupe, per-family cap, truncation, honest empty note", (t) => {

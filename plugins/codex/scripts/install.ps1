@@ -1,10 +1,10 @@
 ﻿<#
 .SYNOPSIS
-    把 billion-context 装成 Codex 桌面版插件。
+    把 trillion-context（billion-context 的分支）装成 Codex 桌面版插件。
 
 .DESCRIPTION
     做四件事：
-      1. 确保 bili CLI 可用（插件的 MCP server 需要 dist/mcp.js）
+      1. 确保 trillion CLI 可用（插件的 MCP server 需要 dist/mcp.js）
       2. 把上游仓库注册成 Git marketplace —— 这是"有更新"检测的关键：
          只有 Git 源有版本推进语义，local / npm 源的版本号恒为 null
       3. 安装插件本身
@@ -14,12 +14,12 @@
 
 .EXAMPLE
     .\install.ps1
-    .\install.ps1 -SkipCli   # 已经装好 bili CLI 时
+    .\install.ps1 -SkipCli   # 已经装好 trillion CLI 时
 #>
 
 [CmdletBinding()]
 param(
-    # 跳过 bili CLI 的安装检查
+    # 跳过 trillion CLI 的安装检查
     [switch]$SkipCli,
     # 只打印将要执行的操作，不真的执行
     [switch]$WhatIfOnly
@@ -61,18 +61,18 @@ function Invoke-Codex {
     }
 }
 
-# ---------------------------------------------------------------- 1. bili CLI
+# ---------------------------------------------------------------- 1. trillion CLI
 if (-not $SkipCli) {
-    Write-Step "检查 bili CLI"
-    $bili = Get-Command bili -ErrorAction SilentlyContinue
+    Write-Step "检查 trillion CLI"
+    $bili = Get-Command trillion -ErrorAction SilentlyContinue
     if ($bili) {
         Write-Ok "已安装：$($bili.Source)"
     } else {
-        Write-Warn2 "未找到 bili，正在安装 npm 包 billion-context…"
+        Write-Warn2 "未找到 trillion，正在安装 npm 包 @mochi-fish/trillion-context…"
         if (-not $WhatIfOnly) {
-            npm install -g billion-context
+            npm install -g @mochi-fish/trillion-context
             if ($LASTEXITCODE -ne 0) {
-                throw "npm install -g billion-context 失败"
+                throw "npm install -g @mochi-fish/trillion-context 失败"
             }
         }
     }
@@ -83,7 +83,7 @@ if (-not $SkipCli) {
 # sourceType=git，并在后台自动拉取上游更新（plugins-marketplace-auto-upgrade）。
 # local / npm 源的 PluginSummary.version 恒为 null，插件页面永远看不到"有更新"。
 Write-Step "注册 Git marketplace（更新检测依赖它）"
-$repo = "ranxianglei/billion-context"
+$repo = "mochi-fish/trillion-context"
 $codexBin = Resolve-Codex
 if (-not $codexBin) {
     throw "找不到 codex 可执行文件。请确认已安装 Codex 桌面版或 codex CLI。"
@@ -103,7 +103,7 @@ Write-Step "安装插件"
 if (-not $WhatIfOnly) {
     Invoke-Codex plugin add "billion-context@billion-context"
 }
-Write-Ok "已安装 billion-context 插件"
+Write-Ok "已安装 trillion-context 插件"
 
 # ---------------------------------------------------------------- 4. MCP Apps
 Write-Step "开启 features.enable_mcp_apps"
@@ -138,11 +138,11 @@ Write-Host "安装完成。" -ForegroundColor Green
 Write-Host ""
 Write-Host "接下来：" -ForegroundColor Cyan
 Write-Host "  1. 重启 Codex 桌面版"
-Write-Host "  2. 打开 插件 页面，确认列表里能看到 billion-context"
+Write-Host "  2. 打开 插件 页面，确认列表里能看到 trillion-context"
 Write-Host "  3. 在对话里说「查看上下文压缩状态」即可调用 acp_status 工具"
 Write-Host ""
 Write-Host "更新检测：Codex 会自动拉取上游 Git marketplace 的新提交。" -ForegroundColor Cyan
 Write-Host "上游发新版本后，插件页面会显示新版本号，点更新即可。"
 Write-Host ""
-Write-Host "注意：压缩功能本身还需要 bili 代理在跑（bili start），" -ForegroundColor Yellow
-Write-Host "      或者用 'bili codex' 启动 Codex 以便代理与客户端同时运行。"
+Write-Host "注意：压缩功能本身还需要 trillion 代理在跑（trillion start），" -ForegroundColor Yellow
+Write-Host "      或者用 'trillion codex' 启动 Codex 以便代理与客户端同时运行。"

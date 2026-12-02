@@ -76,7 +76,7 @@ function writePkg(dir: string, version: string, entry: string = `export const lo
     mkdirSync(path.join(dir, "dist"), { recursive: true });
     writeFileSync(
         path.join(dir, "package.json"),
-        JSON.stringify({ name: "billion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" } }),
+        JSON.stringify({ name: "@mochi-fish/trillion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" } }),
     );
     writeFileSync(path.join(dir, "dist", "index.js"), entry);
 }
@@ -90,10 +90,10 @@ interface DesktopFixture { dshHome: string; flat: string; tgz: Buffer; }
 function buildDesktopFixture(base: string, storeVersion: string, tarballVersion: string, entry?: string): DesktopFixture {
     const dshHome = path.join(base, "dsh-home");
     const profileDir = path.join(dshHome, "profiles", "desktop");
-    const storeCopy = path.join(profileDir, ".pnpm", `billion-context@${storeVersion}`, "node_modules", "billion-context");
-    const flat = path.join(profileDir, "node_modules", "billion-context");
+    const storeCopy = path.join(profileDir, ".pnpm", `@mochi-fish+trillion-context@${storeVersion}`, "node_modules", "@mochi-fish", "trillion-context");
+    const flat = path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context");
     writePkg(storeCopy, storeVersion);
-    mkdirSync(path.join(profileDir, "node_modules"), { recursive: true });
+    mkdirSync(path.join(profileDir, "node_modules", "@mochi-fish"), { recursive: true });
     makePnpmLink(storeCopy, flat);
     const src = path.join(base, "pkg", "package");
     writePkg(src, tarballVersion, entry);
@@ -106,7 +106,7 @@ function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, int
     globalThis.fetch = ((url: unknown) => {
         hits.count += 1;
         const u = String(url);
-        if (u.endsWith(`/billion-context/${version}`)) {
+        if (u.endsWith(`/${encodeURIComponent("@mochi-fish/trillion-context")}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {
@@ -234,10 +234,10 @@ test("profile lane: repeated bundle failures back off per lane+version; new vers
     try {
         const dshHome = path.join(base, "dsh");
         const aDir = path.join(dshHome, "profiles", "a");
-        const installDir = path.join(aDir, "node_modules", "billion-context");
+        const installDir = path.join(aDir, "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(installDir, { recursive: true });
-        writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "billion-context": "^1.0.0" } }));
-        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
+        writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "@mochi-fish/trillion-context": "^1.0.0" } }));
+        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
         const env = { ...process.env, DSH_HOME: dshHome };
 
         const calls: string[] = [];
@@ -261,10 +261,10 @@ test("profile lane: repeated bundle failures back off per lane+version; new vers
 
         // the pi lane keeps attempting while the profile lane is cooling down
         const piHome = path.join(base, "pi-home");
-        const piCopy = path.join(piHome, "npm", "node_modules", "billion-context");
+        const piCopy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(piCopy, { recursive: true });
-        writeFileSync(path.join(piCopy, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.139" }));
-        writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:billion-context"] }));
+        writeFileSync(path.join(piCopy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.139" }));
+        writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
         const piCalls: string[] = [];
         _setPiRunnersForTest({
             async: async () => {
@@ -299,10 +299,10 @@ test("a partial failure (some profiles refreshed, one broken) still records a la
     const dshHome = path.join(base, "dsh");
     for (const name of ["a", "b"]) {
         const pDir = path.join(dshHome, "profiles", name);
-        const install = path.join(pDir, "node_modules", "billion-context");
+        const install = path.join(pDir, "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(install, { recursive: true });
-        writeFileSync(path.join(pDir, "package.json"), JSON.stringify({ private: true, dependencies: { "billion-context": "^1.0.0" } }));
-        writeFileSync(path.join(install, "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
+        writeFileSync(path.join(pDir, "package.json"), JSON.stringify({ private: true, dependencies: { "@mochi-fish/trillion-context": "^1.0.0" } }));
+        writeFileSync(path.join(install, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
     }
     const env = { ...process.env, DSH_HOME: dshHome };
     const calls: string[] = [];
@@ -319,9 +319,9 @@ test("a partial failure (some profiles refreshed, one broken) still records a la
         // otherwise the post-op verification counts every "success" as a broken
         // op and strikes the lane on its own
         if (m) {
-            const install = path.join(dshHome, "profiles", target, "node_modules", "billion-context");
+            const install = path.join(dshHome, "profiles", target, "node_modules", "@mochi-fish", "trillion-context");
             mkdirSync(install, { recursive: true });
-            writeFileSync(path.join(install, "package.json"), JSON.stringify({ name: "billion-context", version: "2.0.0" }));
+            writeFileSync(path.join(install, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "2.0.0" }));
         }
         return { stdout: "", stderr: "" };
     };
@@ -370,10 +370,10 @@ test("pi lane: bounded retries, existing manual-fix warn preserved, success clea
         rmrf(base);
     });
     const piHome = path.join(base, "pi");
-    const installDir = path.join(piHome, "npm", "node_modules", "billion-context");
+    const installDir = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
     mkdirSync(installDir, { recursive: true });
-    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.139" }));
-    writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:billion-context"] }));
+    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.139" }));
+    writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
     const env = { ...process.env, PI_CODING_AGENT_DIR: piHome };
     const opts = { packageName: "billion-context", currentVersion: "0.1.139", autoUpdate: true };
     const { lines, log } = captureAll();
@@ -415,7 +415,7 @@ test("pi lane: bounded retries, existing manual-fix warn preserved, success clea
         assert.ok(lines.some((l) => l.includes("keeps failing") && l.includes("BILI_PI_BIN")), `expected the pi-specific actionable hint: ${lines.join(" | ")}`);
         // the pre-existing manual-fix warn stays intact: one per failed spawn
         // (2 in the first phase + 3 here)
-        assert.equal(lines.filter((l) => l.includes("manual fix: run `pi update --extension npm:billion-context`")).length, 5, "every failed spawn keeps its manual-fix warn");
+        assert.equal(lines.filter((l) => l.includes("manual fix: run `pi update --extension npm:@mochi-fish/trillion-context`")).length, 5, "every failed spawn keeps its manual-fix warn");
         const staleBefore = lines.filter((l) => l.includes("pi npm copy is stale")).length;
         await refreshPiNpmCopy(installDir, opts, env, log);
         assert.equal(calls.length, 6, "fourth call inside the window must not spawn");
@@ -450,10 +450,10 @@ test("host-managed instances throttle on their own marker with the owner-lane ca
     try {
         const dshHome = path.join(base, "dsh");
         const aDir = path.join(dshHome, "profiles", "a");
-        const installDir = path.join(aDir, "node_modules", "billion-context");
+        const installDir = path.join(aDir, "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(installDir, { recursive: true });
-        writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "billion-context": "^1.0.0" } }));
-        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
+        writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "@mochi-fish/trillion-context": "^1.0.0" } }));
+        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
         process.env.DSH_HOME = dshHome;
 
         const hits = { count: 0 };
@@ -462,8 +462,8 @@ test("host-managed instances throttle on their own marker with the owner-lane ca
             return Promise.resolve(new Response(JSON.stringify({ version: "1.0.0" })));
         }) as unknown as typeof fetch;
         const opts = { packageName: "billion-context", currentVersion: "1.0.0", autoUpdate: true, installDir };
-        const ownerMarker = path.join(process.env.XDG_CACHE_HOME!, "billion-context", ".owner-update-check");
-        const globalMarker = path.join(process.env.XDG_CACHE_HOME!, "billion-context", ".update-check");
+        const ownerMarker = path.join(process.env.XDG_CACHE_HOME!, "trillion-context", ".owner-update-check");
+        const globalMarker = path.join(process.env.XDG_CACHE_HOME!, "trillion-context", ".update-check");
 
         await checkForUpdate(opts, false);
         const afterFirst = hits.count;
@@ -485,9 +485,9 @@ test("host-managed instances throttle on their own marker with the owner-lane ca
 
         // global-lane control: a plain scratch install still uses the global marker
         await _resetUpdateThrottleForTest();
-        const gDir = path.join(base, "global", "node_modules", "billion-context");
+        const gDir = path.join(base, "global", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(gDir, { recursive: true });
-        writeFileSync(path.join(gDir, "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
+        writeFileSync(path.join(gDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
         const beforeGlobal = hits.count;
         await checkForUpdate({ ...opts, installDir: gDir }, false);
         assert.ok(hits.count > beforeGlobal, "global lane still checks normally");
@@ -506,7 +506,7 @@ test("ownerLaneIntervalMs: 10 min floor, 5 min jitter ceiling (#2192, owner cade
 // — (e) cross-process streak sharing + manual-repair disarm (#2192 follow-up) —
 
 function stateFilePath(): string {
-    return path.join(process.env.XDG_CACHE_HOME!, "billion-context", ".install-backoff.json");
+    return path.join(process.env.XDG_CACHE_HOME!, "trillion-context", ".install-backoff.json");
 }
 
 function readStateFile(): { entries: Record<string, { count: number; nextRetryAt: number }> } {
@@ -523,10 +523,10 @@ test("streaks are shared across bili processes via the cache-dir state file; a m
     });
     const dshHome = path.join(base, "dsh");
     const aDir = path.join(dshHome, "profiles", "a");
-    const installDir = path.join(aDir, "node_modules", "billion-context");
+    const installDir = path.join(aDir, "node_modules", "@mochi-fish", "trillion-context");
     mkdirSync(installDir, { recursive: true });
-    writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "billion-context": "^1.0.0" } }));
-    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "1.0.0" }));
+    writeFileSync(path.join(aDir, "package.json"), JSON.stringify({ private: true, dependencies: { "@mochi-fish/trillion-context": "^1.0.0" } }));
+    writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "1.0.0" }));
     const env = { ...process.env, DSH_HOME: dshHome };
 
     const calls: string[] = [];
@@ -540,7 +540,7 @@ test("streaks are shared across bili processes via the cache-dir state file; a m
         // otherwise the post-op verification counts the "healthy" run as a broken
         // op and records a strike instead of clearing the key
         mkdirSync(installDir, { recursive: true });
-        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "billion-context", version: "2.0.0" }));
+        writeFileSync(path.join(installDir, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "2.0.0" }));
         return { stdout: "", stderr: "" };
     };
     try {

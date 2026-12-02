@@ -104,7 +104,7 @@ export function parseHttpProxy(proxy?: string, biliPort?: number): ParsedHttpPro
     const port = url.port ? Number.parseInt(url.port, 10) : defaultPort(url.protocol);
     if (!Number.isInteger(port) || port < 1 || port > 65535) return undefined;
     if (biliPort && hostIsLoopback(url.hostname) && port === biliPort) {
-        throw new Error(`upstream proxy would loop back into bili: ${redactProxyUrl(url.href)}`);
+        throw new Error(`upstream proxy would loop back into trillion: ${redactProxyUrl(url.href)}`);
     }
     return {
         url: url.href,
@@ -137,7 +137,7 @@ function warnUnsupportedScheme(source: string, value: string, scheme: string): v
     const key = `${source}\u0000${scheme}`;
     if (warnedUnsupportedSchemes.has(key)) return;
     warnedUnsupportedSchemes.add(key);
-    loggerLog("warn", `[upstream-proxy] ignoring ${source}=${redactProxyUrl(value)}: scheme "${scheme}" is not supported — only http:// and https:// proxy origins work. For Clash/mihomo, point bili at the same mixed port over http:// (e.g. http://127.0.0.1:7890).`);
+    loggerLog("warn", `[upstream-proxy] ignoring ${source}=${redactProxyUrl(value)}: scheme "${scheme}" is not supported — only http:// and https:// proxy origins work. For Clash/mihomo, point trillion at the same mixed port over http:// (e.g. http://127.0.0.1:7890).`);
 }
 
 const warnedInvalidOrigins = new Set<string>();

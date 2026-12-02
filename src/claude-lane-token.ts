@@ -17,7 +17,10 @@ import { randomBytes } from "node:crypto";
 export const LANE_TOKEN_MARKER = "bili-lane-token:";
 const LANE_TOKEN_HEX_LEN = 12;
 
-const LANE_TOKEN_RE = new RegExp(`(?<![0-9a-f])${LANE_TOKEN_MARKER}([0-9a-f]{${LANE_TOKEN_HEX_LEN}})(?![0-9a-f])`);
+/** trillion-context: recognised spelling (not written by this release). */
+const LANE_TOKEN_MARKER_TRILLION = "trillion-lane-token:";
+
+const LANE_TOKEN_RE = new RegExp(`(?<![0-9a-f])(?:${LANE_TOKEN_MARKER}|${LANE_TOKEN_MARKER_TRILLION})([0-9a-f]{${LANE_TOKEN_HEX_LEN}})(?![0-9a-f])`);
 
 /** Runtime type guard + sanitizer: a lane token is exactly 12 lowercase hex
  *  chars. Anything else on the wire (forged, truncated, garbage) is rejected

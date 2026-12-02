@@ -346,7 +346,7 @@ test("runLaunch(codex): busy overlay stops this launch's proxy, skips the client
         assert.deepEqual(exitCalls, [1]);
         assert.equal(clientSpawned, false);
         if (process.platform !== "win32") assert.equal(proxyKilled, true);
-        assert.ok(errLines.some((l) => l.includes("another bili launch (pid")), "user-visible busy message");
+        assert.ok(errLines.some((l) => l.includes("another trillion launch (pid")), "user-visible busy message");
     } finally {
         process.exit = prevExit;
         console.error = prevConsoleError;

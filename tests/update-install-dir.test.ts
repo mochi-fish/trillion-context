@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { Logger } from "../src/logger.ts";
 import { findInstallDir, findPackageRoot, describeInstallLocation, logInstallLocationOnce, _resetInstallLocationForTest } from "../src/update.ts";
+import { PACKAGE_NAME } from "../src/version.ts";
 
 const PKG = "billion-context";
 
@@ -110,10 +111,11 @@ test("findPackageRoot: nameless package.json is not a package boundary (walk con
 });
 
 test("findInstallDir: resolves this running copy's own root", async () => {
-    const dir = await findInstallDir(PKG);
+    // trillion: the running checkout's own package name (PKG above only names the fixture layouts).
+    const dir = await findInstallDir(PACKAGE_NAME);
     assert.ok(dir, "expected the running module to resolve its own package root");
     const pkg = JSON.parse(readFileSync(path.join(dir!, "package.json"), "utf-8")) as { name?: string };
-    assert.equal(pkg.name, PKG);
+    assert.equal(pkg.name, PACKAGE_NAME);
 });
 
 test("describeInstallLocation: names target, symlink real, and running module", async () => {

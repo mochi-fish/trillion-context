@@ -22,8 +22,10 @@ import { maskIpsInText, maskUrlsForDiagnostics, redactSecretsInText } from "../l
 import { logTimestamp } from "../logger.js";
 import { defaultLogFile } from "../paths.js";
 import { VERSION } from "../version.js";
+import { takeStartupNotices } from "../startup-notices.js";
 
 export function logHostEvent(level: "info" | "warn" | "error", origin: string, msg: string): void {
+    for (const n of takeStartupNotices()) logHostEvent(n.level, "[trillion]", n.msg);
     try {
         const file = defaultLogFile();
         mkdirSync(path.dirname(file), { recursive: true });

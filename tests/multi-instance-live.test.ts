@@ -229,7 +229,7 @@ test("two live instances over one sessions dir: serve, guard, converge (#394/#40
         // B registered last: it must have seen A and warned (#394).
         const bErr = B.stderr.join("");
         assert.ok(bErr.includes("#394"), "late starter must warn about the overlapping instance");
-        assert.ok(bErr.includes("another bili instance"), `unexpected warn text: ${bErr.slice(-400)}`);
+        assert.ok(bErr.includes("another trillion instance"), `unexpected warn text: ${bErr.slice(-400)}`);
 
         // Phase 3 — the STALE resident: A never re-read the file (its pool
         // entry is resident), so A's counter (3+1=4) is behind disk (5). Its

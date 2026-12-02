@@ -67,7 +67,8 @@ const V2_CACHE_REPORT_VISIBLE_MAX = 8192;
 // #5315: dedicated id namespace of the auto-generated /acp + /acp-cache report messages — the
 // outgoing hooks filter by this exact id shape, so manually pasted reports can never be caught.
 const BILI_REPORT_ID_PREFIX = "msg_bili_report_";
-const BILI_REPORT_ID_RE = new RegExp(`^${BILI_REPORT_ID_PREFIX}[0-9a-f]{32}$`);
+// trillion-context: msg_trillion_report_ is recognised too (not written by this release).
+const BILI_REPORT_ID_RE = new RegExp(`^(?:${BILI_REPORT_ID_PREFIX}|msg_trillion_report_)[0-9a-f]{32}$`);
 
 type V2Registration = { dispose?: () => void | Promise<void> };
 
@@ -198,7 +199,7 @@ function refreshWindows(ctx: V2PluginContext, state: V2State): void {
         // an earlier harvest still supplies a window).
         if (--pending === 0 && map.size === 0 && !state.windows && !state.windowsWarned) {
             state.windowsWarned = true;
-            logHostEvent("warn", "[native-client]", "[bili-opencode] no usable model context limits found (tried ctx.model.list + ctx.catalog seams) — x-bili-plugin-context-window goes unstamped and the bili proxy falls back to registry/configured windows; opencode.json limit.context is NOT reaching the proxy");
+            logHostEvent("warn", "[native-client]", "[trillion-opencode] no usable model context limits found (tried ctx.model.list + ctx.catalog seams) — x-bili-plugin-context-window goes unstamped and the trillion proxy falls back to registry/configured windows; opencode.json limit.context is NOT reaching the proxy");
         }
     };
     const safeModelList = (fn?: () => Promise<{ data?: V2CatalogModelEntry[] }> | undefined): Promise<{ data?: V2CatalogModelEntry[] }> => {
@@ -301,7 +302,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
         // stays on the read-only derived register. The fire-and-forget
         // identity register in reportDerived may claim the child id first —
         // the proxy's fork endpoint tolerates a same-parent claim (#2399 B).
-        const forkAdopter = createForkAdopter((line) => logHostEvent("error", "[native-client]", `[bili-opencode] ${line}`));
+        const forkAdopter = createForkAdopter((line) => logHostEvent("error", "[native-client]", `[trillion-opencode] ${line}`));
         const derivedParent = new Map<string, string>();
         const derivedReported = new Map<string, "pending" | "done">();
         const derivedRetryAt = new Map<string, number>();
@@ -467,13 +468,13 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
             });
             if (wsReg) registrations.push(wsReg);
         } catch {
-            logHostEvent("warn", "[native-client]", "[bili-opencode] WebSocket handshake hook unavailable; Responses WebSocket traffic is not intercepted by this host");
+            logHostEvent("warn", "[native-client]", "[trillion-opencode] WebSocket handshake hook unavailable; Responses WebSocket traffic is not intercepted by this host");
         }
 
         const makeToolExecutor = (toolName: string): ((input: Record<string, unknown>, c: { sessionID: string }) => Promise<{ content: string }>) => async (args, tctx) => {
-            if (pluginDisabled()) return { content: "bili: disabled (BILLION_CONTEXT_PLUGIN=0)" };
+            if (pluginDisabled()) return { content: "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)" };
             const base = state.proxyBase ?? proxyBaseFromEnv();
-            if (!base) return { content: "bili: no proxy detected (launch opencode through `bili opencode`, or point the provider baseURL at the bili proxy)" };
+            if (!base) return { content: "trillion: no proxy detected (launch opencode through `trillion opencode`, or point the provider baseURL at the trillion proxy)" };
             try {
                 // Panel-first for acp_status: the proxy's status endpoint renders the same rich panel the /acp command shows; the forwarded kernel tool returns the legacy flat report. acp_status is read-only, so reading the panel changes no state. Fall back to the tool call when no panel comes back (older proxy, unknown conversation).
                 if (toolName === "acp_status") {
@@ -487,7 +488,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
             } catch (err) {
                 const msg = err instanceof Error ? err.message : String(err);
                 if (msg.includes("no model request has arrived with this conversation id yet")) {
-                    return { content: "bili: no ACP state for this session yet — no model request has been routed through the proxy. Tell the user to send one normal message first; ACP activates automatically once model traffic flows through the proxy (verify the provider baseURL goes through bili, or launch via `bili opencode` / the installed plugin)." };
+                    return { content: "trillion: no ACP state for this session yet — no model request has been routed through the proxy. Tell the user to send one normal message first; ACP activates automatically once model traffic flows through the proxy (verify the provider baseURL goes through trillion, or launch via `trillion opencode` / the installed plugin)." };
                 }
                 return { content: msg };
             }
@@ -532,7 +533,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                                 state.toolDeltaRetryAt = undefined;
                             })
                             .catch((err) => {
-                                logHostEvent("error", "[native-client]", `bili: opencode conditional-tool registration rejected (${err instanceof Error ? err.message : String(err)}) — will retry on the next routed request (#2443)`);
+                                logHostEvent("error", "[native-client]", `trillion: opencode conditional-tool registration rejected (${err instanceof Error ? err.message : String(err)}) — will retry on the next routed request (#2443)`);
                                 state.toolDeltaRetryAt = Date.now() + TOOL_DELTA_RETRY_MS;
                             });
                         return;
@@ -541,7 +542,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                     state.toolDeltaRetryAt = undefined;
                 })
                 .catch((err) => {
-                    console.error(`bili: opencode conditional-tool manifest fetch failed (${err instanceof Error ? err.message : String(err)}) — acp_retrieve/acp_rule stay unregistered; will retry on the next routed request (#2656)`);
+                    console.error(`trillion: opencode conditional-tool manifest fetch failed (${err instanceof Error ? err.message : String(err)}) — acp_retrieve/acp_rule stay unregistered; will retry on the next routed request (#2656)`);
                     state.toolDeltaRetryAt = Date.now() + TOOL_DELTA_RETRY_MS;
                 })
                 .finally(() => {
@@ -578,7 +579,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                 reportFiltering = true;
             }
         } catch (err) {
-            logHostEvent("warn", "[native-client]", `[bili-opencode] report context hooks unavailable; retaining compact notices: ${err instanceof Error ? err.message : String(err)}`);
+            logHostEvent("warn", "[native-client]", `[trillion-opencode] report context hooks unavailable; retaining compact notices: ${err instanceof Error ? err.message : String(err)}`);
         }
         const renderReport = async (sid: string, text: string, description: string): Promise<void> => {
             await ctx.session?.synthetic?.({
@@ -597,21 +598,21 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
             const commandReg = await ctx.command?.transform?.((editor) => {
                 editor.add({
                     name: "acp",
-                    description: "Show ACP status (billion-context proxy)",
+                    description: "Show ACP status (trillion-context proxy)",
                     execute: async (input) => {
                         const sid = typeof input.sessionID === "string" ? input.sessionID : "";
                         if (!sid) {
-                            console.warn("[bili-opencode] /acp invoked without a sessionID; cannot render ACP status");
+                            console.warn("[trillion-opencode] /acp invoked without a sessionID; cannot render ACP status");
                             return;
                         }
                         let text: string;
                         let webUrl: string | undefined;
                         if (pluginDisabled()) {
-                            text = "bili: disabled (BILLION_CONTEXT_PLUGIN=0)";
+                            text = "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)";
                         } else {
                             const base = state.proxyBase ?? proxyBaseFromEnv();
                             if (!base) {
-                                text = "bili: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp again)";
+                                text = "trillion: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp again)";
                             } else {
                                 try {
                                     const status = await fetchStatus(base, sid);
@@ -626,24 +627,24 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                                             version = undefined;
                                         }
                                         text = version !== undefined
-                                            ? `billion-context@${version} — proxy connected via ${base}, no ACP session yet. Send a model request, then run /acp again.`
-                                            : "bili: no ACP session yet (send a model request first, then run /acp)";
+                                            ? `trillion-context@${version} — proxy connected via ${base}, no ACP session yet. Send a model request, then run /acp again.`
+                                            : "trillion: no ACP session yet (send a model request first, then run /acp)";
                                     } else if (!status) {
                                         // fetchStatus soft-fails to undefined both when the proxy 404s an absent or
                                         // never-seen conversation and when the proxy is unreachable. Probe the
                                         // manifest to claim "connected" only when it answers.
                                         const version = await fetchProxyVersion(base).catch(() => undefined);
                                         text = version !== undefined
-                                            ? `billion-context@${version} — proxy connected via ${base}, no ACP session yet. Send a model request, then run /acp again.`
-                                            : "bili: cannot reach the bili proxy (run `bili start`, then run /acp again)";
+                                            ? `trillion-context@${version} — proxy connected via ${base}, no ACP session yet. Send a model request, then run /acp again.`
+                                            : "trillion: cannot reach the trillion proxy (run `trillion start`, then run /acp again)";
                                     } else {
                                         const errText = status?.error;
                                         text = typeof errText === "string" && errText.length > 0
-                                            ? `bili: proxy returned no status panel (${errText})`
-                                            : "bili: proxy returned no status panel";
+                                            ? `trillion: proxy returned no status panel (${errText})`
+                                            : "trillion: proxy returned no status panel";
                                     }
                                 } catch (err) {
-                                    text = `bili: /acp failed (${err instanceof Error ? err.message : String(err)})`;
+                                    text = `trillion: /acp failed (${err instanceof Error ? err.message : String(err)})`;
                                 }
                             }
                         }
@@ -654,7 +655,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                             const description = fitNoticeDescription(text, V2_SYNTHETIC_VISIBLE_MAX, "panel", webUrl);
                             await renderReport(sid, text, description);
                         } catch (err) {
-                            console.error(`[bili-opencode] /acp render failed: ${err instanceof Error ? err.message : String(err)}`);
+                            console.error(`[trillion-opencode] /acp render failed: ${err instanceof Error ? err.message : String(err)}`);
                         }
                     },
                 });
@@ -665,26 +666,26 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                     execute: async (input) => {
                         const sid = typeof input.sessionID === "string" ? input.sessionID : "";
                         if (!sid) {
-                            console.warn("[bili-opencode] /acp-cache invoked without a sessionID; cannot render the cache report");
+                            console.warn("[trillion-opencode] /acp-cache invoked without a sessionID; cannot render the cache report");
                             return;
                         }
                         let text: string;
                         if (pluginDisabled()) {
-                            text = "bili: disabled (BILLION_CONTEXT_PLUGIN=0)";
+                            text = "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)";
                         } else {
                             const base = state.proxyBase ?? proxyBaseFromEnv();
                             const argsText = typeof input.arguments === "string" ? input.arguments : "";
                             const toolArgs = /(^|\s)(--)?full(\s|$)/.test(argsText) ? { detail: "full" as const } : {};
                             if (!base) {
-                                text = "bili: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp-cache again)";
+                                text = "trillion: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp-cache again)";
                             } else {
                                 try {
                                     text = (await forwardTool(base, sid, "acp_cache", toolArgs, undefined, true)).text;
                                 } catch (err) {
                                     const msg = err instanceof Error ? err.message : String(err);
                                     text = msg.includes("no model request has arrived")
-                                        ? "bili: no ACP session yet for this conversation (send a model request first, then run /acp-cache)"
-                                        : `bili: cache report failed (${msg})`;
+                                        ? "trillion: no ACP session yet for this conversation (send a model request first, then run /acp-cache)"
+                                        : `trillion: cache report failed (${msg})`;
                                 }
                             }
                         }
@@ -692,14 +693,14 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                             const description = fitNoticeDescription(text, V2_CACHE_REPORT_VISIBLE_MAX, "report");
                             await renderReport(sid, text, description);
                         } catch (err) {
-                            console.error(`[bili-opencode] /acp-cache render failed: ${err instanceof Error ? err.message : String(err)}`);
+                            console.error(`[trillion-opencode] /acp-cache render failed: ${err instanceof Error ? err.message : String(err)}`);
                         }
                     },
                 });
             });
             if (commandReg) registrations.push(commandReg);
         } catch (err) {
-            logHostEvent("warn", "[native-client]", `[bili-opencode] /acp command registration unavailable; continuing without it: ${err instanceof Error ? err.message : String(err)}`);
+            logHostEvent("warn", "[native-client]", `[trillion-opencode] /acp command registration unavailable; continuing without it: ${err instanceof Error ? err.message : String(err)}`);
         }
 
         const subscription = ctx.event?.subscribe?.({ signal: ac.signal });

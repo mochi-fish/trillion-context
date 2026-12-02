@@ -152,7 +152,7 @@ export async function loadLegacyAcp(ctx: { directory?: string; client?: unknown 
         const mod = (await import(pathToFileURL(found).href)) as { default?: unknown };
         const server = mod.default;
         if (typeof server !== "function") {
-            log(`[bili-opencode-native] legacy: ${found} exports no server function — ignored`);
+            log(`[trillion-opencode-native] legacy: ${found} exports no server function — ignored`);
             return undefined;
         }
         const hooks = (await (server as (c: unknown) => Promise<Record<string, unknown>>)(ctx)) ?? {};
@@ -160,15 +160,15 @@ export async function loadLegacyAcp(ctx: { directory?: string; client?: unknown 
         const toolsRaw = hooks.tool;
         const tools = toolsRaw !== null && typeof toolsRaw === "object" && !Array.isArray(toolsRaw) ? (toolsRaw as Record<string, LegacyAcpToolDef>) : {};
         if (Object.keys(tools).length === 0) {
-            log(`[bili-opencode-native] legacy: ${found} armed but registered no tools (acp disabled by its own config?) — ignored`);
+            log(`[trillion-opencode-native] legacy: ${found} armed but registered no tools (acp disabled by its own config?) — ignored`);
             return undefined;
         }
         const configHook = typeof hooks.config === "function" ? (hooks.config as LegacyAcpModule["configHook"]) : undefined;
         const commandHook = typeof hooks["command.execute.before"] === "function" ? (hooks["command.execute.before"] as LegacyAcpModule["commandHook"]) : undefined;
-        log(`[bili-opencode-native] legacy opencode-acp absorbed from ${found} (tools: ${Object.keys(tools).join(", ")})`);
+        log(`[trillion-opencode-native] legacy opencode-acp absorbed from ${found} (tools: ${Object.keys(tools).join(", ")})`);
         return { hooks, tools, configHook, commandHook, source: found };
     } catch (err) {
-        log(`[bili-opencode-native] legacy: failed to load ${found}: ${String(err)} — legacy sessions degrade to read-only`);
+        log(`[trillion-opencode-native] legacy: failed to load ${found}: ${String(err)} — legacy sessions degrade to read-only`);
         return undefined;
     } finally {
         if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;

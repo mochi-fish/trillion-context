@@ -1,4 +1,5 @@
 import { isProxyInstanceFile, type ProxyInstanceFile } from "./instance.js";
+import { isUpstreamHealthAnswer } from "./upstream-coinstall.js";
 
 /** #2941: post-bind port-ownership verification + pointer-clobber guard for
  *  same-lane double-spawn residuals (#707 follow-ups). Conservative by
@@ -61,8 +62,11 @@ export async function probeOwnerInfo(
             if (neg.ok === false && typeof neg.reason === "string") return { reason: neg.reason };
             return undefined;
         }
-        const data = (await res.json()) as { ok?: unknown; pid?: unknown; instanceId?: unknown; version?: unknown };
+        const data = (await res.json()) as { ok?: unknown; pid?: unknown; instanceId?: unknown; package?: unknown; version?: unknown };
         if (data.ok !== true) return undefined;
+        // trillion-context: an upstream billion-context holder is not one of our
+        // generations — no upward adoption, no twin verdict (upstream-coinstall.ts).
+        if (isUpstreamHealthAnswer(data)) return undefined;
         const info: OwnerProbeInfo = {};
         if (typeof data.pid === "number" && Number.isInteger(data.pid) && data.pid > 0) info.pid = data.pid;
         if (typeof data.instanceId === "string" && data.instanceId !== "") info.instanceId = data.instanceId;

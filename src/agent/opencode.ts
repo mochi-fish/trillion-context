@@ -16,6 +16,7 @@
 // The /acp command hooks themselves live in src/agent/opencode-acp-command.ts
 // and are shared with the native V1 entry (opencode-native.ts).
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { LAUNCHER_DEFAULT_HOST, ensureProxyRunning } from "../launcher.js";
 import { createAcpCommandHooks } from "./opencode-acp-command.js";
 import { nativeProxyScriptPath, singleFlight } from "./native-bootstrap.js";
@@ -112,19 +113,19 @@ async function respawnOwnProxy(): Promise<string | undefined> {
         process.env.BILLION_CONTEXT_PROXY = handle.origin;
         return handle.origin;
     } catch (err) {
-        logHostEvent("error", "[native-client]", `[bili-opencode] proxy respawn failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);
+        logHostEvent("error", "[native-client]", `[trillion-opencode] proxy respawn failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);
         return undefined;
     }
 }
 
 const server = async (ctx: OpencodePluginContext): Promise<OpencodeHooks> => {
     if (!proxyBase) return {};
-    console.log("[bili-opencode] plugin active (proxy " + proxyBase + ")");
+    console.log("[trillion-opencode] plugin active (proxy " + proxyBase + ")");
     // V1 host: same SDK-default-baseURL gap as the native entry — the
     // launcher's config-file rewrite only catches explicit baseURLs. Global
     // fetch patch catches the rest; runtime recovery rides the shared state.
     if (intercept !== undefined && installNativeFetchIntercept(intercept)) {
-        console.log("[bili-opencode] v1: fetch patch installed (catches providers without an explicit baseURL)");
+        console.log("[trillion-opencode] v1: fetch patch installed (catches providers without an explicit baseURL)");
     }
     return {
         ...createAcpCommandHooks(() => intercept?.origin ?? proxyBase, ctx),
@@ -149,7 +150,7 @@ const route = intercept === undefined ? undefined : (() => {
         if (live === undefined) {
             if (!warned) {
                 warned = true;
-                logHostEvent("error", "[native-client]", "[bili-opencode] no live bili proxy — model requests go direct (uncompressed)");
+                logHostEvent("error", "[native-client]", "[trillion-opencode] no live trillion proxy — model requests go direct (uncompressed)");
             }
             s.proxyBase = undefined;
             if (upstream !== undefined) replaceRequestTarget(e, upstream);

@@ -25,7 +25,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { dshProfileDirs, parseDshPatchEntries } from "./dsh-channel.js";
-import { stateDir } from "./paths.js";
+import { rootDirUnder, stateDir } from "./paths.js";
 
 interface HostPluginNotice {
     /** Stable notice key — also the dismissal key. */
@@ -57,7 +57,7 @@ const KNOWN_HOST_PLUGINS: readonly HostPluginEntry[] = [
 ];
 
 /** bili's own dsh lane package name — present in the same profile's deps, or no compression happens there. */
-const BILI_DSH_PACKAGE = "billion-context";
+const BILI_DSH_PACKAGE = "@mochi-fish/trillion-context";
 
 const SCAN_TTL_MS = 5 * 60 * 1000;
 let cache: { key: string; at: number; result: HostPluginNotice[] } | undefined;
@@ -148,7 +148,7 @@ const DISMISS_FILE = "host-plugin-notices.json";
 
 function stateDirFor(env: NodeJS.ProcessEnv): string {
     const v = env.XDG_STATE_HOME;
-    return v && v.length > 0 ? path.join(path.resolve(v), "billion-context") : stateDir();
+    return v && v.length > 0 ? rootDirUnder("state", path.resolve(v)) : stateDir();
 }
 
 export function dismissedHostPlugins(env: NodeJS.ProcessEnv = process.env): ReadonlySet<string> {

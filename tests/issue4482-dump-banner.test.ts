@@ -135,7 +135,7 @@ test("#4482: real writers lead INCOMING/REQ/JSON dumps with the banner, body int
         assert.equal(resp.status, 200);
         await resp.text();
 
-        const files = listFiles(path.join(tmpRoot, "billion-context"));
+        const files = listFiles(path.join(tmpRoot, "trillion-context"));
         const incoming = files.filter((f) => f.endsWith("-INCOMING.txt"));
         assert.equal(incoming.length, 1, `expected exactly one INCOMING dump, got: ${files.join(", ") || "(none)"}`);
         const reqTxt = files.filter((f) => f.endsWith("-REQ.txt"));

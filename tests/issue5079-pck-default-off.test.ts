@@ -91,7 +91,8 @@ test("#5079 unit: upgrade notice state (per-instance dismissal)", () => {
     assert.equal(pckNoticeActive("disabled", env), false);
     assert.ok(dismissedUpgradeNotices(env).has(PCK_NOTICE_ID));
     // dismissal persists across readers (the web banner re-reads per overview)
-    assert.ok(fs.existsSync(path.join(dir, "billion-context", "upgrade-notices.json")));
+    // trillion: a fresh state root has neither dir, so the new name is used.
+    assert.ok(fs.existsSync(path.join(dir, "trillion-context", "upgrade-notices.json")));
 });
 
 interface Captured {

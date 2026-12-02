@@ -130,16 +130,16 @@ export const CONFLICT_DOCS_POINTER = 'CONFIGURATION.md → "Detecting other comp
 export function conflictRemediation(client: string | undefined): string {
     switch (client) {
         case "opencode":
-            return 'set "compaction": { "auto": false } in your opencode config (or use bili opencode / bili plugin install opencode, which set it for you)';
+            return 'set "compaction": { "auto": false } in your opencode config (or use trillion opencode / trillion plugin install opencode, which set it for you)';
         case "claude":
-            return "launch through bili claude (it aligns CLAUDE_CODE_AUTO_COMPACT_WINDOW automatically), or set CLAUDE_CODE_AUTO_COMPACT_WINDOW to bili's effective window yourself";
+            return "launch through trillion claude (it aligns CLAUDE_CODE_AUTO_COMPACT_WINDOW automatically), or set CLAUDE_CODE_AUTO_COMPACT_WINDOW to trillion's effective window yourself";
         case "codex":
-            return "BILI_CODEX_COMPACT=intercept by default: bili intercepts codex compaction in every form — explicit (/compact, /responses/compact, compaction_trigger) and the inline auto-compact that transits as an ordinary turn detected by its SUMMARIZATION_PROMPT template (#3008) — if you set pass, remove the override; a compaction bili merely observed (pass/gate) is rebased post-hoc (#2372)";
+            return "BILI_CODEX_COMPACT=intercept by default: trillion intercepts codex compaction in every form — explicit (/compact, /responses/compact, compaction_trigger) and the inline auto-compact that transits as an ordinary turn detected by its SUMMARIZATION_PROMPT template (#3008) — if you set pass, remove the override; a compaction trillion merely observed (pass/gate) is rebased post-hoc (#2372)";
         case "pi":
         case "omp":
-            return "the bili extension cancels the client's native auto-compaction while it carries the conversation — seeing this suggests missing carriage evidence or an old version; report client + bili version";
+            return "the trillion extension cancels the client's native auto-compaction while it carries the conversation — seeing this suggests missing carriage evidence or an old version; report client + trillion version";
         default:
-            return "disable the client's own auto-compaction (or route this session around bili), then start a fresh session — the ledger is per-session, so old entries clear with the old session";
+            return "disable the client's own auto-compaction (or route this session around trillion), then start a fresh session — the ledger is per-session, so old entries clear with the old session";
     }
 }
 
@@ -205,8 +205,8 @@ export function formatConflictSection(events: ConflictEvent[], now: number = Dat
     const handledNativeOnly = meaningful.length > 0 && meaningful.every((e) => e.kind === "native-compaction");
     const activeConfirmed = confirmed.some((e) => now - e.at <= CONFLICT_ACTIVE_WINDOW_MS);
     lines.push(`COMPRESSION CONFLICTS — ${events.length} event(s) in this session (${active.length} active · ${historical.length} historical; active = within ${CONFLICT_ACTIVE_WINDOW_MS / 86_400_000} days). ${foreignConfirmed || nativePresent
-        ? "Two compressors on one conversation (bili + another compression plugin — third-party or bili's own sibling — or client native compaction) double-compress and corrupt message refs:"
-        : "Diagnostic evidence that something outside bili touched this conversation — how strong that evidence is is tiered below:"}`);
+        ? "Two compressors on one conversation (trillion + another compression plugin — third-party or trillion's own sibling — or client native compaction) double-compress and corrupt message refs:"
+        : "Diagnostic evidence that something outside trillion touched this conversation — how strong that evidence is is tiered below:"}`);
     for (const e of events.slice(-10)) {
         lines.push(`  [${fmtTime(e.at)}] ${e.kind} — ${e.detail}`);
     }
@@ -226,11 +226,11 @@ export function formatConflictSection(events: ConflictEvent[], now: number = Dat
     //   unconfirmed signals      -> "cause not identified" framing, never imperative
     let advice: string;
     if (meaningful.length === 0) {
-        advice = "Every event above names bili's OWN sibling extension (billion-context-pi / opencode-acp) or a verified non-compressing plugin (a read-only viewer/tool, or a protocol adapter whose name merely collides with a compression keyword — e.g. 'acp' meaning Agent Client Protocol): while bili drives the session the sibling stands down automatically (BILLION_CONTEXT_NATIVE marker in native mode, /bili/ baseUrl self-check otherwise) and the verified plugin does not compress anything, so no second compressor is active. Verify your bili/sibling versions are recent, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear.";
+        advice = "Every event above names trillion's OWN sibling extension (billion-context-pi / opencode-acp) or a verified non-compressing plugin (a read-only viewer/tool, or a protocol adapter whose name merely collides with a compression keyword — e.g. 'acp' meaning Agent Client Protocol): while trillion drives the session the sibling stands down automatically (BILLION_CONTEXT_NATIVE marker in native mode, /bili/ baseUrl self-check otherwise) and the verified plugin does not compress anything, so no second compressor is active. Verify your bili/sibling versions are recent, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear.";
     } else if (foreignConfirmed) {
         advice = activeConfirmed
             ? "Keep exactly ONE compressor per conversation: remove/disable the other plugin (or its native auto-compaction), then start a fresh session."
-            : "The confirmed event(s) above are older than 7 days (historical stock): the double-compression risk may no longer be live. Verify the other compression plugin is removed or blocked by bili, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>.";
+            : "The confirmed event(s) above are older than 7 days (historical stock): the double-compression risk may no longer be live. Verify the other compression plugin is removed or blocked by trillion, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>.";
     } else if (nativePresent) {
         // #2432: a ledger pointing at the client's OWN native compaction landing is
         // not "a second compressor fighting you" — commanding the model to hunt for
@@ -239,14 +239,14 @@ export function formatConflictSection(events: ConflictEvent[], now: number = Dat
         // the one-compressor command; suspected names never do (#1736 tiering).
         // #2709: an INFERRED landing has no checkpoint marker, so bili could NOT
         // rebuild the fold base — say that precisely instead of promising a rebuild.
-        advice = "The events above point at the client's OWN native compaction landing (host-side), not a third-party plugin — do not go hunting for a second plugin to disable. bili attributed this from its own witness (it refused the client's compaction calls this session) but did NOT see the checkpoint marker, so it could not rebuild the fold base onto the compacted view — this session's fold base is gone; start a fresh conversation.";
+        advice = "The events above point at the client's OWN native compaction landing (host-side), not a third-party plugin — do not go hunting for a second plugin to disable. trillion attributed this from its own witness (it refused the client's compaction calls this session) but did NOT see the checkpoint marker, so it could not rebuild the fold base onto the compacted view — this session's fold base is gone; start a fresh conversation.";
     } else if (handledNativeOnly) {
         // #2912: every event here is a marker-detected native-compaction landing that bili
         // already rebased onto (#2372/#2432) — handled at the time, no ongoing risk. Say so
         // plainly rather than misframing it under the [suspected]/unconfirmed tiers.
         advice = active.length > 0
-            ? "The events above are client-native compaction landings bili ALREADY rebased onto (#2372/#2432): each detected checkpoint rebuilt the fold base, so there is no ongoing double-compression risk and nothing to disable. If you did not expect these sessions to auto-compact, review the client's own auto-compaction setting; otherwise clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>."
-            : "All events above are client-native compaction landings older than 7 days (historical stock) that bili already rebased onto (#2372/#2432): handled at the time, no ongoing risk. Clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>.";
+            ? "The events above are client-native compaction landings trillion ALREADY rebased onto (#2372/#2432): each detected checkpoint rebuilt the fold base, so there is no ongoing double-compression risk and nothing to disable. If you did not expect these sessions to auto-compact, review the client's own auto-compaction setting; otherwise clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>."
+            : "All events above are client-native compaction landings older than 7 days (historical stock) that trillion already rebased onto (#2372/#2432): handled at the time, no ongoing risk. Clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear?session=<id>.";
     } else if (orphanOnly) {
         // A headerless replay does not prove that the original client moved.
         // Older ledgers may contain tail-only matches; neither proves state loss.

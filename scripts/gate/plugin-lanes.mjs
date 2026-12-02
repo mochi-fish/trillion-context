@@ -217,7 +217,7 @@ function cleanEnv(extra = {}) {
   // strip everything bili/host-ambient, then add ONLY what this lane needs.
   const env = { PATH: process.env.PATH, LANG: "C.UTF-8", TERM: "dumb", ...extra };
   for (const [k, v] of Object.entries(process.env)) {
-    if (/^(BILI|BILLION_CONTEXT|ACP_|OPENCODE|OPENAI|ANTHROPIC|NODE_TEST_CONTEXT|DSH_|PI_|CODEX|CLAUDE)/.test(k)) continue;
+    if (/^(BILI|BILLION_CONTEXT|TRILLION|ACP_|OPENCODE|OPENAI|ANTHROPIC|NODE_TEST_CONTEXT|DSH_|PI_|CODEX|CLAUDE)/.test(k)) continue;
     if (/(?:API_KEY|TOKEN|SECRET|PASSWORD)$/i.test(k)) continue;
     // ambient HTTP(S)_PROXY (e.g. a system-wide proxy on the host) tunnels plain-fetch
     // hosts (claude-code) through ANOTHER bili → x-bili-hop → the lane proxy
@@ -238,7 +238,7 @@ async function runLane(agent, recipe) {
   }
   const xdgConfig = path.join(laneDir, "xdg/config");
   const xdgState = path.join(laneDir, "xdg/state");
-  const biliLog = path.join(xdgState, "billion-context", "bili.log");
+  const biliLog = path.join(xdgState, "trillion-context", "trillion.log");
   const recOut = path.join(laneDir, "upstream.jsonl");
   const recPort = await freePort();
   const recUrl = `http://127.0.0.1:${recPort}`;
@@ -247,14 +247,14 @@ async function runLane(agent, recipe) {
   console.log(`-- lane ${agent}: installing candidate`);
   const prefix = path.join(laneDir, "npm-prefix");
   must("npm", ["install", "--prefix", prefix, "--no-audit", "--no-fund", TGZ], { timeout: 300_000 });
-  const cand = path.join(prefix, "node_modules", "billion-context");
+  const cand = path.join(prefix, "node_modules", "@mochi-fish", "trillion-context");
   const candPkg = JSON.parse(fs.readFileSync(path.join(cand, "package.json"), "utf8"));
 
   // bili config at the DEFAULT XDG location (self-spawned proxies read this;
   // no env needed): providers keyed by the recorder origin = wire truth.
-  // NB: the config file is billion-context.json (src/paths.ts configFile()) —
+  // NB: the config file is trillion-context.json in a fresh XDG tree (src/paths.ts configFile()) —
   // writing "bili.json" here silently no-ops (route=none configured=none).
-  const biliJson = path.join(xdgConfig, "billion-context", "billion-context.json");
+  const biliJson = path.join(xdgConfig, "trillion-context", "trillion-context.json");
   fs.mkdirSync(path.dirname(biliJson), { recursive: true });
   // Wire model aliases: hosts may send their OWN default model id (claude-code
   // sends "claude-opus-5") instead of MODEL1.model — the local sglang accepts
@@ -315,7 +315,7 @@ async function runLane(agent, recipe) {
     killInstances: () => {
       // native lanes: kill self-spawned bili proxies via the instances dir,
       // remove the records so the next host run respawns FRESH (new window).
-      const dir = path.join(xdgState, "billion-context", "instances");
+      const dir = path.join(xdgState, "trillion-context", "instances");
       if (!fs.existsSync(dir)) return;
       for (const f of fs.readdirSync(dir)) {
         if (!f.endsWith(".json")) continue;
@@ -568,7 +568,7 @@ async function runLane(agent, recipe) {
     // (durable-message-guards.ts binding), corroborated by the window-source
     // log line that only exists on plugin lanes.
     let claim = null;
-    const sessRoot = path.join(ctx.laneDir, "xdg/data/billion-context/sessions");
+    const sessRoot = path.join(ctx.laneDir, "xdg/data/trillion-context/sessions");
     if (fs.existsSync(sessRoot)) {
       for (const f of fs.readdirSync(sessRoot, { recursive: true })) {
         if (!String(f).endsWith(".json")) continue;
@@ -675,9 +675,9 @@ async function dshProfileSetup(ctx, { api, baseURL, withBili }) {
   if (withBili) {
     // candidate as a REAL copy in the profile (e2e-native-dsh.test.ts shape;
     // bundles @deepseek-ai/dsh-base/-headless resolve from the dsh install)
-    fs.cpSync(ctx.cand, path.join(profile, "node_modules", "billion-context"), { recursive: true });
-    deps["billion-context"] = ctx.candV;
-    bundles.push("billion-context");
+    fs.cpSync(ctx.cand, path.join(profile, "node_modules", "@mochi-fish", "trillion-context"), { recursive: true });
+    deps["@mochi-fish/trillion-context"] = ctx.candV;
+    bundles.push("@mochi-fish/trillion-context");
   }
   const pkg = {
     name: withBili ? "dsh-profile-plugin-gate" : "dsh-profile-proxy-gate", private: true,

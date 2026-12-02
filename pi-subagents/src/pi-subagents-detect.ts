@@ -8,7 +8,7 @@ import { CONFIG_DIR_NAME } from "./config-dir.js";
 export const DELEGATE_STAND_DOWN_MESSAGE = [
   "[billion-context-pi-subagents] pi-subagents detected — acp_delegate has been automatically disabled to avoid two overlapping sub-agent systems.",
   "pi-subagents' agents do NOT get ACP context compression by default. Run /acp-subagents (billion-context-pi) to inject compress/decompress/search_context/acp_status into its agent overrides.",
-  'To keep acp_delegate despite pi-subagents being installed, set "delegate": { "forceEnable": true } in acp.json (standalone) or "pi": { "subagents": { "forceEnable": true } } in billion-context.json (bili native lane).',
+  'To keep acp_delegate despite pi-subagents being installed, set "delegate": { "forceEnable": true } in acp.json (standalone) or "pi": { "subagents": { "forceEnable": true } } in trillion-context.json (trillion native lane).',
 ].join("\n");
 
 /** Resolve the pi agent config directory (e.g. ~/.pi/agent), honoring the

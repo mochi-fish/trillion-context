@@ -16,7 +16,7 @@ import { log as loggerLog, getLogPath } from "../logger.js";
 import { getBlindTunnelStats } from "../mitm.js";
 import { handlePluginAttribution, handlePluginCompact, handlePluginFork, handlePluginManifest, handlePluginRegister, handlePluginRuntimeInfo, handlePluginSessionName, handlePluginSnapshot, handlePluginStatus, handlePluginTool } from "../plugin.js";
 import { parseAgentProviderReport, recordAgentProviders, agentProviderRecipes, sanitizeAgentProviderField } from "../agent-providers.js";
-import { configDir, defaultLogFile } from "../paths.js";
+import { configDir, defaultLogFile, logFileCandidates } from "../paths.js";
 import { getUpdateVisibility, updateBannerPayload } from "../update-notes.js";
 import { installVersionAction, triggerManualCheck, updateActionsAvailable, updateStateSnapshot } from "./update-actions.js";
 import { getUnrecognizedPathStats } from "./observability.js";
@@ -49,6 +49,7 @@ import { snapshotShadowStatusWire } from "../server/snapshot-render.js";
 import { attributionStatusWire } from "./attribution-status.js";
 import { fishLedgerHealth, setFishLedgerRecordEstimate } from "../fish-ledger.js";
 import { fishDateNotesHealthField, setFishDateNotes } from "../fish/date-notes.js";
+import { isOwnAdminPath } from "../own-route.js";
 
 interface AdminCtx {
     opts: ProxyOptions;
@@ -146,13 +147,13 @@ function isTrustedAdminOrigin(origin: string | undefined, host: string | undefin
  *  request may proceed. */
 export function adminGateDenial(req: http.IncomingMessage, bindHost: string): string | undefined {
     if (headerValue(req, BILI_TUNNEL_HEADER) !== undefined) {
-        return "management endpoints are not reachable through the bili tunnel";
+        return "management endpoints are not reachable through the trillion tunnel";
     }
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
         return `management endpoints are loopback-only; access denied for ${req.socket.remoteAddress ?? "unknown"}`;
     }
     if (!isTrustedAdminOrigin(req.headers.origin, req.headers.host, adminTrustedHostnames(bindHost))) {
-        return "management request origin does not match the local bili UI";
+        return "management request origin does not match the local trillion UI";
     }
     return undefined;
 }
@@ -173,7 +174,7 @@ function adminTrustedHostnames(bindHost: string): Set<string> {
  *  the ORIGINAL request URL, so an unfiltered divert hands a non-loopback
  *  caller a request onto the management prefixes. */
 export function isManagementPath(url: string | undefined): boolean {
-    return url !== undefined && (url === "/__bili/" || url.startsWith("/__bili/") || url === "/__acp/" || url.startsWith("/__acp/"));
+    return isOwnAdminPath(url);
 }
 
 // #2170 split-session canary: one log line per conversation base per process.
@@ -219,7 +220,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
     // value only locks the spoofer out of admin paths.
     if (isAdminPath && headerValue(req, BILI_TUNNEL_HEADER) !== undefined) {
         res.writeHead(403, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "management endpoints are not reachable through the bili tunnel" }));
+        res.end(JSON.stringify({ error: "management endpoints are not reachable through the trillion tunnel" }));
         return;
     }
     if (isAdminPath && !isLoopbackAddress(req.socket.remoteAddress)) {
@@ -232,7 +233,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
     // pinning to the configured value would 403 every admin request.
     if (isAdminPath && !isTrustedAdminOrigin(req.headers.origin, req.headers.host, adminTrustedHostnames(opts.host))) {
         res.writeHead(403, { "content-type": "application/json" });
-        res.end(JSON.stringify({ error: "management request origin does not match the local bili UI" }));
+        res.end(JSON.stringify({ error: "management request origin does not match the local trillion UI" }));
         return;
     }
     if (req.method === "GET" && req.url === "/__bili/stats") return sendStats(res);
@@ -309,7 +310,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
         // operators can see whether this proxy dies with its sessions (armed)
         // or outlives them all (daemon squatting a stable port).
         const aux = auxProxyShot(opts);
-        res.end(JSON.stringify({ ok: true, upstream: opts.upstream, version: VERSION, commit: BUILD_COMMIT, instanceId, pid: process.pid, startedAt: instanceStartedAt, blindTunnels: getBlindTunnelStats(), auxProxy: aux.proxy, auxProxySource: aux.source, watchdog: { armed: initialWatcherPid !== null, parentPid: initialWatcherPid ?? undefined, watchers: [...proxyWatchers] }, fishLedger: fishLedgerHealth(), ...fishDateNotesHealthField() }));
+        res.end(JSON.stringify({ ok: true, upstream: opts.upstream, package: PACKAGE_NAME, version: VERSION, commit: BUILD_COMMIT, instanceId, pid: process.pid, startedAt: instanceStartedAt, blindTunnels: getBlindTunnelStats(), auxProxy: aux.proxy, auxProxySource: aux.source, watchdog: { armed: initialWatcherPid !== null, parentPid: initialWatcherPid ?? undefined, watchers: [...proxyWatchers] }, fishLedger: fishLedgerHealth(), ...fishDateNotesHealthField() }));
         return;
     }
     // Web config UI (served as HTML, separate from the JSON health check above).
@@ -1343,7 +1344,7 @@ function sendResignStatus(res: http.ServerResponse): void {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({
         builtinScheme: APIG_RESIGN_SCHEME,
-        builtinCredentialSource: "dsh credentials service (jet-hub state.json) — the only scheme bili re-signs itself",
+        builtinCredentialSource: "dsh credentials service (jet-hub state.json) — the only scheme trillion re-signs itself",
         envOverrides: { BILI_RESIGN: process.env.BILI_RESIGN ?? null, BILI_RESIGN_PASSTHROUGH: process.env.BILI_RESIGN_PASSTHROUGH ?? null },
         schemes,
         pending: readPendingRefusals(),
@@ -1481,8 +1482,7 @@ async function sendWebLogs(res: http.ServerResponse, req: http.IncomingMessage):
     const logFile = getLogPath() ?? defaultLogFile();
     // Cross-platform dir extraction: a naive "/" split yields "" on Windows
     // paths and the candidates would silently resolve against cwd.
-    const dir = logFile ? path.dirname(logFile) + path.sep : "";
-    const candidates = [dir + "bili.log.old", dir + "bili.log"];
+    const candidates = logFile ? logFileCandidates(logFile) : [];
     const existing = candidates.filter((f) => {
         try { return fs.statSync(f).isFile(); } catch { return false; }
     });
@@ -1496,7 +1496,7 @@ async function sendWebLogs(res: http.ServerResponse, req: http.IncomingMessage):
     if (u.searchParams.get("raw") === "1") {
         res.writeHead(200, {
             "content-type": "text/plain; charset=utf-8",
-            "content-disposition": `attachment; filename="${fullDownload ? "billion-context-full-log.txt" : "billion-context-log.txt"}"`,
+            "content-disposition": `attachment; filename="${fullDownload ? "trillion-context-full-log.txt" : "trillion-context-log.txt"}"`,
         });
         res.end(r.lines.join("\n"));
         return;

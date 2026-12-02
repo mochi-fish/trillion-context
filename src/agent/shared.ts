@@ -8,6 +8,7 @@
 import { envMillis } from "./native-bootstrap.js";
 import { parseBlocksCreated, parseToolOutcome, partialOutcomeNote } from "../proxy-tool-result.js";
 import type { ToolOutcomeKind } from "../proxy-tool-result.js";
+import { isOwnTunnelSegment } from "../own-route.js";
 
 export type ManifestTool = {
     name: string;
@@ -53,8 +54,10 @@ export function proxyBaseFromUrl(baseUrl: string | undefined): string | undefine
         const url = new URL(baseUrl);
         if (url.protocol !== "http:" && url.protocol !== "https:") return undefined;
         const segments = url.pathname.split("/").filter((s) => s.length > 0);
-        if (segments[0] !== "bili") return undefined;
-        const rest = url.pathname.slice(url.pathname.indexOf("bili") + "bili".length);
+        // trillion-context: /trillion/ is the same tunnel (own-route.ts).
+        const seg = segments[0];
+        if (seg === undefined || !isOwnTunnelSegment(seg)) return undefined;
+        const rest = url.pathname.slice(url.pathname.indexOf(seg) + seg.length);
         if (!/^\/(?:responses\/)?https?:\/\//.test(rest)) return undefined;
         return `${url.protocol}//${url.host}`;
     } catch {
@@ -413,7 +416,7 @@ export async function forwardTool(proxyBase: string, conversationId: string, too
     }, effectiveToolTimeoutMs(proxyBase, tool), signal);
     const data = json as { ok?: boolean; result?: string; error?: string; outcome?: unknown; blocksCreated?: unknown } | undefined;
     if (!ok || !data?.ok) {
-        throw new Error(`bili proxy tool ${tool} failed (${status}): ${data?.error ?? "unknown error"}`);
+        throw new Error(`trillion proxy tool ${tool} failed (${status}): ${data?.error ?? "unknown error"}`);
     }
     const outcome = parseToolOutcome(data.outcome);
     const blocksCreated = parseBlocksCreated(data.blocksCreated);
@@ -484,9 +487,9 @@ export async function fetchStaleNotice(proxyBase: string): Promise<string | unde
     // its commit so users can tell which build is actually answering.
     const runningCommit = typeof s.commit === "string" && s.commit.length > 0 ? s.commit : undefined;
     const tail = s.autoRestartOnUpdate === true
-        ? " — auto-restart is enabled but did not fire this cycle; check the bili log"
+        ? " — auto-restart is enabled but did not fire this cycle; check the trillion log"
         : " — restart the host to activate (or enable --auto-restart-on-update)";
-    return `⚠️ billion-context is stale: running v${running}${runningCommit ? ` (${runningCommit})` : ""} but v${installed} is installed${tail}.`;
+    return `⚠️ trillion-context is stale: running v${running}${runningCommit ? ` (${runningCommit})` : ""} but v${installed} is installed${tail}.`;
 }
 
 /** #1365: poll the attach liveness probe until it answers or the deadline
@@ -513,12 +516,12 @@ export const V2_SYNTHETIC_TEXT = "[bili-acp-status] ACP status panel was display
 /** Armed-but-idle /acp notice (proxy live, no model request sent yet). One
  *  source of truth for pi / dsh / opencode (#883). */
 export function armedIdleNotice(version: string, base?: string): string {
-    return `billion-context@${version} — proxy connected${base ? ` via ${base}` : ""}, compression armed. No model request yet; send one, then run /acp again.`;
+    return `trillion-context@${version} — proxy connected${base ? ` via ${base}` : ""}, compression armed. No model request yet; send one, then run /acp again.`;
 }
 
 /** Fallback when the version probe also fails — a warning, not an info notice. */
 export function noSessionWarning(): string {
-    return "bili: no ACP session yet (send a model request first, then run /acp)";
+    return "trillion: no ACP session yet (send a model request first, then run /acp)";
 }
 
 // The OpenCode V2 TUI renders a synthetic message as a visible Notice row only while its display

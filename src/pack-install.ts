@@ -24,7 +24,7 @@ import os from "node:os";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { isValidPackName, sanitizePackSurface, type PromptPackFile } from "acp-kernel";
-import { configDir } from "./paths.js";
+import { configDir, projectDir } from "./paths.js";
 import { packSurfaceHasContent } from "./web/api.js";
 
 /** The file an npm package must ship to be installable as a pack. */
@@ -41,7 +41,7 @@ interface PackInstallOptions {
 
 /** Directory a pack lands in, by target. */
 export function packDirFor(project: boolean): string {
-    return project ? path.join(process.cwd(), ".billion-context", "packs") : path.join(configDir(), "packs");
+    return project ? path.join(projectDir(), "packs") : path.join(configDir(), "packs");
 }
 
 interface InstalledPack {
@@ -145,7 +145,7 @@ export function installPackFromNpm(spec: string, options: PackInstallOptions = {
 
         const entryPath = path.join(installed.dir, PACK_ENTRY_FILE);
         if (!existsSync(entryPath)) {
-            throw new Error(`${trimmed} is not a billion-context pack: it has no \`${PACK_ENTRY_FILE}\` in the package root (that file holds the pack JSON — see CONFIGURATION.md “Pack file format”)`);
+            throw new Error(`${trimmed} is not a trillion-context pack: it has no \`${PACK_ENTRY_FILE}\` in the package root (that file holds the pack JSON — see CONFIGURATION.md “Pack file format”)`);
         }
         let parsed: unknown;
         try { parsed = JSON.parse(readFileSync(entryPath, "utf8")); }

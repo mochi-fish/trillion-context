@@ -482,14 +482,15 @@ function detectHostTheme(): "light" | "dark" | undefined {
 }
 
 const zh: Dict = {
-    "nav": "bili设置",
-    "title": "billion-context 压缩代理",
+    "coinstall": "同一个 profile 里还装着上游 billion-context，两个压缩插件不能同时用。请卸掉其中一个（dsh plugin --profile <名字> remove billion-context）后重启 DSH。",
+    "nav": "trillion设置",
+    "title": "trillion-context 压缩代理",
     "open": "打开 Web UI",
     "hint": "查看压缩状态、会话与上下文窗口。",
-    "degraded": "当前 dsh 进程未绑定 bili 代理（未经 bili dsh 启动，或代理尚未就绪）——先运行 /acp，或改用 bili dsh 启动。",
-    "connecting": "正在连接 bili 代理…",
-    "stale": "运行中的 bili 代理比已安装的配置文件旧：本页面已加载新版界面，但代理进程仍在提供旧版服务，暂时无法打开内嵌页面。若本应用已运行新版本，启动一个新会话即会自动换上新代理（也可手动结束旧代理进程立即生效）；若应用本身还是旧版本，请完全退出并重新启动 dsh。恢复前可点下方按钮直接打开 Web UI。",
-    "remote_blocked": "本页面通过远程地址访问，而 bili 面板运行在服务器本机的回环地址（127.0.0.1）上——你的浏览器无法直连它（直连会指向你自己的电脑）。要远程打开面板：在服务器上编辑 ~/.config/billion-context/billion-context.json，向顶层对象加入下方字段并保存——本页会在数秒内自动生效（无需重启 dsh，刷新页面同样可以）；若你能直接访问该面板地址，也可点下方按钮在配置页开启。",
+    "degraded": "当前 dsh 进程未绑定 trillion 代理（未经 trillion dsh 启动，或代理尚未就绪）——先运行 /acp，或改用 trillion dsh 启动。",
+    "connecting": "正在连接 trillion 代理…",
+    "stale": "运行中的 trillion 代理比已安装的配置文件旧：本页面已加载新版界面，但代理进程仍在提供旧版服务，暂时无法打开内嵌页面。若本应用已运行新版本，启动一个新会话即会自动换上新代理（也可手动结束旧代理进程立即生效）；若应用本身还是旧版本，请完全退出并重新启动 dsh。恢复前可点下方按钮直接打开 Web UI。",
+    "remote_blocked": "本页面通过远程地址访问，而 trillion 面板运行在服务器本机的回环地址（127.0.0.1）上——你的浏览器无法直连它（直连会指向你自己的电脑）。要远程打开面板：在服务器上编辑 ~/.config/trillion-context/trillion-context.json，向顶层对象加入下方字段并保存——本页会在数秒内自动生效（无需重启 dsh，刷新页面同样可以）；若你能直接访问该面板地址，也可点下方按钮在配置页开启。",
     "remote_open_config": "打开配置页",
     "tab_overview": "总览",
     "tab_sessions": "会话",
@@ -501,24 +502,25 @@ const zh: Dict = {
     "ctx_waiting": "等待首个模型请求…",
     "ctx_nodata": "暂无上下文数据——完成一次模型请求后自动刷新。",
     "ctx_refresh": "刷新",
-    "upstreams_label": "bili 上游状态",
+    "upstreams_label": "trillion 上游状态",
     "upstreams_down_one": "1 个上游不可用",
     "upstreams_down_many": "{n} 个上游不可用",
     "upstream_retry_hint": "约 {s}s 后重试",
-    "probe_error": "连接 bili 代理失败——最近一次探测报出的错误（可复制，便于反馈）：",
+    "probe_error": "连接 trillion 代理失败——最近一次探测报出的错误（可复制，便于反馈）：",
     "copy": "复制",
     "copied": "已复制",
 };
 
 const en: Dict = {
-    "nav": "bili",
-    "title": "billion-context compression proxy",
+    "coinstall": "The same DSH profile also has the upstream billion-context plugin installed — two compression plugins cannot run together. Remove one of them (dsh plugin --profile <name> remove billion-context) and restart DSH.",
+    "nav": "trillion",
+    "title": "trillion-context compression proxy",
     "open": "Open Web UI",
     "hint": "Inspect compression status, sessions and context windows.",
-    "degraded": "This dsh process is not bound to a bili proxy (not launched via bili dsh, or the proxy is not up yet) — run /acp first, or launch through bili dsh.",
-    "connecting": "Connecting to the bili proxy…",
-    "stale": "The running bili proxy is older than the installed profile: this page already runs the new face, but the proxy process still serves the old build, so the embedded page cannot be opened yet. If this app itself runs the new version, starting a new session swaps in the new proxy automatically (or kill the old proxy process manually for an immediate switch); if the app itself is still on the old version, fully quit and relaunch dsh. Until then, use the button below to open the Web UI directly.",
-    "remote_blocked": "This page is reached through a remote address, but the bili panel runs on the server's own loopback address (127.0.0.1) — your browser cannot reach it directly (it would point at your own machine). To open the panel remotely: edit ~/.config/billion-context/billion-context.json on the server and add the field below to the top-level object — this page picks it up within seconds (no dsh restart needed; reloading works too); if you CAN reach that panel address directly, use the button below to enable it from the config page.",
+    "degraded": "This dsh process is not bound to a trillion proxy (not launched via trillion dsh, or the proxy is not up yet) — run /acp first, or launch through trillion dsh.",
+    "connecting": "Connecting to the trillion proxy…",
+    "stale": "The running trillion proxy is older than the installed profile: this page already runs the new face, but the proxy process still serves the old build, so the embedded page cannot be opened yet. If this app itself runs the new version, starting a new session swaps in the new proxy automatically (or kill the old proxy process manually for an immediate switch); if the app itself is still on the old version, fully quit and relaunch dsh. Until then, use the button below to open the Web UI directly.",
+    "remote_blocked": "This page is reached through a remote address, but the trillion panel runs on the server's own loopback address (127.0.0.1) — your browser cannot reach it directly (it would point at your own machine). To open the panel remotely: edit ~/.config/trillion-context/trillion-context.json on the server and add the field below to the top-level object — this page picks it up within seconds (no dsh restart needed; reloading works too); if you CAN reach that panel address directly, use the button below to enable it from the config page.",
     "remote_open_config": "Open config page",
     "tab_overview": "Overview",
     "tab_sessions": "Sessions",
@@ -530,11 +532,11 @@ const en: Dict = {
     "ctx_waiting": "Waiting for the first model request…",
     "ctx_nodata": "No context data yet — refreshes automatically after the first model request.",
     "ctx_refresh": "Refresh",
-    "upstreams_label": "bili upstream status",
+    "upstreams_label": "trillion upstream status",
     "upstreams_down_one": "1 upstream unavailable",
     "upstreams_down_many": "{n} upstreams unavailable",
     "upstream_retry_hint": "~{s}s until retry",
-    "probe_error": "Failed to reach the bili proxy — last probe error (copyable for reporting):",
+    "probe_error": "Failed to reach the trillion proxy — last probe error (copyable for reporting):",
     "copy": "Copy",
     "copied": "Copied",
 };
@@ -556,6 +558,13 @@ function readOrigin(): string | undefined {
  *  `label` overrides the built-in "上下文"/"Context" for machines where another
  *  plugin occupies the same name. Both fail open: absent fields (legacy host,
  *  pre-bootstrap page load) keep today's behavior byte-identical. */
+/** trillion-context: the host half saw upstream billion-context installed in
+ *  the same profile (upstream-coinstall.ts) — the panel shows a warning row. */
+function readCoinstallUpstream(): boolean {
+    const g = globalThis as { __BILI__?: { coinstallUpstream?: unknown } };
+    return g.__BILI__?.coinstallUpstream === true;
+}
+
 function readCtxTabFace(): { hidden: boolean; label: string | undefined } {
     const g = globalThis as { __BILI__?: { contextTab?: unknown; contextTabLabel?: unknown } };
     const snap = g.__BILI__;
@@ -728,7 +737,7 @@ export function apply(ctx: ClientContext): void {
     const enDict = en;
     ctx.effect(
         () => ctx.locale.register(NS, { zh: zhDict, en: enDict }),
-        "bili: dictionaries",
+        "trillion: dictionaries",
     );
     const t = ctx.locale.bind(NS);
     // #3862: per-session Context tab (conversation.view slot). Embeds the web
@@ -1053,6 +1062,9 @@ export function apply(ctx: ClientContext): void {
             "div",
             { style: { display: "flex", flexDirection: "column", gap: 12, padding: "20px 8px" } },
             titled ? createElement("h3", { style: { margin: 0, fontSize: 16, fontWeight: 600 } }, t("title")) : null,
+            readCoinstallUpstream()
+                ? createElement("div", { role: "alert", style: { padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(217,63,11,0.5)", background: "rgba(217,63,11,0.1)", fontSize: 13, lineHeight: 1.6 } }, t("coinstall"))
+                : null,
             middle,
             createElement(
                 "div",
@@ -1109,7 +1121,7 @@ export function apply(ctx: ClientContext): void {
     );
     ctx.slots.inject(
         "plugins.bundle.config",
-        () => ctx.slots.register({ name: "plugins.bundle.config", key: "billion-context", locale: NS }, panel(false)),
+        () => ctx.slots.register({ name: "plugins.bundle.config", key: "@mochi-fish/trillion-context", locale: NS }, panel(false)),
     );
     // #3862: session Context tab. order 30 sits right of the built-in chat (0)
     // and trajectory (10) tabs and right of dsh-context's Context tab (20)

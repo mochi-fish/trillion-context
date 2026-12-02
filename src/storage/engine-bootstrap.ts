@@ -496,7 +496,7 @@ export function nodeSqliteUpgradeHint(nodeVersion: string = process.versions.nod
     // (asking about THIS process) takes that branch: an explicit nodeVersion is a
     // question about Node and keeps the Node answer, which is what the bootstrap
     // tests pin.
-    if (isBunRuntime() && nodeVersion === process.versions.node) return " — bun's builtin bun:sqlite is unavailable here; run bili under a bun build that ships bun:sqlite, or under Node.js >= 22.5 for the builtin node:sqlite";
+    if (isBunRuntime() && nodeVersion === process.versions.node) return " — bun's builtin bun:sqlite is unavailable here; run trillion under a bun build that ships bun:sqlite, or under Node.js >= 22.5 for the builtin node:sqlite";
     const parts = nodeVersion.split(".").map((p) => Number.parseInt(p, 10));
     const major = parts[0];
     const minor = parts[1];

@@ -328,7 +328,7 @@ test("real CLI: duplicate-start burst keeps the serving process in unified mode"
         });
         const res = await fetch(`http://127.0.0.1:${port}/__bili/status`);
         assert.equal(res.status, 200, "the serving process must still be serving after the burst");
-        const logText = fs.readFileSync(path.join(stateHome, "billion-context", "bili.log"), "utf8");
+        const logText = fs.readFileSync(path.join(stateHome, "trillion-context", "trillion.log"), "utf8");
         const adopts = logText.split("\n").filter((line) => line.includes("exiting before persistence initialization")).length;
         assert.ok(adopts >= 4, `expected 4 durably flushed adopt lines, saw ${adopts}\n${logText}`);
         const enabled = logText.match(/\[storage\] unified FULL mode ENABLED/g) ?? [];

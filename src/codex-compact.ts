@@ -19,6 +19,10 @@ function declaredPluginAgent(headers: Record<string, string | string[] | undefin
 
 export const CODEX_COMPACT_ID_PREFIX = "fc_bili_";
 export const CODEX_COMPACT_SENTINEL = "bili:acp:";
+/** trillion-context: spellings a later release may write — recognised on
+ *  echo now, never written by this one. */
+const CODEX_COMPACT_ID_PREFIX_TRILLION = "fc_trillion_";
+const CODEX_COMPACT_SENTINEL_TRILLION = "trillion:acp:";
 
 const CODEX_UA_PREFIXES = ["codex_cli_rs/", "codex_exec/", "codex desktop/"];
 
@@ -156,8 +160,8 @@ export function carriesCodexLocalCompactionSummary(msgs: readonly { text?: unkno
 export function isBiliCompactionItem(item: unknown): boolean {
     const it = item as { type?: unknown; id?: unknown; encrypted_content?: unknown } | null;
     if (!it || it.type !== "compaction") return false;
-    if (typeof it.id === "string" && it.id.startsWith(CODEX_COMPACT_ID_PREFIX)) return true;
-    if (typeof it.encrypted_content === "string" && it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL)) return true;
+    if (typeof it.id === "string" && (it.id.startsWith(CODEX_COMPACT_ID_PREFIX) || it.id.startsWith(CODEX_COMPACT_ID_PREFIX_TRILLION))) return true;
+    if (typeof it.encrypted_content === "string" && (it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL) || it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL_TRILLION))) return true;
     return false;
 }
 
@@ -169,8 +173,10 @@ export function stripBiliCompactionItems<T>(input: T[]): T[] {
 function extractBiliSummary(item: unknown): string | undefined {
     const it = item as { encrypted_content?: unknown } | null;
     if (!it || typeof it.encrypted_content !== "string") return undefined;
-    if (!it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL)) return undefined;
-    const text = it.encrypted_content.slice(CODEX_COMPACT_SENTINEL.length);
+    const sentinel = it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL) ? CODEX_COMPACT_SENTINEL
+        : it.encrypted_content.startsWith(CODEX_COMPACT_SENTINEL_TRILLION) ? CODEX_COMPACT_SENTINEL_TRILLION : undefined;
+    if (sentinel === undefined) return undefined;
+    const text = it.encrypted_content.slice(sentinel.length);
     return text.length > 0 ? text : undefined;
 }
 
@@ -184,6 +190,8 @@ function extractBiliSummary(item: unknown): string | undefined {
 // #1634: exact handoff header the model sees on the responses wire; the
 // output-side stripper keys off this constant (single source of truth).
 export const CODEX_FORGED_HANDOFF_HEADER = "[bili] context summary after compaction:";
+/** trillion-context: recognised spelling of the handoff header (not written by this release). */
+export const CODEX_FORGED_HANDOFF_HEADER_TRILLION = "[trillion] context summary after compaction:";
 
 export function replaceBiliCompactionItems<T>(input: T[]): { items: T[]; replaced: number; dropped: number } {
     const items: T[] = [];

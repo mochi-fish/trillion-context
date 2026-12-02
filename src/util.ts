@@ -76,7 +76,7 @@ export function hashId(s: string): string {
  */
 export function strippedResponseIdWarning(prevId: unknown): string | null {
     if (typeof prevId !== "string" || prevId.length === 0) return null;
-    return `responses previous_response_id=${prevId} stripped without rebuilding referenced history (#1954): bili replays input as full history, so a Responses native-chaining (delta) continuation loses prior turns upstream yet still returns 200. Send full input/output history, or set ACP_KEEP_RESPONSE_ID=1 to preserve the id.`;
+    return `responses previous_response_id=${prevId} stripped without rebuilding referenced history (#1954): trillion replays input as full history, so a Responses native-chaining (delta) continuation loses prior turns upstream yet still returns 200. Send full input/output history, or set ACP_KEEP_RESPONSE_ID=1 to preserve the id.`;
 }
 
 /** True if a socket remote address is loopback. Covers the IPv4 127.0.0.0/8

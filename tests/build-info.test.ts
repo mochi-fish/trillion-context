@@ -75,12 +75,12 @@ test("--version prints semver plus commit and stays regex-friendly", { skip: !fs
     assert.equal(r.status, 0, `stderr: ${r.stderr}`);
     // First token stays a bare semver (existing consumers match /x.y.z/);
     // the parenthesised commit rides after it.
-    assert.match(r.stdout.trim(), /^\d+\.\d+\.\d+ \([0-9a-f]{7,12}(-dirty)?\)$|^unknown$/);
+    assert.match(r.stdout.trim(), /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)? \([0-9a-f]{7,12}(-dirty)?\)$|^unknown$/);
     assert.ok(r.stdout.trim().startsWith(`${VERSION} `), `stdout must lead with ${VERSION}: ${r.stdout}`);
 });
 
 test("package name unchanged (sanity)", () => {
-    assert.equal(PACKAGE_NAME, "billion-context");
+    assert.equal(PACKAGE_NAME, "@mochi-fish/trillion-context");
 });
 
 test("health and overview endpoints expose the commit", { timeout: 90_000, skip: !fs.existsSync(distEntry) && "dist not built yet (npm run build)" }, async (t) => {
@@ -126,7 +126,7 @@ test("health and overview endpoints expose the commit", { timeout: 90_000, skip:
         await new Promise((r) => setTimeout(r, 250));
     }
     assert.ok(health?.ok, "proxy never became healthy");
-    assert.match(String(health.version), /^\d+\.\d+\.\d+$/);
+    assert.match(String(health.version), /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?$/);
     assert.match(String(health.commit), /^([0-9a-f]{7,12})(-dirty)?$|^unknown$/);
     const overview = (await (await fetch(`${origin}/__bili/overview`)).json()) as { commit?: string };
     assert.match(String(overview.commit), /^([0-9a-f]{7,12})(-dirty)?$|^unknown$/);

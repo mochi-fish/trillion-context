@@ -42,6 +42,7 @@ import {
     type PluginContext,
 } from "../src/agent/dsh-native.ts";
 import { rmrf } from "./tmp-rm.ts";
+import { LOG_FILE_NAME } from "../src/paths.ts";
 
 // The node:test runner sets NODE_TEST_CONTEXT itself; set defensively so a
 // standalone file run behaves identically (dsh-native reads it lazily).
@@ -156,8 +157,9 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
     }
 }
 
+// trillion-context: a fresh XDG state root resolves to the new dir, and the log name follows the dir
 function logFileOf(home: string): string {
-    return path.join(home, "billion-context", "bili.log");
+    return path.join(home, "trillion-context", LOG_FILE_NAME);
 }
 
 test("#3380 incident repro: identity survives proxy death + respawn — no doomed re-registration ever runs", async () => {
@@ -318,7 +320,7 @@ test("#3380 P2 notice: exactly one loud restart hint across a long failure strea
             resetRootLayer();
             const raw = mockCtx({ registerError: () => new Error("manifest down (persistent)") });
             apply(mockCtxTyped(raw));
-            const MARKER = "bili tools still unavailable after";
+            const MARKER = "trillion tools still unavailable after";
             await waitFor(() => {
                 if (_registerStateForTest().failStreak < 7) return false;
                 const log = fs.existsSync(logFileOf(stateHome)) ? fs.readFileSync(logFileOf(stateHome), "utf8") : "";

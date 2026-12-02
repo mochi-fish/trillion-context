@@ -108,10 +108,10 @@ export function stripKimiManagedBlock(text: string): { text: string; hadBlock: b
                 end = i;
                 break;
             }
-            throw new Error("config.toml contains a stray \"# bili end\" marker outside a managed block — fix it manually or run `bili plugin remove kimi`");
+            throw new Error("config.toml contains a stray \"# bili end\" marker outside a managed block — fix it manually or run `trillion plugin remove kimi`");
         }
     }
-    if (start >= 0 && end < 0) throw new Error("config.toml managed block is truncated (missing \"# bili end\") — fix it manually or run `bili plugin remove kimi`");
+    if (start >= 0 && end < 0) throw new Error("config.toml managed block is truncated (missing \"# bili end\") — fix it manually or run `trillion plugin remove kimi`");
     if (start < 0) return { text, hadBlock: false };
     // drop one blank separator line left behind above the block
     const cutFrom = start > 0 && doc.lines[start - 1].trim() === "" ? start - 1 : start;
@@ -135,7 +135,7 @@ export function kimiProxiedBaseUrl(port: number, upstream: string): string {
 }
 
 export function extractBiliUpstream(baseUrl: string): string | undefined {
-    const m = /^https?:\/\/[^/]+\/bili\/(https?:\/\/.+)$/.exec(baseUrl);
+    const m = /^https?:\/\/[^/]+\/(?:bili|trillion)\/(https?:\/\/.+)$/.exec(baseUrl);
     return m?.[1]?.replace(/\/+$/, "");
 }
 
@@ -146,8 +146,8 @@ export function extractBiliUpstream(baseUrl: string): string | undefined {
 function renderKimiManagedBlock(state: KimiRouteState, prevDefaultModel: string): string {
     const out: string[] = [];
     out.push(KIMI_MANAGED_BEGIN);
-    out.push(`# Routes ${KIMI_ALIAS} through the local bili proxy. Managed by `);
-    out.push("# billion-context — edits here are overwritten; uninstall restores your config.");
+    out.push(`# Routes ${KIMI_ALIAS} through the local trillion proxy. Managed by `);
+    out.push("# trillion-context — edits here are overwritten; uninstall restores your config.");
     out.push(`[providers.${KIMI_PROVIDER}]`);
     out.push('type = "kimi"');
     out.push(`base_url = "${kimiProxiedBaseUrl(state.port, state.upstream)}"`);
@@ -196,7 +196,7 @@ export function applyKimiManagedConfig(text: string, state: KimiRouteState): str
     for (const line of doc.lines) {
         const parts = headerParts(line);
         if (parts && ((parts[0] === "providers" && parts[1] === KIMI_PROVIDER) || (parts[0] === "models" && parts[1] === KIMI_ALIAS))) {
-            throw new Error(`config.toml already defines [${parts.slice(0, 2).join(".")}] outside the bili managed block — rename it, or run \`bili plugin remove kimi\` first`);
+            throw new Error(`config.toml already defines [${parts.slice(0, 2).join(".")}] outside the trillion managed block — rename it, or run \`trillion plugin remove kimi\` first`);
         }
     }
     const headerAt = firstTableHeaderIndex(doc.lines);
@@ -402,8 +402,8 @@ export function resolveKimiRoute(text: string, env: NodeJS.ProcessEnv): KimiRout
         const selfModel = scan.models.get(KIMI_ALIAS);
         const upstream = selfProv?.baseUrl ? extractBiliUpstream(selfProv.baseUrl) : undefined;
         const auth = authLinesFor(selfProv);
-        if (!auth) return { ok: false, reason: "managed block lost its credentials — run `bili plugin remove kimi` and reinstall" };
-        if (!upstream) return { ok: false, reason: "managed block base_url no longer embeds a bili route — run `bili plugin remove kimi` and reinstall" };
+        if (!auth) return { ok: false, reason: "managed block lost its credentials — run `trillion plugin remove kimi` and reinstall" };
+        if (!upstream) return { ok: false, reason: "managed block base_url no longer embeds a trillion route — run `trillion plugin remove kimi` and reinstall" };
         return {
             ok: true,
             upstream,

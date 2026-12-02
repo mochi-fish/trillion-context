@@ -53,136 +53,136 @@ import { renderJson, renderText, runDiff } from "./acp-cache-diff.js";
 import { fixDshLedgers, renderDoctorReport, renderLedgerFixReport, runDoctor } from "./doctor.js";
 import { VERSION, PACKAGE_NAME, BUILD_COMMIT } from "./version.js";
 
-const HELP = `bili ${VERSION} — billion-context proxy
+const HELP = `trillion ${VERSION} — trillion-context proxy (a fork of billion-context)
 
 Usage:
-  bili [start] [options]           start the proxy (default: reads ${defaultConfigFile()})
-  bili pi [opts --] [args]         start a proxy + launch pi against it (cert-MITM)
-  bili pi-test [opts --] [args]    like bili pi but injects --no-extensions (clean test)
-  bili pi-inline [opts --] [args]  launch pi on the in-process engine — no proxy at all (BILI_PI_INLINE)
-  bili opencode-inline [opts --] [args]  launch opencode on the in-process engine — no proxy at all (BILI_OPENCODE_INLINE)
-  bili codex [opts --] [args]      start a proxy + launch codex against it (cert-MITM)
-  bili claude [opts --] [args]     start a proxy + launch claude against it (cert-MITM)
-  bili omp [opts --] [args]        start a proxy + launch omp against it (cert-MITM)
-  bili opencode [opts --] [args]   start a proxy + launch opencode against it (cert-MITM)
-  bili hermes [opts --] [args]     start a proxy + launch hermes-agent against it (/bili/ rewrite)
-  bili dsh [opts --] [args]        start a proxy + launch deepseek-harness against it (/bili/ rewrite)
-  bili codebuddy [opts --] [args]  start a proxy + launch codebuddy against it (/bili/ rewrite)
-  bili qoder [opts --] [args]      start a proxy + launch qoder against it (cert-MITM)
-  bili trae [opts --] [args]       start a proxy + launch Trae CLI against it (cert-MITM)
-  bili jcode [opts --] [args]      start a proxy + launch jcode against it (cert-MITM)
-  bili kimi [opts --] [args]       start a proxy + launch Kimi Code against it (cert-MITM)
-  bili gemini [opts --] [args]     start a proxy + launch Gemini CLI against it (GOOGLE_GEMINI_BASE_URL /bili/ rewrite)
-  bili iflow [opts --] [args]      start a proxy + launch iFlow CLI against it (IFLOW_BASE_URL /bili/ rewrite)
-  bili qwen [opts --] [args]       start a proxy + launch Qwen Code against it (cert-MITM)
-  bili antigravity [opts --] [args] start a proxy + launch Antigravity CLI (agy) against it (CLOUD_CODE_URL /bili/ rewrite)
-  bili mcode [opts --] [args]      start a proxy + launch MiniMax Code against it (cert-MITM)
-  bili aider [opts --] [args]      start a proxy + launch aider against it (cert-MITM)
-  bili copilot [opts --] [args]    start a proxy + launch Copilot CLI against it (cert-MITM)
-  bili kiro [opts --] [args]       start a proxy + launch Kiro CLI (kiro-cli) against it (cert-MITM)
-  bili amp [opts --] [args]        start a proxy + launch Amp against it (cert-MITM)
-  bili crush [opts --] [args]      start a proxy + launch Crush against it (cert-MITM)
-  bili zed [opts --] [args]        start a proxy + launch the Zed editor against it (cert-MITM)
-  bili goose [opts --] [args]      start a proxy + launch Goose against it (base-URL redirect)
-  bili test pi                     non-polluting pi smoke test through the proxy
-  bili export [session] [--full]   list sessions / export one as a Markdown handoff
+  trillion [start] [options]       start the proxy (default: reads ${defaultConfigFile()})
+  trillion pi [opts --] [args]     start a proxy + launch pi against it (cert-MITM)
+  trillion pi-test [opts --] [args]  like trillion pi but injects --no-extensions (clean test)
+  trillion pi-inline [opts --] [args]  launch pi on the in-process engine — no proxy at all (BILI_PI_INLINE)
+  trillion opencode-inline [opts --] [args]  launch opencode on the in-process engine — no proxy at all (BILI_OPENCODE_INLINE)
+  trillion codex [opts --] [args]  start a proxy + launch codex against it (cert-MITM)
+  trillion claude [opts --] [args]  start a proxy + launch claude against it (cert-MITM)
+  trillion omp [opts --] [args]    start a proxy + launch omp against it (cert-MITM)
+  trillion opencode [opts --] [args]  start a proxy + launch opencode against it (cert-MITM)
+  trillion hermes [opts --] [args]  start a proxy + launch hermes-agent against it (/bili/ rewrite)
+  trillion dsh [opts --] [args]    start a proxy + launch deepseek-harness against it (/bili/ rewrite)
+  trillion codebuddy [opts --] [args]  start a proxy + launch codebuddy against it (/bili/ rewrite)
+  trillion qoder [opts --] [args]  start a proxy + launch qoder against it (cert-MITM)
+  trillion trae [opts --] [args]   start a proxy + launch Trae CLI against it (cert-MITM)
+  trillion jcode [opts --] [args]  start a proxy + launch jcode against it (cert-MITM)
+  trillion kimi [opts --] [args]   start a proxy + launch Kimi Code against it (cert-MITM)
+  trillion gemini [opts --] [args]  start a proxy + launch Gemini CLI against it (GOOGLE_GEMINI_BASE_URL /bili/ rewrite)
+  trillion iflow [opts --] [args]  start a proxy + launch iFlow CLI against it (IFLOW_BASE_URL /bili/ rewrite)
+  trillion qwen [opts --] [args]   start a proxy + launch Qwen Code against it (cert-MITM)
+  trillion antigravity [opts --] [args] start a proxy + launch Antigravity CLI (agy) against it (CLOUD_CODE_URL /bili/ rewrite)
+  trillion mcode [opts --] [args]  start a proxy + launch MiniMax Code against it (cert-MITM)
+  trillion aider [opts --] [args]  start a proxy + launch aider against it (cert-MITM)
+  trillion copilot [opts --] [args]  start a proxy + launch Copilot CLI against it (cert-MITM)
+  trillion kiro [opts --] [args]   start a proxy + launch Kiro CLI (kiro-cli) against it (cert-MITM)
+  trillion amp [opts --] [args]    start a proxy + launch Amp against it (cert-MITM)
+  trillion crush [opts --] [args]  start a proxy + launch Crush against it (cert-MITM)
+  trillion zed [opts --] [args]    start a proxy + launch the Zed editor against it (cert-MITM)
+  trillion goose [opts --] [args]  start a proxy + launch Goose against it (base-URL redirect)
+  trillion test pi                 non-polluting pi smoke test through the proxy
+  trillion export [session] [--full]  list sessions / export one as a Markdown handoff
                                     (--full includes original messages; --output FILE;
                                     --jsonl renders a deterministic JSONL dump from the
                                     unified tables, falling back to the legacy tail)
-  bili sessions ls                  list persisted sessions: id, label, size (decoded
+  trillion sessions ls              list persisted sessions: id, label, size (decoded
                                     bytes), last-updated, storage status (active/archived)
-  bili sessions rm <id>             delete one session outright — files + index.db rows,
+  trillion sessions rm <id>         delete one session outright — files + index.db rows,
                                     shared-content refs released; VACUUMs afterwards
                                     (--no-vacuum skips the shrink)
-  bili sessions archive <id>        move one session out of index.db into the single
+  trillion sessions archive <id>    move one session out of index.db into the single
                                     append-only archive log (rows swept, restorable)
-   bili sessions restore <id>        bring an archived session back into index.db
-   bili sessions foreign-blocks      list fold blocks whose covered messages never
+   trillion sessions restore <id>    bring an archived session back into index.db
+   trillion sessions foreign-blocks  list fold blocks whose covered messages never
                                      belonged to their session's transcript (dry-run;
                                      --apply reversibly archives them, --restore
                                      <sid>:<bid> brings one back). Catches legacy
                                      cross-session fold blocks that linger after upgrade
-   bili storage gc                   run the storage sweep now (#3911): archive sessions
+   trillion storage gc               run the storage sweep now (#3911): archive sessions
                                     older than storage.archiveAfterDays (default 365),
                                     release unreferenced content, shrink index.db
                                     (--days N overrides the age; --vacuum full|incremental;
                                     prints the sweep plan first, --dry-run stops there)
-  bili pack install <npm-spec>     npm-install a custom compress prompt pack
-  bili pack list / remove <name>   list resolvable packs / delete a local pack file
-                                   (--project targets ./.billion-context/packs/ instead;
+  trillion pack install <npm-spec>  npm-install a custom compress prompt pack
+  trillion pack list / remove <name>  list resolvable packs / delete a local pack file
+                                   (--project targets ./.trillion-context/packs/ instead;
                                     install also accepts --force to replace an existing pack)
-  bili acp-cache diff <dir>        offline prefix-diff attribution over ACP_DUMP_BODY
+  trillion acp-cache diff <dir>    offline prefix-diff attribution over ACP_DUMP_BODY
                                    dumps: pairs adjacent requests per session and classifies
                                    each (pure-append / mid-stream-rewrite / prefix-stable-miss);
                                    --json machine output, --log FILE correlates [acp-usage]
-                                   lines (default <dir>/bili.log), --no-log skips, --session SID filters
-  bili update                      check for & install a newer version now
-  bili doctor                      audit every install lane: versions, owners,
+                                   lines (default <dir>/trillion.log or bili.log), --no-log skips, --session SID filters
+  trillion update                  check for & install a newer version now
+  trillion doctor                  audit every install lane: versions, owners,
                                     freshness vs registry, running proxy processes
                                     (read-only; --json for machine-readable output);
                                     --fix converges drifted dsh-profile ledgers
                                     (manifest/lockfile/copy) to the on-disk copy
                                     and prints every change it makes
-  bili plugin install <agent>      install the thin plugin into a host (pi/omp/
+  trillion plugin install <agent>  install the thin plugin into a host (pi/omp/
                                     claude/codex/opencode/dsh/kimi; original backed up once)
                                     --with-mcp (opencode only) also adds the mcp.bili
                                     MCP face; default is the native plugin tools only
-  bili plugin remove <agent>       remove it again
-  bili plugin update [agent]      update each lane's bili presence through its
+  trillion plugin remove <agent>   remove it again
+  trillion plugin update [agent]  update each lane's trillion presence through its
                                     own owner (#991): reference lanes follow the
                                     global install, dsh bundles refresh through
                                     dsh's channel, host-owned copies are pointed
                                     at their host's updater — never overwritten
-  bili plugin list                 show install status + installed (on-disk) version for every host
-  bili mcp                         run the bili MCP server standalone (stdio)
-  bili plugin-register <id>        pre-bind a conversation to the plugin mode
+  trillion plugin list             show install status + installed (on-disk) version for every host
+  trillion mcp                     run the bili MCP server standalone (stdio)
+  trillion plugin-register <id>    pre-bind a conversation to the plugin mode
                                     (--origin URL, --agent name)
-  bili --version                   print version
-  bili --help                      show this help
+  trillion --version               print version
+  trillion --help                  show this help
 
-Launcher (bili pi / bili codex / bili claude / bili omp / bili opencode / bili hermes / bili dsh / bili codebuddy / bili qoder / bili trae / bili jcode / bili kimi / bili gemini / bili iflow / bili qwen / bili antigravity / bili mcode / bili aider / bili copilot / bili amp / bili crush / bili zed / bili goose / bili kiro):
+Launcher (trillion pi / trillion codex / trillion claude / trillion omp / trillion opencode / trillion hermes / trillion dsh / trillion codebuddy / trillion qoder / trillion trae / trillion jcode / trillion kimi / trillion gemini / trillion iflow / trillion qwen / trillion antigravity / trillion mcode / trillion aider / trillion copilot / trillion amp / trillion crush / trillion zed / trillion goose / trillion kiro):
   Brings up a proxy on an independent port (a fresh instance every launch), then runs the client pointed at it via HTTPS_PROXY + the proxy's
   MITM CA — no config-file edits. Discovered HTTPS upstream domains are
   auto-whitelisted for MITM so the proxy TLS-terminates exactly the hosts the
   client uses; HTTP / localhost providers go direct. pi/claude/qoder trust the CA
   via NODE_EXTRA_CA_CERTS, codex/trae/jcode/aider/copilot/amp/crush/zed via SSL_CERT_FILE, kiro via both
   (aider also REQUESTS_CA_BUNDLE). Goose trusts neither (rustls), so it is redirected per-endpoint instead. Proxy killed on client exit.
-  bili flags (-F, --mitm-domain, --port, ...) must precede the client name;
+  trillion flags (-F, --mitm-domain, --port, ...) must precede the client name;
   everything after the client name is passed through to the client.
-    bili pi                               # launch pi through the proxy
-    bili pi -- print "hi"                 # args after the client are passed through
-    bili pi-test                          # pi through the proxy with extensions off (proxy owns compression)
-    bili pi-inline                        # pi with the in-process engine — no proxy, no MITM certs
-    bili opencode-inline                  # opencode with the in-process engine — no proxy, no MITM certs
-    bili codex                            # launch codex through the proxy
-    bili claude                           # launch claude through the proxy
-    bili omp                              # launch omp through the proxy (pi-based; /bili/ rewrite)
-    bili hermes                           # launch hermes-agent through the proxy (/bili/ rewrite of ~/.hermes/config.yaml)
-    bili dsh --profile web "task"         # launch deepseek-harness through the proxy (/bili/ rewrite of ~/.dsh/settings.yaml)
-    bili codebuddy                        # launch codebuddy through the proxy (CODEBUDDY_BASE_URL /bili/ rewrite)
-    bili qoder                            # launch qoder through the proxy (cert-MITM; model endpoint is hardcoded https, so no /bili/ rewrite)
-    bili trae                             # launch Trae CLI through the proxy (cert-MITM; model host via TRAE_CLI_API_HOST or --mitm-domain)
-    bili jcode                            # launch jcode through the proxy (cert-MITM; zai leg whitelisted by default)
-    bili kimi                             # launch Kimi Code through the proxy (cert-MITM; provider/model hosts from ~/.kimi-code/config.toml or the managed OAuth endpoints)
-    bili gemini                           # launch Gemini CLI through the proxy (GOOGLE_GEMINI_BASE_URL /bili/ rewrite; API-key & gateway auth)
-    bili iflow                            # launch iFlow CLI through the proxy (IFLOW_BASE_URL /bili/ rewrite of apis.iflow.cn/v1)
-    bili qwen                             # launch Qwen Code through the proxy (cert-MITM; DashScope/Qwen gateways whitelisted by default, custom relays via --mitm-domain)
-    bili antigravity                      # launch Antigravity CLI (agy) through the proxy (CLOUD_CODE_URL /bili/ rewrite of daily-cloudcode-pa.googleapis.com — real default upstream, #3129)
-    bili mcode                            # launch MiniMax Code through the proxy (cert-MITM; provider hosts from ~/.minimax*/config.yaml or the official agent.minimax.* endpoints)
-    bili aider                            # launch aider through the proxy (cert-MITM; endpoint from OPENAI_API_BASE/--openai-api-base/.aider.conf.yml or api.openai.com+api.anthropic.com by default)
-    bili copilot                          # launch Copilot CLI through the proxy (cert-MITM; api.githubcopilot.com + plan subdomains whitelisted by default)
-    bili kiro                             # launch Kiro CLI through the proxy (cert-MITM; runtime.<region>.kiro.dev model gateways whitelisted; developer/system roles re-voiced as user)
-    bili amp                              # launch Amp through the proxy (cert-MITM; ampcode.com whitelisted by default)
-    bili crush                            # launch Crush through the proxy (cert-MITM; api.anthropic.com/api.openai.com/openrouter.ai + crush.json base_urls whitelisted)
-    bili zed                              # launch the Zed editor through the proxy (cert-MITM; built-in provider hosts + settings.json api_urls whitelisted; Linux TLS env)
-    bili goose                            # launch Goose through the proxy (openai/anthropic legs via *_HOST envs, custom providers via a regenerated config overlay — real config untouched)
-    bili test pi                          # quick end-to-end check of the pi path
-    bili --mitm-domain api.foo.com pi     # add a domain to the MITM whitelist (flags precede the client)
-    bili -F http://127.0.0.1:7897 codex   # route bili's upstream through a proxy (gost-style -F)
+    trillion pi                           # launch pi through the proxy
+    trillion pi -- print "hi"             # args after the client are passed through
+    trillion pi-test                      # pi through the proxy with extensions off (proxy owns compression)
+    trillion pi-inline                    # pi with the in-process engine — no proxy, no MITM certs
+    trillion opencode-inline              # opencode with the in-process engine — no proxy, no MITM certs
+    trillion codex                        # launch codex through the proxy
+    trillion claude                       # launch claude through the proxy
+    trillion omp                          # launch omp through the proxy (pi-based; /bili/ rewrite)
+    trillion hermes                       # launch hermes-agent through the proxy (/bili/ rewrite of ~/.hermes/config.yaml)
+    trillion dsh --profile web "task"     # launch deepseek-harness through the proxy (/bili/ rewrite of ~/.dsh/settings.yaml)
+    trillion codebuddy                    # launch codebuddy through the proxy (CODEBUDDY_BASE_URL /bili/ rewrite)
+    trillion qoder                        # launch qoder through the proxy (cert-MITM; model endpoint is hardcoded https, so no /bili/ rewrite)
+    trillion trae                         # launch Trae CLI through the proxy (cert-MITM; model host via TRAE_CLI_API_HOST or --mitm-domain)
+    trillion jcode                        # launch jcode through the proxy (cert-MITM; zai leg whitelisted by default)
+    trillion kimi                         # launch Kimi Code through the proxy (cert-MITM; provider/model hosts from ~/.kimi-code/config.toml or the managed OAuth endpoints)
+    trillion gemini                       # launch Gemini CLI through the proxy (GOOGLE_GEMINI_BASE_URL /bili/ rewrite; API-key & gateway auth)
+    trillion iflow                        # launch iFlow CLI through the proxy (IFLOW_BASE_URL /bili/ rewrite of apis.iflow.cn/v1)
+    trillion qwen                         # launch Qwen Code through the proxy (cert-MITM; DashScope/Qwen gateways whitelisted by default, custom relays via --mitm-domain)
+    trillion antigravity                  # launch Antigravity CLI (agy) through the proxy (CLOUD_CODE_URL /bili/ rewrite of daily-cloudcode-pa.googleapis.com — real default upstream, #3129)
+    trillion mcode                        # launch MiniMax Code through the proxy (cert-MITM; provider hosts from ~/.minimax*/config.yaml or the official agent.minimax.* endpoints)
+    trillion aider                        # launch aider through the proxy (cert-MITM; endpoint from OPENAI_API_BASE/--openai-api-base/.aider.conf.yml or api.openai.com+api.anthropic.com by default)
+    trillion copilot                      # launch Copilot CLI through the proxy (cert-MITM; api.githubcopilot.com + plan subdomains whitelisted by default)
+    trillion kiro                         # launch Kiro CLI through the proxy (cert-MITM; runtime.<region>.kiro.dev model gateways whitelisted; developer/system roles re-voiced as user)
+    trillion amp                          # launch Amp through the proxy (cert-MITM; ampcode.com whitelisted by default)
+    trillion crush                        # launch Crush through the proxy (cert-MITM; api.anthropic.com/api.openai.com/openrouter.ai + crush.json base_urls whitelisted)
+    trillion zed                          # launch the Zed editor through the proxy (cert-MITM; built-in provider hosts + settings.json api_urls whitelisted; Linux TLS env)
+    trillion goose                        # launch Goose through the proxy (openai/anthropic legs via *_HOST envs, custom providers via a regenerated config overlay — real config untouched)
+    trillion test pi                      # quick end-to-end check of the pi path
+    trillion --mitm-domain api.foo.com pi  # add a domain to the MITM whitelist (flags precede the client)
+    trillion -F http://127.0.0.1:7897 codex  # route trillion's upstream through a proxy (gost-style -F)
 
 Options (override config file / env):
   -i, --inline                     run the client's compression IN-PROCESS (pi/opencode;
-                                   same as "bili pi-inline"; must precede the client name)
+                                   same as "trillion pi-inline"; must precede the client name)
   -s, --server                     force the proxy posture — spawn/attach, never inline
                                    (pi/opencode; overrides an inherited BILI_PI_INLINE=1)
   -F <url>                         upstream proxy to forward through (gost-style;
@@ -201,7 +201,7 @@ Config: ${defaultConfigFile()}
   Set port/host/debug/providers/compress/autoUpdate there. See README §Configuration.
   Env vars (ACP_*, BILI_*) also work and override the file; CLI flags win.
 
-Docs: https://github.com/ranxianglei/billion-context
+Docs: https://github.com/mochi-fish/trillion-context (fork of https://github.com/ranxianglei/billion-context)
 `;
 
 type Parsed = {
@@ -298,7 +298,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "-i":
             case "--inline":
                 if (posture === "server") {
-                    console.error("bili: -i/--inline and -s/--server are mutually exclusive — pick one");
+                    console.error("trillion: -i/--inline and -s/--server are mutually exclusive — pick one");
                     process.exit(2);
                 }
                 posture = "inline";
@@ -306,7 +306,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "-s":
             case "--server":
                 if (posture === "inline") {
-                    console.error("bili: -i/--inline and -s/--server are mutually exclusive — pick one");
+                    console.error("trillion: -i/--inline and -s/--server are mutually exclusive — pick one");
                     process.exit(2);
                 }
                 posture = "server";
@@ -329,7 +329,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--mitm-domain": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 mitmDomains.push(val);
@@ -344,7 +344,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--output": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 exportOutput = val;
@@ -375,7 +375,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--restore": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value (<sessionId>:<blockId>)`);
+                    console.error(`trillion: ${a} requires a value (<sessionId>:<blockId>)`);
                     process.exit(2);
                 }
                 sessionsRestoreTarget = val;
@@ -387,12 +387,12 @@ export function parseArgs(argv: string[]): Parsed {
             case "--days": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 const n = Number(val);
                 if (!Number.isInteger(n) || n < 0) {
-                    console.error(`bili: --days expects a non-negative integer (got "${val}")`);
+                    console.error(`trillion: --days expects a non-negative integer (got "${val}")`);
                     process.exit(2);
                 }
                 storageDays = n;
@@ -401,11 +401,11 @@ export function parseArgs(argv: string[]): Parsed {
             case "--vacuum": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 if (val !== "full" && val !== "incremental") {
-                    console.error(`bili: --vacuum expects full or incremental (got "${val}")`);
+                    console.error(`trillion: --vacuum expects full or incremental (got "${val}")`);
                     process.exit(2);
                 }
                 storageVacuum = val as "full" | "incremental";
@@ -417,7 +417,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--log": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 acpCacheLog = val;
@@ -426,7 +426,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--session": {
                 const val = argv[++i];
                 if (val === undefined) {
-                    console.error(`bili: ${a} requires a value`);
+                    console.error(`trillion: ${a} requires a value`);
                     process.exit(2);
                 }
                 acpCacheSession = val;
@@ -441,7 +441,7 @@ export function parseArgs(argv: string[]): Parsed {
             case "--bin": {
                 const val = argv[++i];
                 if (val === undefined || val.length === 0) {
-                    console.error(`bili: ${a} requires a non-empty value`);
+                    console.error(`trillion: ${a} requires a non-empty value`);
                     process.exit(2);
                 }
                 if (a === "--port") overrides.ACP_PORT = val;
@@ -462,7 +462,7 @@ export function parseArgs(argv: string[]): Parsed {
                         i--;
                         break;
                     }
-                    console.error(`bili: unknown option ${a}`);
+                    console.error(`trillion: unknown option ${a}`);
                     process.exit(2);
                 }
                 positional.push(a);
@@ -496,19 +496,19 @@ export function parseArgs(argv: string[]): Parsed {
             if (action === "install" || action === "remove" || action === "update" || action === "list") {
                 pluginAction = action;
             } else {
-                console.error(`bili plugin: unknown action "${action ?? ""}" (try "bili plugin install|remove|update|list <agent>")`);
+                console.error(`trillion plugin: unknown action "${action ?? ""}" (try "trillion plugin install|remove|update|list <agent>")`);
                 process.exit(2);
             }
             const agent = positional[2];
             if (agent !== undefined) {
                 if (!isPluginAgent(agent)) {
-                    console.error(`bili plugin: unknown agent "${agent}" (try one of: ${PLUGIN_AGENTS.join(", ")})`);
+                    console.error(`trillion plugin: unknown agent "${agent}" (try one of: ${PLUGIN_AGENTS.join(", ")})`);
                     process.exit(2);
                 }
                 pluginAgent = agent;
             }
             if (pluginAction !== "list" && pluginAction !== "update" && pluginAgent === undefined) {
-                console.error(`bili plugin ${pluginAction}: agent is required (try one of: ${PLUGIN_AGENTS.join(", ")})`);
+                console.error(`trillion plugin ${pluginAction}: agent is required (try one of: ${PLUGIN_AGENTS.join(", ")})`);
                 process.exit(2);
             }
         } else if (cmd === "test") {
@@ -517,19 +517,19 @@ export function parseArgs(argv: string[]): Parsed {
                 command = "test";
                 client = target;
             } else {
-                console.error(`bili test: unknown client "${target ?? ""}" (try "bili test pi")`);
+                console.error(`trillion test: unknown client "${target ?? ""}" (try "trillion test pi")`);
                 process.exit(2);
             }
         } else if (cmd === "acp-cache") {
             command = "acp-cache";
             const action = positional[1];
             if (action !== "diff") {
-                console.error(`bili acp-cache: unknown action "${action ?? ""}" (try "bili acp-cache diff <dump-dir>")`);
+                console.error(`trillion acp-cache: unknown action "${action ?? ""}" (try "trillion acp-cache diff <dump-dir>")`);
                 process.exit(2);
             }
             acpCacheDir = positional[2];
             if (!acpCacheDir) {
-                console.error("bili acp-cache diff: dump-dir is required");
+                console.error("trillion acp-cache diff: dump-dir is required");
                 process.exit(2);
             }
         } else if (cmd === "sessions") {
@@ -541,35 +541,35 @@ export function parseArgs(argv: string[]): Parsed {
                 sessionsSub = sub;
                 sessionsTarget = positional[2];
                 if (sessionsTarget === undefined) {
-                    console.error(`bili sessions ${sub}: <id> is required (try "bili sessions ${sub} <session-id>")`);
+                    console.error(`trillion sessions ${sub}: <id> is required (try "trillion sessions ${sub} <session-id>")`);
                     process.exit(2);
                 }
             } else {
-                console.error(`bili sessions: unknown action "${sub ?? ""}" (try "bili sessions ls|rm|archive|restore|foreign-blocks")`);
+                console.error(`trillion sessions: unknown action "${sub ?? ""}" (try "trillion sessions ls|rm|archive|restore|foreign-blocks")`);
                 process.exit(2);
             }
         } else if (cmd === "pack" || cmd === "packs") {
             command = "pack";
             const action = positional[1];
             if (action !== "install" && action !== "remove" && action !== "list") {
-                console.error(`bili pack: unknown action "${action ?? ""}" (try "bili pack install <npm-spec> | remove <name> | list")`);
+                console.error(`trillion pack: unknown action "${action ?? ""}" (try "trillion pack install <npm-spec> | remove <name> | list")`);
                 process.exit(2);
             }
             packAction = action;
             const arg = positional[2];
             if (packAction !== "list" && arg === undefined) {
-                console.error(`bili pack ${packAction}: <${packAction === "install" ? "npm-spec" : "name"}> is required`);
+                console.error(`trillion pack ${packAction}: <${packAction === "install" ? "npm-spec" : "name"}> is required`);
                 process.exit(2);
             }
             packSpec = arg;
         } else if (cmd === "storage") {
             command = "storage";
             if (positional[1] !== "gc") {
-                console.error(`bili storage: unknown action "${positional[1] ?? ""}" (try "bili storage gc")`);
+                console.error(`trillion storage: unknown action "${positional[1] ?? ""}" (try "trillion storage gc")`);
                 process.exit(2);
             }
         } else {
-            console.error(`bili: unknown command "${cmd}" (try "bili --help")`);
+            console.error(`trillion: unknown command "${cmd}" (try "trillion --help")`);
             process.exit(2);
         }
     }
@@ -581,18 +581,18 @@ export function parseArgs(argv: string[]): Parsed {
     // inline env can't flip it while the launcher proxy runs.
     if (posture !== undefined) {
         if (!client) {
-            console.error(`bili: ${posture === "inline" ? "-i/--inline" : "-s/--server"} needs a client lane — e.g. \`bili -${posture === "inline" ? "i" : "s"} pi\``);
+            console.error(`trillion: ${posture === "inline" ? "-i/--inline" : "-s/--server"} needs a client lane — e.g. \`trillion -${posture === "inline" ? "i" : "s"} pi\``);
             process.exit(2);
         }
         const inlineVariant = client === "pi" || client === "pi-inline" ? "pi-inline" : client === "opencode" || client === "opencode-inline" ? "opencode-inline" : undefined;
         if (inlineVariant === undefined) {
-            console.error(`bili: -i/-s only apply to the pi and opencode lanes (got "${client}")`);
+            console.error(`trillion: -i/-s only apply to the pi and opencode lanes (got "${client}")`);
             process.exit(2);
         }
         if (posture === "inline") {
             client = inlineVariant;
         } else if (client === inlineVariant) {
-            console.error(`bili: ${client} IS the inline lane — use \`bili -s ${inlineVariant === "pi-inline" ? "pi" : "opencode"}\``);
+            console.error(`trillion: ${client} IS the inline lane — use \`trillion -s ${inlineVariant === "pi-inline" ? "pi" : "opencode"}\``);
             process.exit(2);
         } else {
             if (inlineVariant === "pi-inline") overrides.BILI_PI_INLINE = "0";
@@ -629,7 +629,7 @@ export async function main(): Promise<void> {
             const report = runDiff(acpCacheDir!, { logFile: acpCacheLog, noLog: acpCacheNoLog, session: acpCacheSession });
             process.stdout.write(jsonOutput ? renderJson(report) : renderText(report));
         } catch (error) {
-            console.error(`bili acp-cache: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion acp-cache: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -637,7 +637,7 @@ export async function main(): Promise<void> {
     if (command === "plugin-register") {
         const conversationId = registerConversationId?.trim();
         if (!conversationId) {
-            console.error('bili plugin-register: conversation id is required (e.g. bili plugin-register "$CLAUDE_SESSION_ID" --origin http://127.0.0.1:8787 --agent claude)');
+            console.error('trillion plugin-register: conversation id is required (e.g. trillion plugin-register "$CLAUDE_SESSION_ID" --origin http://127.0.0.1:8787 --agent claude)');
             process.exit(2);
         }
         const agent = (overrides.BILI_PLUGIN_AGENT ?? process.env.BILI_PLUGIN_AGENT ?? "claude").trim() || "claude";
@@ -652,7 +652,7 @@ export async function main(): Promise<void> {
             const data = (await res.json()) as { ok?: boolean; error?: string };
             if (!res.ok || !data.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
         } catch (error) {
-            console.error(`bili plugin-register: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion plugin-register: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -699,7 +699,7 @@ export async function main(): Promise<void> {
                 });
                 for (const line of lines) console.log(line);
             } catch (error) {
-                console.error(`bili plugin: ${error instanceof Error ? error.message : String(error)}`);
+                console.error(`trillion plugin: ${error instanceof Error ? error.message : String(error)}`);
                 process.exit(1);
             }
             return;
@@ -708,7 +708,7 @@ export async function main(): Promise<void> {
             try {
                 console.log(pluginInstall(pluginAgent!, { withMcp: pluginWithMcp }));
             } catch (error) {
-                console.error(`bili plugin: ${error instanceof Error ? error.message : String(error)}`);
+                console.error(`trillion plugin: ${error instanceof Error ? error.message : String(error)}`);
                 process.exit(1);
             }
             return;
@@ -720,7 +720,7 @@ export async function main(): Promise<void> {
                 const warn = await warnActivePluginSessions(pluginAgent!);
                 console.log(warn === "" ? removed : removed + "\n" + warn);
             } catch (error) {
-                console.error(`bili plugin: ${error instanceof Error ? error.message : String(error)}`);
+                console.error(`trillion plugin: ${error instanceof Error ? error.message : String(error)}`);
                 process.exit(1);
             }
             return;
@@ -744,7 +744,7 @@ export async function main(): Promise<void> {
                 return;
             }
         } catch (error) {
-            console.error(`bili pack: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion pack: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -754,7 +754,7 @@ export async function main(): Promise<void> {
             const text = await exportSession(exportSelector, { output: exportOutput, full: exportFull, jsonl: exportJsonl });
             process.stdout.write(text + "\n");
         } catch (error) {
-            console.error(`bili export: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion export: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -770,7 +770,7 @@ export async function main(): Promise<void> {
             process.stdout.write(r.text);
             if (r.code !== 0) process.exit(r.code);
         } catch (error) {
-            console.error(`bili ${command}: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion ${command}: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -806,7 +806,7 @@ export async function main(): Promise<void> {
                 process.stdout.write(doctorJson ? JSON.stringify(report, null, 2) + "\n" : renderDoctorReport(report));
             }
         } catch (error) {
-            console.error(`bili doctor: ${error instanceof Error ? error.message : String(error)}`);
+            console.error(`trillion doctor: ${error instanceof Error ? error.message : String(error)}`);
             process.exit(1);
         }
         return;
@@ -828,7 +828,7 @@ export async function main(): Promise<void> {
             updaterResolveProxy = (url) => resolveProxy(o.routes, o.proxy, url, o.proxyFallback);
             updateTag = o.updateTag;
         } catch (e) {
-            console.error(`bili update: config load failed (${String(e)}); updater egress goes direct`);
+            console.error(`trillion update: config load failed (${String(e)}); updater egress goes direct`);
         }
         await checkForUpdate(
             { packageName: PACKAGE_NAME, currentVersion: VERSION, autoUpdate: true, resolveProxy: updaterResolveProxy, updateTag },
@@ -841,7 +841,7 @@ export async function main(): Promise<void> {
             await runTestPi({ overrides, mitmDomains });
             return;
         }
-        console.error("bili test: only 'pi' supported for now");
+        console.error("trillion test: only 'pi' supported for now");
         process.exit(2);
     }
     if (command === "launch") {

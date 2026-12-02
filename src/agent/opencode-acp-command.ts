@@ -54,7 +54,7 @@ export async function showAcpText(ctx: { client?: OpencodeClient }, sid: string,
     // Direct method call — `const p = ctx.client.session.prompt; p(...)` loses `this` (this._client) and throws.
     const session = ctx.client?.session;
     if (!session || typeof session.prompt !== "function") {
-        console.error("[bili-opencode] /acp render failed: session.prompt unavailable");
+        console.error("[trillion-opencode] /acp render failed: session.prompt unavailable");
         return;
     }
     try {
@@ -63,7 +63,7 @@ export async function showAcpText(ctx: { client?: OpencodeClient }, sid: string,
             body: { noReply: true, parts: [{ type: "text", text, ignored: true }] },
         });
     } catch (err) {
-        console.error(`[bili-opencode] /acp render failed: ${err instanceof Error ? err.message : String(err)}`);
+        console.error(`[trillion-opencode] /acp render failed: ${err instanceof Error ? err.message : String(err)}`);
     }
 }
 
@@ -77,7 +77,7 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
             opencodeConfig.command ??= {};
             opencodeConfig.command["acp"] = {
                 template: "",
-                description: "Show ACP status (billion-context proxy)",
+                description: "Show ACP status (trillion-context proxy)",
             };
             // #1146: same report as the acp_cache tool; the [acp-cache] wrap at
             // render time is what lets the proxy strip it from model context
@@ -94,8 +94,8 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
             let text: string;
             if (proxyBase === undefined || proxyBase.length === 0) {
                 text = input.command === "acp-cache"
-                    ? "bili: no bili proxy detected — /acp-cache needs the proxy to run the cache report (launch opencode through `bili opencode` or install the native plugin)"
-                    : "bili: proxy not running (native bootstrap failed) — model traffic goes direct";
+                    ? "trillion: no trillion proxy detected — /acp-cache needs the proxy to run the cache report (launch opencode through `trillion opencode` or install the native plugin)"
+                    : "trillion: proxy not running (native bootstrap failed) — model traffic goes direct";
             } else if (input.command === "acp-cache") {
                 const toolArgs = /(^|\s)(--)?full(\s|$)/.test(input.arguments ?? "") ? { detail: "full" as const } : {};
                 try {
@@ -104,8 +104,8 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
                 } catch (err) {
                     const msg = err instanceof Error ? err.message : String(err);
                     text = msg.includes("no model request has arrived")
-                        ? "bili: no ACP session yet for this conversation (send a model request first, then run /acp-cache)"
-                        : `bili: cache report failed (${msg})`;
+                        ? "trillion: no ACP session yet for this conversation (send a model request first, then run /acp-cache)"
+                        : `trillion: cache report failed (${msg})`;
                     await showAcpText(ctx, sid, text);
                 }
                 throw new Error("__BILI_ACP_HANDLED__");
@@ -125,10 +125,10 @@ export function createAcpCommandHooks(getProxyBase: () => string | undefined, ct
                         }
                         text = version !== undefined ? armedIdleNotice(version, proxyBase) : noSessionWarning();
                     } else {
-                        text = "bili: proxy returned no status panel";
+                        text = "trillion: proxy returned no status panel";
                     }
                 } catch (err) {
-                    text = `bili: /acp failed (${err instanceof Error ? err.message : String(err)})`;
+                    text = `trillion: /acp failed (${err instanceof Error ? err.message : String(err)})`;
                 }
                 const staleNotice = await fetchStaleNotice(proxyBase).catch(() => undefined);
                 if (staleNotice !== undefined) text += `\n\n${staleNotice}`;

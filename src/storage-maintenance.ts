@@ -117,7 +117,7 @@ async function runLs(store: SessionStore, json: boolean): Promise<StorageCommand
 }
 
 async function runRm(store: SessionStore, target: string | undefined, json: boolean, noVacuum: boolean): Promise<StorageCommandResult> {
-    if (!target) return fail("usage: bili sessions rm <id>", json);
+    if (!target) return fail("usage: trillion sessions rm <id>", json);
     const unified = store.replicasAvailable();
     const stats = unified ? store.unifiedSessionStorageStats(target) : null;
     const files = (await store.findSessionFiles(target)).length;
@@ -153,7 +153,7 @@ async function runRm(store: SessionStore, target: string | undefined, json: bool
 }
 
 async function runArchive(store: SessionStore, target: string | undefined, json: boolean): Promise<StorageCommandResult> {
-    if (!target) return fail("usage: bili sessions archive <id>", json);
+    if (!target) return fail("usage: trillion sessions archive <id>", json);
     if (!store.replicasAvailable()) return fail(`sessions archive ${UNIFIED_REQUIRED}`, json, { id: target, ok: false });
     const res = store.unifiedArchiveSession(target);
     if (!res || !res.ok) return fail(`archive failed for ${target}: ${res?.reason ?? "unknown"}`, json, { id: target, ok: false, reason: res?.reason });
@@ -166,7 +166,7 @@ async function runArchive(store: SessionStore, target: string | undefined, json:
 }
 
 async function runRestore(store: SessionStore, target: string | undefined, json: boolean): Promise<StorageCommandResult> {
-    if (!target) return fail("usage: bili sessions restore <id>", json);
+    if (!target) return fail("usage: trillion sessions restore <id>", json);
     if (!store.replicasAvailable()) return fail(`sessions restore ${UNIFIED_REQUIRED}`, json, { id: target, ok: false });
     const res = store.unifiedRestoreArchived(target);
     if (!res || !res.ok) return fail(`restore failed for ${target}: ${res?.reason ?? "not found"}`, json, { id: target, ok: false, reason: res?.reason });
@@ -268,7 +268,7 @@ async function runForeignBlocks(store: SessionStore, json: boolean, apply: boole
         // Split on the LAST colon so a session id that itself contains ":" still parses;
         // block ids are plain (bNN) and never carry a colon.
         const sep = restoreTarget.lastIndexOf(":");
-        if (sep <= 0) return fail("usage: bili sessions foreign-blocks --restore <sessionId>:<blockId>", json);
+        if (sep <= 0) return fail("usage: trillion sessions foreign-blocks --restore <sessionId>:<blockId>", json);
         const sid = restoreTarget.slice(0, sep);
         const bid = restoreTarget.slice(sep + 1);
         const res = store.unifiedRestoreBlock(sid, bid);

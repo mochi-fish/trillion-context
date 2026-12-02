@@ -4,6 +4,7 @@
 // it) so sessions started while `bili start` is running get compression
 // without waiting for the per-session spawn path. Fails open: always exits 0.
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { resolveProxyOrigin } from "../mcp.js";
 import { reportRuntimeInfo, runSessionStartHook } from "../agent/shared.js";
 import { planNativeZcode, routeZcodeConfig, waitForProxyHealthy, zcodePolicyFromEnv } from "./native.js";

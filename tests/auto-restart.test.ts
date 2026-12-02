@@ -160,7 +160,7 @@ function openConnectTunnel(proxyPort: number, targetPort: number): Promise<net.S
 
 async function clearRestartMarker(): Promise<void> {
     const { rm } = await import("node:fs/promises");
-    await rm(path.join(process.env.XDG_CACHE_HOME ?? "", "billion-context", ".auto-restart"), { force: true });
+    await rm(path.join(process.env.XDG_CACHE_HOME ?? "", "trillion-context", ".auto-restart"), { force: true });
 }
 
 /** Stub replacement: serves real HTTP on argv[2] and stays up until killed.
@@ -525,7 +525,7 @@ test("performSelfRestart: durable state flush runs before the replacement spawns
 
 test("readLastRestart: tolerant of missing/corrupt markers", async () => {
     const { mkdir, writeFile, rm } = await import("node:fs/promises");
-    const markerDir = path.join(process.env.XDG_CACHE_HOME ?? "", "billion-context");
+    const markerDir = path.join(process.env.XDG_CACHE_HOME ?? "", "trillion-context");
     await mkdir(markerDir, { recursive: true });
     // Earlier orchestration tests may have written a marker; start clean.
     await rm(path.join(markerDir, ".auto-restart"), { force: true });
@@ -546,7 +546,7 @@ test("readLastRestart: tolerant of missing/corrupt markers", async () => {
 // ---------------------------------------------------------------------------
 
 function instancesDir(): string {
-    return path.join(process.env.XDG_STATE_HOME ?? "", "billion-context", "instances");
+    return path.join(process.env.XDG_STATE_HOME ?? "", "trillion-context", "instances");
 }
 
 function writeRegistryEntry(entry: Record<string, unknown>): void {
@@ -668,7 +668,7 @@ test("performSelfRestart: port taken over by another bili instance → parent ex
         assert.equal(result.ok, true, "the upgrade landed elsewhere — handover achieved, parent exits cleanly");
         assert.equal(finished, 1, "finish seam called exactly once");
         assert.equal(server.listening, false, "no resume: the old-code copy must not drift onto a new port");
-        assert.match(entries.join("\n"), /served by bili instance pid \d+ — exiting instead of resuming/s);
+        assert.match(entries.join("\n"), /served by trillion instance pid \d+ — exiting instead of resuming/s);
     } finally {
         record.child?.kill();
         try { sleeper.kill("SIGKILL"); } catch {}

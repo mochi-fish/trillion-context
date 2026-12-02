@@ -1759,14 +1759,24 @@ function warnCcrPluginDivergences(routes: ProviderRoutes, globalCompress?: Compr
 // session-self-heal's isBiliToolName), never a suffix match on arbitrary
 // server names.
 const MCP_BILI_TOOL_PREFIX = "mcp__bili__";
+// trillion-context: the shim server keeps its fixed name "bili" (written form
+// unchanged); a host that registered it as "trillion" is recognised too.
+const MCP_TRILLION_TOOL_PREFIX = "mcp__trillion__";
+
+/** The bare ACP tool name behind an own-MCP-server name, or undefined. */
+function mcpOwnBareName(toolName: string): string | undefined {
+    if (toolName.startsWith(MCP_BILI_TOOL_PREFIX)) return toolName.slice(MCP_BILI_TOOL_PREFIX.length);
+    if (toolName.startsWith(MCP_TRILLION_TOOL_PREFIX)) return toolName.slice(MCP_TRILLION_TOOL_PREFIX.length);
+    return undefined;
+}
 // Mirrors the kernel's ALWAYS_PROTECTED_TOOLS (compress, acp_rule) — the
 // constant is not part of the kernel public API. Keep in lockstep with
 // kernel/src/protected.ts.
 const MCP_HARD_PROTECTED_BARE_NAMES = ["compress", "acp_rule"];
 
 export function isMcpBiliHardProtected(toolName: string): boolean {
-    return toolName.startsWith(MCP_BILI_TOOL_PREFIX) &&
-        MCP_HARD_PROTECTED_BARE_NAMES.includes(toolName.slice(MCP_BILI_TOOL_PREFIX.length));
+    const bare = mcpOwnBareName(toolName);
+    return bare !== undefined && MCP_HARD_PROTECTED_BARE_NAMES.includes(bare);
 }
 
 // Consumed-call lifecycle recognition for the kernel's hideConsumedCompressCalls
@@ -1774,9 +1784,7 @@ export function isMcpBiliHardProtected(toolName: string): boolean {
 // isMcpBiliHardProtected this must NOT match acp_rule — it decides which tool
 // calls count as `compress` for inactive cleanup + live-range arg reduction.
 export function isMcpBiliCompress(toolName: string): boolean {
-    return toolName === "compress" ||
-        (toolName.startsWith(MCP_BILI_TOOL_PREFIX) &&
-            toolName.slice(MCP_BILI_TOOL_PREFIX.length) === "compress");
+    return toolName === "compress" || mcpOwnBareName(toolName) === "compress";
 }
 
 export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions {
@@ -1927,17 +1935,17 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         dumpSse: env.ACP_DUMP_SSE || fileConfig.dumpSse || undefined,
         passthrough: passthrough.enabled,
         passthroughSource: passthrough.source,
-        autoUpdate: (env.ACP_AUTO_UPDATE ?? (fileConfig.autoUpdate === false ? "0" : "1")) !== "0",
+        autoUpdate: (env.ACP_AUTO_UPDATE ?? (fileConfig.autoUpdate === true ? "1" : "0")) !== "0",
         // Default OFF: unlike autoUpdate, self-restart touches process
         // liveness, so it requires an explicit opt-in (#811).
         autoRestartOnUpdate: (env.ACP_AUTO_RESTART_ON_UPDATE ?? (fileConfig.autoRestartOnUpdate === true ? "1" : "0")) !== "0",
         updateTag: (env.ACP_UPDATE_TAG ?? fileConfig.updateTag ?? "latest").trim() || "latest",
         // Default ON: unlike autoRestartOnUpdate, this never touches process
         // liveness — it only installs files and warns (#1481).
-        advisoryCheck: (env.BILI_ADVISORY_CHECK ?? (fileConfig.advisoryCheck === false ? "0" : "1")) !== "0",
+        advisoryCheck: (env.BILI_ADVISORY_CHECK ?? (fileConfig.advisoryCheck === true ? "1" : "0")) !== "0",
         // Default ON: same reasoning as advisoryCheck — pure visibility (fetch
         // + cache; never installs, never restarts) (#1870).
-        releaseNotesCheck: (env.BILI_RELEASE_NOTES_CHECK ?? (fileConfig.releaseNotesCheck === false ? "0" : "1")) !== "0",
+        releaseNotesCheck: (env.BILI_RELEASE_NOTES_CHECK ?? (fileConfig.releaseNotesCheck === true ? "1" : "0")) !== "0",
         advisoryUrl: env.BILI_ADVISORY_URL || fileConfig.advisoryUrl || undefined,
         releaseNotesUrl: env.BILI_RELEASE_NOTES_URL || fileConfig.releaseNotesUrl || undefined,
         remoteAnnouncementsUrl: env.BILI_ANNOUNCEMENTS_URL || fileConfig.remoteAnnouncementsUrl || undefined,
@@ -2967,7 +2975,7 @@ function warnInertResignPassthrough(obj: Record<string, unknown>): void {
     if (sig === "" || sig === inertResignPassthroughSignature) return;
     inertResignPassthroughSignature = sig;
     const list = inert.map((k) => `resign["${k}"].passthrough`).join(", ");
-    loggerLog("warn", `[acp-config] ${list}=true is INERT — since the #2090 compress-or-refuse contract, unsigned pass-through exists ONLY for the built-in scheme "${RESIGN_BUILTIN_SCHEME}"; those signed requests stay REFUSED until bili ships a re-signer for them. Restore pre-resign handling with resign["<scheme>"].enabled=false or BILI_RESIGN=0 (the upstream will then reject the rewritten bodies).`);
+    loggerLog("warn", `[acp-config] ${list}=true is INERT — since the #2090 compress-or-refuse contract, unsigned pass-through exists ONLY for the built-in scheme "${RESIGN_BUILTIN_SCHEME}"; those signed requests stay REFUSED until trillion ships a re-signer for them. Restore pre-resign handling with resign["<scheme>"].enabled=false or BILI_RESIGN=0 (the upstream will then reject the rewritten bodies).`);
 }
 
 /** #1660: the self-managed zone port base. Every launcher-spawned lane

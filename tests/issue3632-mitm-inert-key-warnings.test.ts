@@ -20,6 +20,7 @@ import { loadRoutes, _resetNamedProviderWarningsForTest } from "../src/config.ts
 import { warnRouteMissIfNew, _resetRouteMissWarnedForTest } from "../src/server.ts";
 import { setLogCapture } from "../src/logger.ts";
 import { setMaskHostsEnabled } from "../src/log-mask.ts";
+import { configFileHint } from "../src/paths.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 test.before(() => setMaskHostsEnabled(false));
@@ -207,7 +208,10 @@ test("#3632 B4: plain-https misses keep the #2317 message verbatim (no hint)", (
     const fired = warnRouteMissIfNew("https://unconfigured.example", "m", ["https://other.example"], (l, m) => { if (l === "warn") lines.push(m); });
     assert.equal(fired, true);
     assert.ok(!lines[0].includes("Scheme mismatch"), lines[0]);
-    assert.ok(lines[0].endsWith("Add a matching key to the providers block in ~/.config/billion-context/billion-context.json."), lines[0]);
+    // The file named is the one this process reads (configFileHint): the conventional
+    // ~/.config/trillion-context/trillion-context.json on a fresh host, the old dir's file when
+    // only that exists, or an explicit BILI_CONFIG_FILE as set (A5 leaves one behind).
+    assert.ok(lines[0].endsWith(`Add a matching key to the providers block in ${configFileHint()}.`), lines[0]);
 });
 
 test("#3632 B5: the sharpened warning still dedupes per (origin, model)", () => {

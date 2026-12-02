@@ -479,7 +479,7 @@ test("pi lane: lineage-only child is skipped before any snapshot/fork call (#246
         } finally {
             console.warn = originalWarn;
         }
-        const skipLogPath = join(h.dir, "billion-context", "bili.log");
+        const skipLogPath = join(h.dir, "trillion-context", "trillion.log");
         const skipLines = (existsSync(skipLogPath) ? readFileSync(skipLogPath, "utf8") : "").split("\n").filter((l) => l.length > 0 && l.includes("lineage-only child"));
         assert.equal(skipLines.length, 1, "the verdict is computed once per sid, not per request");
         assert.ok(skipLines[0]!.includes("sub-sid"));

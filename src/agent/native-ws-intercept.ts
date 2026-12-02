@@ -43,6 +43,7 @@
 
 import { ACTIVE_STATE, ACTIVE_STATE_SEQ, bindLiveStateSlot, noteRoutedOrigin, readyOrigin, type NativeInterceptState } from "./native-intercept.js";
 import { logHostEvent } from "./host-log.js";
+import { isOwnTunnelSegment } from "../own-route.js";
 
 // @types/node exposes Event/EventTarget globally but keeps the web-platform
 // listener callback types module-scoped (web-globals/events.d.ts) — mirror the
@@ -97,7 +98,7 @@ export function codexResponsesWsTarget(url: string | URL): string | undefined {
     const raw = typeof url === "string" ? url : url instanceof URL ? url.href : String(url);
     if (!/^wss?:\/\//i.test(raw)) return undefined;
     const httpUrl = raw.replace(/^wss:/i, "https:").replace(/^ws:/i, "http:");
-    if (/__bili\//.test(httpUrl) || /__acp\//.test(httpUrl)) return undefined;
+    if (/__(?:bili|trillion)\//.test(httpUrl) || /__acp\//.test(httpUrl)) return undefined;
     let parsed: URL;
     try {
         parsed = new URL(httpUrl);
@@ -105,7 +106,7 @@ export function codexResponsesWsTarget(url: string | URL): string | undefined {
         return undefined;
     }
     const segments = parsed.pathname.split("/").filter((s) => s.length > 0);
-    if (segments[0] === "bili") return undefined;
+    if (isOwnTunnelSegment(segments[0])) return undefined;
     if (!/(^|\/)responses\/?$/.test(parsed.pathname)) return undefined;
     return httpUrl;
 }

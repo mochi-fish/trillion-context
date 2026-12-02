@@ -210,8 +210,8 @@ test("instance registry: registers, warns on a second live instance, prunes dead
             (msg) => warnings.push(msg),
         );
         assert.equal(warnings.length, 1);
-        assert.match(warnings[0], /another bili instance is running/);
-        const regDir = path.join(st.dir, "billion-context", "instances");
+        assert.match(warnings[0], /another trillion instance is running/);
+        const regDir = path.join(st.dir, "trillion-context", "instances");
         const markerNames = () => fs.readdirSync(regDir).filter((n) => n.endsWith(".json")).sort();
         assert.deepEqual(markerNames(), ["a.json", "b.json"]);
 
@@ -243,7 +243,7 @@ test("instance registry: #394 warning is lane-aware — cross-lane silent, same-
             (msg) => warnings.push(msg),
         );
         assert.equal(warnings.length, 1, "same-lane coexistence warns once (against a)");
-        assert.match(warnings[0], /another bili instance is running/);
+        assert.match(warnings[0], /another trillion instance is running/);
         assert.match(warnings[0], /lane "pi"/);
         registerInstanceAndWarn(
             { instanceId: "d", pid: process.pid, port: 4, origin: "http://127.0.0.1:4", startedAt: 4 },
@@ -281,7 +281,7 @@ test("instance registry: #394 warning judges by sessions directory when both rep
         assert.match(infos[0], /different sessions directories/);
         assert.match(infos[0], /ours: \/sessions\/b/);
         assert.match(infos[0], /theirs: \/sessions\/a/);
-        const regDir = path.join(st.dir, "billion-context", "instances");
+        const regDir = path.join(st.dir, "trillion-context", "instances");
         const bMarker = JSON.parse(fs.readFileSync(path.join(regDir, "b.json"), "utf8")) as { sessionsDir?: string };
         assert.equal(bMarker.sessionsDir, "/sessions/b", "sessionsDir round-trips through the marker file");
         // Same-lane peer with the SAME dir as "a": still the full warning.
@@ -371,7 +371,7 @@ test("instance registry: resident warns once per newly-appearing live peer, reme
         assert.equal(warnings.length, 1);
         // Dead peers never warn; own id never warns.
         fs.writeFileSync(
-            path.join(st.dir, "billion-context", "instances", "c.json"),
+            path.join(st.dir, "trillion-context", "instances", "c.json"),
             JSON.stringify({ instanceId: "c", pid: deadPid(), port: 3, origin: "http://127.0.0.1:3", startedAt: 3 }),
         );
         assert.deepEqual(warnOnNewPeers({ instanceId: "a" }, seen, (msg) => warnings.push(msg)), []);
@@ -426,7 +426,7 @@ test("instance registry folds a live legacy instances.json entry read-only (no r
             (msg) => warnings.push(msg),
         );
         assert.equal(warnings.length, 1);
-        assert.match(warnings[0], /another bili instance is running/);
+        assert.match(warnings[0], /another trillion instance is running/);
         assert.ok(fs.existsSync(path.join(stateRoot, "instances", "new.json")));
         const legacyAfter = JSON.parse(fs.readFileSync(path.join(stateRoot, "instances.json"), "utf8")) as { instances: { instanceId: string }[] };
         assert.deepEqual(legacyAfter.instances.map((e) => e.instanceId), ["legacy"]);

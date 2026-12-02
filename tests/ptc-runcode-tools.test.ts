@@ -213,7 +213,7 @@ test("project attribution: injectSystem appends the billion-context line to the 
     assert.ok(typeof system === "string", "string system in, string system out");
     const text = system as string;
     assert.ok(text.includes(PROJECT_ATTRIBUTION_LINE), "attribution line reaches the system block");
-    assert.match(text, /github\.com\/ranxianglei\/billion-context/);
+    assert.match(text, /github\.com\/mochi-fish\/trillion-context/);
     assert.ok(text.startsWith("You are a helpful assistant."), "client system block stays byte-exact (appended, never merged)");
 });
 

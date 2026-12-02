@@ -102,7 +102,8 @@ test("installViaTarball: clean tarball installs and removes the backup", { timeo
         assert.equal(readFileSync(path.join(fx.installDir, "dist", "index.js"), "utf-8"), "export const loaded = '2.0.0';\n");
         // Stronger than the old exact-name check: NO update temp artifact of
         // any kind may survive a successful install in the cache dir.
-        const leftovers = readdirSync(path.join(fx.cacheDir, "billion-context")).filter((n) => n.startsWith(".update-"));
+        // trillion: a fresh cache root has neither dir, so the new name is used.
+        const leftovers = readdirSync(path.join(fx.cacheDir, "trillion-context")).filter((n) => n.startsWith(".update-"));
         assert.deepEqual(leftovers, [], "no update temp artifacts may remain after a successful install");
     } finally {
         delete process.env.XDG_CACHE_HOME;

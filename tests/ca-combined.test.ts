@@ -75,9 +75,9 @@ test("#152: collectSystemCaPems dedupes identical bundles", () => {
 
 test("#152: resolveCombinedCaPath mirrors the caDir layout", () => {
     const p = resolveCombinedCaPath({} as NodeJS.ProcessEnv);
-    assert.ok(p.endsWith(path.join("billion-context", "ca", "combined-ca.pem")));
+    assert.ok(p.endsWith(path.join("trillion-context", "ca", "combined-ca.pem")));
     assert.equal(resolveCombinedCaPath({ XDG_DATA_HOME: "/custom/data" } as NodeJS.ProcessEnv),
-        path.join("/custom/data", "billion-context", "ca", "combined-ca.pem"));
+        path.join("/custom/data", "trillion-context", "ca", "combined-ca.pem"));
 });
 
 const b64Of = (pem: string): string => pem.replace(/-----(BEGIN|END) CERTIFICATE-----/g, "").replace(/\s+/g, "");

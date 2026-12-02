@@ -109,7 +109,7 @@ async function startDrainingResident(t: TestContext, opts: { neverRelease?: bool
         }
         if (url === "/__bili/health") {
             res.writeHead(200, { "content-type": "application/json" });
-            res.end(JSON.stringify({ ok: true, instanceId: "old-instance", pid: process.pid, version: "0.0.1", watchdog: { armed: true } }));
+            res.end(JSON.stringify({ ok: true, package: "@mochi-fish/trillion-context", instanceId: "old-instance", pid: process.pid, version: "0.0.1", watchdog: { armed: true } }));
             return;
         }
         res.writeHead(404);

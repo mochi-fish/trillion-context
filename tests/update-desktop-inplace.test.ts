@@ -32,7 +32,7 @@ function writePkg(dir: string, version: string): void {
     mkdirSync(path.join(dir, "dist"), { recursive: true });
     writeFileSync(
         path.join(dir, "package.json"),
-        JSON.stringify({ name: "billion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" } }),
+        JSON.stringify({ name: "@mochi-fish/trillion-context", version, type: "module", main: "dist/index.js", bin: { bili: "./dist/index.js" } }),
     );
     writeFileSync(path.join(dir, "dist", "index.js"), `export const loaded = '${version}';\n`);
 }
@@ -64,10 +64,10 @@ test("desktop profile copy: link displaced, real dir laid down, .pnpm store unto
     try {
         const dshHome = path.join(root, "dsh-home");
         const profileDir = path.join(dshHome, "profiles", "desktop");
-        const storeCopy = path.join(profileDir, ".pnpm", "billion-context@1.2.3", "node_modules", "billion-context");
-        const flat = path.join(profileDir, "node_modules", "billion-context");
+        const storeCopy = path.join(profileDir, ".pnpm", "@mochi-fish+trillion-context@1.2.3", "node_modules", "@mochi-fish", "trillion-context");
+        const flat = path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context");
         writePkg(storeCopy, "1.2.3");
-        mkdirSync(path.join(profileDir, "node_modules"), { recursive: true });
+        mkdirSync(path.join(profileDir, "node_modules", "@mochi-fish"), { recursive: true });
         makePnpmLink(storeCopy, flat);
         process.env.DSH_HOME = dshHome;
         process.env.XDG_CACHE_HOME = path.join(root, "cache");
@@ -93,7 +93,7 @@ test("desktop profile copy: link displaced, real dir laid down, .pnpm store unto
 
         // no displaced-link litter next to the install entry
         for (const entry of readdirSync(path.dirname(flat))) {
-            assert.ok(!entry.startsWith("billion-context.pnpm-"), `leftover displaced link: ${entry}`);
+            assert.ok(!entry.startsWith("trillion-context.pnpm-"), `leftover displaced link: ${entry}`);
         }
     } catch (e) {
         if (String(e).includes("EPERM")) {
@@ -111,10 +111,10 @@ interface DesktopFixture { root: string; dshHome: string; storeCopy: string; fla
 function buildDesktopFixture(root: string, storeVersion: string, tarballVersion: string): DesktopFixture {
     const dshHome = path.join(root, "dsh-home");
     const profileDir = path.join(dshHome, "profiles", "desktop");
-    const storeCopy = path.join(profileDir, ".pnpm", `billion-context@${storeVersion}`, "node_modules", "billion-context");
-    const flat = path.join(profileDir, "node_modules", "billion-context");
+    const storeCopy = path.join(profileDir, ".pnpm", `@mochi-fish+trillion-context@${storeVersion}`, "node_modules", "@mochi-fish", "trillion-context");
+    const flat = path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context");
     writePkg(storeCopy, storeVersion);
-    mkdirSync(path.join(profileDir, "node_modules"), { recursive: true });
+    mkdirSync(path.join(profileDir, "node_modules", "@mochi-fish"), { recursive: true });
     makePnpmLink(storeCopy, flat);
     const src = path.join(root, "pkg", "package");
     writePkg(src, tarballVersion);
@@ -126,7 +126,7 @@ function buildDesktopFixture(root: string, storeVersion: string, tarballVersion:
 function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, integrity: string): void {
     globalThis.fetch = ((url: unknown) => {
         const u = String(url);
-        if (u.endsWith(`/billion-context/${version}`)) {
+        if (u.endsWith(`/${encodeURIComponent("@mochi-fish/trillion-context")}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {
@@ -172,7 +172,7 @@ test("refreshDshDesktopCopy: stale junction displaced in place through the full 
         // shared store copy stays byte-identical
         assert.equal(await readDiskVersion(fx.storeCopy), "1.2.3");
         for (const entry of readdirSync(path.dirname(fx.flat))) {
-            assert.ok(!entry.startsWith("billion-context.pnpm-"), `leftover displaced link: ${entry}`);
+            assert.ok(!entry.startsWith("trillion-context.pnpm-"), `leftover displaced link: ${entry}`);
         }
         assert.ok(lines.some((l) => l.startsWith("info:") && l.includes("in place") && l.includes("2.0.0")), `expected an in-place success line, got: ${lines.join(" | ")}`);
         assert.ok(!lines.some((l) => l.startsWith("warn:")), `unexpected warns: ${lines.join(" | ")}`);
@@ -196,7 +196,7 @@ test("refreshDshDesktopCopy: in-step copy untouched, no registry traffic (#1575)
         rmrf(root);
     });
     const dshHome = path.join(root, "dsh-home");
-    const flat = path.join(dshHome, "profiles", "desktop", "node_modules", "billion-context");
+    const flat = path.join(dshHome, "profiles", "desktop", "node_modules", "@mochi-fish", "trillion-context");
     writePkg(flat, "2.0.0");
     process.env.DSH_HOME = dshHome;
     globalThis.fetch = (() => Promise.reject(new Error("no registry traffic expected while in step"))) as unknown as typeof fetch;
@@ -237,7 +237,7 @@ test("refreshDshProfileBundles skips the desktop profile without spawning the CL
     for (const name of ["web", "desktop"]) {
         const dir = path.join(dshHome, "profiles", name);
         mkdirSync(dir, { recursive: true });
-        writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: `@dsh/profile-${name}`, dependencies: { "billion-context": "^0.1.170" } }));
+        writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: `@dsh/profile-${name}`, dependencies: { "@mochi-fish/trillion-context": "^0.1.170" } }));
     }
     process.env.DSH_HOME = dshHome;
     const env = { ...process.env, BILI_DSH_BIN: path.join(root, "no-such-dsh-binary") };
@@ -271,8 +271,8 @@ test("refreshDshDesktopCopy: manifest spec converges to the installed version, r
         const manifestPath = path.join(fx.dshHome, "profiles", "desktop", "package.json");
         writeFileSync(manifestPath, JSON.stringify({
             name: "@dsh/profile-desktop",
-            dependencies: { "billion-context": "^0.1.180", "other-dep": "^1.2.3" },
-            dsh: { profile: { bundles: ["billion-context"] } },
+            dependencies: { "@mochi-fish/trillion-context": "^0.1.180", "other-dep": "^1.2.3" },
+            dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } },
         }, null, 2) + "\n");
         process.env.DSH_HOME = fx.dshHome;
         process.env.XDG_CACHE_HOME = path.join(root, "cache");
@@ -285,9 +285,9 @@ test("refreshDshDesktopCopy: manifest spec converges to the installed version, r
             dependencies?: Record<string, string>;
             dsh?: { profile?: { bundles?: string[] } };
         };
-        assert.equal(manifest.dependencies?.["billion-context"], "^0.1.194", "the declared spec must follow the installed version so pnpm reconciles forward");
+        assert.equal(manifest.dependencies?.["@mochi-fish/trillion-context"], "^0.1.194", "the declared spec must follow the installed version so pnpm reconciles forward");
         assert.equal(manifest.dependencies?.["other-dep"], "^1.2.3", "unrelated deps must survive untouched");
-        assert.deepEqual(manifest.dsh?.profile?.bundles, ["billion-context"], "the bundle registration must survive untouched");
+        assert.deepEqual(manifest.dsh?.profile?.bundles, ["@mochi-fish/trillion-context"], "the bundle registration must survive untouched");
         assert.equal(manifest.name, "@dsh/profile-desktop");
     } catch (e) {
         if (String(e).includes("EPERM")) {
@@ -316,8 +316,8 @@ test("refreshDshDesktopCopy converges the lockfile record along with the manifes
         const profileDir = path.join(fx.dshHome, "profiles", "desktop");
         writeFileSync(path.join(profileDir, "package.json"), JSON.stringify({
             name: "@dsh/profile-desktop",
-            dependencies: { "billion-context": "^0.1.180", "other-dep": "^1.2.3" },
-            dsh: { profile: { bundles: ["billion-context"] } },
+            dependencies: { "@mochi-fish/trillion-context": "^0.1.180", "other-dep": "^1.2.3" },
+            dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } },
         }, null, 2) + "\n");
         // The stale record the pre-#3496 self-heal used to leave behind: manifest
         // and lockfile both still naming the old version after the copy swap.
@@ -329,18 +329,18 @@ test("refreshDshDesktopCopy converges the lockfile record along with the manifes
             "",
             "  .:",
             "    dependencies:",
-            "      billion-context:",
+            "      '@mochi-fish/trillion-context':",
             "        specifier: ^0.1.180",
             "        version: 0.1.180",
             "",
             "packages:",
             "",
-            "  billion-context@0.1.180:",
+            "  '@mochi-fish/trillion-context@0.1.180':",
             "    resolution: {integrity: sha512-fake==}",
             "",
             "snapshots:",
             "",
-            "  billion-context@0.1.180: {}",
+            "  '@mochi-fish/trillion-context@0.1.180': {}",
             "",
         ].join("\n"));
         process.env.DSH_HOME = fx.dshHome;
@@ -350,11 +350,11 @@ test("refreshDshDesktopCopy converges the lockfile record along with the manifes
 
         assert.equal(await readDiskVersion(fx.flat), "0.1.194");
         const manifest = JSON.parse(readFileSync(path.join(profileDir, "package.json"), "utf8")) as { dependencies?: Record<string, string> };
-        assert.equal(manifest.dependencies?.["billion-context"], "^0.1.194");
+        assert.equal(manifest.dependencies?.["@mochi-fish/trillion-context"], "^0.1.194");
         const lockText = readFileSync(lockPath, "utf8");
         assert.match(lockText, /specifier: \^0\.1\.194/, "the lockfile's declared-spec record must follow the in-place swap");
         assert.match(lockText, /version: 0\.1\.194/, "the lockfile's resolved-version record must follow the in-place swap");
-        assert.ok(lockText.includes("billion-context@0.1.180:"), "store bookkeeping sections are pnpm's to reconcile — bili leaves them alone");
+        assert.ok(lockText.includes("'@mochi-fish/trillion-context@0.1.180':"), "store bookkeeping sections are pnpm's to reconcile — bili leaves them alone");
     } catch (e) {
         if (String(e).includes("EPERM")) {
             t.skip("creating directory symlinks requires elevated privileges on this platform");
@@ -371,7 +371,7 @@ test("syncDshProfileManifestSpec: style-preserving convergence, pins and odd spe
             const dir = mkdtempSync(path.join(root, "profile-"));
             if (extra !== "malformed") {
                 const doc: Record<string, unknown> = { name: "@dsh/profile-test" };
-                if (spec !== undefined) doc.dependencies = { "billion-context": spec };
+                if (spec !== undefined) doc.dependencies = { "@mochi-fish/trillion-context": spec };
                 writeFileSync(path.join(dir, "package.json"), JSON.stringify(doc, null, 2) + "\n");
             } else {
                 writeFileSync(path.join(dir, "package.json"), "{ not json");
@@ -382,12 +382,12 @@ test("syncDshProfileManifestSpec: style-preserving convergence, pins and odd spe
         // caret bump keeps caret style
         let dir = writeManifest("^0.1.180");
         assert.equal(syncDshProfileManifestSpec(dir, "0.1.194"), undefined);
-        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["billion-context"], "^0.1.194");
+        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@mochi-fish/trillion-context"], "^0.1.194");
 
         // exact bump keeps exact style
         dir = writeManifest("0.1.180");
         assert.equal(syncDshProfileManifestSpec(dir, "0.1.194"), undefined);
-        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["billion-context"], "0.1.194");
+        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@mochi-fish/trillion-context"], "0.1.194");
 
         // already in step: no rewrite at all (bytes unchanged)
         dir = writeManifest("^0.1.194");
@@ -399,12 +399,12 @@ test("syncDshProfileManifestSpec: style-preserving convergence, pins and odd spe
         // follow DOWN too, or the next reconciliation undoes the rollback
         dir = writeManifest("^2.0.0");
         assert.equal(syncDshProfileManifestSpec(dir, "1.5.0"), undefined);
-        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["billion-context"], "^1.5.0");
+        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@mochi-fish/trillion-context"], "^1.5.0");
 
         // deliberate local pin respected
         dir = writeManifest("link:/somewhere/dev");
         assert.ok(syncDshProfileManifestSpec(dir, "0.1.194")?.includes("local pin") ?? false);
-        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["billion-context"], "link:/somewhere/dev");
+        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@mochi-fish/trillion-context"], "link:/somewhere/dev");
 
         // dist-tag and non-version ranges left alone
         for (const odd of ["latest", ">=0.1.0", "~0.1.180"]) {
@@ -417,7 +417,7 @@ test("syncDshProfileManifestSpec: style-preserving convergence, pins and odd spe
 
         // no dependency declared / malformed / missing file: reason, no throw, no clobber
         dir = writeManifest(undefined);
-        assert.ok(syncDshProfileManifestSpec(dir, "0.1.194")?.includes("no billion-context") ?? false);
+        assert.ok(syncDshProfileManifestSpec(dir, "0.1.194")?.includes("no trillion-context") ?? false);
         dir = writeManifest(undefined, "malformed");
         const malformedBefore = readFileSync(path.join(dir, "package.json"), "utf8");
         assert.ok(syncDshProfileManifestSpec(dir, "0.1.194")?.includes("malformed") ?? false);
@@ -432,9 +432,9 @@ test("syncDshProfileManifestSpec writes atomically — converges and leaves no o
     const root = mkdtempSync(path.join(tmpdir(), "bc-desktop-atomic-"));
     try {
         const dir = mkdtempSync(path.join(root, "profile-"));
-        writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "@dsh/profile-test", dependencies: { "billion-context": "^0.1.195" } }, null, 2) + "\n");
+        writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "@dsh/profile-test", dependencies: { "@mochi-fish/trillion-context": "^0.1.195" } }, null, 2) + "\n");
         assert.equal(syncDshProfileManifestSpec(dir, "0.1.196"), undefined);
-        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["billion-context"], "^0.1.196");
+        assert.equal((JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> }).dependencies["@mochi-fish/trillion-context"], "^0.1.196");
         assert.ok(!readdirSync(dir).some((f) => f.endsWith(".tmp")), `orphan tmp file left in ${dir}`);
     } finally {
         rmrf(root);

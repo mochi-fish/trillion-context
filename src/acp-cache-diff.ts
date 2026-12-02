@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { DUMP_PLAINTEXT_BANNER } from "./dump-banner.js";
-import { defaultLogFile } from "./paths.js";
+import { defaultLogFile, LEGACY_LOG_FILE_NAME, LOG_FILE_NAME } from "./paths.js";
 import { safeSessionId } from "./server/headers.js";
 
 type PairCategory = "pure-append" | "mid-stream-rewrite" | "prefix-stable-miss";
@@ -494,7 +494,7 @@ function classifyPair(index: number, tsA: number, tsB: number, aOut: DumpContent
         }
         category = usage && usage.missedPrefix > MISS_ABS_FLOOR && usage.missedPrefix > MISS_REL_FLOOR * usage.inputA ? "prefix-stable-miss" : "pure-append";
     }
-    if (category === "pure-append" && !usageAvailable) notes.push("no [acp-usage] data — verify hit rate via bili.log");
+    if (category === "pure-append" && !usageAvailable) notes.push("no [acp-usage] data — verify hit rate via the proxy log (trillion.log, or bili.log in an inherited state dir)");
     if (hasLegacy) notes.push("legacy INCOMING filename (no session id) — paired by timestamp proximity");
     return {
         index, tsA, tsB, category, attribution,
@@ -539,7 +539,7 @@ export function runDiff(root: string, opts: DiffOptions = {}): DiffReport {
     let logSource: string | null = null;
     let usageBySession = new Map<string, UsageSample[]>();
     if (!opts.noLog) {
-        const candidates = opts.logFile ? [path.resolve(opts.logFile)] : [path.join(rootResolved, "bili.log"), defaultLogFile()];
+        const candidates = opts.logFile ? [path.resolve(opts.logFile)] : [path.join(rootResolved, LOG_FILE_NAME), path.join(rootResolved, LEGACY_LOG_FILE_NAME), defaultLogFile()];
         for (const c of candidates) {
             try {
                 if (fs.statSync(c).isFile()) { logSource = c; usageBySession = parseUsageLog(c); break; }
@@ -644,7 +644,7 @@ function describePair(p: PairReport): string {
 
 export function renderText(r: DiffReport): string {
     const lines: string[] = [];
-    lines.push(`bili acp-cache diff — ${r.dir}`);
+    lines.push(`trillion acp-cache diff — ${r.dir}`);
     lines.push(`log: ${r.logSource ?? "none"}${r.logSource ? ` (${r.usageSamples} [acp-usage] samples)` : ""}`);
     lines.push(`sessions: ${r.sessions.length} · pairs: ${r.totalPairs} · pure-append: ${r.byCategory["pure-append"]} · mid-stream-rewrite: ${r.byCategory["mid-stream-rewrite"]} · prefix-stable-miss: ${r.byCategory["prefix-stable-miss"]}`);
     if (r.worst.length > 0) {

@@ -387,7 +387,7 @@ test("server: INCOMING dump filename carries the bound session id (#1266)", asyn
         });
         assert.equal(resp.status, 200);
         await resp.text();
-        const rawDir = path.join(tmpRoot, "billion-context", "raw");
+        const rawDir = path.join(tmpRoot, "trillion-context", "raw");
         const incFiles = fs.readdirSync(rawDir).filter((f) => f.endsWith("-INCOMING.txt"));
         assert.equal(incFiles.length, 1, incFiles.join(","));
         assert.match(incFiles[0]!, /^\d+-acp-diff-h1-INCOMING\.txt$/);

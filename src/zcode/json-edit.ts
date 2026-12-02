@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { zcodeDataRoot } from "../client-config.js";
+import { findOwnTunnelPrefix } from "../own-route.js";
 
 export type ZcodeStoreKind = "legacy" | "new";
 
@@ -51,7 +52,7 @@ const ZCODE_NEW_CREATE_IDS: readonly string[] = [
     "account:bigmodel-start-plan",
 ];
 
-const WRAPPED_URL_RE = /^https?:\/\/[^/]+\/bili\/(https?:\/\/.+)$/;
+const WRAPPED_URL_RE = /^https?:\/\/[^/]+\/(?:bili|trillion)\/(https?:\/\/.+)$/;
 
 export function resolveZcodeDataDir(env: NodeJS.ProcessEnv = process.env): string {
     return zcodeDataRoot(env);
@@ -552,7 +553,7 @@ export function detectCurrentZcodeOrigin(dataDir: string, env: NodeJS.ProcessEnv
         }
     }
     for (const url of urls) {
-        if (WRAPPED_URL_RE.test(url)) return url.slice(0, url.indexOf("/bili/"));
+        if (WRAPPED_URL_RE.test(url)) return url.slice(0, findOwnTunnelPrefix(url)!.index);
     }
     return undefined;
 }

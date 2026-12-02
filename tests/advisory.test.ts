@@ -149,8 +149,8 @@ test("matchAdvisories: range, prerelease inclusion, fail-open on garbage", () =>
 
 test("resolveAdvisoryUrl: explicit override wins, default is the companion package", () => {
     assert.equal(resolveAdvisoryUrl("  https://example.test/feed.json "), "https://example.test/feed.json");
-    assert.ok(resolveAdvisoryUrl(undefined).endsWith("/billion-context-advisories/latest"));
-    assert.ok(resolveAdvisoryUrl("   ").endsWith("/billion-context-advisories/latest"));
+    assert.ok(resolveAdvisoryUrl(undefined).endsWith("/@mochi-fish/trillion-context-advisories/latest"));
+    assert.ok(resolveAdvisoryUrl("   ").endsWith("/@mochi-fish/trillion-context-advisories/latest"));
 });
 
 const EVAL_URL = "https://registry.test/billion-context-advisories/latest";
@@ -191,11 +191,11 @@ test("#1577: describeAdvisory renders id/version/reason + manual command; falls 
     const active = { id: "bc-2026-001", affected: ">=1.2.0", target: "1.2.9", reason: "corrupts tool-call arguments", currentVersion: "1.2.3" };
     const normal = describeAdvisory(active, undefined);
     assert.ok(normal.includes("[bc-2026-001] version 1.2.3 is affected (corrupts tool-call arguments)"), normal);
-    assert.ok(normal.includes("npm install -g billion-context@1.2.9"), normal);
+    assert.ok(normal.includes("npm install -g @mochi-fish/trillion-context@1.2.9"), normal);
     assert.ok(!normal.includes("latest"), "no fallback note for a resolvable target");
 
     const unresolved = describeAdvisory(active, "cannot resolve 1.2.9 on the registry");
-    assert.ok(unresolved.includes("npm install -g billion-context@latest"), unresolved);
+    assert.ok(unresolved.includes("npm install -g @mochi-fish/trillion-context@latest"), unresolved);
     assert.ok(unresolved.includes("pinned target unresolvable"), unresolved);
 });
 

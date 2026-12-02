@@ -89,7 +89,7 @@ export async function prepareResponses(
             // drop-only echo removed a marker blob without inserting one, so the
             // forge-time captured summaries must still be re-injected (#1064).
             if (replaced > 0) echoReplaced = true;
-            log("info", `[${sessionId}] replaced ${replaced} echoed bili compaction item(s) with summary handoff message(s)${dropped > 0 ? `, dropped ${dropped} legacy marker item(s)` : ""}`);
+            log("info", `[${sessionId}] replaced ${replaced} echoed trillion compaction item(s) with summary handoff message(s)${dropped > 0 ? `, dropped ${dropped} legacy marker item(s)` : ""}`);
             parsed.input = items as typeof parsed.input;
         }
     }

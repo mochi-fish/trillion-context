@@ -24,6 +24,7 @@
 // co-resident legacy billion-context-pi entry and warn — see
 // warnLegacyBcpCoResident (#939).
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -128,8 +129,8 @@ function warnLegacyBcpCoResident(): void {
         logHostEvent(
             "error",
             "[native-client]",
-            `[bili-native] billion-context-pi is also installed (${file}: ${found.join(", ")}) — it compresses in-process and cannot see the native proxy, so every request would be compressed twice.\n` +
-                `[bili-native] remove it: \`bili plugin install pi\` (strips global entries) or \`pi remove ${found[0]}\` — and check <project>/.pi/settings.json for a project-scope entry.`,
+            `[trillion-native] billion-context-pi is also installed (${file}: ${found.join(", ")}) — it compresses in-process and cannot see the native proxy, so every request would be compressed twice.\n` +
+                `[trillion-native] remove it: \`trillion plugin install pi\` (strips global entries) or \`pi remove ${found[0]}\` — and check <project>/.pi/settings.json for a project-scope entry.`,
         );
     }
 }
@@ -156,7 +157,7 @@ async function bootstrap(): Promise<string | undefined> {
         warnLegacyBcpCoResident();
         return origin;
     } catch (err) {
-        logHostEvent("error", "[native-client]", `bili-native: proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`);
+        logHostEvent("error", "[native-client]", `trillion-native: proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`);
         return undefined;
     }
 }
@@ -214,8 +215,8 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; bili keeps re-checking and self-heals when it comes back.`
-                : `bili-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (bili tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; bili keeps re-checking and self-heals when it comes back.`,
+                ? `bili-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `bili-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
@@ -275,7 +276,7 @@ export function armNativePi(p: typeof plan): void {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
                     process.env.BILLION_CONTEXT_PROXY = origin;
-                    logHostEvent("warn", "[native-client]", `bili-native(pi): model channel pinned to ${origin} — rebinding bili tools there`);
+                    logHostEvent("warn", "[native-client]", `bili-native(pi): model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
             state.ready = start();

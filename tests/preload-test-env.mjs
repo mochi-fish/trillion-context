@@ -21,6 +21,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = mkdtempSync(path.join(tmpdir(), "bili-test-"));
+// trillion-context: the TRILLION_* / TRILLION_CONTEXT_* names (src/env-compat.ts) override the
+// BILI_* pins below in every entry that loads env-compat, so a developer's ambient TRILLION_*
+// would un-pin them (TRILLION_CONFIG_FILE would shadow the XDG fixtures exactly like #4599).
+// Drop them all, with the marker an ancestor process may have left.
+for (const k of Object.keys(process.env)) if (k.startsWith("TRILLION_")) delete process.env[k];
+delete process.env.BILI_ENV_COMPAT;
 process.env.BILI_SESSIONS_DIR = path.join(root, "sessions");
 // DELETE rather than pin BILI_CONFIG_FILE (#4599): configFile() (src/paths.ts)
 // consults that env BEFORE the XDG default, so ANY pinned value shadows every

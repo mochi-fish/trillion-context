@@ -128,7 +128,7 @@ export function installFetchChain(makeDispatch: (send: typeof globalThis.fetch) 
                     if (next === undefined) throw err;
                     if (!warnedReanchor) {
                         warnedReanchor = true;
-                        logHostEvent("warn", "[native-client]", "[bili-native] adopted downstream fetch was torn down by its owner (#1410) — re-anchored the chain onto the oldest live fetch");
+                        logHostEvent("warn", "[native-client]", "[trillion-native] adopted downstream fetch was torn down by its owner (#1410) — re-anchored the chain onto the oldest live fetch");
                     }
                     ds = next;
                     cur = next;
@@ -168,7 +168,7 @@ export function installFetchChain(makeDispatch: (send: typeof globalThis.fetch) 
                 if (anchor !== undefined && anchor !== ds) {
                     if (!warnedReentry) {
                         warnedReentry = true;
-                        logHostEvent("warn", "[native-client]", "[bili-native] nested re-entry into the bili fetch chain detected (#1662) — a coexisting plugin re-wrapped bili's own chain; terminating the descent at the oldest live anchor so request depth stays constant");
+                        logHostEvent("warn", "[native-client]", "[trillion-native] nested re-entry into the trillion fetch chain detected (#1662) — a coexisting plugin re-wrapped trillion's own chain; terminating the descent at the oldest live anchor so request depth stays constant");
                     }
                     return dispatchDepth.run(2, () => anchor(input, init));
                 }
@@ -236,9 +236,9 @@ export function installFetchChain(makeDispatch: (send: typeof globalThis.fetch) 
                 // LOGGING only, and routing authority never leaves the guard.
                 if (webAccess && !webAccessAdopted) {
                     webAccessAdopted = true;
-                    logHostEvent("info", "[native-client]", "[bili-native] adopted pi-web-access proxy fetch as downstream (supported coexistence, #2435)");
+                    logHostEvent("info", "[native-client]", "[trillion-native] adopted pi-web-access proxy fetch as downstream (supported coexistence, #2435)");
                 } else if (rearmCount < REARM_LIMIT) {
-                    logHostEvent("warn", "[native-client]", `[bili-native] third-party globalThis.fetch install detected (#1158) — re-chaining as downstream (install ${rearmCount + 1})`);
+                    logHostEvent("warn", "[native-client]", `[trillion-native] third-party globalThis.fetch install detected (#1158) — re-chaining as downstream (install ${rearmCount + 1})`);
                 }
                 rearmCount += 1;
                 noteFetch(v);

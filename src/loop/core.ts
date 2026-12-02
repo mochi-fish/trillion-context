@@ -134,7 +134,7 @@ export function recordProbeFailures(
 // committed to coreMessages/session state.
 const TRUNCATION_CONTINUATION_TAIL_CHARS = 800;
 const truncationContinuationNudge = (tail: string): string =>
-    `[billion-context] Your previous response was cut off mid-transmission by a network failure before the stream could complete. The client already received the response up to and including this text:\n\n---\n${tail}\n---\n\nContinue the response seamlessly from exactly where that text ends (mid-sentence if necessary). Do not repeat any part of the received text and do not start over — just pick up where it stopped and finish the response.`;
+    `[trillion-context] Your previous response was cut off mid-transmission by a network failure before the stream could complete. The client already received the response up to and including this text:\n\n---\n${tail}\n---\n\nContinue the response seamlessly from exactly where that text ends (mid-sentence if necessary). Do not repeat any part of the received text and do not start over — just pick up where it stopped and finish the response.`;
 
 function isLoopThinking(m: CoreMessage): boolean {
     return m.contentType === "reasoning" && typeof m.id === "string" && m.id.startsWith("acp_loop_");
@@ -1456,11 +1456,11 @@ export async function* runCompressLoop(
                                 id: `acp_loop_r${round}_img_${pr.callId}`,
                                 role: "user",
                                 contentType: "text",
-                                text: "[bili] 原图已读取,完整分辨率的原始图片如下。",
+                                text: "[trillion] 原图已读取,完整分辨率的原始图片如下。",
                                 toolName: pr.name,
                                 imageBase64: pr.image.base64,
                                 imageMediaType: pr.image.mediaType,
-                                rawResponsesItem: { type: "message", role: "user", content: [{ type: "input_text", text: "[bili] 原图已读取,完整分辨率的原始图片如下。" }, { type: "input_image", image_url: dataUrl }] },
+                                rawResponsesItem: { type: "message", role: "user", content: [{ type: "input_text", text: "[trillion] 原图已读取,完整分辨率的原始图片如下。" }, { type: "input_image", image_url: dataUrl }] },
                             };
                             coreMessages.push(carrierMsg);
                             if (threadContinue) threadDelta.push(carrierMsg);

@@ -21,7 +21,7 @@ import { listSessions } from "../src/session.ts";
 const FAKE_MARK = "FAKE-COMPLETION-MARKER";
 // antml-style tool-call XML written as TEXT (hex escapes; never a real block)
 const FAKE_XML = `\x3cinvoke name="get_weather"\x3e\x3cparameter name="city"\x3eSF\x3c/parameter\x3e\x3c/invoke\x3e`;
-const HINT_MARK = "[billion-context]";
+const HINT_MARK = "[trillion-context]";
 
 function listen(server: http.Server): Promise<void> {
     if (server.listening) return Promise.resolve();

@@ -90,7 +90,7 @@ test("#3611 conflict-banner report carries versions, masked config, and evidence
     assert.ok(blob.includes("dsh profile bare: (no @deepseek-ai packages under this profile bundle — on desktop installs the core ships inside the app; include the app version)"),
         `package-free profile annotated, got:\n${blob}`);
 
-    assert.ok(blob.includes("--- bili config (secrets masked) ---"), "config section present");
+    assert.ok(blob.includes("--- trillion config (secrets masked) ---"), "config section present");
     assert.ok(blob.includes('"apiKey":"***"'), "secret value replaced by ***");
     assert.ok(blob.includes('"myToken":"***"'), "top-level secret key replaced");
     assert.ok(!blob.includes("sk-supersecret123456"), "raw api key must not survive");
@@ -124,7 +124,7 @@ test("#3611 conflict-banner report carries versions, masked config, and evidence
     assert.ok(blob.indexOf("--- compression conflict ledger ---") < blob.indexOf("--- host client versions ---"), "topic section precedes enrichment");
     // URL round-trip: the prefilled body decodes back to the exact blob.
     const u = new URL(rep.url);
-    assert.equal(u.origin + u.pathname, "https://github.com/ranxianglei/billion-context/issues/new");
+    assert.equal(u.origin + u.pathname, "https://github.com/mochi-fish/trillion-context/issues/new");
     assert.equal(decodeURIComponent(u.searchParams.get("body") ?? ""), blob);
 });
 
@@ -171,7 +171,7 @@ test("#3611 oversized config is capped with a truncation note", (t) => {
     const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, BILI_CONFIG_FILE: configPath },
         () => buildDiagnostics()).blob;
     assert.ok(blob.includes("… (truncated,"), "truncation note present");
-    const cfgSection = blob.slice(blob.indexOf("--- bili config (secrets masked) ---"));
+    const cfgSection = blob.slice(blob.indexOf("--- trillion config (secrets masked) ---"));
     assert.ok(cfgSection.length < 2200, `config section bounded, got ${cfgSection.length} chars`);
 });
 
@@ -208,7 +208,7 @@ test("#3611 enrichment is generic: storage topic and unknown topics carry it too
     const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root };
     const storage = withEnv(env, () => buildDiagnostics("storage-legacy-only")).blob;
     assert.ok(storage.includes("--- host client versions ---"), "storage topic gets versions");
-    assert.ok(storage.includes("--- bili config (secrets masked) ---"), "storage topic gets config");
+    assert.ok(storage.includes("--- trillion config (secrets masked) ---"), "storage topic gets config");
     assert.ok(!storage.includes("--- recent conflict-related log lines ---"), "conflict log tail is conflict-topic only");
     const unknown = withEnv(env, () => buildDiagnostics("totally-unknown-topic")).blob;
     assert.ok(unknown.includes("topic: totally-unknown-topic (no topic-specific section registered)"), "unknown topic degrades gracefully");

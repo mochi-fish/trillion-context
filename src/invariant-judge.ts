@@ -205,7 +205,7 @@ function stableEqual(a: CoreMessage, b: CoreMessage): boolean {
 // form + MCP dialect form only. Inlined (not imported) so the judge stays a
 // leaf — pure, no I/O, no config dependency.
 function isCompressToolName(toolName: string | undefined): boolean {
-  return toolName === "compress" || toolName === "mcp__bili__compress";
+  return toolName === "compress" || toolName === "mcp__bili__compress" || toolName === "mcp__trillion__compress";
 }
 
 interface PairingState {

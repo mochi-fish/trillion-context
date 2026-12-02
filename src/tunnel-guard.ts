@@ -345,7 +345,7 @@ export async function checkTunnelDestination(origin: string, ctx: TunnelCheckCon
             // #5224: a long-lived process can hold stale OS-resolver state after a
             // WSL/VPN change (glibc caches resolv.conf; libuv getaddrinfo ages out),
             // so every admission fails until restart even though a fresh process resolves.
-            message: `cannot resolve tunnel destination ${host}${lastErrCode ? ` (${lastErrCode})` : ""}: local name resolution failed${workerStageRan ? " and a fresh resolver thread also failed" : ""} — the local resolver may be unreachable or taken over by another DNS service (VPN/MagicDNS); route egress through an upstream proxy to have the destination resolved remotely, or restart the bili proxy process (a long-lived process can hold a stale system-resolver state after a WSL/VPN network change; a fresh process re-reads it)`,
+            message: `cannot resolve tunnel destination ${host}${lastErrCode ? ` (${lastErrCode})` : ""}: local name resolution failed${workerStageRan ? " and a fresh resolver thread also failed" : ""} — the local resolver may be unreachable or taken over by another DNS service (VPN/MagicDNS); route egress through an upstream proxy to have the destination resolved remotely, or restart the trillion proxy process (a long-lived process can hold a stale system-resolver state after a WSL/VPN network change; a fresh process re-reads it)`,
         };
         ips = resolved;
         if (ips.length === 0) return { ok: false, code: "unresolvable", message: `no addresses for tunnel destination ${host}` };
@@ -365,13 +365,13 @@ export async function checkTunnelDestination(origin: string, ctx: TunnelCheckCon
     if (ctx.selfPort !== undefined && port === ctx.selfPort) {
         const mine = (ctx.localIps ?? localMachineIps)();
         if (ips.some((ip) => ip === "0.0.0.0" || ip === "::" || mine.has(ip.toLowerCase()) || mine.has(`::ffff:${ip.toLowerCase()}`))) {
-            return { ok: false, code: "self", message: "the bili tunnel may not target the proxy itself" };
+            return { ok: false, code: "self", message: "the trillion tunnel may not target the proxy itself" };
         }
     }
     // Layer 2: link-local / metadata — no legitimate model upstream lives there.
     const classes = ips.map((ip) => classifyIp(ip));
     if (classes.includes("linkLocal")) {
-        return { ok: false, code: "linkLocal", message: "link-local / metadata destinations are blocked from the bili tunnel" };
+        return { ok: false, code: "linkLocal", message: "link-local / metadata destinations are blocked from the trillion tunnel" };
     }
     // Layer 3: loopback / private — fine for local clients (self-hosted
     // upstreams), denied for remote clients unless explicitly allowlisted.

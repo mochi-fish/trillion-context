@@ -50,12 +50,31 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-/** $XDG_CACHE_HOME/billion-context/test-suite.lock — mirrors paths.ts cacheDir(). */
+/** trillion-context: mirrors src/paths.ts chooseRootDir() — <base>/trillion-context, or the inherited
+ *  <base>/billion-context when only that one exists (or the new one is empty and the old one is not).
+ *  Read-only: never creates, copies or moves a dir. */
+function chooseRootDir(base) {
+    const fresh = path.join(base, "trillion-context");
+    const old = path.join(base, "billion-context");
+    const isDir = (p) => { try { return statSync(p).isDirectory(); } catch { return false; } };
+    const isEmpty = (p) => { try { return readdirSync(p).length === 0; } catch { return false; } };
+    const exists = (p) => { try { statSync(p); return true; } catch { return false; } };
+    if (exists(fresh)) return isDir(fresh) && isEmpty(fresh) && isDir(old) && !isEmpty(old) ? old : fresh;
+    return isDir(old) ? old : fresh;
+}
+
+/** TRILLION_<X> first, then the inherited BILI_<X> (src/env-compat.ts folds them the same way). */
+function envOf(env, name) {
+    const fresh = env[`TRILLION_${name}`];
+    return fresh !== undefined ? fresh : env[`BILI_${name}`];
+}
+
+/** $XDG_CACHE_HOME/trillion-context/test-suite.lock (or the inherited billion-context dir) — mirrors paths.ts cacheDir(). */
 export function resolveLockPath(env = process.env) {
     const xdg = env.XDG_CACHE_HOME && env.XDG_CACHE_HOME.length > 0
         ? path.resolve(env.XDG_CACHE_HOME)
         : path.join(homedir(), ".cache");
-    return path.join(xdg, "billion-context", "test-suite.lock");
+    return path.join(chooseRootDir(xdg), "test-suite.lock");
 }
 
 /** Parse the lock file → { pid, ts, cmdline?, cwd? } or null (absent/corrupt). */
@@ -83,7 +102,7 @@ export function isAlive(pid) {
 /** BILI_TEST_FORCE=1 (or true/yes) bypasses the lock entirely — documented in
  *  reference/env-vars.md as a per-process test-infra escape hatch. */
 export function forceEnabled(env = process.env) {
-    const v = String(env.BILI_TEST_FORCE ?? "").trim().toLowerCase();
+    const v = String(envOf(env, "TEST_FORCE") ?? "").trim().toLowerCase();
     return v !== "" && v !== "0" && v !== "false" && v !== "no";
 }
 
@@ -140,7 +159,7 @@ function shortCmdline(cmdline) {
 /** The fail-fast banner (stderr). Names pid + how long + command, per #3103. */
 export function blockedMessage(holder, lockPath, now = Date.now()) {
     const lines = [
-        "✋ Another billion-context test suite is already running on this machine.",
+        "✋ Another trillion-context test suite is already running on this machine.",
         `   holder:  pid=${holder.pid} · started ${formatAge(now - holder.ts)} ago`,
         `   command: ${shortCmdline(holder.cmdline)}`,
         `   lock:    ${lockPath}`,
@@ -255,12 +274,12 @@ export function realSuiteArgs() {
  *  mirroring src/paths.ts sessionsDir(): BILI_SESSIONS_DIR first, then
  *  $XDG_DATA_HOME/billion-context/sessions, then ~/.local/share/.... */
 export function resolveProductionSessionsDir(env = process.env) {
-    const explicit = env.BILI_SESSIONS_DIR;
+    const explicit = envOf(env, "SESSIONS_DIR");
     if (typeof explicit === "string" && explicit.length > 0) return path.resolve(explicit);
     const xdg = typeof env.XDG_DATA_HOME === "string" && env.XDG_DATA_HOME.length > 0
         ? path.resolve(env.XDG_DATA_HOME)
         : path.join(homedir(), ".local", "share");
-    return path.join(xdg, "billion-context", "sessions");
+    return path.join(chooseRootDir(xdg), "sessions");
 }
 
 /** Escape hatch: BILI_TEST_LEAK_GUARD=0/false/no/off disables the guard
@@ -268,7 +287,7 @@ export function resolveProductionSessionsDir(env = process.env) {
  *  instance starting a brand-new session during a long local run is the
  *  expected false-positive that motivates it. */
 export function leakGuardEnabled(env = process.env) {
-    const v = String(env.BILI_TEST_LEAK_GUARD ?? "").trim().toLowerCase();
+    const v = String(envOf(env, "TEST_LEAK_GUARD") ?? "").trim().toLowerCase();
     return !(v === "0" || v === "false" || v === "no" || v === "off");
 }
 
@@ -364,7 +383,7 @@ export function leakWarningMessage(changed) {
 function runSuite() {
     let cmd = process.execPath;
     let args = realSuiteArgs();
-    const seam = process.env.BILI_TEST_SUITE_CMD;
+    const seam = envOf(process.env, "TEST_SUITE_CMD");
     if (seam && seam.length > 0) {
         try {
             const parsed = JSON.parse(seam);

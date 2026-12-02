@@ -317,7 +317,7 @@ export const WEB_CLIENT = `(function () {
             onKey = "conflict.on"; onText = t("conflict.on");
             riskKey = "conflict.risk_sibling"; riskText = t("conflict.risk_sibling");
         }
-        // #2430/#2545: a ledger naming ONLY bili's own siblings or verified read-only viewers
+        // #2430/#2545: a ledger naming ONLY trillion's own siblings or verified read-only viewers
         // stands down completely — compatible family / non-compressors, not conflicts.
         const siblingOnly = !hasConfirmed && suspectedN === 0 && signalN === 0 && siblingN > 0;
         const neutralOnly = !hasConfirmed && suspectedN === 0 && signalN === 0 && (siblingN + displayOnlyN + handledNativeN) > 0; // #2912: fully-handled (recovered-native-only) ledger also stands down
@@ -769,7 +769,7 @@ export const WEB_CLIENT = `(function () {
         const promptPart = s.promptSwitches
             ? '<span title="' + escapeHtml(t("ses.th_promptswitches_tip")) + '">✍️' + s.promptSwitches + (!s.promptSwitchMissedTokens ? "" : " · " + fmtW(s.promptSwitchMissedTokens)) + "</span>"
             : "";
-        // #2867: 🔀 = proxy projection/mode switches (bili's own doing, e.g. self-heal degrade-to-proxy).
+        // #2867: 🔀 = proxy projection/mode switches (trillion's own doing, e.g. self-heal degrade-to-proxy).
         const projPart = s.projSwitches
             ? '<span title="' + escapeHtml(t("ses.th_projswitches_tip")) + '">🔀' + s.projSwitches + (!s.projSwitchMissedTokens ? "" : " · " + fmtW(s.projSwitchMissedTokens)) + "</span>"
             : "";
@@ -906,7 +906,7 @@ function changelogCatOf(rawLine) {
             const body = typeof r.body === "string" && r.body.trim() ? '<div class="cl-body">' + changelogBodyHtml(escapeHtml(r.body)) + '<div class="cl-foot">' + view + "</div></div>" : view;
             html += '<details class="cl-item" data-tag="' + dataTag + (i === 0 ? '" open>' : '">' ) + '<summary><span class="cl-tag">' + tag + "</span>" + name + latest + date + "</summary>" + body + "</details>";
         });
-        html += '<div class="cl-actions"><button class="btn sm" id="cl-expand-all" type="button">' + t("up.cl_expand_all") + '</button><button class="btn sm" id="cl-collapse-all" type="button">' + t("up.cl_collapse_all") + '</button><a class="btn sm" href="https://github.com/ranxianglei/billion-context/releases" target="_blank" rel="noopener noreferrer">' + t("sys.changelog_all") + "</a></div>";
+        html += '<div class="cl-actions"><button class="btn sm" id="cl-expand-all" type="button">' + t("up.cl_expand_all") + '</button><button class="btn sm" id="cl-collapse-all" type="button">' + t("up.cl_collapse_all") + '</button><a class="btn sm" href="https://github.com/mochi-fish/trillion-context/releases" target="_blank" rel="noopener noreferrer">' + t("sys.changelog_all") + "</a></div>";
         el.innerHTML = html;
         const expandAll = $("cl-expand-all");
         const collapseAll = $("cl-collapse-all");
@@ -1516,7 +1516,7 @@ function changelogCatOf(rawLine) {
         const cb = $("conflicts-banner");
         if (cb) {
             const c = d.conflicts;
-            // #2430/#2545: neutral-only ledgers stand down — bili's own family (billion-
+            // #2430/#2545: neutral-only ledgers stand down — trillion's own family (billion-
             // context-pi / opencode-acp) is compatible and verified read-only viewers are not
             // compressors, so such ledgers are not warnings. The events stay recorded
             // (acp_status keeps the calm #2261 footer); only the banner goes quiet.
@@ -1531,7 +1531,7 @@ function changelogCatOf(rawLine) {
                 // #2102: attribute per kind family present; split active from historical
                 // stock; detail pointer must target a cross-session surface (acp_status
                 // renders conflicts for the CURRENT session only).
-                // #2261: bili's own siblings (billion-context-pi / opencode-acp) are NOT
+                // #2261: trillion's own siblings (billion-context-pi / opencode-acp) are NOT
                 // third-party plugins — the server counts them separately so the sentence
                 // never mislabels them or commands removal of something that stands down.
                 const sev = bili_conflictSeverity(c);
@@ -1586,7 +1586,7 @@ function changelogCatOf(rawLine) {
                 if (a.pendingRestart) {
                     ab.innerHTML = '<strong>' + t("advisory.on") + '</strong> <span class="mono">[' + a.id + "]</span> " + t("advisory.restartDesc") + "<span>" + (a.reason || "") + "</span>" + t("advisory.restartHint");
                 } else {
-                    ab.innerHTML = '<strong>' + t("advisory.on") + '</strong> <span class="mono">[' + a.id + "]</span> " + t("advisory.desc") + "<span>" + (a.reason || "") + "</span>" + t("advisory.hint") + '<span class="mono">npm install -g billion-context@' + (a.targetFailed ? "latest" : a.target || "latest") + "</span>";
+                    ab.innerHTML = '<strong>' + t("advisory.on") + '</strong> <span class="mono">[' + a.id + "]</span> " + t("advisory.desc") + "<span>" + (a.reason || "") + "</span>" + t("advisory.hint") + '<span class="mono">npm install -g @mochi-fish/trillion-context@' + (a.targetFailed ? "latest" : a.target || "latest") + "</span>";
                 }
             } else {
                 ab.hidden = true;
@@ -3363,7 +3363,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
     }
     function buildBlocksMd(d) {
         const L = [];
-        L.push("# billion-context compression blocks");
+        L.push("# trillion-context compression blocks");
         L.push("");
         if (d.title) L.push("- title: " + d.title);
         L.push("- session id: " + d.id);
@@ -3404,7 +3404,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         var mdBtn = $("sessrpt-md"), pngBtn = $("sessrpt-png");
         if (!mdBtn && !pngBtn) return;
         var safeId = String(d.id).replace(/[^A-Za-z0-9._-]/g, "_");
-        var base = "billion-context-report-" + safeId;
+        var base = "trillion-context-report-" + safeId;
         var q = "session=" + encodeURIComponent(d.id) + "&mask=on&lang=" + (locale === "en" ? "en" : "zh-CN");
         if (mdBtn) mdBtn.addEventListener("click", async function () {
             busy(mdBtn, true);
@@ -3433,7 +3433,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             const url = URL.createObjectURL(new Blob([buildBlocksMd(d)], { type: "text/markdown;charset=utf-8" }));
             const a = document.createElement("a");
             a.href = url;
-            a.download = "billion-context-blocks-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
+            a.download = "trillion-context-blocks-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -3700,7 +3700,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
                 const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(blob);
-                a.download = "billion-context-cacherpt-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
+                a.download = "trillion-context-cacherpt-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
                 document.body.appendChild(a); a.click(); a.remove();
                 setTimeout(() => URL.revokeObjectURL(a.href), 4000);
             } catch (e) { toast(t("toast.failed", { msg: e.message }), "err"); } finally { busy(dlB, false); }
@@ -3772,7 +3772,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             const url = URL.createObjectURL(new Blob([md], { type: "text/markdown;charset=utf-8" }));
             const a = document.createElement("a");
             a.href = url;
-            a.download = "billion-context-handoff-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
+            a.download = "trillion-context-handoff-" + String(d.id).replace(/[^A-Za-z0-9._-]/g, "_") + ".md";
             document.body.appendChild(a);
             a.click();
             a.remove();
@@ -4616,7 +4616,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             if (packSel.value === "default") delete d.compress.promptPack; else d.compress.promptPack = packSel.value;
         }));
         // #5079: prompt_cache_key self-stamping switch — the single knob that
-        // decides whether bili writes its own prompt_cache_key on egress.
+        // decides whether trillion writes its own prompt_cache_key on egress.
         // Values map 1:1 onto the config file (promptCache.routing), so this
         // control and the raw JSON editor below stay in sync through commit().
         const PCK_VALUES = ["disabled", "auto", "enabled"];
@@ -5179,7 +5179,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
                 const blob = await r.blob();
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(blob);
-                a.download = "billion-context-log.txt";
+                a.download = "trillion-context-log.txt";
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
@@ -5200,7 +5200,7 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
                 const blob = await r.blob();
                 const a = document.createElement("a");
                 a.href = URL.createObjectURL(blob);
-                a.download = "billion-context-full-log.txt";
+                a.download = "trillion-context-full-log.txt";
                 document.body.appendChild(a);
                 a.click();
                 a.remove();

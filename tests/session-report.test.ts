@@ -52,7 +52,7 @@ test("markdown: mask=false reveals the raw title", () => {
 
 test("markdown: renders every section heading + key metrics (zh default)", () => {
     const md = buildSessionReportMd(D);
-    for (const h of ["# billion-context session report", "基本信息", "用量统计", "上下文轨迹", "缓存经济学"]) {
+    for (const h of ["# trillion-context session report", "基本信息", "用量统计", "上下文轨迹", "缓存经济学"]) {
         assert.ok(md.includes(h), "missing section: " + h);
     }
     assert.ok(md.includes("900K"), "input tokens formatted");
@@ -96,7 +96,7 @@ test("svg: mask=false reveals title; deterministic modulo timestamp", () => {
 test("empty payload: no crash, still emits a titled report", () => {
     const md = buildSessionReportMd({});
     assert.ok(typeof md === "string" && md.length > 0);
-    assert.ok(md.includes("# billion-context session report"));
+    assert.ok(md.includes("# trillion-context session report"));
     const sv = buildSessionReportSvg({});
     assert.ok(sv.svg.startsWith("<svg") && sv.svg.endsWith("</svg>") && sv.w === 920 && sv.h > 0);
 });

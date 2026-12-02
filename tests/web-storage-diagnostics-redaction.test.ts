@@ -156,10 +156,10 @@ test("#4427 force-retry marker path keeps actionability while shedding the usern
         // pinned $HOME (os.homedir() is read live inside redactForPublish).
         const published = withEnv(home, { XDG_CACHE_HOME: path.join(home, ".cache") }, () => {
             const abs = bootstrapFailureMarkerPath();
-            assert.ok(abs.startsWith(`${home}${path.sep}.cache${path.sep}billion-context`), "marker resolves under the cache root");
+            assert.ok(abs.startsWith(`${home}${path.sep}.cache${path.sep}trillion-context`), "marker resolves under the cache root");
             return redactForPublish(abs);
         });
-        assert.equal(published, `~${path.sep}.cache${path.sep}billion-context${path.sep}sqlite${path.sep}.bootstrap-failed.json`, "published marker is ~-anchored, not username-bearing");
+        assert.equal(published, `~${path.sep}.cache${path.sep}trillion-context${path.sep}sqlite${path.sep}.bootstrap-failed.json`, "published marker is ~-anchored, not username-bearing");
         assert.ok(!published.includes(home), "no absolute home dir survives into the public report");
     } finally {
         rmSync(home, { recursive: true, force: true });

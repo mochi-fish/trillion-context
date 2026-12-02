@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import type { ServerResponse } from "node:http";
 import { getChangelog, latestChangelog, _resetChangelogForTest } from "../src/web/changelog.ts";
 
-const GH = "https://api.github.com/repos/ranxianglei/billion-context/releases?per_page=20";
+const GH = "https://api.github.com/repos/mochi-fish/trillion-context/releases?per_page=20";
 
 /** One canned GitHub Releases API item; `over` lets individual tests mutate. */
 function ghRelease(n: number, over?: Record<string, unknown>) {

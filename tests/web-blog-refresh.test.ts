@@ -37,8 +37,8 @@ import {
 import { blogCacheStale } from "../src/web/client.ts";
 import { MESSAGES } from "../src/web/i18n.ts";
 
-const CONTENTS_URL = "https://api.github.com/repos/ranxianglei/billion-context/contents/website/blog/posts?ref=master";
-const rawUrl = (rel: string): string => `https://raw.githubusercontent.com/ranxianglei/billion-context/master/${rel}`;
+const CONTENTS_URL = "https://api.github.com/repos/mochi-fish/trillion-context/contents/website/blog/posts?ref=fish/main";
+const rawUrl = (rel: string): string => `https://raw.githubusercontent.com/mochi-fish/trillion-context/fish/main/${rel}`;
 
 const REMOTE_PNG = Buffer.from("REMOTE-PNG-BYTES");
 const GOOD_PNG = Buffer.from("GOOD-PNG");
@@ -186,7 +186,7 @@ test("first-ever round failing still serves the bundled floor with the marker", 
 
 /* ---------------- source fallback chain (GFW-class egress splits) ------- */
 
-const GH_API_PREFIX = "https://api.github.com/repos/ranxianglei/billion-context/";
+const GH_API_PREFIX = "https://api.github.com/repos/mochi-fish/trillion-context/";
 const POSTS_REL = "website/blog/posts";
 const CHAIN_LISTING = JSON.stringify([
     { name: "2026-10-08_demo.md", type: "file" },
@@ -195,7 +195,7 @@ const CHAIN_LISTING = JSON.stringify([
     { name: "figures", type: "dir" },
 ]);
 const apiFileUrl = (rel: string): string =>
-    `${GH_API_PREFIX}contents/${rel.split("/").map(encodeURIComponent).join("/")}?ref=master`;
+    `${GH_API_PREFIX}contents/${rel.split("/").map(encodeURIComponent).join("/")}?ref=fish/main`;
 /** Contents-API file answer with the body base64-inline (its real shape). */
 const b64 = (buf: Buffer): Response =>
     new Response(JSON.stringify({ content: buf.toString("base64"), encoding: "base64" }), { status: 200, headers: { "content-type": "application/json" } });

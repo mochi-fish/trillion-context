@@ -1383,7 +1383,7 @@ function renderDetail(session: Session, live: boolean): WebSessionDetail {
     }
     let handoffTruncated = false;
     if (handoffMd.length > 1_500_000) {
-        handoffMd = handoffMd.slice(0, 1_500_000) + "\n\n…（内容过长已截断，使用 `bili export` 查看完整会话）\n";
+        handoffMd = handoffMd.slice(0, 1_500_000) + "\n\n…（内容过长已截断，使用 `trillion export` 查看完整会话）\n";
         handoffTruncated = true;
     }
 

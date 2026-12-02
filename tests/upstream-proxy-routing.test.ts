@@ -207,8 +207,8 @@ test("proxy precedence, NO_PROXY, HTTPS proxies and self-loop detection are dete
         systemProxy: { enabled: true, https: "http://system.example:8080" },
         biliPort: 8787,
     }), { proxy: "http://system.example:8080/", source: "windows-system" });
-    assert.throws(() => parseHttpProxy("http://127.0.0.1:8787", 8787), /loop back into bili/);
-    assert.throws(() => parseHttpProxy("http://[::ffff:7f00:1]:8787", 8787), /loop back into bili/);
+    assert.throws(() => parseHttpProxy("http://127.0.0.1:8787", 8787), /loop back into trillion/);
+    assert.throws(() => parseHttpProxy("http://[::ffff:7f00:1]:8787", 8787), /loop back into trillion/);
     assert.equal(parseHttpProxy("https://proxy.example:9443")?.protocol, "https:");
 });
 

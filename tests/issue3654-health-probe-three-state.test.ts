@@ -561,7 +561,7 @@ test("F: a genuinely dead proxy keeps the legacy refusal wording byte-for-byte",
     };
     const err = await route(e, s).then(() => undefined, (x: unknown) => x);
     assert.ok(err instanceof Error);
-    assert.match(err.message, /bili: proxy unavailable and this request cannot be sent uncompressed/);
+    assert.match(err.message, /trillion: proxy unavailable and this request cannot be sent uncompressed/);
     assert.match(err.message, /Recovery is automatic \(#3308\)/);
     assert.equal(state.lastUnavailableReason, "dead");
 });

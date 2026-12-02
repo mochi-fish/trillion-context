@@ -9,6 +9,7 @@
 // go through the shared bili.log tee because zcode does not capture this
 // child's stderr.
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { runMcpStdio } from "../mcp.js";
 import { fetchManifest } from "../agent/shared.js";
 import { readProxyInstanceFile } from "../instance.js";
@@ -166,7 +167,7 @@ async function discoverHealthyProxyOrigin(log: (msg: string) => void): Promise<s
             /* probe failures just move to the next candidate */
         }
     }
-    log(`no healthy bili proxy found (tried ${candidates.join(", ")})`);
+    log(`no healthy trillion proxy found (tried ${candidates.join(", ")})`);
     return undefined;
 }
 
@@ -198,7 +199,7 @@ async function serveDegraded(reason: string, log: (msg: string) => void): Promis
 export async function main(): Promise<void> {
     if (process.env.NODE_TEST_CONTEXT !== undefined) return;
     configureLogger(defaultLogFile());
-    const log = (msg: string) => teeLog("info", `[bili-zcode] ${msg}`);
+    const log = (msg: string) => teeLog("info", `[trillion-zcode] ${msg}`);
     let bootstrap;
     try {
         bootstrap = await bootstrapZcodeNative({ log });
@@ -209,7 +210,7 @@ export async function main(): Promise<void> {
         // bootstrap threw (attach target died mid-boot, spawn failure…):
         // diagnostics are already logged. Serve idle — a plugin child that
         // dies pre-handshake is the louder failure (#1892).
-        await serveDegraded("bootstrap failed (see the bili log)", log);
+        await serveDegraded("bootstrap failed (see the trillion log)", log);
         return;
     }
     if (bootstrap.mode === "off") {
@@ -218,12 +219,12 @@ export async function main(): Promise<void> {
         return;
     }
     if (bootstrap.mode === "degraded") {
-        await serveDegraded(`native routing found nothing to wrap (${bootstrap.reason}) — see the bili log for next steps`, log);
+        await serveDegraded(`native routing found nothing to wrap (${bootstrap.reason}) — see the trillion log for next steps`, log);
         return;
     }
     const applied = bootstrap.routed;
     if (!applied) {
-        await serveDegraded("the provider store changed under us — nothing was wrapped (see the bili log)", log);
+        await serveDegraded("the provider store changed under us — nothing was wrapped (see the trillion log)", log);
         return;
     }
     process.env.BILI_MCP_PROXY = applied.origin;
@@ -233,7 +234,7 @@ export async function main(): Promise<void> {
     } catch (err) {
         log(`ACP manifest unavailable — leaving plugin mode off: ${err instanceof Error ? err.message : String(err)}`);
         unrouteZcode({ log });
-        await serveDegraded("the ACP manifest was unavailable — routing was reverted (see the bili log)", log);
+        await serveDegraded("the ACP manifest was unavailable — routing was reverted (see the trillion log)", log);
         return;
     }
     await activateZcodePluginMode(applied, { log });
@@ -247,7 +248,7 @@ export async function main(): Promise<void> {
 
 if (process.argv[1] && /(?:^|[\\/])mcp-entry\.(?:ts|js)$/.test(process.argv[1])) {
     main().catch(async (err) => {
-        process.stderr.write(`[bili-zcode] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+        process.stderr.write(`[trillion-zcode] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
         await closeLogger();
         process.exit(1);
     });

@@ -71,7 +71,7 @@ describe("installer lane (bili plugin install hermes)", () => {
         try {
             assert.equal(hermesStatus(), "not installed");
             const msg = pluginInstall("hermes");
-            assert.match(msg, /wrote the billion-context plugin into .* and enabled it/);
+            assert.match(msg, /wrote the trillion-context plugin into .* and enabled it/);
             const dir = path.join(home, "plugins", "billion-context");
             assert.equal(fs.readFileSync(path.join(dir, "__init__.py"), "utf8"), fs.readFileSync(path.join(HERMES_SRC_DIR, "__init__.py"), "utf8"));
             const yaml = fs.readFileSync(path.join(dir, "plugin.yaml"), "utf8");
@@ -114,7 +114,7 @@ describe("installer lane (bili plugin install hermes)", () => {
         try {
             pluginInstall("hermes");
             const msg = pluginRemove("hermes");
-            assert.match(msg, /removed the billion-context plugin .* and disabled it/);
+            assert.match(msg, /removed the trillion-context plugin .* and disabled it/);
             assert.ok(!fs.existsSync(path.join(home, "plugins", "billion-context")));
             const calls = fs.readFileSync(log, "utf8").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
             assert.ok(calls.includes("plugins disable billion-context"), calls.join("|"));
@@ -176,7 +176,7 @@ describe("installer lane (bili plugin install hermes)", () => {
             const target = path.join(home, "plugins", "billion-context", "__init__.py");
             fs.appendFileSync(target, "\n# user drift\n");
             const again = await pluginUpdate(["hermes"], { packageName: "billion-context" });
-            assert.match(again[0], new RegExp(`hermes: re-copied the plugin into .* \\(bili ${PKG_VERSION}\\)`));
+            assert.match(again[0], new RegExp(`hermes: re-copied the plugin into .* \\(trillion ${PKG_VERSION}\\)`));
             assert.equal(fs.readFileSync(target, "utf8"), pristine);
         } finally {
             restore();
@@ -186,7 +186,7 @@ describe("installer lane (bili plugin install hermes)", () => {
     test("status table carries the hermes lane and its update channel", () => {
         const row = pluginStatusAll().find((r) => r.agent === "hermes")!;
         assert.ok((PLUGIN_AGENTS as readonly string[]).includes("hermes"));
-        assert.match(row.channel, /bili plugin update hermes/);
+        assert.match(row.channel, /trillion plugin update hermes/);
     });
 });
 
@@ -940,14 +940,14 @@ elif SCENARIO == "marker-foreign":
     # .cjs on purpose: BASE sits inside this ESM repo ("type": "module"), where a .js fixture
     # using require() would die before writing anything.
     proof_bytes = (b'require("fs").writeFileSync(require("path").join(process.env.XDG_STATE_HOME, '
-                   b'"billion-context", "spawn-proof.json"), JSON.stringify({started: true, '
+                   b'"trillion-context", "spawn-proof.json"), JSON.stringify({started: true, '
                    b'lane: process.env.BILI_LAUNCHER_LANE}));\n')
     script = os.path.join(BASE, "proxy.cjs")
     with open(script, "wb") as f:
         f.write(proof_bytes)
     with open(os.path.join(PLUGIN_DIR, "bili.json"), "w") as f:
         json.dump({"proxyScript": script, "nodePath": os.environ["BC_NODE"]}, f)
-    sd = os.path.join(os.environ["XDG_STATE_HOME"], "billion-context")
+    sd = os.path.join(os.environ["XDG_STATE_HOME"], "trillion-context")
     os.makedirs(sd, exist_ok=True)
     with open(os.path.join(sd, "proxy-starting"), "w") as f:
         json.dump({"token": "foreign-token", "pid": os.getpid(), "host": "127.0.0.1", "port": 4321,
@@ -961,7 +961,7 @@ elif SCENARIO == "marker-foreign":
         thread.join(20)
     out["state_after_foreign"] = (mod._state.get("bootstrap") or {}).get("state")
     try:
-        with open(os.path.join(os.environ["XDG_STATE_HOME"], "billion-context", "spawn-proof.json")) as f:
+        with open(os.path.join(os.environ["XDG_STATE_HOME"], "trillion-context", "spawn-proof.json")) as f:
             out["spawn_proof"] = json.load(f)
     except Exception:
         out["spawn_proof"] = None
@@ -1234,7 +1234,7 @@ describe("python plugin runtime (subprocess)", () => {
         assert.deepEqual(out!.middlewares, ["llm_request"]);
         assert.deepEqual(out!.hooks, ["pre_api_request"]);
         assert.deepEqual(out!.commands, {
-            acp: "Show bili context-compression status for this session",
+            acp: "Show trillion context-compression status for this session",
             "acp-cache": "Prompt-cache reconciliation (same report as the acp_cache tool)",
         });
         assert.equal(out!.round1_none, true);
@@ -1795,11 +1795,11 @@ describe("in-session slash commands (#3697)", () => {
             BC_CMD_TOOL_RESULT: '{"ok":false,"error":"no model request has arrived for this conversation"}',
         });
         assert.ok(out, err);
-        assert.match(out!.cmd_acp!, /^billion-context@test-1/);
+        assert.match(out!.cmd_acp!, /^trillion-context@test-1/);
         assert.match(out!.cmd_acp!, /proxy connected via http:\/\/127\.0\.0\.1:\d+, compression armed\. No model request yet; send one, then run \/acp again\./);
         assert.equal(
             out!.cmd_acp_cache,
-            "bili: no ACP session yet for this conversation (send a model request first, then run /acp-cache)",
+            "trillion: no ACP session yet for this conversation (send a model request first, then run /acp-cache)",
         );
     });
 
@@ -1819,8 +1819,8 @@ describe("in-session slash commands (#3697)", () => {
         }
         const { out, err } = runDriver("cmd-acp-no-proxy");
         assert.ok(out, err);
-        assert.match(out!.cmd_acp!, /^bili: no proxy detected/);
-        assert.match(out!.cmd_acp_cache!, /^bili: no proxy detected/);
+        assert.match(out!.cmd_acp!, /^trillion: no proxy detected/);
+        assert.match(out!.cmd_acp_cache!, /^trillion: no proxy detected/);
         assert.deepEqual(out!.status_calls, []);
         assert.deepEqual(out!.tool_calls, []);
     });

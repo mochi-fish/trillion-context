@@ -1,0 +1,583 @@
+// trillion-context 0.1.213-fish.1202: the rename from billion-context keeps every
+// inherited name working. One file pins the migration contract:
+//   - the four XDG roots (+ the project dir) are decided once per process:
+//     new dir → new; only the old one → old in place; neither → new; new dir
+//     EMPTY while the old one holds data → old, loudly; never copy/move/delete;
+//     the config and log file names follow the dir;
+//   - TRILLION_* / TRILLION_CONTEXT_* fold onto BILI_* / BILLION_CONTEXT_*
+//     (new name wins, TRILLION_* removed, legacy-only use logged once), and
+//     every node entry imports the fold first;
+//   - /__trillion/ and /trillion/ are aliases at the request entry, and every
+//     own-address check accepts both spellings;
+//   - markers: inherited written forms stay, the trillion forms are recognised;
+//     the A-class wording is the fork's;
+//   - upstream billion-context next to us: profile co-install detection, the
+//     health rule (never adopt / never shut down), thirdparty-scan conflict.
+import test, { describe } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import {
+    _resetRootChoicesForTest,
+    cacheDir,
+    configDir,
+    configFile,
+    configFileHint,
+    dataDir,
+    dataDirName,
+    defaultLogFile,
+    projectDir,
+    rootChoices,
+    stateDir,
+} from "../src/paths.ts";
+import { _resetStartupNoticesForTest, startupNoticeHistory, takeStartupNotices } from "../src/startup-notices.ts";
+import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, trillionEnvName } from "../src/env-compat.ts";
+import {
+    canonicalRouteUrl,
+    containsOwnAdminPath,
+    containsOwnTunnelPath,
+    findOwnTunnelPrefix,
+    isOwnAdminPath,
+    isOwnTunnelPath,
+    isOwnTunnelSegment,
+} from "../src/own-route.ts";
+import { isModelApiUrl, routedBiliModelUrl } from "../src/agent/native-intercept.ts";
+import { codexResponsesWsTarget } from "../src/agent/native-ws-intercept.ts";
+import { proxyBaseFromUrl } from "../src/agent/shared.ts";
+import { parseAgentProviderReport } from "../src/agent-providers.ts";
+import { extractHttpsHosts } from "../src/discover.ts";
+import type { ClientConfig } from "../src/client-config.ts";
+import { extractBiliUpstream } from "../src/kimi/toml-edit.ts";
+import { unpackDeadProxyUrlsInFile, unwrapUpstream } from "../src/launcher.ts";
+import { isBiliClaudeBaseUrl, readClaudeManagedBaseUrl, unwrapBiliBaseUrl } from "../src/plugin-install.ts";
+import { stripBiliWrappers } from "../src/vertex.ts";
+import { isManagementPath } from "../src/server/admin.ts";
+import {
+    CODEX_COMPACT_ID_PREFIX,
+    CODEX_COMPACT_SENTINEL,
+    CODEX_FORGED_HANDOFF_HEADER,
+    isBiliCompactionItem,
+    replaceBiliCompactionItems,
+} from "../src/codex-compact.ts";
+import { claudeLaneTokenIn, LANE_TOKEN_MARKER } from "../src/claude-lane-token.ts";
+import { BILI_SNAPSHOT_TAG_PREFIX, carriesBiliSnapshotCheckpoint } from "../src/server/dsh-authored-compaction.ts";
+import { declaresMcpBiliToolsOnWire } from "../src/session-self-heal.ts";
+import { isMcpBiliCompress } from "../src/config.ts";
+import { isNudgeEchoText, MARKER_INTEGRITY_NOTE, MARKER_INTEGRITY_NOTE_LEGACY } from "../src/marker/anchors.ts";
+import { PROJECT_ATTRIBUTION_LINE, PROJECT_URL_NOTE } from "../src/compress-tool.ts";
+import {
+    COINSTALL_MESSAGE,
+    describeUpstreamProxy,
+    detectUpstreamCoinstall,
+    explainCoinstallError,
+    isUpstreamHealthAnswer,
+    profileDirFromModule,
+    withCoinstallBanner,
+} from "../src/upstream-coinstall.ts";
+import { probeOwnerInfo } from "../src/port-owner.ts";
+import { isUpstreamBillionEntry } from "../src/thirdparty-scan.ts";
+import { PACKAGE_NAME, VERSION } from "../src/version.ts";
+import { rmrf } from "./tmp-rm.ts";
+
+const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+function tmp(label: string): string {
+    return fs.mkdtempSync(path.join(os.tmpdir(), `trillion-compat-${label}-`));
+}
+
+/** Recursive listing (relative paths + file bytes) — proves nothing moved. */
+function snapshot(dir: string): string[] {
+    const out: string[] = [];
+    const walk = (d: string, rel: string): void => {
+        for (const e of fs.readdirSync(d, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+            const p = path.join(d, e.name);
+            const r = rel === "" ? e.name : `${rel}/${e.name}`;
+            if (e.isDirectory()) { out.push(`${r}/`); walk(p, r); }
+            else out.push(`${r}=${fs.readFileSync(p, "utf8")}`);
+        }
+    };
+    walk(dir, "");
+    return out;
+}
+
+const XDG = ["XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "TRILLION_CONFIG_FILE", "BILI_CONFIG_FILE"] as const;
+
+/** Point every XDG root at its own fresh base under `root`; restore after. */
+function withXdg(root: string, fn: (bases: Record<"config" | "data" | "state" | "cache", string>) => void): void {
+    const saved = Object.fromEntries(XDG.map((k) => [k, process.env[k]]));
+    const bases = { config: path.join(root, "config"), data: path.join(root, "data"), state: path.join(root, "state"), cache: path.join(root, "cache") };
+    for (const b of Object.values(bases)) fs.mkdirSync(b, { recursive: true });
+    process.env.XDG_CONFIG_HOME = bases.config;
+    process.env.XDG_DATA_HOME = bases.data;
+    process.env.XDG_STATE_HOME = bases.state;
+    process.env.XDG_CACHE_HOME = bases.cache;
+    delete process.env.TRILLION_CONFIG_FILE;
+    delete process.env.BILI_CONFIG_FILE;
+    _resetRootChoicesForTest();
+    _resetStartupNoticesForTest();
+    try {
+        fn(bases);
+    } finally {
+        for (const k of XDG) {
+            if (saved[k] === undefined) delete process.env[k];
+            else process.env[k] = saved[k];
+        }
+        _resetRootChoicesForTest();
+        _resetStartupNoticesForTest();
+    }
+}
+
+const ROOT_FNS = { config: configDir, data: dataDir, state: stateDir, cache: cacheDir } as const;
+
+describe("directories: four roots, decided once per process", () => {
+    for (const kind of ["config", "data", "state", "cache"] as const) {
+        test(`${kind}: new dir present → new dir`, () => {
+            const root = tmp(`${kind}-new`);
+            try {
+                withXdg(root, (bases) => {
+                    fs.mkdirSync(path.join(bases[kind], "trillion-context"));
+                    fs.writeFileSync(path.join(bases[kind], "trillion-context", "x"), "new");
+                    fs.mkdirSync(path.join(bases[kind], "billion-context"));
+                    fs.writeFileSync(path.join(bases[kind], "billion-context", "x"), "old");
+                    assert.equal(ROOT_FNS[kind](), path.join(bases[kind], "trillion-context"));
+                    assert.deepEqual(startupNoticeHistory(), [], "nothing to report when the new dir is in use");
+                });
+            } finally { rmrf(root); }
+        });
+
+        test(`${kind}: only the old dir → old dir in place, one info line, nothing copied or moved`, () => {
+            const root = tmp(`${kind}-old`);
+            try {
+                withXdg(root, (bases) => {
+                    const old = path.join(bases[kind], "billion-context");
+                    fs.mkdirSync(path.join(old, "sub"), { recursive: true });
+                    fs.writeFileSync(path.join(old, "sub", "f.txt"), "payload");
+                    const before = snapshot(bases[kind]);
+                    assert.equal(ROOT_FNS[kind](), old);
+                    assert.equal(ROOT_FNS[kind](), old, "second call answers from the per-process decision");
+                    assert.deepEqual(snapshot(bases[kind]), before, "the base dir is untouched (no copy, no move, no new dir)");
+                    const notes = takeStartupNotices();
+                    assert.equal(notes.length, 1, `one notice, got ${JSON.stringify(notes)}`);
+                    assert.equal(notes[0]!.level, "info");
+                    assert.match(notes[0]!.msg, new RegExp(`^${kind} dir: using the existing billion-context dir`));
+                    assert.deepEqual(rootChoices().find((c) => c.kind === kind)?.reason, "legacy-only");
+                });
+            } finally { rmrf(root); }
+        });
+
+        test(`${kind}: neither dir → the new dir (not created by the lookup)`, () => {
+            const root = tmp(`${kind}-none`);
+            try {
+                withXdg(root, (bases) => {
+                    assert.equal(ROOT_FNS[kind](), path.join(bases[kind], "trillion-context"));
+                    assert.deepEqual(fs.readdirSync(bases[kind]), [], "deciding creates nothing");
+                    assert.deepEqual(startupNoticeHistory(), []);
+                });
+            } finally { rmrf(root); }
+        });
+
+        test(`${kind}: new dir EMPTY while the old one holds data → old dir, reported loudly`, () => {
+            const root = tmp(`${kind}-empty`);
+            try {
+                withXdg(root, (bases) => {
+                    const old = path.join(bases[kind], "billion-context");
+                    fs.mkdirSync(path.join(bases[kind], "trillion-context"));
+                    fs.mkdirSync(old);
+                    fs.writeFileSync(path.join(old, "f.txt"), "payload");
+                    const before = snapshot(bases[kind]);
+                    assert.equal(ROOT_FNS[kind](), old);
+                    assert.deepEqual(snapshot(bases[kind]), before, "both dirs left exactly as they were");
+                    const notes = takeStartupNotices();
+                    assert.equal(notes.length, 1);
+                    assert.equal(notes[0]!.level, "warn");
+                    assert.match(notes[0]!.msg, /exists but is EMPTY while .* holds data/);
+                    assert.equal(rootChoices().find((c) => c.kind === kind)?.reason, "legacy-new-empty");
+                });
+            } finally { rmrf(root); }
+        });
+
+        test(`${kind}: both dirs empty → the new dir`, () => {
+            const root = tmp(`${kind}-both-empty`);
+            try {
+                withXdg(root, (bases) => {
+                    fs.mkdirSync(path.join(bases[kind], "trillion-context"));
+                    fs.mkdirSync(path.join(bases[kind], "billion-context"));
+                    assert.equal(ROOT_FNS[kind](), path.join(bases[kind], "trillion-context"));
+                });
+            } finally { rmrf(root); }
+        });
+    }
+
+    test("the decision is made once: a new dir appearing later does not switch roots mid-process", () => {
+        const root = tmp("once");
+        try {
+            withXdg(root, (bases) => {
+                const old = path.join(bases.data, "billion-context");
+                fs.mkdirSync(old);
+                assert.equal(dataDir(), old);
+                fs.mkdirSync(path.join(bases.data, "trillion-context"));
+                fs.writeFileSync(path.join(bases.data, "trillion-context", "late"), "x");
+                assert.equal(dataDir(), old, "same answer for the rest of the process");
+            });
+        } finally { rmrf(root); }
+    });
+
+    test("config file name follows the dir: trillion-context.json / billion-context.json", () => {
+        const root = tmp("cfgname");
+        try {
+            withXdg(root, (bases) => {
+                assert.equal(configFile(), path.join(bases.config, "trillion-context", "trillion-context.json"));
+            });
+            withXdg(root, (bases) => {
+                fs.mkdirSync(path.join(bases.config, "billion-context"), { recursive: true });
+                assert.equal(configFile(), path.join(bases.config, "billion-context", "billion-context.json"));
+            });
+        } finally { rmrf(root); }
+    });
+
+    test("TRILLION_CONFIG_FILE and BILI_CONFIG_FILE take priority; the trillion name wins", () => {
+        const root = tmp("cfgenv");
+        try {
+            withXdg(root, (bases) => {
+                fs.mkdirSync(path.join(bases.config, "billion-context"), { recursive: true });
+                process.env.BILI_CONFIG_FILE = path.join(root, "legacy.json");
+                assert.equal(configFile(), path.resolve(root, "legacy.json"));
+                process.env.TRILLION_CONFIG_FILE = path.join(root, "new.json");
+                assert.equal(configFile(), path.resolve(root, "new.json"));
+            });
+        } finally { rmrf(root); }
+    });
+
+    test("messages name the config file and data dir the process actually uses", () => {
+        const root = tmp("hints");
+        try {
+            withXdg(root, () => {
+                assert.equal(configFileHint(), "~/.config/trillion-context/trillion-context.json");
+                assert.equal(dataDirName(), "trillion-context");
+            });
+            withXdg(root, (bases) => {
+                fs.mkdirSync(path.join(bases.config, "billion-context"), { recursive: true });
+                fs.mkdirSync(path.join(bases.data, "billion-context"), { recursive: true });
+                assert.equal(configFileHint(), "~/.config/billion-context/billion-context.json");
+                assert.equal(dataDirName(), "billion-context");
+                process.env.BILI_CONFIG_FILE = path.join(root, "legacy.json");
+                assert.equal(configFileHint(), path.resolve(root, "legacy.json"), "an explicit config file is named as is");
+            });
+        } finally { rmrf(root); }
+    });
+
+    test("log file name follows the state dir: trillion.log / bili.log", () => {
+        const root = tmp("logname");
+        try {
+            withXdg(root, (bases) => {
+                assert.equal(defaultLogFile(), path.join(bases.state, "trillion-context", "trillion.log"));
+            });
+            withXdg(root, (bases) => {
+                fs.mkdirSync(path.join(bases.state, "billion-context"), { recursive: true });
+                assert.equal(defaultLogFile(), path.join(bases.state, "billion-context", "bili.log"));
+            });
+        } finally { rmrf(root); }
+    });
+
+    test("project dir: ./.trillion-context, or an existing ./.billion-context", () => {
+        const root = tmp("project");
+        try {
+            _resetRootChoicesForTest();
+            assert.equal(projectDir(root), path.join(root, ".trillion-context"));
+            _resetRootChoicesForTest();
+            fs.mkdirSync(path.join(root, ".billion-context"));
+            assert.equal(projectDir(root), path.join(root, ".billion-context"));
+        } finally {
+            _resetRootChoicesForTest();
+            _resetStartupNoticesForTest();
+            rmrf(root);
+        }
+    });
+});
+
+describe("environment names", () => {
+    test("name mapping: TRILLION_CONTEXT_<X> ↔ BILLION_CONTEXT_<X>, TRILLION_<X> ↔ BILI_<X>; ACP_* untouched", () => {
+        assert.equal(legacyEnvName("TRILLION_CONTEXT_PROXY"), "BILLION_CONTEXT_PROXY");
+        assert.equal(legacyEnvName("TRILLION_SESSIONS_DIR"), "BILI_SESSIONS_DIR");
+        assert.equal(legacyEnvName("TRILLION_"), undefined);
+        assert.equal(legacyEnvName("ACP_AUTO_UPDATE"), undefined);
+        assert.equal(trillionEnvName("BILLION_CONTEXT_PROXY"), "TRILLION_CONTEXT_PROXY");
+        assert.equal(trillionEnvName("BILI_CONFIG_FILE"), "TRILLION_CONFIG_FILE");
+        assert.equal(trillionEnvName("ACP_DUMP_DIR"), undefined);
+    });
+
+    test("fold: the new name wins, every TRILLION_* entry is removed, the marker is set", () => {
+        const env: NodeJS.ProcessEnv = {
+            TRILLION_SESSIONS_DIR: "/new",
+            BILI_SESSIONS_DIR: "/old",
+            TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1",
+            TRILLION_LOG: "1",
+            BILI_DEBUG: "1",
+            ACP_AUTO_UPDATE: "0",
+        };
+        const r = applyEnvCompat(env);
+        assert.equal(env.BILI_SESSIONS_DIR, "/new");
+        assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:1");
+        assert.equal(env.BILI_LOG, "1");
+        assert.deepEqual(Object.keys(env).filter((k) => k.startsWith("TRILLION_")), []);
+        assert.equal(env[ENV_COMPAT_MARKER], "1");
+        assert.equal(env.ACP_AUTO_UPDATE, "0");
+        assert.deepEqual(r.folded.find((f) => f.from === "TRILLION_SESSIONS_DIR"), { from: "TRILLION_SESSIONS_DIR", to: "BILI_SESSIONS_DIR", overrode: true });
+        assert.deepEqual(r.legacyOnly, ["BILI_DEBUG"], "only the legacy name without a trillion counterpart is reported");
+    });
+
+    test("a value the parent set for its child is not overridden by an inherited copy", () => {
+        const parent: NodeJS.ProcessEnv = { TRILLION_SESSIONS_DIR: "/user-choice" };
+        applyEnvCompat(parent);
+        parent.BILI_SESSIONS_DIR = "/set-for-the-child";
+        const child = { ...parent };
+        const r = applyEnvCompat(child);
+        assert.equal(child.BILI_SESSIONS_DIR, "/set-for-the-child");
+        assert.deepEqual(r.folded, [], "no TRILLION_* reached the child");
+        assert.deepEqual(r.legacyOnly, [], "the marker keeps the child from reporting the parent's names again");
+    });
+
+    test("a fresh process: the fold runs at import, legacy-only names are logged once, overrides are logged", () => {
+        const env: NodeJS.ProcessEnv = {};
+        for (const [k, v] of Object.entries(process.env)) {
+            if (/^(TRILLION_|BILI_|BILLION_CONTEXT_)/.test(k)) continue;
+            env[k] = v;
+        }
+        env.TRILLION_SESSIONS_DIR = "/a";
+        env.BILI_SESSIONS_DIR = "/b";
+        env.BILI_FOO = "c";
+        const compat = pathToFileURL(path.join(ROOT, "src", "env-compat.ts")).href;
+        const notices = pathToFileURL(path.join(ROOT, "src", "startup-notices.ts")).href;
+        const script = [
+            `const m = await import(${JSON.stringify(compat)});`,
+            `const n = await import(${JSON.stringify(notices)});`,
+            "const keys = Object.keys(process.env).filter((k) => /^(TRILLION_|BILI_|BILLION_CONTEXT_)/.test(k)).sort();",
+            "console.log(JSON.stringify({ env: Object.fromEntries(keys.map((k) => [k, process.env[k]])), startup: m.envCompatAtStartup, notices: n.startupNoticeHistory() }));",
+        ].join("\n");
+        const r = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], { cwd: ROOT, env, encoding: "utf8", timeout: 60_000 });
+        assert.equal(r.status, 0, r.stderr);
+        const out = JSON.parse(r.stdout.trim().split("\n").pop()!) as { env: Record<string, string>; startup: { legacyOnly: string[] }; notices: string[] };
+        assert.deepEqual(out.env, { BILI_ENV_COMPAT: "1", BILI_FOO: "c", BILI_SESSIONS_DIR: "/a" });
+        assert.deepEqual(out.startup.legacyOnly, ["BILI_FOO"]);
+        assert.ok(out.notices.some((s) => s.includes("legacy billion-context names in use (BILI_FOO)")), JSON.stringify(out.notices));
+        assert.ok(out.notices.some((s) => s === "environment: TRILLION_SESSIONS_DIR overrides BILI_SESSIONS_DIR"), JSON.stringify(out.notices));
+    });
+
+    test("every node entry imports env-compat before anything else", () => {
+        const cfg = fs.readFileSync(path.join(ROOT, "tsup.config.ts"), "utf8");
+        const m = /entry:\s*\[([^\]]+)\]/.exec(cfg);
+        assert.ok(m, "tsup node entry list");
+        const entries = [...m![1]!.matchAll(/"([^"]+\.ts)"/g)].map((x) => x[1]!);
+        assert.ok(entries.length >= 18, `entries: ${entries.join(", ")}`);
+        for (const e of entries) {
+            const first = fs.readFileSync(path.join(ROOT, e), "utf8").split("\n").find((l) => /^import\s/.test(l));
+            assert.match(first ?? "", /^import "(?:\.\.?\/)+env-compat\.js";/, `${e}: first import must be env-compat, got ${first}`);
+        }
+    });
+});
+
+describe("routes: /__trillion/ and /trillion/ are aliases", () => {
+    test("request-entry mapping", () => {
+        assert.equal(canonicalRouteUrl("/__trillion/health"), "/__bili/health");
+        assert.equal(canonicalRouteUrl("/__trillion"), "/__bili");
+        assert.equal(canonicalRouteUrl("/__trillion?x=1"), "/__bili?x=1");
+        assert.equal(canonicalRouteUrl("/__trillionx/health"), "/__trillionx/health", "only the exact segment");
+        assert.equal(canonicalRouteUrl("/trillion/https://api.example.com/v1/messages"), "/bili/https://api.example.com/v1/messages");
+        assert.equal(canonicalRouteUrl("/trillionx/a"), "/trillionx/a");
+        assert.equal(canonicalRouteUrl("/__bili/health"), "/__bili/health");
+        assert.equal(canonicalRouteUrl("/bili/https://x/y"), "/bili/https://x/y");
+        assert.equal(canonicalRouteUrl("/v1/messages"), "/v1/messages");
+    });
+
+    test("route predicates accept both spellings", () => {
+        for (const p of ["/__bili/", "/__trillion/", "/__acp/", "/__trillion/health"]) assert.equal(isOwnAdminPath(p), true, p);
+        assert.equal(isOwnAdminPath("/__trillionx/"), false);
+        assert.equal(isOwnAdminPath(undefined), false);
+        assert.equal(containsOwnAdminPath("http://127.0.0.1:1/__trillion/state"), true);
+        assert.equal(isOwnTunnelPath("/trillion/https://x"), true);
+        assert.equal(isOwnTunnelPath("/bili/https://x"), true);
+        assert.equal(containsOwnTunnelPath("http://h/trillion/https://x"), true);
+        assert.deepEqual(findOwnTunnelPrefix("http://h:1/trillion/https://x"), { index: "http://h:1".length, length: "/trillion/".length });
+        assert.deepEqual(findOwnTunnelPrefix("http://h:1/bili/https://x"), { index: "http://h:1".length, length: "/bili/".length });
+        assert.equal(isOwnTunnelSegment("trillion"), true);
+        assert.equal(isOwnTunnelSegment("bilibili"), false);
+    });
+});
+
+describe("own-address checks accept both spellings", () => {
+    const up = "https://api.example.com/v1/messages";
+    for (const seg of ["bili", "trillion"]) {
+        const wrapped = `http://127.0.0.1:18787/${seg}/${up}`;
+        test(`/${seg}/: native intercept`, () => {
+            assert.equal(isModelApiUrl(wrapped), false, "already routed — not re-intercepted");
+            assert.equal(isModelApiUrl(`http://127.0.0.1:18787/__${seg}/v1/messages`), false, "management plane is never a model API");
+            assert.equal(routedBiliModelUrl(wrapped), up);
+        });
+        test(`/${seg}/: codex WS target`, () => {
+            assert.equal(codexResponsesWsTarget(`ws://127.0.0.1:18787/${seg}/responses/wss://api.openai.com/v1/responses`), undefined);
+            assert.equal(codexResponsesWsTarget(`ws://127.0.0.1:18787/__${seg}/responses`), undefined);
+        });
+        test(`/${seg}/: proxy base / unwrap helpers`, () => {
+            assert.equal(proxyBaseFromUrl(wrapped), "http://127.0.0.1:18787");
+            assert.equal(extractBiliUpstream(`http://127.0.0.1:18787/${seg}/https://api.example.com/v1/`), "https://api.example.com/v1");
+            assert.equal(unwrapUpstream(`http://127.0.0.1:18787/${seg}/anthropic/https://api.example.com`), "https://api.example.com");
+            assert.deepEqual(extractHttpsHosts({ claude: { anthropicBaseUrl: wrapped } } as unknown as ClientConfig), ["api.example.com"]);
+            assert.equal(stripBiliWrappers(`http://127.0.0.1:1/${seg}/http://127.0.0.1:2/${seg}/anthropic/https://v.example.com`), "https://v.example.com");
+        });
+        test(`/${seg}/: claude managed base URL`, () => {
+            assert.equal(isBiliClaudeBaseUrl(wrapped), true);
+            assert.equal(unwrapBiliBaseUrl(wrapped), up);
+            const dir = tmp(`claude-${seg}`);
+            try {
+                fs.writeFileSync(path.join(dir, "settings.json"), JSON.stringify({ env: { ANTHROPIC_BASE_URL: wrapped } }));
+                assert.equal(readClaudeManagedBaseUrl({ CLAUDE_CONFIG_DIR: dir }), "http://127.0.0.1:18787");
+            } finally { rmrf(dir); }
+        });
+        test(`/${seg}/: dead-proxy URL unpacking`, () => {
+            const dir = tmp(`dead-${seg}`);
+            try {
+                const f = path.join(dir, "cfg.toml");
+                fs.writeFileSync(f, `a = "http://127.0.0.1:40001/${seg}/https://x.example.com/v1"\nb = "http://127.0.0.1:40002/${seg}/https://y.example.com"\n`);
+                assert.equal(unpackDeadProxyUrlsInFile(f, new Set([40002])), 1);
+                assert.equal(fs.readFileSync(f, "utf8"), `a = "https://x.example.com/v1"\nb = "http://127.0.0.1:40002/${seg}/https://y.example.com"\n`);
+            } finally { rmrf(dir); }
+        });
+        test(`/${seg}/: provider recursion guard`, () => {
+            const report = parseAgentProviderReport({
+                agent: "pi",
+                providers: {
+                    tunnel: { baseUrl: `https://relay.example.com/${seg}/https://api.example.com`, api: "anthropic", apiKey: "k", models: { m: {} } },
+                    admin: { baseUrl: `https://relay.example.com/__${seg}/x`, api: "anthropic", apiKey: "k", models: { m: {} } },
+                },
+            });
+            assert.deepEqual(report.registered, {});
+            assert.deepEqual(report.skipped.map((s) => s.name).sort(), ["admin", "tunnel"]);
+            for (const s of report.skipped) assert.match(s.reason, /proxy recursion/);
+        });
+    }
+    test("management-plane gate prefix", () => {
+        assert.equal(isManagementPath("/__trillion/health"), true);
+        assert.equal(isManagementPath("/__bili/health"), true);
+        assert.equal(isManagementPath("/trillion/https://x"), false);
+    });
+});
+
+describe("markers", () => {
+    test("codex compaction items: bili and trillion ids / sentinels are ours; the handoff keeps the inherited header", () => {
+        assert.equal(isBiliCompactionItem({ type: "compaction", id: `${CODEX_COMPACT_ID_PREFIX}1` }), true);
+        assert.equal(isBiliCompactionItem({ type: "compaction", id: "fc_trillion_1" }), true);
+        assert.equal(isBiliCompactionItem({ type: "compaction", encrypted_content: "trillion:acp:sum" }), true);
+        assert.equal(isBiliCompactionItem({ type: "compaction", id: "fc_openai_1", encrypted_content: "gAAAA" }), false);
+        const r = replaceBiliCompactionItems([
+            { type: "compaction", encrypted_content: `${CODEX_COMPACT_SENTINEL}old summary` },
+            { type: "compaction", encrypted_content: "trillion:acp:new summary" },
+        ]);
+        assert.equal(r.replaced, 2);
+        const texts = r.items.map((i) => (i as unknown as { content: Array<{ text: string }> }).content[0]!.text);
+        assert.deepEqual(texts, [`${CODEX_FORGED_HANDOFF_HEADER}\nold summary`, `${CODEX_FORGED_HANDOFF_HEADER}\nnew summary`]);
+        assert.equal(CODEX_FORGED_HANDOFF_HEADER, "[bili] context summary after compaction:", "written form unchanged");
+    });
+
+    test("lane token: both markers recognised, the written marker unchanged", () => {
+        assert.equal(LANE_TOKEN_MARKER, "bili-lane-token:");
+        assert.equal(claudeLaneTokenIn("x bili-lane-token:0123456789ab y"), "0123456789ab");
+        assert.equal(claudeLaneTokenIn("x trillion-lane-token:0123456789ab y"), "0123456789ab");
+        assert.equal(claudeLaneTokenIn("trillion-lane-token:0123456789abc"), undefined, "boundary guard still applies");
+    });
+
+    test("DSH snapshot checkpoint: both tags recognised, the written tag unchanged", () => {
+        assert.equal(BILI_SNAPSHOT_TAG_PREFIX, "<bili-snapshot v1 ");
+        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<bili-snapshot v1 conv="a">' }]), true);
+        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<trillion-snapshot v1 conv="a">' }]), true);
+        assert.equal(carriesBiliSnapshotCheckpoint([{ role: "assistant", text: '<trillion-snapshot v1 conv="a">' }]), false);
+    });
+
+    test("MCP server name stays bili; a host that registered it as trillion is recognised", () => {
+        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__bili__compress" }] }), true);
+        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__trillion__compress" }] }), true);
+        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ type: "namespace", name: "mcp__trillion", tools: [{ name: "compress" }] }] }), true);
+        assert.equal(declaresMcpBiliToolsOnWire({ tools: [{ name: "mcp__trillionx" }] }), false);
+        assert.equal(isMcpBiliCompress("mcp__trillion__compress"), true);
+        assert.equal(isMcpBiliCompress("mcp__bili__compress"), true);
+    });
+
+    test("integrity note: the fork's wording is written, the inherited wording is still recognised as an echo", () => {
+        assert.match(MARKER_INTEGRITY_NOTE, /emitted by the trillion-context proxy itself/);
+        assert.match(MARKER_INTEGRITY_NOTE_LEGACY, /emitted by the bili proxy itself/);
+        assert.equal(isNudgeEchoText(`nudge${MARKER_INTEGRITY_NOTE}`), true);
+        assert.equal(isNudgeEchoText(`nudge${MARKER_INTEGRITY_NOTE_LEGACY}`), true);
+    });
+
+    test("attribution wording (A1 / A2)", () => {
+        assert.equal(PROJECT_ATTRIBUTION_LINE, "Context management for this conversation is provided by trillion-context, a fork of billion-context (github.com/mochi-fish/trillion-context). Report trillion-context problems to that project.");
+        assert.equal(PROJECT_URL_NOTE, " Context management is provided by trillion-context, a fork of billion-context — report problems at github.com/mochi-fish/trillion-context.");
+    });
+});
+
+describe("upstream billion-context next to us", () => {
+    test("package identity", () => {
+        assert.equal(PACKAGE_NAME, "@mochi-fish/trillion-context");
+        assert.match(VERSION, /-fish\./);
+    });
+
+    test("profile co-install: dependencies, dsh.profile.bundles, started bundles", () => {
+        const dir = tmp("profile");
+        try {
+            fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "@mochi-fish/trillion-context": "file:x.tgz" }, dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } } }));
+            assert.deepEqual(detectUpstreamCoinstall({ profileDir: dir }), { found: false, via: [], profileDir: dir });
+            assert.equal(detectUpstreamCoinstall({ profileDir: dir, startedBundles: ["billion-context"] }).found, true);
+            fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "0.1.213", "@mochi-fish/trillion-context": "file:x.tgz" }, dsh: { profile: { bundles: ["billion-context"] } } }));
+            assert.deepEqual(detectUpstreamCoinstall({ profileDir: dir }).via, ["dependencies", "dsh.profile.bundles"]);
+            assert.equal(detectUpstreamCoinstall({ profileDir: path.join(dir, "missing") }).found, false, "never throws");
+            const mod = path.join(dir, "node_modules", "@mochi-fish", "trillion-context", "dist", "agent", "dsh-native.js");
+            assert.equal(profileDirFromModule(mod), dir);
+            assert.equal(profileDirFromModule(path.join(dir, "src", "x.js")), undefined);
+        } finally { rmrf(dir); }
+    });
+
+    test("co-install error and /acp banner", () => {
+        assert.match(COINSTALL_MESSAGE, /^同一个 profile 里还装着上游 billion-context，两个压缩插件不能同时用/);
+        const found = { found: true, via: ["dependencies"] };
+        const err = explainCoinstallError(new Error("service compression already provided"), found);
+        assert.ok(err.message.startsWith(COINSTALL_MESSAGE));
+        assert.match(err.message, /service compression already provided/);
+        const plain = new Error("other");
+        assert.equal(explainCoinstallError(plain, { found: false, via: [] }), plain);
+        assert.match(withCoinstallBanner({ kind: "text", text: "status" }, found).text, /^WARNING — 同一个 profile/);
+        assert.equal(withCoinstallBanner({ kind: "text", text: "status" }, { found: false, via: [] }).text, "status");
+    });
+
+    test("health rule: package field first; else a version without -fish. is upstream; no version → not judged", () => {
+        assert.equal(isUpstreamHealthAnswer({ package: "billion-context", version: "0.1.213-fish.1202" }), true);
+        assert.equal(isUpstreamHealthAnswer({ package: "@mochi-fish/trillion-context", version: "0.1.213" }), false);
+        assert.equal(isUpstreamHealthAnswer({ version: "0.1.216" }), true);
+        assert.equal(isUpstreamHealthAnswer({ version: "0.1.213-fish.1123" }), false, "an older fork build has no package field");
+        assert.equal(isUpstreamHealthAnswer({ version: "" }), false);
+        assert.equal(isUpstreamHealthAnswer({}), false);
+    });
+
+    test("port owner probe: an upstream holder is not adopted", async () => {
+        const fake = (body: unknown) => async () => ({ ok: true, json: async () => body });
+        assert.equal(await probeOwnerInfo("http://127.0.0.1:1", fake({ ok: true, pid: 42, instanceId: "u", version: "0.1.216" })), undefined);
+        assert.deepEqual(await probeOwnerInfo("http://127.0.0.1:1", fake({ ok: true, pid: 42, instanceId: "t", package: "@mochi-fish/trillion-context", version: "0.1.213-fish.1202" })), { pid: 42, instanceId: "t", version: "0.1.213-fish.1202" });
+    });
+
+    test("launcher line about an upstream proxy is emitted once per origin", () => {
+        const origin = `http://127.0.0.1:${40000 + (process.pid % 1000)}`;
+        const first = describeUpstreamProxy(origin, "0.1.216", 7);
+        assert.match(first ?? "", /answers as an upstream billion-context proxy v0\.1\.216 \(pid 7\) — not ours: it is neither adopted nor shut down/);
+        assert.equal(describeUpstreamProxy(origin, "0.1.216", 7), undefined);
+    });
+
+    test("thirdparty-scan: upstream npm entries are a conflicting compressor, our own entries are not", () => {
+        for (const e of ["billion-context", "npm:billion-context", "npm:billion-context@0.1.216", "/p/node_modules/billion-context", "C:\\p\\node_modules\\billion-context\\dist"]) {
+            assert.equal(isUpstreamBillionEntry(e), true, e);
+        }
+        for (const e of ["@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@0.1.213-fish.1202", "/home/u/.config/opencode/plugin/billion-context"]) {
+            assert.equal(isUpstreamBillionEntry(e), false, e);
+        }
+    });
+});

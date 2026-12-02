@@ -24,12 +24,12 @@ import { promisify } from "node:util";
 import { resolvePiHome } from "./client-config.js";
 import { planDshSpawn, decodeChildOutput } from "./dsh-channel.js";
 
-const PI_PACKAGE = "billion-context";
+const PI_PACKAGE = "@mochi-fish/trillion-context";
 
 /** The unpinned spec form `bili plugin install pi` writes (plugin-install's
  *  PI_NPM_ENTRY). Only this form self-refreshes — a pinned variant is user
  *  intent and stays put. */
-export const PI_NPM_SPEC = "npm:billion-context";
+export const PI_NPM_SPEC = "npm:@mochi-fish/trillion-context";
 
 const PI_EXEC_TIMEOUT_MS = 5 * 60 * 1000; // cold npm install + slow network
 

@@ -1,12 +1,12 @@
 {
   "name": "billion-context",
   "interface": {
-    "displayName": "billion-context"
+    "displayName": "trillion-context"
   },
   "plugins": [
     {
       "name": "billion-context",
-      "version": "0.1.213",
+      "version": "0.1.213-fish.1202",
       "source": {
         "source": "local",
         "path": "./plugins/codex"

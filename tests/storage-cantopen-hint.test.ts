@@ -43,7 +43,7 @@ test("hint: win32 + CANTOPEN carries the OS-level suspects", () => {
         const hint = sqliteOpenFailureHint(CANT_OPEN);
         assert.ok(hint.includes("win32"), "names the platform");
         assert.ok(hint.includes("antivirus"), "points at AV exclusions");
-        assert.ok(hint.includes("%USERPROFILE%\\.local\\share\\billion-context\\"), "names the exclusion target");
+        assert.ok(hint.includes("%USERPROFILE%\\.local\\share\\trillion-context\\"), "names the exclusion target");
         assert.ok(hint.includes("deleting the file will not clear a lock"), "corrects the delete-file advice");
     } finally {
         restore();

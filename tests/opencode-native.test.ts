@@ -20,7 +20,7 @@ process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "30";
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-native-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = STATE_ROOT;
-const NATIVE_LOG_FILE = path.join(STATE_ROOT, "billion-context", "bili.log");
+const NATIVE_LOG_FILE = path.join(STATE_ROOT, "trillion-context", "trillion.log");
 after(() => {
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;
@@ -170,7 +170,7 @@ test("route: failed bootstrap sends direct with a single warning (no respawn wir
         await route(e2, s);
         assert.equal((e2.request as Request).url, MODEL_URL);
         assert.equal(s.proxyBase, undefined);
-    }, "bili-native-opencode");
+    }, "trillion-native-opencode");
     assert.equal(file.length, 1);
     assert.equal(terminal.length, 0, "#2831: the diagnostic must not reach the terminal surface");
 });

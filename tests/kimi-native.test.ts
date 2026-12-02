@@ -186,7 +186,7 @@ test("resolveKimiRoute is idempotent on an already-routed config (#963)", () => 
 test("resolveKimiRoute fails closed on a corrupted managed block (#963)", () => {
     const applied = applyKimiManagedConfig(SAMPLE_CONFIG, STATE);
     const brokenUrl = applied.replace(kimiProxiedBaseUrl(9999, STATE.upstream), "https://api.kimi.com/coding/v1");
-    assert.match(reasonOf(resolveKimiRoute(brokenUrl, {})), /no longer embeds a bili route/);
+    assert.match(reasonOf(resolveKimiRoute(brokenUrl, {})), /no longer embeds a trillion route/);
     const brokenAuth = applied.replace('api_key = ""\n[providers.bili.oauth]\nstorage = "file"\nkey = "managed:kimi-code"\noauth_host = "https://api.kimi.com"\n', "");
     assert.match(reasonOf(resolveKimiRoute(brokenAuth, {})), /lost its credentials/);
 });
@@ -401,7 +401,7 @@ function fakeKimiHome(version: string | null): FakeHome {
 test("pluginInstall / pluginRemove round-trip for kimi under a fake home (#963)", () => {
     const fake = fakeKimiHome("2.0.1");
     try {
-        assert.match(pluginInstall("kimi"), /wrote the billion-context plugin into/);
+        assert.match(pluginInstall("kimi"), /wrote the trillion-context plugin into/);
         const dir = path.join(fake.home, "plugins", "managed", "billion-context");
         interface KimiManifest {
             name: string;

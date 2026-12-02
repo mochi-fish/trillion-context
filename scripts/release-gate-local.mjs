@@ -228,14 +228,14 @@ async function main() {
   if (!tarballPath) {
     log("no --tarball: running `npm pack` on the current tree…");
     const r = sh("npm", ["pack", "--pack-destination", baseDir], { check: false, timeout: 300_000 });
-    const m = /billion-context-[\d.]+\.tgz/.exec((r.stdout || "") + (r.stderr || ""));
+    const m = /mochi-fish-trillion-context-[\w.-]+?\.tgz/.exec((r.stdout || "") + (r.stderr || ""));
     if (!m) throw new Error("npm pack produced no tarball — run `npm run build` first, or pass --tarball");
     tarballPath = path.join(baseDir, m[0]);
   }
   tarballPath = path.resolve(tarballPath);
   if (!fs.existsSync(tarballPath)) throw new Error(`tarball not found: ${tarballPath}`);
-  const version = /billion-context-(.+)\.tgz$/.exec(path.basename(tarballPath))?.[1] ?? "?";
-  log(`candidate: billion-context@${version} (${path.basename(tarballPath)})`);
+  const version = /trillion-context-(.+)\.tgz$/.exec(path.basename(tarballPath))?.[1] ?? "?";
+  log(`candidate: @mochi-fish/trillion-context@${version} (${path.basename(tarballPath)})`);
 
   const dshOk = sh(G.dshBin, ["--help"], { check: false }).status === 0;
   const sglangOk = await httpOk(`${G.sglangUrl}/v1/models`, 4000);
@@ -261,7 +261,7 @@ async function main() {
   // first use (sticky): bili.log is append-only and never legitimately
   // disappears mid-run, so re-resolving per call could splice byte offsets
   // across two different files if either file appeared or vanished late.
-  const biliLog = path.join(baseDir, "xdg", "state", "billion-context", "bili.log");
+  const biliLog = path.join(baseDir, "xdg", "state", "trillion-context", "trillion.log");
   let evidenceChannel = null;
   const evidenceFile = () => (evidenceChannel ??= fs.existsSync(biliLog) ? biliLog : proxyLog);
   const biliConfig = path.join(baseDir, "bili.json");
@@ -342,15 +342,15 @@ async function main() {
     path.join(profileDir, "pnpm-workspace.yaml"),
     ["packages:", "  - .", "nodeLinker: hoisted", "autoInstallPeers: false", ""].join("\n"),
   );
-  sh(G.pnpmBin, ["add", `billion-context@file:${tarballPath}`, "--save-exact"], {
+  sh(G.pnpmBin, ["add", `@mochi-fish/trillion-context@file:${tarballPath}`, "--save-exact"], {
     cwd: profileDir, env: childEnv, timeout: 300_000,
   });
-  const profileEntry = path.join(profileDir, "node_modules", "billion-context", "dist", "index.js");
+  const profileEntry = path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context", "dist", "index.js");
   if (!fs.existsSync(profileEntry)) throw new Error(`profile install incomplete: ${profileEntry} missing`);
   const installedV = JSON.parse(
-    fs.readFileSync(path.join(profileDir, "node_modules", "billion-context", "package.json"), "utf8"),
+    fs.readFileSync(path.join(profileDir, "node_modules", "@mochi-fish", "trillion-context", "package.json"), "utf8"),
   ).version;
-  log(`profile gate: billion-context@${installedV}`);
+  log(`profile gate: @mochi-fish/trillion-context@${installedV}`);
   if (installedV !== version) warn(`tarball says ${version} but profile installed ${installedV} — continuing`);
 
   const cordisFor = (defaultProvider, defaultModel) =>

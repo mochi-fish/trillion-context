@@ -83,6 +83,7 @@
 | `BILI_NON_HTTP_PROVIDERS` | #1392 非 http(s) baseUrl provider 白名单传递 |
 | `BILI_PROVIDER_REWRITES` | #535 provider 改写 manifest JSON（存在即关 zcode native） |
 | `BILI_UPGRADE_REPLACEMENT` | #3044 self-restart 替换进程交接标记（UPGRADE_REPLACEMENT_ENV） |
+| `BILI_ENV_COMPAT` | trillion 改名的环境变量兼容记号（src/env-compat.ts）：入口把 `TRILLION_*` / `TRILLION_CONTEXT_*` 折叠成旧名后设置，继承它的子进程不再重复报告「还在用旧名」 |
 | `BILI_SPAWN_FINGERPRINT` | #4125 spawner 侧入口脚本 sha256 指纹（SPAWN_FINGERPRINT_ENV，src/instance.ts:343），spawn 时注入供子进程记录自身指纹，避免 auto-update 窗口内 re-hash 漂移 |
 
 ### 2.3 网络调优（#2030 迁移家族：env > 文件 network.* > 默认）

@@ -109,7 +109,7 @@ test("newerClientBuildMessage: knob-off silences; raised cap re-baselines (bilin
     assert.ok(raised !== null && raised.includes("7.7.7"), "names the raised cap");
     // EN + CN halves both present
     const msg = newerClientBuildMessage(DSH_BUILD_CHECK, "0.2.1-rc.2", {})!;
-    assert.ok(msg.includes("NEWER than the newest build billion-context has tested against"), "EN guidance");
+    assert.ok(msg.includes("NEWER than the newest build trillion-context has tested against"), "EN guidance");
     assert.ok(msg.includes("压缩能力在该构建上未经我们验证、可能不稳定"), "CN guidance");
     assert.ok(msg.includes("先将客户端回滚到 v0.2.0-rc.2"), "CN roll-back target");
 });
@@ -152,7 +152,7 @@ test("emitNewerClientBuildNote: channels and tri-state outcomes", () => {
         assert.equal(banners.length, 1);
         assert.ok(banners[0]!.includes("[dsh]"), "banner carries the lane label");
         assert.ok(banners[0]!.includes("v0.2.1-rc.2") && banners[0]!.includes("v0.2.0-rc.2"), "banner carries both versions");
-        const log = fs.readFileSync(path.join(logDir, "billion-context", "bili.log"), "utf8");
+        const log = fs.readFileSync(path.join(logDir, "trillion-context", "trillion.log"), "utf8");
         assert.ok(log.includes("[warn]") && log.includes("[native-client]"), "durable warn record present");
         assert.ok(log.includes("v0.2.1-rc.2"), "durable record carries the found version");
         // per-lane knob OFF suppresses even a far-newer build

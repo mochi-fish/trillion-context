@@ -19,6 +19,9 @@ import {
     specAdmits,
 } from "../src/dsh-ledger.ts";
 import { rmrf } from "./tmp-rm.ts";
+import { DSH_PACKAGE as PKG } from "../src/dsh-channel.ts";
+// trillion-context: upstream billion-context co-installed in a profile (stage 1: never touched)
+const UPSTREAM = "billion-context";
 
 // #2206: src/update.ts freezes its cache-dir paths at import time and doctor.ts
 // pulls it in — point XDG_CACHE_HOME at a temp root BEFORE the dynamic import
@@ -47,13 +50,13 @@ function makeProfile(root: string, name: string, opts: ProfileOpts): string {
         writeFileSync(path.join(dir, "package.json"), opts.manifestRaw);
     } else {
         const doc: Record<string, unknown> = { name: `@dsh/profile-${name}` };
-        if (opts.spec !== undefined) doc.dependencies = { "billion-context": opts.spec, "other-dep": "^1.2.3" };
+        if (opts.spec !== undefined) doc.dependencies = { [PKG]: opts.spec, "other-dep": "^1.2.3" };
         writeFileSync(path.join(dir, "package.json"), JSON.stringify(doc, null, 2) + "\n");
     }
     if (opts.copyVersion !== undefined) {
-        const copyDir = path.join(dir, "node_modules", "billion-context");
+        const copyDir = path.join(dir, "node_modules", PKG);
         mkdirSync(copyDir, { recursive: true });
-        writeFileSync(path.join(copyDir, "package.json"), JSON.stringify({ name: "billion-context", version: opts.copyVersion }) + "\n");
+        writeFileSync(path.join(copyDir, "package.json"), JSON.stringify({ name: PKG, version: opts.copyVersion }) + "\n");
     }
     if (opts.pnpmLock !== undefined) writeFileSync(path.join(dir, "pnpm-lock.yaml"), opts.pnpmLock);
     if (opts.npmLock !== undefined) writeFileSync(path.join(dir, "package-lock.json"), JSON.stringify(opts.npmLock, null, 2) + "\n");
@@ -73,7 +76,7 @@ function pnpmLockV9(spec: string, version: string): string {
         "",
         "  .:",
         "    dependencies:",
-        "      billion-context:",
+        `      '${PKG}':`,
         `        specifier: ${spec}`,
         `        version: ${version}`,
         "      other-dep:",
@@ -82,12 +85,12 @@ function pnpmLockV9(spec: string, version: string): string {
         "",
         "packages:",
         "",
-        `  billion-context@${version}:`,
+        `  '${PKG}@${version}':`,
         "    resolution: {integrity: sha512-fake==}",
         "",
         "snapshots:",
         "",
-        `  billion-context@${version}: {}`,
+        `  '${PKG}@${version}': {}`,
         "",
     ].join("\n");
 }
@@ -98,11 +101,11 @@ function pnpmLockFlat(spec: string, version: string): string {
         "lockfileVersion: 5.4",
         "",
         "specifiers:",
-        `  billion-context: ${spec}`,
+        `  '${PKG}': ${spec}`,
         "  other-dep: ^1.2.3",
         "",
         "dependencies:",
-        `  billion-context: ${version}`,
+        `  '${PKG}': ${version}`,
         "  other-dep: 1.2.3",
         "",
     ].join("\n");
@@ -114,7 +117,7 @@ function pnpmLockV6(spec: string, version: string): string {
         "lockfileVersion: 6.0",
         "",
         "dependencies:",
-        "  billion-context:",
+        `  '${PKG}':`,
         `    specifier: ${spec}`,
         `    version: ${version}`,
         "  other-dep:",
@@ -122,7 +125,7 @@ function pnpmLockV6(spec: string, version: string): string {
         "    version: 1.2.3",
         "",
         "packages:",
-        `  /billion-context/${version}:`,
+        `  /${PKG}/${version}:`,
         "    resolution: {integrity: sha512-fake==}",
         "",
     ].join("\n");
@@ -137,11 +140,11 @@ function npmLock(spec: string, version: string): Record<string, unknown> {
         packages: {
             "": {
                 name: "@dsh/profile-test",
-                dependencies: { "billion-context": spec, "other-dep": "^1.2.3" },
+                dependencies: { [PKG]: spec, "other-dep": "^1.2.3" },
             },
-            "node_modules/billion-context": {
+            [`node_modules/${PKG}`]: {
                 version,
-                resolved: `https://registry.npmjs.org/billion-context/-/billion-context-${version}.tgz`,
+                resolved: `https://registry.npmjs.org/${PKG}/-/trillion-context-${version}.tgz`,
                 integrity: "sha512-stalehash==",
             },
             "node_modules/other-dep": { version: "1.2.3" },
@@ -208,7 +211,7 @@ test("#3496: post-self-heal wedge (stale lock record) converges the lockfile, ma
         const lock = readFileSync(path.join(dir, "pnpm-lock.yaml"), "utf8");
         assert.match(lock, /specifier: \^0\.1\.197/);
         assert.match(lock, /version: 0\.1\.197/);
-        assert.ok(lock.includes("billion-context@0.1.196:"), "store bookkeeping sections stay untouched — pnpm reconciles them itself");
+        assert.ok(lock.includes(`'${PKG}@0.1.196':`), "store bookkeeping sections stay untouched — pnpm reconciles them itself");
         assert.equal(readFileSync(path.join(dir, "package.json"), "utf8"), before["package.json"], "in-step manifest must not be rewritten");
         assert.deepEqual(dshProfileLedgerFindings(dir), [], "re-audit after convergence must be clean");
     } finally {
@@ -248,7 +251,7 @@ test("#3496: phantom spec + REAL newer copy — manifest AND lockfile converge (
         assert.equal(res.error, undefined);
         assert.deepEqual([...res.changed].sort(), ["package.json", "pnpm-lock.yaml"]);
         const manifest = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> };
-        assert.equal(manifest.dependencies["billion-context"], "^0.1.197");
+        assert.equal(manifest.dependencies[PKG], "^0.1.197");
         assert.equal(manifest.dependencies["other-dep"], "^1.2.3", "unrelated deps survive");
         const lock = readFileSync(path.join(dir, "pnpm-lock.yaml"), "utf8");
         assert.match(lock, /specifier: \^0\.1\.197/);
@@ -285,8 +288,8 @@ test("#3496: flat pnpm ≤5.4 lockfile converges both same-line sections", () =>
         const res = convergeDshLedger(dir, "0.1.197");
         assert.equal(res.error, undefined);
         const lock = readFileSync(path.join(dir, "pnpm-lock.yaml"), "utf8");
-        assert.match(lock, /^  billion-context: \^0\.1\.197$/m, "specifiers section");
-        assert.match(lock.replace(/^  billion-context: \^0\.1\.197$/m, ""), /^  billion-context: 0\.1\.197$/m, "dependencies section");
+        assert.match(lock, /^  '@mochi-fish\/trillion-context': \^0\.1\.197$/m, "specifiers section");
+        assert.match(lock.replace(/^  '@mochi-fish\/trillion-context': \^0\.1\.197$/m, ""), /^  '@mochi-fish\/trillion-context': 0\.1\.197$/m, "dependencies section");
         assert.match(lock, /^  other-dep: \^1\.2\.3$/m);
         assert.match(lock, /^  other-dep: 1\.2\.3$/m);
         assert.deepEqual(dshProfileLedgerFindings(dir), []);
@@ -305,7 +308,7 @@ test("#3496: pnpm v6–v8 top-level nested lockfile converges", () => {
         const lock = readFileSync(path.join(dir, "pnpm-lock.yaml"), "utf8");
         assert.match(lock, /specifier: \^0\.1\.197/);
         assert.match(lock, /version: 0\.1\.197/);
-        assert.match(lock, /\/billion-context\/0\.1\.196:/, "packages map untouched");
+        assert.match(lock, /\/@mochi-fish\/trillion-context\/0\.1\.196:/, "packages map untouched");
         assert.deepEqual(dshProfileLedgerFindings(dir), []);
     } finally {
         rmrf(root);
@@ -323,10 +326,10 @@ test("#3496: npm package-lock.json converges — spec mirror, version, resolved 
         const lock = JSON.parse(readFileSync(path.join(dir, "package-lock.json"), "utf8")) as {
             packages: Record<string, { version?: string; dependencies?: Record<string, string>; resolved?: string; integrity?: string }>;
         };
-        assert.equal(lock.packages[""]!.dependencies?.["billion-context"], "^0.1.197");
-        const entry = lock.packages["node_modules/billion-context"]!;
+        assert.equal(lock.packages[""]!.dependencies?.[PKG], "^0.1.197");
+        const entry = lock.packages[`node_modules/${PKG}`]!;
         assert.equal(entry.version, "0.1.197");
-        assert.equal(entry.resolved, "https://registry.npmjs.org/billion-context/-/billion-context-0.1.197.tgz");
+        assert.equal(entry.resolved, "https://registry.npmjs.org/@mochi-fish/trillion-context/-/trillion-context-0.1.197.tgz");
         assert.equal(entry.integrity, undefined, "the displaced version's hash cannot be verified offline — drop it, let npm re-fetch");
         assert.deepEqual(lock.packages["node_modules/other-dep"], { version: "1.2.3" });
         assert.deepEqual(dshProfileLedgerFindings(dir), []);
@@ -428,7 +431,7 @@ test("#3496: exact-style spec keeps exact style when converged", () => {
         const res = convergeDshLedger(dir, "0.1.197");
         assert.equal(res.error, undefined);
         const manifest = JSON.parse(readFileSync(path.join(dir, "package.json"), "utf8")) as { dependencies: Record<string, string> };
-        assert.equal(manifest.dependencies["billion-context"], "0.1.197", "no caret invented where the user declared none");
+        assert.equal(manifest.dependencies[PKG], "0.1.197", "no caret invented where the user declared none");
         const lock = readFileSync(path.join(dir, "pnpm-lock.yaml"), "utf8");
         assert.match(lock, /specifier: 0\.1\.197/);
     } finally {
@@ -496,6 +499,28 @@ test("#3496: desktop gating — detection excludes by default, includeDesktop re
     }
 });
 
+test("trillion-context: a profile carrying only upstream billion-context is never audited or rewritten (co-install)", () => {
+    const root = mkdtempSync(path.join(tmpdir(), "bc-i3496-up-"));
+    try {
+        const dir = path.join(root, "profiles", "upstream");
+        mkdirSync(path.join(dir, "node_modules", UPSTREAM), { recursive: true });
+        writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "@dsh/profile-upstream", dependencies: { [UPSTREAM]: "^1.2.9" } }, null, 2) + "\n");
+        writeFileSync(path.join(dir, "node_modules", UPSTREAM, "package.json"), JSON.stringify({ name: UPSTREAM, version: "0.1.197" }) + "\n");
+        // upstream's own drifted ledgers (same wedge shape as the "wedged" profile above)
+        writeFileSync(path.join(dir, "pnpm-lock.yaml"), ["lockfileVersion: '9.0'", "", "importers:", "", "  .:", "    dependencies:", `      ${UPSTREAM}:`, "        specifier: ^0.1.196", "        version: 0.1.196", ""].join("\n"));
+        const before = profileFiles(dir);
+        const beforeMt = profileMtimes(dir);
+        assert.deepEqual(dshProfileLedgerFindings(dir, { includeDesktop: true }), [], "upstream's ledgers are not ours to audit");
+        const res = convergeDshLedger(dir, "0.1.197");
+        assert.ok(res.error?.includes("no trillion-context dependency declared"), `expected a refusal, got: ${res.error}`);
+        assert.deepEqual(fixDshLedgers({ ...process.env, DSH_HOME: root }), []);
+        assertZeroWrites(dir, before, beforeMt);
+    } finally {
+        rmrf(root);
+        rmrf(__cacheRoot);
+    }
+});
+
 // — pure patchers ————————————————————————————————————————————————————————————————
 
 test("#3496: patchPnpmLock structural failures — no partial result", () => {
@@ -506,7 +531,7 @@ test("#3496: patchPnpmLock structural failures — no partial result", () => {
         "",
         "  .:",
         "    dependencies:",
-        "      billion-context:",
+        `      '${PKG}':`,
         "        specifier: ^1.2.9",
         "",
     ].join("\n");
@@ -517,13 +542,13 @@ test("#3496: patchPnpmLock structural failures — no partial result", () => {
     const missing = ["lockfileVersion: '9.0'", "", "importers:", "", "  .:", "    dependencies:", "      other-dep:", "        specifier: ^1.2.3", "        version: 1.2.3", ""].join("\n");
     const r2 = patchPnpmLock(missing, "^0.1.197", "0.1.197");
     assert.equal(r2.kind, "fail");
-    assert.ok(r2.kind === "fail" && r2.reason.includes("no billion-context entry"));
+    assert.ok(r2.kind === "fail" && r2.reason.includes("no trillion-context entry"));
 });
 
 test("#3496: patchNpmLock without the node_modules entry fails cleanly", () => {
-    const r = patchNpmLock(JSON.stringify({ packages: { "": { dependencies: { "billion-context": "^1.2.9" } } } }), "^0.1.197", "0.1.197");
+    const r = patchNpmLock(JSON.stringify({ packages: { "": { dependencies: { [PKG]: "^1.2.9" } } } }), "^0.1.197", "0.1.197");
     assert.equal(r.kind, "fail");
-    assert.ok(r.kind === "fail" && r.reason.includes("no node_modules/billion-context entry"));
+    assert.ok(r.kind === "fail" && r.reason.includes(`no node_modules/${PKG} entry`));
 });
 
 test("#3496: specAdmits — caret/tilde/exact, loose ^0.x, unjudgeable stays silent", () => {

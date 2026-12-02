@@ -107,7 +107,7 @@ test("mcp-entry serves an idle handshake instead of dying pre-initialize (#1892 
             assert.deepEqual(list.result?.tools, []);
             const call = byId(h.lines, 3) as { result?: { isError?: boolean; content?: { type: string; text: string }[] } };
             assert.equal(call.result?.isError, true);
-            assert.match(call.result?.content?.[0]?.text ?? "", /bili is idle/);
+            assert.match(call.result?.content?.[0]?.text ?? "", /trillion is idle/);
             // Alive until the host closes stdin — the #1892 regression on
             // master was exit(0) BEFORE initialize answered.
             assert.equal(h.child.exitCode, null);

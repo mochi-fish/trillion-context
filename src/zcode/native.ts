@@ -26,6 +26,7 @@ import {
     ZcodeStoreKind,
     ZcodeWrappedEntry,
 } from "./json-edit.js";
+import { containsOwnTunnelPath } from "../own-route.js";
 
 const SIGNING_BLOCK_MESSAGE =
     'zcode v3.14+ client signing (#1621) rejects the http://127.0.0.1 /bili/ origin at model creation ("Client signing handshake requires HTTPS.") — skipping native routing; provider store left untouched. For compression on this build use the GUI cert-MITM setup (Settings → Network: HTTP proxy + root CA path).';
@@ -320,7 +321,7 @@ export function unrouteZcode(opts: { env?: NodeJS.ProcessEnv; dataDir?: string; 
             for (const file of zcodeStoreCandidates(dataDir, kind, env)) {
                 try {
                     const text = fs.readFileSync(file, "utf8");
-                    if (text.includes("/bili/")) {
+                    if (containsOwnTunnelPath(text)) {
                         fs.writeFileSync(file, unrouteZcodeText(text, kind).text);
                         log(`reverted ${path.basename(file)} to pre-native routing`);
                     }
@@ -360,7 +361,7 @@ export function restoreZcodeBackup(opts: { env?: NodeJS.ProcessEnv; dataDir?: st
 }
 
 export function defaultLog(msg: string): void {
-    process.stderr.write(`[bili-zcode] ${msg}\n`);
+    process.stderr.write(`[trillion-zcode] ${msg}\n`);
 }
 
 export type BootstrapMode =
@@ -472,7 +473,7 @@ export async function bootstrapZcodeNative(opts: BootstrapZcodeOptions = {}): Pr
         origin = plan.attachOrigin;
         attached = true;
         if (!(await waitForProxyHealthy(origin, opts.healthDeadlineMs))) {
-            throw new Error(`attach target ${origin} is not healthy — start your bili proxy first`);
+            throw new Error(`attach target ${origin} is not healthy — start your trillion proxy first`);
         }
     } else {
         const ensure = opts.ensureProxy ?? defaultEnsureProxy;

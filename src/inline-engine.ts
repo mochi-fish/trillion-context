@@ -21,6 +21,7 @@ import { withFetchTransport } from "./fetch-transport.js";
 import type { FetchOptions } from "./fetch-util.js";
 import { log as loggerLog, muteStderrLeg } from "./logger.js";
 import { buildProxyFailureResponse, isExpectedFailFast } from "./upstream-fail.js";
+import { canonicalRouteUrl } from "./own-route.js";
 
 /** Pseudo-origin of the inline lane. Never DNS-resolved: any request reaching
  *  this host is served in-process by installInlineTransport before egress. */
@@ -501,7 +502,7 @@ async function startInlineEngine(): Promise<InlineEngine> {
     const webOrigin = new Promise<string | undefined>((resolve) => {
         closeWebListener();
         const web = http.createServer((req, res) => {
-            const url = req.url ?? "/";
+            const url = canonicalRouteUrl(req.url ?? "/");
             if (url !== "/__bili/" && !url.startsWith("/__bili/") && url !== "/__acp/" && !url.startsWith("/__acp/")) {
                 res.writeHead(404, { "content-type": "text/plain" });
                 res.end("inline web listener serves /__bili/ only");

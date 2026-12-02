@@ -48,7 +48,7 @@ import { parseDurationField } from "./duration.js";
 
 export const STAGGER_MIN_DELAY_DEFAULT_MS = 15 * 60_000; // 15 min
 export const STAGGER_MAX_DELAY_DEFAULT_MS = 48 * 3_600_000; // 48 h
-export const POLICY_URL_DEFAULT = "https://raw.githubusercontent.com/ranxianglei/billion-context/master/auto-update-policy.json";
+export const POLICY_URL_DEFAULT = "https://raw.githubusercontent.com/mochi-fish/trillion-context/refs/heads/fish/main/auto-update-policy.json";
 
 const POLICY_SCHEMA_VERSION = 1;
 const POLICY_FETCH_TIMEOUT_MS = 5_000;

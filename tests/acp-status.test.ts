@@ -185,7 +185,7 @@ test("#1577: acp_status surfaces an active instance-level advisory", () => {
         const out = handleAcpStatus({}, ctx);
         assert.ok(out.text.includes("CRITICAL ADVISORY (instance-level):"), "section present while an advisory is active");
         assert.ok(out.text.includes("[bc-2026-001] version 0.1.156 is affected (corrupts tool-call arguments)"), "id + affected version + reason rendered");
-        assert.ok(out.text.includes("npm install -g billion-context@0.1.157"), "manual fallback command present");
+        assert.ok(out.text.includes("npm install -g @mochi-fish/trillion-context@0.1.157"), "manual fallback command present");
         assert.ok(out.text.includes("the advisory field of GET /__bili/status"), "points at the live-state field");
     } finally {
         _resetAdvisoryWatcherForTest();
@@ -201,7 +201,7 @@ test("acp_status renders the ACTIVE SURFACE line from the session's pack stamp",
     const report = handleAcpStatus({}, stamped).text;
     const line = report.split("\n").find((l) => l.startsWith("ACTIVE SURFACE:"));
     assert.ok(line, "ACTIVE SURFACE line present once stamped");
-    assert.ok(line!.startsWith("ACTIVE SURFACE: pack=lean | host=billion-context "), `host identity rendered (got: ${line})`);
+    assert.ok(line!.startsWith("ACTIVE SURFACE: pack=lean | host=trillion-context "), `host identity rendered (got: ${line})`);
 });
 
 test("acp_status marks host-native compaction landings per session (#4458)", () => {

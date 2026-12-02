@@ -177,7 +177,11 @@ test("dshProfileDepSpec / dshProfileDependsOnBili read the manifest dependency",
         assert.equal(dshProfileDependsOnBili(dir), false);
         fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: {} }));
         assert.equal(dshProfileDepSpec(dir), undefined);
+        // trillion-context: upstream billion-context in the manifest is not our dependency (co-install, stage 1)
         fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "billion-context": "^0.1.120" } }));
+        assert.equal(dshProfileDepSpec(dir), undefined);
+        assert.equal(dshProfileDependsOnBili(dir), false);
+        fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { [DSH_PACKAGE]: "^0.1.120" } }));
         assert.equal(dshProfileDepSpec(dir), "^0.1.120");
         assert.equal(dshProfileDependsOnBili(dir), true);
     } finally {
@@ -227,10 +231,12 @@ function recordingAsyncRunner(home: string, calls: string[], failNames?: Set<str
 
 test("refreshDshProfileBundles: registry-pinned profiles get the exact new version, local pins stay put", async () => {
     const home = makeHome({
-        a: { dependencies: { "billion-context": "^0.1.119" } },
-        b: { dependencies: { "billion-context": "link:/home/u/dev/bc" } },
+        a: { dependencies: { [DSH_PACKAGE]: "^0.1.119" } },
+        b: { dependencies: { [DSH_PACKAGE]: "link:/home/u/dev/bc" } },
         c: {},
-        d: { dependencies: { "billion-context": "file:/tmp/bc.tgz" } },
+        d: { dependencies: { [DSH_PACKAGE]: "file:/tmp/bc.tgz" } },
+        // trillion-context: a profile carrying only upstream billion-context is never touched
+        e: { dependencies: { "billion-context": "^0.1.119" } },
     });
     const calls: string[] = [];
     const logs: string[] = [];
@@ -238,8 +244,9 @@ test("refreshDshProfileBundles: registry-pinned profiles get the exact new versi
     try {
         _setDshRunnersForTest({ async: recordingAsyncRunner(home, calls) });
         await refreshDshProfileBundles("0.1.121", log, { ...process.env, DSH_HOME: home });
-        assert.deepEqual(calls, ["plugin --profile a add billion-context@0.1.121"]);
+        assert.deepEqual(calls, [`plugin --profile a add ${DSH_PACKAGE}@0.1.121`]);
         assert.ok(logs.some((l) => l.includes("refreshed 1 dsh profile bundle(s) to 0.1.121")));
+        assert.ok(!logs.some((l) => l.includes("dsh profile e")), "upstream-only profile e stays silent and untouched");
         assert.ok(logs.some((l) => l.includes("dsh profile b") && l.includes("leaving it alone")));
         assert.ok(logs.some((l) => l.includes("dsh profile d") && l.includes("leaving it alone")));
     } finally {
@@ -250,19 +257,19 @@ test("refreshDshProfileBundles: registry-pinned profiles get the exact new versi
 
 test("refreshDshProfileBundles: one profile's failure does not stop the rest and never throws", async () => {
     const home = makeHome({
-        a: { dependencies: { "billion-context": "^0.1.119" } },
-        b: { dependencies: { "billion-context": "^0.1.119" } },
+        a: { dependencies: { [DSH_PACKAGE]: "^0.1.119" } },
+        b: { dependencies: { [DSH_PACKAGE]: "^0.1.119" } },
     });
     const calls: string[] = [];
     const logs: string[] = [];
     try {
         _setDshRunnersForTest({ async: recordingAsyncRunner(home, calls, new Set(["a"])) });
         await assert.doesNotReject(refreshDshProfileBundles("0.1.121", (l, m) => logs.push(`${l}: ${m}`), { ...process.env, DSH_HOME: home }));
-        assert.deepEqual(calls, ["plugin --profile b add billion-context@0.1.121"]);
+        assert.deepEqual(calls, [`plugin --profile b add ${DSH_PACKAGE}@0.1.121`]);
         const failLog = logs.find((l) => l.startsWith("warn") && l.includes("dsh profile a"));
         assert.ok(failLog, "expected a warn log for the failed profile");
         // #1675: error text renders the executed argv — no duplicated "plugin" token
-        assert.ok(failLog.endsWith(`dsh plugin --profile a add billion-context@0.1.121 failed: boom — manual fix: run \`dsh plugin --profile a add billion-context@0.1.121\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`), failLog);
+        assert.ok(failLog.endsWith(`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121 failed: boom — manual fix: run \`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`), failLog);
         assert.ok(!failLog.includes("plugin plugin"), failLog);
         assert.ok(logs.some((l) => l.includes("refreshed 1 dsh profile bundle(s) to 0.1.121")));
     } finally {

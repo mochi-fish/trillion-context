@@ -384,7 +384,7 @@ export function snapshotRetrievalNotes(session: Session): DropNote[] {
 export function renderRetrievalNotes(notes: DropNote[]): string | null {
     if (notes.length === 0) return null;
     const lines = notes.map((n) => `${n.refs.join(", ")}: ${n.reason}`).join("; ");
-    return `[billion-context] Earlier acp_retrieve result(s) were NOT delivered, so their acks are stale and you do NOT have that content: ${lines}. Re-issue acp_retrieve for any ref above to fetch it.`;
+    return `[trillion-context] Earlier acp_retrieve result(s) were NOT delivered, so their acks are stale and you do NOT have that content: ${lines}. Re-issue acp_retrieve for any ref above to fetch it.`;
 }
 
 /** Confirmed upstream success for the request that carried these notes: remove

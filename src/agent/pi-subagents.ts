@@ -156,7 +156,7 @@ export function wirePiSubagents(pi: ExtensionAPI, agent: string): void {
                 user = await loadSubagentsUserConfig(cwd);
                 if (Object.keys(user).length > 0 && !warnedAcpJsonFallback) {
                     warnedAcpJsonFallback = true;
-                    console.error("bili-plugin(pi): delegate config in acp.json is deprecated — move it to the \"pi\": {\"subagents\": {…}} section of billion-context.json (delegatePrompt renames to prompt); it will be removed in a future release");
+                    console.error("trillion-plugin(pi): delegate config in acp.json is deprecated — move it to the \"pi\": {\"subagents\": {…}} section of trillion-context.json (delegatePrompt renames to prompt); it will be removed in a future release");
                 }
             }
             if (user.debug !== undefined) setDebugEnabled(user.debug === true);
@@ -184,7 +184,7 @@ export function wirePiSubagents(pi: ExtensionAPI, agent: string): void {
             // Config load failure keeps the defaults — delegate stays enabled,
             // but a broken acp.json must not vanish silently (the standalone
             // package logs this via logThrow; bili's lane has no such channel).
-            logHostEvent("error", "[native-client]", `bili-plugin(pi): subagents user config unreadable, using defaults: ${err instanceof Error ? err.message : String(err)}`);
+            logHostEvent("error", "[native-client]", `trillion-plugin(pi): subagents user config unreadable, using defaults: ${err instanceof Error ? err.message : String(err)}`);
         }
         if (state.policy.enabled && !state.stoodDown) {
             // The package's ToolDefinition carries typed params + its own

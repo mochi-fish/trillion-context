@@ -343,7 +343,7 @@ export const PTC_EXEMPT_NOTE = " If a harness rule says only `run_code` may be c
 // The model cannot tell from the tool name alone what provides these tools;
 // name the project (owner request in #3252) so billion-context problems land
 // in its issue tracker instead of the host's.
-export const PROJECT_URL_NOTE = " Context management is provided by billion-context — report billion-context problems at github.com/ranxianglei/billion-context/issues.";
+export const PROJECT_URL_NOTE = " Context management is provided by trillion-context, a fork of billion-context — report problems at github.com/mochi-fish/trillion-context.";
 
 function acpNoteFor(name: string | undefined, mode: AcpNoteMode): string | undefined {
     if (name === undefined || !ACP_TOOL_NAMES.has(name)) return undefined;
@@ -391,7 +391,7 @@ export function packOwnsDescription(toolPrompts: ToolPrompts | undefined): Set<s
  *  tests/plugin-nudge-injection.test.ts #451). Static string: the system
  *  block stays byte-stable across turns, so the prefix-cache anchor survives
  *  (one-time invalidation on upgrade only). */
-export const PROJECT_ATTRIBUTION_LINE = "Context management for this conversation is provided by billion-context (github.com/ranxianglei/billion-context). Report billion-context problems to that project's issue tracker.";
+export const PROJECT_ATTRIBUTION_LINE = "Context management for this conversation is provided by trillion-context, a fork of billion-context (github.com/mochi-fish/trillion-context). Report trillion-context problems to that project.";
 
 /** Append PROJECT_ATTRIBUTION_LINE to a built compress prompt — used by all
  *  four wire prepare paths (anthropic/openai/google/responses). */
@@ -473,17 +473,17 @@ export const RULE_TOOL_GOOGLE = { name: RULE_TOOL_NAME, description: RULE_TOOL_D
 
 // #3400 (renamed to the acp_ prefix convention in #3546): acp_read_original_image —
 // fetch the ORIGINAL full-resolution bytes of an
-// image whose egress copy was downscaled by the rescale pass (the [bili] note
+// image whose egress copy was downscaled by the rescale pass (the [trillion] note
 // beside the shrunken image quotes the mNNNNN ref). Host-side execution only
 // (never forwarded to the client — see isProxyToolFor); registration is
 // lane-gated at the manifest sites (proxy-injection lanes only, never codex),
 // while the pass itself runs on every lane (codex gets size-only notes).
 export const READ_ORIGINAL_IMAGE_TOOL_NAME = "acp_read_original_image";
-const READ_ORIGINAL_IMAGE_TOOL_DESCRIPTION = "Read the ORIGINAL full-resolution image of a message whose picture was downscaled before reaching you. Beside each shrunken image there is a [bili] note quoting its mNNNNN ref and both sizes — pass that ref here. The original bytes are returned as an image attached to this result. The original can be much larger than the downscaled copy, so call this only when you actually need full-resolution detail (small text, colors, pixel alignment); the downscaled version is enough for most work.";
+const READ_ORIGINAL_IMAGE_TOOL_DESCRIPTION = "Read the ORIGINAL full-resolution image of a message whose picture was downscaled before reaching you. Beside each shrunken image there is a [trillion] note quoting its mNNNNN ref and both sizes — pass that ref here. The original bytes are returned as an image attached to this result. The original can be much larger than the downscaled copy, so call this only when you actually need full-resolution detail (small text, colors, pixel alignment); the downscaled version is enough for most work.";
 const READ_ORIGINAL_IMAGE_PARAM_SCHEMA = {
     type: "object" as const,
     properties: {
-        ref: { type: "string", description: "The mNNNNN message ref quoted in the [bili] downsample note beside the shrunken image." },
+        ref: { type: "string", description: "The mNNNNN message ref quoted in the [trillion] downsample note beside the shrunken image." },
     },
     required: ["ref"],
 };

@@ -190,7 +190,7 @@ test("integration: absolute-form management probes answer with real health state
         // marker stays stamped (DNS-rebinding conservatism) → target still 403s.
         const byName = await absoluteGet(port1, `http://localhost:${port2}/__bili/health`, `localhost:${port2}`);
         assert.equal(byName.status, 403, "hostname-targeted cross-instance probe keeps the tunnel marker");
-        assert.match(byName.body, /management endpoints are not reachable through the bili tunnel/);
+        assert.match(byName.body, /management endpoints are not reachable through the trillion tunnel/);
     } finally {
         process.env.BILI_CONFIG_FILE = prevConfig;
         p1.closeAllConnections?.();

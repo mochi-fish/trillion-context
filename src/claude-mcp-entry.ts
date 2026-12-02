@@ -10,6 +10,7 @@
 // Logs go through the shared bili.log tee because claude does not surface this
 // child's stderr.
 
+import "./env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { resolveProxyOrigin, runMcpStdio } from "./mcp.js";
@@ -124,7 +125,7 @@ export function startWatchdog(state: MutableWatchdogState, plan: { port: number;
 export async function main(opts: WatchdogDeps & { runStdio?: () => void } = {}): Promise<void> {
     if (process.env.NODE_TEST_CONTEXT !== undefined) return;
     configureLogger(defaultLogFile());
-    const log = (msg: string) => teeLog("info", `[bili-claude-mcp] ${msg}`);
+    const log = (msg: string) => teeLog("info", `[trillion-claude-mcp] ${msg}`);
     const plan = planClaudeNativeBootstrap(process.env);
     if (plan.action !== "start") {
         // attach (BILLION_CONTEXT_PROXY / BILI_PROVIDER_REWRITES) or passthrough
@@ -142,7 +143,7 @@ export async function main(opts: WatchdogDeps & { runStdio?: () => void } = {}):
 
 if (process.argv[1] && /(?:^|[\\/])claude-mcp-entry\.(?:ts|js)$/.test(process.argv[1])) {
     main().catch((err) => {
-        process.stderr.write(`[bili-claude-mcp] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+        process.stderr.write(`[trillion-claude-mcp] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
         process.exit(1);
     });
 }

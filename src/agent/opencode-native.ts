@@ -72,6 +72,7 @@
 //     (written by the config hook, same as the launcher/installer) is the
 //     owner-switch; no compaction-prompt surgery needed.
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { ACP_TOOLS_OPENAI } from "../compress-tool.js";
 import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST, unwrapUpstream, wrapUpstream } from "../launcher.js";
 import { createAcpCommandHooks, showAcpText } from "./opencode-acp-command.js";
@@ -178,11 +179,11 @@ async function oversizeDirectRefusal(e: V2HttpRequestEvent, s: V2State, reason?:
     // once its event loop drains; the honest fact is that we stopped waiting.
     if (reason === "busy-exhausted") {
         return new Error(
-            `bili: proxy alive but unresponsive — it accepted connections but never answered its health probe within the wait budget (event loop saturated, typically a large compression in flight); this request cannot be sent uncompressed (body ~${floorTokens} tok (floor estimate ${coreBytes}B/4) exceeds the ${model.providerID}/${model.id} context window (${window})), so it is refused locally instead of queued indefinitely. The proxy is likely to serve it once the fold finishes (#3654); retry shortly.`,
+            `trillion: proxy alive but unresponsive — it accepted connections but never answered its health probe within the wait budget (event loop saturated, typically a large compression in flight); this request cannot be sent uncompressed (body ~${floorTokens} tok (floor estimate ${coreBytes}B/4) exceeds the ${model.providerID}/${model.id} context window (${window})), so it is refused locally instead of queued indefinitely. The proxy is likely to serve it once the fold finishes (#3654); retry shortly.`,
         );
     }
     return new Error(
-        `bili: proxy unavailable and this request cannot be sent uncompressed — body ~${floorTokens} tok (floor estimate ${coreBytes}B/4) exceeds the ${model.providerID}/${model.id} context window (${window}); upstream would reject it. Recovery is automatic (#3308); retry shortly, or start a fresh session if the local history has outgrown the window.`,
+        `trillion: proxy unavailable and this request cannot be sent uncompressed — body ~${floorTokens} tok (floor estimate ${coreBytes}B/4) exceeds the ${model.providerID}/${model.id} context window (${window}); upstream would reject it. Recovery is automatic (#3308); retry shortly, or start a fresh session if the local history has outgrown the window.`,
     );
 }
 
@@ -228,7 +229,7 @@ export function createNativeRoute(state: NativeInterceptState, deps: OpencodeNat
                 const key = `${String(e.sessionID ?? "_")}\u0000${baked}`;
                 if (!conflictWarned.has(key)) {
                     conflictWarned.add(key);
-                    logHostEvent("error", "[native-client]", `bili-native-opencode: conflicting configuration — model requests already carry a /bili/ prefix (origin ${baked}) while the native plugin is active. The plugin routes model requests itself; hand-written /bili/ prefixes belong to the no-plugin plain-proxy path. Pick ONE: (1) remove the /bili/ prefix from your opencode provider baseURL(s) so the plugin routes them, or (2) run \`bili plugin remove opencode\` and keep the pre-routed URLs. Until resolved, these requests continue to ${baked} in plain proxy mode WITHOUT the plugin session markers.`);
+                    logHostEvent("error", "[native-client]", `trillion-native-opencode: conflicting configuration — model requests already carry a /bili/ prefix (origin ${baked}) while the native plugin is active. The plugin routes model requests itself; hand-written /bili/ prefixes belong to the no-plugin plain-proxy path. Pick ONE: (1) remove the /bili/ prefix from your opencode provider baseURL(s) so the plugin routes them, or (2) run \`trillion plugin remove opencode\` and keep the pre-routed URLs. Until resolved, these requests continue to ${baked} in plain proxy mode WITHOUT the plugin session markers.`);
                 }
             }
         }
@@ -246,15 +247,15 @@ export function createNativeRoute(state: NativeInterceptState, deps: OpencodeNat
                 if (!refusedNoticed) {
                     refusedNoticed = true;
                     logHostEvent("error", "[native-client]", state.lastUnavailableReason === "busy-exhausted"
-                        ? `bili-native-opencode: proxy alive but saturated past the wait budget — model request refused locally instead of queued indefinitely (#3654): ${refusal.message}`
-                        : `bili-native-opencode: proxy unavailable — model request refused locally instead of going direct into a guaranteed upstream 400 (#3308): ${refusal.message}`);
+                        ? `trillion-native-opencode: proxy alive but saturated past the wait budget — model request refused locally instead of queued indefinitely (#3654): ${refusal.message}`
+                        : `trillion-native-opencode: proxy unavailable — model request refused locally instead of going direct into a guaranteed upstream 400 (#3308): ${refusal.message}`);
                 }
                 s.proxyBase = undefined;
                 throw refusal;
             }
             if (!warned) {
                 warned = true;
-                logHostEvent("error", "[native-client]", "bili-native-opencode: proxy unavailable — model requests go direct (uncompressed)");
+                logHostEvent("error", "[native-client]", "trillion-native-opencode: proxy unavailable — model requests go direct (uncompressed)");
             }
             s.proxyBase = undefined;
             return;
@@ -280,7 +281,7 @@ async function bootstrap(): Promise<string | undefined> {
         process.env.BILLION_CONTEXT_PROXY = handle.origin;
         return handle.origin;
     } catch (err) {
-        logHostEvent("error", "[native-client]", `bili-native-opencode: proxy bootstrap failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);
+        logHostEvent("error", "[native-client]", `trillion-native-opencode: proxy bootstrap failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);
         return undefined;
     }
 }
@@ -332,20 +333,20 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         if (back !== undefined) {
             state.origin = back;
             process.env.BILLION_CONTEXT_PROXY = back;
-            logHostEvent("info", "[native-client]", `bili-native-opencode: attach target ${pinned} is healthy again — attached, no second instance spawned`);
+            logHostEvent("info", "[native-client]", `trillion-native-opencode: attach target ${pinned} is healthy again — attached, no second instance spawned`);
             return back;
         }
         logHostEvent(
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native-opencode: explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; bili keeps re-checking and self-heals when it comes back.`
-                : `bili-native-opencode: attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (bili tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; bili keeps re-checking and self-heals when it comes back.`,
+                ? `trillion-native-opencode: explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `trillion-native-opencode: attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
     }
-    logHostEvent("error", "[native-client]", `bili-native-opencode: attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
+    logHostEvent("error", "[native-client]", `trillion-native-opencode: attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
     delete process.env.BILLION_CONTEXT_PROXY;
     state.attach = false;
     state.origin = undefined;
@@ -401,7 +402,7 @@ export function armNativeOpencode(p: typeof plan): void {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
                     process.env.BILLION_CONTEXT_PROXY = origin;
-                    logHostEvent("warn", "[native-client]", `bili-native-opencode: model channel pinned to ${origin} — rebinding bili tools there`);
+                    logHostEvent("warn", "[native-client]", `trillion-native-opencode: model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
             state.ready = start();
@@ -419,7 +420,7 @@ export function armNativeOpencode(p: typeof plan): void {
         state.attach = false;
         state.origin = INLINE_ORIGIN;
         process.env.BILLION_CONTEXT_PROXY = INLINE_ORIGIN;
-        logHostEvent("info", "[native-client]", "bili-native-opencode: inline mode — compression runs in-process, no proxy server will be started");
+        logHostEvent("info", "[native-client]", "trillion-native-opencode: inline mode — compression runs in-process, no proxy server will be started");
         const start = singleFlight(async () => {
             await getInlineEngine();
             return INLINE_ORIGIN;
@@ -749,7 +750,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
             const o = getOrigin();
             if (o !== undefined) {
                 const n = rewriteV1Providers(cfg, o);
-                if (n > 0) log(`[bili-opencode-native] v1: rewrote ${n} provider baseURL(s) -> ${o}/bili/`);
+                if (n > 0) log(`[trillion-opencode-native] v1: rewrote ${n} provider baseURL(s) -> ${o}/bili/`);
             }
             windows = extractV1Windows(cfg);
             outputs = extractV1Outputs(cfg);
@@ -763,7 +764,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
             // enters this proxy's compression state, so the cache report has
             // nothing to read. Say so instead of surfacing a raw 404.
             if (input.command === "acp-cache" && isLegacy(input.sessionID)) {
-                await showAcpText(ctx, input.sessionID, "bili: /acp-cache is unavailable for this legacy DCP session (#920) — its traffic bypasses this proxy's compression state; start a new session for the cache report");
+                await showAcpText(ctx, input.sessionID, "trillion: /acp-cache is unavailable for this legacy DCP session (#920) — its traffic bypasses this proxy's compression state; start a new session for the cache report");
                 throw new Error("__BILI_ACP_HANDLED__");
             }
             await acp["command.execute.before"]?.(input);
@@ -858,7 +859,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
                             return String((await exec(args, v1ctx)) ?? "");
                         }
                         const base = getOrigin();
-                        if (base === undefined) return "bili: no live proxy yet — compression temporarily unavailable";
+                        if (base === undefined) return "trillion: no live proxy yet — compression temporarily unavailable";
                         const out = await forward(base, v1ctx.sessionID, name, args, true);
                         // #2204: V1 tool results are plain strings — a business
                         // failure throws so the host renders an error, not text.
@@ -878,7 +879,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
                         args: jsonSchemaToZodShape(fn.parameters, deps.z),
                         execute: async (args, v1ctx) => {
                             const base = getOrigin();
-                            if (base === undefined) return "bili: no live proxy yet — compression temporarily unavailable";
+                            if (base === undefined) return "trillion: no live proxy yet — compression temporarily unavailable";
                             const out = await forward(base, v1ctx.sessionID, fn.name, args, true);
                             // #2204: same as the legacy-lane slot above — plain-string
                             // results have no error flag, so failures throw.
@@ -888,7 +889,7 @@ export function createV1ServerHooks(getOrigin: () => string | undefined, ctx: V1
                     };
                 }
             } else {
-                console.error("[bili-opencode-native] v1: zod unavailable — plugin tools skipped; sessions run in proxy mode (wire-injected compress)");
+                console.error("[trillion-opencode-native] v1: zod unavailable — plugin tools skipped; sessions run in proxy mode (wire-injected compress)");
             }
             if (Object.keys(tools).length > 0) hooks.tool = tools;
         }
@@ -922,13 +923,13 @@ const server = async (ctx: V1PluginContext): Promise<V1Hooks> => {
     // observes network failures and drives state.respawn, so SDK-default
     // providers route again as soon as any proxy is alive.
     if (installNativeFetchIntercept(state)) {
-        console.log("[bili-opencode-native] v1: fetch patch installed (catches providers without an explicit baseURL)");
+        console.log("[trillion-opencode-native] v1: fetch patch installed (catches providers without an explicit baseURL)");
     }
     if (origin === undefined) {
-        console.error("[bili-opencode-native] v1: no live proxy at startup — traffic goes direct until runtime recovery lands one");
+        console.error("[trillion-opencode-native] v1: no live proxy at startup — traffic goes direct until runtime recovery lands one");
         return {};
     }
-    console.log(`[bili-opencode-native] v1 active (proxy ${origin})`);
+    console.log(`[trillion-opencode-native] v1 active (proxy ${origin})`);
     let z: ZodLike | undefined;
     try {
         // Opaque specifier on purpose (#3511 P0 follow-up): zod is now bundled

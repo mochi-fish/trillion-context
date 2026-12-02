@@ -51,7 +51,7 @@ export function installInlineTransport(): boolean {
                     // upstream URL is absolute) and send direct, uncompressed.
                     if (!degradeWarned) {
                         degradeWarned = true;
-                        logHostEvent("error", "[native-client]", `[bili-native] inline engine unavailable — model traffic goes direct (uncompressed): ${msg}`);
+                        logHostEvent("error", "[native-client]", `[trillion-native] inline engine unavailable — model traffic goes direct (uncompressed): ${msg}`);
                     }
                     return await send(url.slice(MODEL_PREFIX.length), init);
                 }

@@ -59,7 +59,7 @@ export function renderMessage(m: CoreMessage): string {
 export function renderHandoff(input: HandoffInput): string {
   const { coreMessages, state, full, meta } = input;
   const lines: string[] = [];
-  lines.push("# billion-context session handoff");
+  lines.push("# trillion-context session handoff");
   lines.push("");
   lines.push(`- title: ${meta.title ?? "(untitled)"}`);
   if (meta.label) lines.push(`- label: ${meta.label}`);

@@ -237,7 +237,7 @@ test("#1569 A5: every seam empty → header unstamped + exactly ONE degradation 
                 const r2 = await fake.fire({ providerID: "prov", id: "missing" });
                 await new Promise((r) => setTimeout(r, 50));
                 assert.equal(r2["x-bili-plugin-context-window"], undefined, "no window header when no seam yields a limit");
-                const logFile = path.join(stateHome, "billion-context", "bili.log");
+                const logFile = path.join(stateHome, "trillion-context", "trillion.log");
                 const mine = (fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "")
                     .split("\n")
                     .filter((l) => l.length > 0 && l.includes("x-bili-plugin-context-window goes unstamped"));

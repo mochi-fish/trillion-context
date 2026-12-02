@@ -26,7 +26,7 @@ const LT = "\x3c";
 const GT = "\x3e";
 
 // First tokens of the corrective hint (FAKE_COMPLETION_HINT in src/fake-completion.ts).
-const HINT_MARK = "[billion-context]";
+const HINT_MARK = "[trillion-context]";
 
 // The #361 shape: the model echoed a tool call as TEXT — an opening invoke
 // plus closing tags — with no real tool block. A distinctive marker lets the

@@ -18,6 +18,7 @@ import path from "node:path";
 import { DSH_PACKAGE, _resetProfileCopyLedgerForTest, _setDshRunnersForTest, refreshDshProfileBundles } from "../src/dsh-channel.ts";
 import type { DshPlan } from "../src/dsh-channel.ts";
 import { rmrf } from "./tmp-rm.ts";
+import { cacheDir } from "../src/paths.ts";
 
 const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue5642-")));
 const prevXdgCacheHome = process.env.XDG_CACHE_HOME;
@@ -30,8 +31,11 @@ after(() => {
     rmrf(root);
 });
 
+// trillion-context: the fresh XDG cache root resolves to the new dir name (src/paths.ts decides once per (kind, base))
 function ledgerFile(): string {
-    return path.join(process.env.XDG_CACHE_HOME!, "billion-context", ".dsh-profile-copies.json");
+    const dir = cacheDir();
+    assert.equal(dir, path.join(process.env.XDG_CACHE_HOME!, "trillion-context"));
+    return path.join(dir, ".dsh-profile-copies.json");
 }
 
 function readLedger(): Record<string, unknown> {
@@ -164,7 +168,7 @@ test("copy destroyed between cycles → ONE loud warning with manual-repair comm
         assert.equal(calls.length, 1, "no spawn against a destroyed profile");
         const warns = entries.filter((l) => l.startsWith("warn"));
         assert.equal(warns.length, 1);
-        assert.ok(warns[0].includes("billion-context was 2.0.0"));
+        assert.ok(warns[0].includes("trillion-context was 2.0.0"));
         assert.ok(warns[0].includes("Leaving the profile untouched"));
         assert.ok(warns[0].includes(`dsh plugin --profile a add ${DSH_PACKAGE}@2.0.0`));
         const r3 = await refreshDshProfileBundles("2.0.0", log, env);

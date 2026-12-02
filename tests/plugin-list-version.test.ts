@@ -158,19 +158,19 @@ test("#2850: pluginStatusAll pi reads the pi-managed npm copy's own version for 
     const base = mkdtempSync(path.join(tmpdir(), "bc-pluginlist-pi-"));
     try {
         const piHome = path.join(base, "pi");
-        const realCopy = path.join(piHome, "npm", "node_modules", "billion-context");
+        const realCopy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
         // Decoy at the OLD buggy probe path (<piHome>/agent/npm/...) with a
         // different version — proves the fix reads the real materialized copy.
-        const decoy = path.join(piHome, "agent", "npm", "node_modules", "billion-context");
+        const decoy = path.join(piHome, "agent", "npm", "node_modules", "@mochi-fish", "trillion-context");
         mkdirSync(realCopy, { recursive: true });
         mkdirSync(decoy, { recursive: true });
-        writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "billion-context", version: "0.1.143" }));
-        writeFileSync(path.join(decoy, "package.json"), JSON.stringify({ name: "billion-context", version: "9.9.9" }));
+        writeFileSync(path.join(realCopy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "0.1.143" }));
+        writeFileSync(path.join(decoy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version: "9.9.9" }));
         const settings = (packages: string[]): void => {
             mkdirSync(piHome, { recursive: true });
             writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages }));
         };
-        for (const spec of ["npm:billion-context", "npm:billion-context@0.1.150", "npm:billion-context@latest"]) {
+        for (const spec of ["npm:@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@0.1.150", "npm:@mochi-fish/trillion-context@latest"]) {
             settings([spec]);
             withEnv({ ...isolatedHome(base), PI_CODING_AGENT_DIR: piHome }, () => {
                 const row = pluginStatusAll().find((r) => r.agent === "pi")!;
@@ -179,7 +179,7 @@ test("#2850: pluginStatusAll pi reads the pi-managed npm copy's own version for 
             });
         }
         // Copy not materialized yet → installed but unresolvable ("unknown").
-        settings(["npm:billion-context"]);
+        settings(["npm:@mochi-fish/trillion-context"]);
         rmrf(realCopy);
         withEnv({ ...isolatedHome(base), PI_CODING_AGENT_DIR: piHome }, () => {
             const row = pluginStatusAll().find((r) => r.agent === "pi")!;
@@ -195,10 +195,10 @@ test("#2850: pluginStatusAll pi resolves the copy under the default home and PI_
     const base = mkdtempSync(path.join(tmpdir(), "bc-pluginlist-pihome-"));
     try {
         const place = (piHome: string, version: string): void => {
-            const copy = path.join(piHome, "npm", "node_modules", "billion-context");
+            const copy = path.join(piHome, "npm", "node_modules", "@mochi-fish", "trillion-context");
             mkdirSync(copy, { recursive: true });
-            writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version }));
-            writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:billion-context"] }));
+            writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version }));
+            writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
         };
         // Default layout: <HOME>/.pi/agent
         place(path.join(base, "home", ".pi", "agent"), "0.1.140");
@@ -225,10 +225,10 @@ test("pluginStatusAll dsh joins distinct per-profile copy versions so drift is v
         const dshHome = path.join(base, "dsh");
         const profile = (name: string, spec: string, version: string): void => {
             const dir = path.join(dshHome, "profiles", name);
-            const copy = path.join(dir, "node_modules", "billion-context");
+            const copy = path.join(dir, "node_modules", "@mochi-fish", "trillion-context");
             mkdirSync(copy, { recursive: true });
-            writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "billion-context": spec }, dsh: { profile: { bundles: ["billion-context"] } } }));
-            writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "billion-context", version }));
+            writeFileSync(path.join(dir, "package.json"), JSON.stringify({ dependencies: { "@mochi-fish/trillion-context": spec }, dsh: { profile: { bundles: ["@mochi-fish/trillion-context"] } } }));
+            writeFileSync(path.join(copy, "package.json"), JSON.stringify({ name: "@mochi-fish/trillion-context", version }));
         };
         profile("main", "^0.1.140", "0.1.140");
         profile("beta", "^0.1.141", "0.1.141");

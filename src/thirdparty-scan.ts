@@ -176,10 +176,23 @@ function entryName(entry: string): string {
     return base.replace(/\.(js|ts|mjs|cjs|json)$/i, "");
 }
 
+/** trillion-context: upstream billion-context's npm entries — a conflicting
+ *  compression plugin, not us. Our own entries are the scoped
+ *  @mochi-fish/trillion-context package and the host plugin slots we kept the
+ *  inherited `billion-context` directory name for (opencode local dir, kimi /
+ *  hermes plugin ids); an npm spec or a node_modules/billion-context path is
+ *  the upstream package. */
+export function isUpstreamBillionEntry(entry: string): boolean {
+    const t = entry.trim().replace(/^npm:/, "");
+    if (t === "billion-context" || /^billion-context@/.test(t)) return true;
+    return /(^|[/\\])node_modules[/\\]billion-context([/\\]|$)/.test(entry.trim());
+}
+
 function isBiliSelf(entry: string): boolean {
+    if (isUpstreamBillionEntry(entry)) return false;
     const name = entryName(entry);
-    if (name === "billion-context") return true;
-    return /[/\\]billion-context([/\\]|$)/.test(entry.trim());
+    if (name === "billion-context" || name === "trillion-context") return true;
+    return /[/\\](?:billion|trillion)-context([/\\]|$)/.test(entry.trim());
 }
 
 /** #2261: opencode-acp entry identity — bare name, npm spec (with or without
@@ -235,6 +248,10 @@ export function isKnownDisplayOnlyPlugin(entry: string): boolean {
 }
 
 function classifyOpencodeEntry(c: Collector, entry: string, source: string): void {
+    if (isUpstreamBillionEntry(entry)) {
+        add(c, { client: "opencode", entry, source, match: "known", knownId: "billion-context" });
+        return;
+    }
     if (isBiliSelf(entry)) return;
     if (isKnownDisplayOnlyPlugin(entry)) return;
     if (isOpencodeAcpEntry(entry)) {
@@ -319,6 +336,10 @@ function scanPi(env: NodeJS.ProcessEnv, cwd: string): ScanResult {
         c.sources += 1;
         for (const p of packages) {
             if (typeof p !== "string" || p === "") continue;
+            if (isUpstreamBillionEntry(p)) {
+                add(c, { client: "pi", entry: p, source: file, match: "known", knownId: "billion-context" });
+                continue;
+            }
             if (isBiliSelf(p)) continue;
             if (isLegacyBcpEntry(p)) {
                 add(c, { client: "pi", entry: p, source: file, match: "known", knownId: "billion-context-pi" });
@@ -351,6 +372,10 @@ function scanOmp(env: NodeJS.ProcessEnv): ScanResult {
             const item = /^\s+-\s+(.*)$/.exec(line);
             if (item) {
                 const entry = item[1]!.trim().replace(/^["']|["']$/g, "");
+                if (entry && isUpstreamBillionEntry(entry)) {
+                    add(c, { client: "omp", entry, source: file, match: "known", knownId: "billion-context" });
+                    continue;
+                }
                 if (!entry || isBiliSelf(entry)) continue;
                 if (isKnownDisplayOnlyPlugin(entry)) continue;
                 if (KEYWORD_RE.test(entryName(entry))) add(c, { client: "omp", entry, source: file, match: "keyword" });
@@ -429,7 +454,13 @@ function scanDsh(env: NodeJS.ProcessEnv): ScanResult {
             const deps = obj[key];
             if (!deps || typeof deps !== "object" || Array.isArray(deps)) continue;
             for (const dep of Object.keys(deps as Record<string, unknown>)) {
-                if (dep === "billion-context") continue;
+                // trillion-context: our own package is not a finding; upstream
+                // billion-context in the same profile is a conflicting compressor.
+                if (dep === "@mochi-fish/trillion-context") continue;
+                if (dep === "billion-context") {
+                    add(c, { client: "dsh", entry: dep, source: file, match: "known", knownId: "billion-context" });
+                    continue;
+                }
                 if (isKnownDisplayOnlyPlugin(dep)) continue;
                 if (KEYWORD_RE.test(dep)) add(c, { client: "dsh", entry: dep, source: file, match: "keyword" });
             }

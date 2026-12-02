@@ -270,7 +270,7 @@ test("real CLI: silent twin exits before unified SQLite initialization", { timeo
 
         assert.equal(code, TWIN_ADOPT_EXIT_CODE, output);
         assert.match(output, /exiting before persistence initialization/);
-        assert.match(output, /still held by a same-build bili instance/);
+        assert.match(output, /still held by a same-build trillion instance/);
         assert.equal(fs.existsSync(path.join(sessions, "index.db")), false, "the duplicate must not create/open the unified database under the zombie");
     } finally {
         await new Promise<void>((resolve) => zombie.close(() => resolve()));

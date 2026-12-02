@@ -9,6 +9,7 @@ import { createCore, type CompressionCore, type CompressionState, type Config, t
 import { resolveCompress, resolveCompressPrompts, resolveCompressSurfaceDetailed, resolveRequestConfig, type ResolvedKernelConfig } from "./compress-settings.js";
 import { dropCompressReasoningIds, type CompressReasoningConfig } from "./reasoning-drop.js";
 import type { ProxyOptions, ResignSettings } from "./config.js";
+import { isOwnAdminPath } from "./own-route.js";
 export type { ProxyOptions } from "./config.js";
 import { loadNamedProviders, loadOptions, loadRoutes } from "./config.js";
 import { resetProxyCache } from "./upstream-proxy.js";
@@ -102,7 +103,7 @@ import { getStore, setGlobalSessionCommitListener } from "./persist.js";
 import { log as loggerLog, configureLogger, getLogPath, closeLogger, isStreamWriteError, isBenignSocketRaceError, enterSessionContext, muteStderrLeg, onFileLegLive, shouldMuteStderrLegAfterFileLive, logTimestamp } from "./logger.js";
 import { noteRequest } from "./attach-heartbeat.js";
 import { queryLogLines } from "./web/logs-query.js";
-import { configFile, defaultLogFile, sessionsDir, stateDir } from "./paths.js";
+import { configFile, configFileHint, defaultLogFile, sessionsDir, stateDir } from "./paths.js";
 import { atomicWriteInstanceFile, clearProxyInstanceFile, classifySameLanePeer, entryShape, findPresentUnverifiedSameLaneTwin, findSameLanePredecessor, findVerifiedSameLaneTwin, isPidAlive, listInstances, markPortReleased, probePid, readProxyInstanceFile, registerInstanceAndWarn, resolveOwnFingerprint, sameInstanceShape, SPAWN_FINGERPRINT_ENV, unregisterInstance, warnOnNewPeers, writeSpawnPortLog, type InstanceShape, type PidProbe, type ProxyInstanceFile, type RegistryEntry, type SameLanePeer } from "./instance.js";
 import { createServedMarkerWriter, peerStillContests, processStartMs, reapStaleWriterMarkers, writerMarkerDir, type ServedMarkerWriter } from "./served-markers.js";
 import { recordSplitBrainContest, registerSplitBrainEvidenceCheck } from "./storage/runtime-status.js";
@@ -375,7 +376,7 @@ function armRequestWatchdog(req: http.IncomingMessage, res: http.ServerResponse,
         try {
             if (!res.headersSent) {
                 res.writeHead(504, { "content-type": "application/json", "connection": "close" });
-                res.end(JSON.stringify({ error: { type: "gateway_timeout", message: `billion-context watchdog: no output within ${Math.round(budgetMs / 1000)}s; retry the request` } }));
+                res.end(JSON.stringify({ error: { type: "gateway_timeout", message: `trillion-context watchdog: no output within ${Math.round(budgetMs / 1000)}s; retry the request` } }));
             } else if (!res.writableEnded) {
                 res.end();
             }
@@ -714,7 +715,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         // classification — a wedged zombie drains probes intermittently, so
         // re-probe at the moment of death and say which case we actually hit.
         const holderFragment = await probeHolderForHint({ origin: holderProbeOrigin(opts.host, opts.port), knownPid: earlyTwin.pid });
-        await exitBeforePersistence(` — port ${opts.port} is already served by a same-build bili instance (pid ${earlyTwin.pid}, lane ${launcherLane}) — exiting before persistence initialization instead of hopping: the duplicate loses and the serving instance keeps serving; the next launch will attach to it (#4341/#3044). A spawner reads this exit as an adopt signal and attaches to the serving instance itself (#3654). ${holderFragment}.`);
+        await exitBeforePersistence(` — port ${opts.port} is already served by a same-build trillion instance (pid ${earlyTwin.pid}, lane ${launcherLane}) — exiting before persistence initialization instead of hopping: the duplicate loses and the serving instance keeps serving; the next launch will attach to it (#4341/#3044). A spawner reads this exit as an adopt signal and attaches to the serving instance itself (#3654). ${holderFragment}.`);
     }
     // #4977: the verified path above only adopts an occupant that PROVES itself
     // healthy. The complement case — same-build twin marker whose socket still
@@ -737,7 +738,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         (origin) => tcpConnectable(origin),
     );
     if (presentTwin !== undefined) {
-        await exitBeforePersistence(` — port ${opts.port} is still held by a same-build bili instance (pid ${presentTwin.pid}, lane ${launcherLane}) whose health probe is silent while its socket accepts connections: it is dying or event-loop-wedged (#3654), not serving — exiting before persistence initialization instead of opening index.db under it (#3923/#3959 two-writer window); the spawner reads this exit as an adopt signal and retries once the port frees (#4811/#4977).`);
+        await exitBeforePersistence(` — port ${opts.port} is still held by a same-build trillion instance (pid ${presentTwin.pid}, lane ${launcherLane}) whose health probe is silent while its socket accepts connections: it is dying or event-loop-wedged (#3654), not serving — exiting before persistence initialization instead of opening index.db under it (#3923/#3959 two-writer window); the spawner reads this exit as an adopt signal and retries once the port frees (#4811/#4977).`);
     }
 
     const engine = await createEngineContext(opts);
@@ -1440,7 +1441,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                 log(
                     "warn",
                     `[resign] ${entries.length} signed request scheme(s) were refused earlier and remain UNRESOLVED: ${list}. ` +
-                        `Per the compress-or-refuse contract they stay refused until bili ships a re-signer for each of them — no configuration can pass a signed body through unsigned. Also listed in the web UI: http://${displayHost}:${actualPort}/__bili/ (Configuration → Signed upstreams). ` +
+                        `Per the compress-or-refuse contract they stay refused until trillion ships a re-signer for each of them — no configuration can pass a signed body through unsigned. Also listed in the web UI: http://${displayHost}:${actualPort}/__bili/ (Configuration → Signed upstreams). ` +
                         "Set resign[\"<scheme>\"].enabled=false / BILI_RESIGN=0 only if you accept the upstream rejecting rewritten bodies.",
                 );
             }
@@ -1628,7 +1629,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                     // the coexistence so the dual-instance state in the logs is
                     // explainable: both run, each serves its own sessions.
                     const driftNote = peer?.kind === "drifted"
-                        ? ` — held by a same-lane bili instance (pid ${peer.entry.pid}) whose config drifted since it spawned; it keeps serving its own sessions while this one takes the next free port`
+                        ? ` — held by a same-lane trillion instance (pid ${peer.entry.pid}) whose config drifted since it spawned; it keeps serving its own sessions while this one takes the next free port`
                         : "";
                     log("warn", `port ${lastTriedPort} busy${err.code === "EADDRINUSE" ? "" : ` (${err.code})`} — ${action.nextPort === 0 ? "retrying on an ephemeral port" : `retrying on port ${action.nextPort}`}${driftNote} (#3801)`);
                     attemptListen(action.nextPort);
@@ -1640,8 +1641,8 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                 isPortBusyError(err.code, lastTriedPort)
                     ? busyReason === "twin-collision"
                       ? newerHolds !== undefined && newerHolds !== null
-                        ? ` — port ${lastTriedPort} holds a STRICTLY NEWER bili build v${newerHolds.version} (pid ${newerHolds.pid}, lane ${launcherLane}) than this v${VERSION} — exiting instead of hopping: nothing over there is draining, the older generation yields when the resident proves itself newer, and our spawner reads this exit as an adopt signal and rides the newer build instead of deadlocking behind it (#4125/#3544/#3654).`
-                        : ` — port ${lastTriedPort} is already served by a same-build bili instance (pid ${peer?.entry.pid}, lane ${launcherLane}) — exiting instead of hopping: the duplicate loses and the serving instance keeps serving; the next launch will attach to it (#3044). A spawner reads this exit as an adopt signal and attaches to the serving instance itself (#3654).`
+                        ? ` — port ${lastTriedPort} holds a STRICTLY NEWER trillion build v${newerHolds.version} (pid ${newerHolds.pid}, lane ${launcherLane}) than this v${VERSION} — exiting instead of hopping: nothing over there is draining, the older generation yields when the resident proves itself newer, and our spawner reads this exit as an adopt signal and rides the newer build instead of deadlocking behind it (#4125/#3544/#3654).`
+                        : ` — port ${lastTriedPort} is already served by a same-build trillion instance (pid ${peer?.entry.pid}, lane ${launcherLane}) — exiting instead of hopping: the duplicate loses and the serving instance keeps serving; the next launch will attach to it (#3044). A spawner reads this exit as an adopt signal and attaches to the serving instance itself (#3654).`
                       : busyReason === "upgrade-replacement"
                         ? ` — this process is an upgrade-restart replacement (#3044): it must own port ${lastTriedPort} exactly, but the prior instance still holds it. Exiting instead of hopping to ${lastTriedPort + 1} — a drifted replacement serves no client and leaks while the prior instance keeps serving; the upgrade retries on the next cooldown cycle.`
                         : busyReason === "strict-port"
@@ -3199,7 +3200,7 @@ export function buildForwardTarget(
             const lit = parseIpLiteral(du.hostname.replace(/^\[|\]$/g, ""));
             destLoopback = lit !== null && classifyIp(lit) === "loopback";
             const dp = du.pathname;
-            destAdminPath = dp === "/__bili/" || dp.startsWith("/__bili/") || dp === "/__acp/" || dp.startsWith("/__acp/");
+            destAdminPath = isOwnAdminPath(dp);
         } catch {
             // unparseable upstream URL — stamp defensively
         }
@@ -3729,7 +3730,7 @@ export function warnRouteMissIfNew(
     if (routeMissWarned.has(key)) return false;
     routeMissWarned.add(key);
     const hosts = knownKeys.map((k) => hostIdForLog(k));
-    let msg = `[route] no provider route matched ${hostIdForLog(origin)} (model=${model}) — its per-provider settings (context/compress/…) are IGNORED; known providers keys: ${hosts.join(", ")}. Add a matching key to the providers block in ~/.config/billion-context/billion-context.json.`;
+    let msg = `[route] no provider route matched ${hostIdForLog(origin)} (model=${model}) — its per-provider settings (context/compress/…) are IGNORED; known providers keys: ${hosts.join(", ")}. Add a matching key to the providers block in ${configFileHint()}.`;
     // #3632: the #1 silent-miss shape on the MITM lane is a settings entry
     // under the WRONG SCHEME for the same host (https:// where the lane
     // looks up mitm://). Name it instead of leaving "add a matching key"
@@ -3798,7 +3799,7 @@ export function buildWindowShrinkNote(args: {
     knownKeys?: string[];
 }): string {
     if (args.reason === undefined || args.nativeWindow === undefined || args.limit >= args.nativeWindow) return "";
-    const head = ` Note: bili's effective window ${args.limit} is below the model's full window ${args.nativeWindow} — `;
+    const head = ` Note: trillion's effective window ${args.limit} is below the model's full window ${args.nativeWindow} — `;
     if (args.reason === "operator") {
         return head + `your compress.modelContextLimit setting overrides it; if the upstream actually serves the larger window, raise or remove that setting (hot-reloaded, no session restart needed).`;
     }
@@ -4228,7 +4229,7 @@ export async function preflightCompressIfNeeded(
         // ~2x high). Rejections backed by real evidence keep today's wording.
         const estimateOnly = baselineFloor === 0 && kFactor === undefined
             && session.stats.lastInputTokensSource !== "usage" && session.stats.lastInputTokensSource !== "overflow-arm";
-        const estimateNote = estimateOnly ? " (size judged by bili's local estimate, which can diverge from what the upstream actually bills)" : "";
+        const estimateNote = estimateOnly ? " (size judged by trillion's local estimate, which can diverge from what the upstream actually bills)" : "";
         const message =
             `${sizeClause} (model=${model})${rangesClause}${estimateNote} ` +
             `and preflight compression could not bring it under: ${detail.replace(/\.\s*$/, "")}.` +

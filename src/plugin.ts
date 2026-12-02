@@ -1766,9 +1766,9 @@ export async function handlePluginFork(payload: string, res: ServerResponse): Pr
  *  generic 400 with its allowed list). */
 function disabledOptionalToolNote(tool: string, session: Session, config: Config): string | undefined {
     const absorbName = effectiveAbsorbConfig(session, config)?.toolName ?? ABSORB_TOOL_NAME;
-    if (tool === absorbName) return `${tool} is not enabled on this bili proxy (compress.absorb.enabled is not true) — nothing was absorbed.`;
-    if (tool === RULE_TOOL_NAME) return `${tool} is not enabled on this bili proxy (compress.rules.enabled is not true) — nothing was recorded.`;
-    if (!ccrEnabled(session) && tool === retrieveToolName(session)) return `${tool} is not enabled on this bili proxy (compress.ccr.enabled is not true) — nothing was retrieved.`;
+    if (tool === absorbName) return `${tool} is not enabled on this trillion proxy (compress.absorb.enabled is not true) — nothing was absorbed.`;
+    if (tool === RULE_TOOL_NAME) return `${tool} is not enabled on this trillion proxy (compress.rules.enabled is not true) — nothing was recorded.`;
+    if (!ccrEnabled(session) && tool === retrieveToolName(session)) return `${tool} is not enabled on this trillion proxy (compress.ccr.enabled is not true) — nothing was retrieved.`;
     return undefined;
 }
 
@@ -1815,7 +1815,7 @@ export function _chainVerdictMapForTest(): Map<string, ChainVerdict> {
  *  Every /acp surface (pi / dsh / opencode) displays `panel` verbatim, so the
  *  server renders it once and all clients show it without agent-side changes. */
 function chainAdvisoryPanel(v: ChainVerdict): string {
-    return `ℹ️ billion-context: this conversation carried ACP-shaped content (evidence: ${v.kind}, protocol ${v.protocol}) with no prior local compression state. Historical ACP content is advisory-only (#1357) — it was NOT treated as a foreign bili chain, so the request was processed normally and this conversation owns its own compression session. Last observation: ${new Date(v.at).toISOString()}. See the [chain] warn in the bili log.`;
+    return `ℹ️ trillion-context: this conversation carried ACP-shaped content (evidence: ${v.kind}, protocol ${v.protocol}) with no prior local compression state. Historical ACP content is advisory-only (#1357) — it was NOT treated as a foreign trillion chain, so the request was processed normally and this conversation owns its own compression session. Last observation: ${new Date(v.at).toISOString()}. See the [chain] warn in the trillion log.`;
 }
 
 /** Browser deep link into the built-in Web UI session detail page; undefined when no
@@ -1949,7 +1949,7 @@ export async function handlePluginStatus(conversationId: string, res: import("no
         // same addition so the Session-only derivation (unpruned − sent) still
         // isolates pruned originals on one scale.
         panel = buildStatusPanel({
-            version: `billion-context@${PROXY_VERSION}${BUILD_COMMIT && BUILD_COMMIT !== "unknown" ? ` (${BUILD_COMMIT})` : ""} · pack: ${session.meta.activePack ?? "default"}${deps.inlineLane ? " · inline" : ""}${deps.webOrigin ? ` · via ${deps.webOrigin}` : ""}`,
+            version: `trillion-context@${PROXY_VERSION}${BUILD_COMMIT && BUILD_COMMIT !== "unknown" ? ` (${BUILD_COMMIT})` : ""} · pack: ${session.meta.activePack ?? "default"}${deps.inlineLane ? " · inline" : ""}${deps.webOrigin ? ` · via ${deps.webOrigin}` : ""}`,
             // #2671: effective storage mode — legacy/shadow/full, including
             // the encryption-blocked downgrade. Display-only, from the env the
             // store actually resolved.
@@ -1990,7 +1990,7 @@ export async function handlePluginStatus(conversationId: string, res: import("no
     const obd = session.metadata.outputBudgetDegraded as { model?: string; value?: number; ts?: number } | undefined;
     const lastModel = typeof session.metadata.lastModel === "string" ? session.metadata.lastModel : undefined;
     if (obd !== undefined && obd.model !== undefined && obd.value !== undefined && obd.model === lastModel) {
-        preFooter.push(`⚠️ OUTPUT BUDGET: model "${obd.model}" has NO known output ceiling — outgoing max_tokens restored to ${obd.value} tokens from the client's own estimate (no ceiling to back it); longer replies may cut off at the output limit. Declare an output limit in bili config or set maxTokens on the host model item (#2904).`);
+        preFooter.push(`⚠️ OUTPUT BUDGET: model "${obd.model}" has NO known output ceiling — outgoing max_tokens restored to ${obd.value} tokens from the client's own estimate (no ceiling to back it); longer replies may cut off at the output limit. Declare an output limit in trillion config or set maxTokens on the host model item (#2904).`);
     }
     const upd = getUpdateVisibility(VERSION);
     if (upd.visible) {
@@ -2241,7 +2241,7 @@ export async function handlePluginTool(
             if (!warnedNoModelRequests.has(conversationId)) {
                 if (warnedNoModelRequests.size >= WARNED_NO_MODEL_REQUESTS_CAP) warnedNoModelRequests.clear();
                 warnedNoModelRequests.add(conversationId);
-                deps.log("warn", `[plugin] NO MODEL REQUESTS seen for conversation ${conversationId} (tool "${tool}"): the model answered without any of its requests reaching this proxy — candidates: its LLM transport bypasses the intercepted fetch (SDK-injected fetch or non-global dispatcher), the host's attribution left this traffic unclaimed by the proxy, or the conversation id is stale after a host resume. Verify: send a message and look for processTurn lines in bili.log — none appearing means the traffic never reaches the proxy; routing through the client's bili launcher (baseURL rewrite) reaches it regardless of which fetch the transport uses.`);
+                deps.log("warn", `[plugin] NO MODEL REQUESTS seen for conversation ${conversationId} (tool "${tool}"): the model answered without any of its requests reaching this proxy — candidates: its LLM transport bypasses the intercepted fetch (SDK-injected fetch or non-global dispatcher), the host's attribution left this traffic unclaimed by the proxy, or the conversation id is stale after a host resume. Verify: send a message and look for processTurn lines in bili.log — none appearing means the traffic never reaches the proxy; routing through the client's trillion launcher (baseURL rewrite) reaches it regardless of which fetch the transport uses.`);
             }
         } else {
             deps.log("warn", `[plugin] tool "${tool}" rejected for conversation ${conversationId}: id registered but session not resident in this proxy instance`);
@@ -2652,7 +2652,7 @@ export async function pipePluginChatWithStrip(
     };
     const onBiliDrop = (snippet: string) => {
         sawStrippedEcho = true;
-        loggerLog("warn", `${who}[bili-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
+        loggerLog("warn", `${who}[trillion-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
     // One state machine per (field, block/choice index) — interleaved choices
     // or content blocks must not share partial-tag state. Tool-call arguments
@@ -3938,7 +3938,7 @@ export async function pipePluginResponsesWithStrip(
         loggerLog("warn", `${who}[tag-echo] filter released echo-residue-shaped bytes (#2190): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
     const onBiliDrop = (snippet: string) => {
-        loggerLog("warn", `${who}[bili-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
+        loggerLog("warn", `${who}[trillion-artifact] stripped model-emitted internal artifact (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
     const tagFilter = composeStreamFilters(
         composeStreamFilters(

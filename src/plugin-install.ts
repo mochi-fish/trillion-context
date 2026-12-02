@@ -46,6 +46,7 @@ import { clearOwnerLaneBackoff, fetchRegistryVersion } from "./update.js";
 import { restoreKimiBackup, unrouteKimi } from "./kimi/native.js";
 import { inspectZcodeRouting, resolveZcodeDataDir } from "./zcode/json-edit.js";
 import { restoreZcodeBackup, unrouteZcode } from "./zcode/native.js";
+import { findOwnTunnelPrefix } from "./own-route.js";
 
 /** Build a SessionStart hook command line that parses in every shell the
  *  supported agents run hooks through. Two Windows traps, both measured on
@@ -167,7 +168,7 @@ function writeJson(file: string, data: unknown): void {
 
 function requireDistFile(file: string): void {
     if (!fs.existsSync(file)) {
-        process.stderr.write(`bili plugin: warning: ${file} does not exist yet (run \`npm run build\` in ${selfPackageRoot()}) — the entry will be dead until built\n`);
+        process.stderr.write(`trillion plugin: warning: ${file} does not exist yet (run \`npm run build\` in ${selfPackageRoot()}) — the entry will be dead until built\n`);
     }
 }
 
@@ -185,9 +186,9 @@ function piSettingsFile(): string {
 // so exactly one bili plugin is live after `bili plugin install pi`.
 export function isPiEntry(entry: string, root: string): boolean {
     return entry === root
-        || /^npm:billion-context(-pi)?(@|$)/.test(entry)
-        || /(^|[/\\])node_modules[/\\]billion-context(-pi)?([\/\\]|$)/.test(entry)
-        || /(^|[/\\])billion-context(-pi)?$/.test(entry);
+        || /^npm:(?:billion-context(-pi)?|@mochi-fish\/trillion-context)(@|$)/.test(entry)
+        || /(^|[/\\])node_modules[/\\](?:billion-context(-pi)?|@mochi-fish[/\\]trillion-context)([\/\\]|$)/.test(entry)
+        || /(^|[/\\])(?:billion-context(-pi)?|trillion-context)$/.test(entry);
 }
 
 // Entries that load THIS package's pi plugin (billion-context proper).
@@ -197,9 +198,9 @@ export function isPiEntry(entry: string, root: string): boolean {
 // the launcher's `-e` fallback and left pi with no plugin at all.
 export function isBiliPiEntry(entry: string, root: string): boolean {
     return entry === root
-        || /^npm:billion-context(@|$)/.test(entry)
-        || /(^|[/\\])node_modules[/\\]billion-context([\/\\]|$)/.test(entry)
-        || /(^|[/\\])billion-context$/.test(entry);
+        || /^npm:@mochi-fish\/trillion-context(@|$)/.test(entry)
+        || /(^|[/\\])node_modules[/\\]@mochi-fish[/\\]trillion-context([\/\\]|$)/.test(entry)
+        || /(^|[/\\])trillion-context$/.test(entry);
 }
 
 // #925 pi form of the npm-standard entry: for npm installs (package root
@@ -208,7 +209,7 @@ export function isBiliPiEntry(entry: string, root: string): boolean {
 // loader resolve() installs missing npm sources), `pi update` upgrades it,
 // and the config survives node prefix moves across machines. A dev/checkout
 // install keeps the abs root (pi loads local package dirs directly).
-export const PI_NPM_ENTRY = "npm:billion-context";
+export const PI_NPM_ENTRY = "npm:@mochi-fish/trillion-context";
 
 export function piEntryFor(root: string): string {
     return isNpmInstallForm(root) ? PI_NPM_ENTRY : root;
@@ -249,7 +250,7 @@ function piInstall(): string {
         ? `\npi: replaced existing entries: ${removed.join(", ")}`
           + "\npi: also check <project>/.pi/settings.json — a project-scope billion-context-pi entry (pi install -l) lives there, not in this global settings"
         : "";
-    const form = entry === PI_NPM_ENTRY ? " (pi-managed — pi installs it; the proxy self-refreshes it via `pi update --extension npm:billion-context`, or run that manually)" : "";
+    const form = entry === PI_NPM_ENTRY ? " (pi-managed — pi installs it; the proxy self-refreshes it via `pi update --extension npm:@mochi-fish/trillion-context`, or run that manually)" : "";
     return `pi: installed -> ${file} packages += ${entry}${form}${note}`;
 }
 
@@ -321,7 +322,7 @@ function ompConfigFile(): string {
         if (raw.endsWith("-bili") && raw.length > "-bili".length) {
             const realHome = raw.slice(0, -"-bili".length);
             process.stderr.write(
-                `bili plugin: PI_CODING_AGENT_DIR points at the bili overlay ${raw} — operating on the real omp home ${realHome} instead\n`,
+                `trillion plugin: PI_CODING_AGENT_DIR points at the trillion overlay ${raw} — operating on the real omp home ${realHome} instead\n`,
             );
             return path.join(realHome, "config.yml");
         }
@@ -479,9 +480,9 @@ export function claudeSettingsFile(env: NodeJS.ProcessEnv = process.env): string
 // back. Ownership is content-based (like the codex block): install never
 // clobbers a foreign/edited file, remove deletes only our exact template.
 export const CLAUDE_ACP_CACHE_COMMAND = `---
-description: billion-context prompt-cache reconciliation report (same as the acp_cache tool)
+description: trillion-context prompt-cache reconciliation report (same as the acp_cache tool)
 ---
-Run the \`acp_cache\` tool provided by the \`bili\` MCP server now. If the arguments below contain the word "full", call it with detail:"full"; otherwise call it with no arguments. Then paste the tool's complete output verbatim in a fenced code block — do not summarize, translate, reorder, or omit anything. If the tool is unavailable, reply exactly: bili: acp_cache tool not available (is the bili MCP server registered?)
+Run the \`acp_cache\` tool provided by the \`bili\` MCP server now. If the arguments below contain the word "full", call it with detail:"full"; otherwise call it with no arguments. Then paste the tool's complete output verbatim in a fenced code block — do not summarize, translate, reorder, or omit anything. If the tool is unavailable, reply exactly: trillion: acp_cache tool not available (is the bili MCP server registered?)
 
 Arguments: $ARGUMENTS
 `;
@@ -498,7 +499,7 @@ export function claudeAcpCacheCommandFile(env: NodeJS.ProcessEnv = process.env):
  *  `<protocol>/` segment covers the Vertex form (/bili/anthropic/<url>). */
 export function isBiliClaudeBaseUrl(value: unknown): boolean {
     if (typeof value !== "string") return false;
-    return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/bili\/(?:[a-z][a-z0-9-]*\/)?https?:\/\//.test(value);
+    return /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(?:[a-z][a-z0-9-]*\/)?https?:\/\//.test(value);
 }
 
 /** Disk evidence that the Claude Desktop app is installed — the host whose
@@ -587,7 +588,7 @@ export function claudeNativeBaseUrlForOrigin(origin: string, upstream: string | 
 /** The inverse of the wrap: strip a bili wrapper (any loopback port) from a
  *  base URL. Returns undefined for anything not written by us. */
 export function unwrapBiliBaseUrl(value: string): string | undefined {
-    const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/bili\/(https?:\/\/.+)$/.exec(value);
+    const m = /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):\d{1,5}\/(?:bili|trillion)\/(https?:\/\/.+)$/.exec(value);
     return m ? m[1] : undefined;
 }
 
@@ -637,7 +638,7 @@ export function repinClaudeManagedBaseUrl(origin: string, env: NodeJS.ProcessEnv
 export function readClaudeManagedBaseUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
     const cur = (readJson(claudeSettingsFile(env)).env as Record<string, unknown> | undefined)?.ANTHROPIC_BASE_URL;
     if (typeof cur !== "string" || !isBiliClaudeBaseUrl(cur)) return undefined;
-    const i = cur.indexOf("/bili/");
+    const i = findOwnTunnelPrefix(cur)?.index ?? -1;
     return i > 0 ? cur.slice(0, i) : undefined;
 }
 
@@ -656,7 +657,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
     if (cur === undefined || cur === null || isBiliClaudeBaseUrl(cur) || isRelayMatch || isWrappingCur) {
         if (cur !== opts.baseUrl) {
             env.ANTHROPIC_BASE_URL = opts.baseUrl;
-            notes.push("env.ANTHROPIC_BASE_URL pinned to the bili proxy");
+            notes.push("env.ANTHROPIC_BASE_URL pinned to the trillion proxy");
         }
     } else {
         notes.push(`env.ANTHROPIC_BASE_URL left untouched (foreign value ${JSON.stringify(cur)} — unset it or set BILI_CLAUDE_UPSTREAM, then reinstall)`);
@@ -668,10 +669,10 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
         if (curVertex === undefined || curVertex === null || isBiliClaudeBaseUrl(curVertex)) {
             if (curVertex !== opts.vertexBaseUrl) {
                 env.ANTHROPIC_VERTEX_BASE_URL = opts.vertexBaseUrl;
-                notes.push("env.ANTHROPIC_VERTEX_BASE_URL pinned to the bili proxy (Vertex AI lane)");
+                notes.push("env.ANTHROPIC_VERTEX_BASE_URL pinned to the trillion proxy (Vertex AI lane)");
             }
         } else {
-            notes.push(`env.ANTHROPIC_VERTEX_BASE_URL left untouched (foreign value ${JSON.stringify(curVertex)} — Vertex traffic will bypass bili; unset it and reinstall to route it)`);
+            notes.push(`env.ANTHROPIC_VERTEX_BASE_URL left untouched (foreign value ${JSON.stringify(curVertex)} — Vertex traffic will bypass trillion; unset it and reinstall to route it)`);
         }
     }
     const dac = env.DISABLE_AUTO_COMPACT;
@@ -680,7 +681,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
         if (dac === undefined || dac === null || dac === "1") {
             if (dac !== "1") {
                 env.DISABLE_AUTO_COMPACT = "1";
-                notes.push("env.DISABLE_AUTO_COMPACT=1 (bili owns compression; manual /compact survives)");
+                notes.push("env.DISABLE_AUTO_COMPACT=1 (trillion owns compression; manual /compact survives)");
             }
         } else {
             notes.push(`env.DISABLE_AUTO_COMPACT left untouched (foreign value ${JSON.stringify(dac)})`);
@@ -692,9 +693,9 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
         // (remove strips it), so drop only the harmful sticky value and say so;
         // .bili-bak keeps it restorable.
         delete env.DISABLE_AUTO_COMPACT;
-        notes.push(`env.DISABLE_AUTO_COMPACT removed (leftover "1" from a pre-fix install — bili bypasses this session, so native auto-compaction is restored; restore from .bili-bak if you set it yourself)`);
+        notes.push(`env.DISABLE_AUTO_COMPACT removed (leftover "1" from a pre-fix install — trillion bypasses this session, so native auto-compaction is restored; restore from .bili-bak if you set it yourself)`);
     } else {
-        notes.push(`env.DISABLE_AUTO_COMPACT left untouched (bili proxy bypassed — foreign ANTHROPIC_BASE_URL)`);
+        notes.push(`env.DISABLE_AUTO_COMPACT left untouched (trillion proxy bypassed — foreign ANTHROPIC_BASE_URL)`);
     }
     if (Object.keys(env).length > 0) data.env = env;
 
@@ -704,7 +705,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
         sessionStart.push({ hooks: [{ type: "command", command: opts.hookCommand }] });
         hooks.SessionStart = sessionStart;
         data.hooks = hooks;
-        notes.push("hooks.SessionStart += bili proxy bootstrap");
+        notes.push("hooks.SessionStart += trillion proxy bootstrap");
     } else if (refreshOurHookCommands(sessionStart, opts.hookCommand, isOursSessionStartEntry)) {
         data.hooks = hooks;
         notes.push("hooks.SessionStart refreshed to the current hook command");
@@ -721,7 +722,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
             subagentStart.push({ hooks: [{ type: "command", command: opts.subagentHookCommand }] });
             hooks.SubagentStart = subagentStart;
             data.hooks = hooks;
-            notes.push("hooks.SubagentStart += bili subagent lane token hook (#5095)");
+            notes.push("hooks.SubagentStart += trillion subagent lane token hook (#5095)");
         } else if (refreshOurHookCommands(subagentStart, opts.subagentHookCommand, isOursSubagentStartEntry, isOurSubagentHookCommand)) {
             data.hooks = hooks;
             notes.push("hooks.SubagentStart refreshed to the current hook command");
@@ -1386,7 +1387,7 @@ export function isNpmInstallForm(root: string): boolean {
     return /(^|[/\\])node_modules[/\\]/.test(root);
 }
 
-export const OPENCODE_NPM_ENTRY = "billion-context";
+export const OPENCODE_NPM_ENTRY = "@mochi-fish/trillion-context";
 
 const DEV_FORM_NOTE = "dev form: machine-local shim, not portable across machines — an npm install writes the bare package name instead";
 
@@ -1404,7 +1405,7 @@ export function applyOpencodePluginEntry(args: { data: Record<string, unknown>; 
     const { data, root, shimDir, agentJs } = args;
     const key = args.key ?? "plugin";
     const touched = args.touched ?? new Set<string>();
-    const ours = [OPENCODE_NPM_ENTRY, shimDir];
+    const ours = [OPENCODE_NPM_ENTRY, "billion-context", shimDir];
     const npmForm = isNpmInstallForm(root);
     const entry = npmForm ? OPENCODE_NPM_ENTRY : shimDir;
     const isOurs = (x: unknown): boolean => typeof x === "string" && ours.includes(x);
@@ -1461,9 +1462,9 @@ function opencodeInstall(withMcp = false): string {
             delete rawMcp.bili;
             if (Object.keys(rawMcp).length === 0) delete data.mcp;
             touched.add("mcp");
-            notes.push("mcp.bili removed (stale second tool face — the native plugin provides the bili tools; install with --with-mcp to keep an MCP face)");
+            notes.push("mcp.bili removed (stale second tool face — the native plugin provides the trillion tools; install with --with-mcp to keep an MCP face)");
         } else {
-            notes.push("mcp.bili not written (the native plugin provides the bili tools; --with-mcp adds an MCP face)");
+            notes.push("mcp.bili not written (the native plugin provides the trillion tools; --with-mcp adds an MCP face)");
         }
     } else {
         try {
@@ -1661,8 +1662,8 @@ function dshRemove(): string {
             notes.push(`${name}: legacy managed block stripped`);
         }
     }
-    if (touched.size === 0) return "nothing to remove — no dsh profile carries billion-context";
-    return `removed bili from ${touched.size} dsh profile(s) under ${path.join(resolveDshHome(process.env), "profiles")} (${notes.join("; ")}) — restart dsh to finish`;
+    if (touched.size === 0) return "nothing to remove — no dsh profile carries trillion-context";
+    return `removed trillion from ${touched.size} dsh profile(s) under ${path.join(resolveDshHome(process.env), "profiles")} (${notes.join("; ")}) — restart dsh to finish`;
 }
 
 function dshStatus(): string {
@@ -1671,8 +1672,8 @@ function dshStatus(): string {
     const withBlock = dirs.filter((dir) => dshHasLegacyManagedBlock(dir));
     if (bundle.length === dirs.length && dirs.length > 0) return `installed (dsh bundle in all ${dirs.length} profiles)`;
     if (bundle.length > 0) return `installed as a dsh bundle in ${bundle.length}/${dirs.length} profiles`;
-    if (withBlock.length === dirs.length && dirs.length > 0) return "installed (legacy managed block — rerun 'bili plugin install dsh' to migrate to the dsh bundle channel)";
-    if (withBlock.length > 0) return `legacy managed block in ${withBlock.length}/${dirs.length} profiles — rerun 'bili plugin install dsh' to migrate`;
+    if (withBlock.length === dirs.length && dirs.length > 0) return "installed (legacy managed block — rerun 'trillion plugin install dsh' to migrate to the dsh bundle channel)";
+    if (withBlock.length > 0) return `legacy managed block in ${withBlock.length}/${dirs.length} profiles — rerun 'trillion plugin install dsh' to migrate`;
     return "not installed";
 }
 
@@ -1776,7 +1777,7 @@ function detectKimiVersion(env: NodeJS.ProcessEnv = process.env): string {
     if (out === undefined) throw new Error("kimi CLI not found on PATH or in $KIMI_CODE_HOME/bin — install Kimi Code first (`npm i -g @moonshot-ai/kimi-code`)");
     const m = /(\d+)\.(\d+)(?:\.(\d+))?/.exec(out);
     if (m && parseInt(m[1], 10) < 2) {
-        throw new Error(`Kimi Code ${m[0]} is too old for native mode (needs >= 2.0.0) — upgrade with \`npm i -g @moonshot-ai/kimi-code@latest\` and retry; \`bili kimi\` launcher mode still works`);
+        throw new Error(`Kimi Code ${m[0]} is too old for native mode (needs >= 2.0.0) — upgrade with \`npm i -g @moonshot-ai/kimi-code@latest\` and retry; \`trillion kimi\` launcher mode still works`);
     }
     return m ? m[0] : out.trim();
 }
@@ -1793,7 +1794,7 @@ function kimiPluginManifest(root: string): Record<string, unknown> {
     return {
         name: KIMI_PLUGIN_ID,
         version: selfVersion(),
-        description: "billion-context: ACP context-compression proxy (native mode)",
+        description: "trillion-context: ACP context-compression proxy (native mode)",
         mcpServers: { bili: { command: "node", args: [path.join(root, "dist", "kimi", "native-mcp.js")], cwd: "./" } },
         hooks: [{ event: "SessionStart", command: portableHookCommand("node", [path.join(root, "dist", "kimi", "bootstrap-hook.js")]), timeout: 30 }],
     };
@@ -1815,7 +1816,7 @@ function kimiInstall(): string {
     const record: KimiInstalledRecord = { id: KIMI_PLUGIN_ID, root: dir, source: "local-path", enabled: true, installedAt: existing?.installedAt ?? now, updatedAt: now };
     reg.plugins = existing ? reg.plugins.map((p) => (p.id === KIMI_PLUGIN_ID ? record : p)) : [...reg.plugins, record];
     writeJsonAtomic(file, reg);
-    return `wrote the billion-context plugin into ${dir} (kimi ${version}) — start a new Kimi Code session to activate`;
+    return `wrote the trillion-context plugin into ${dir} (kimi ${version}) — start a new Kimi Code session to activate`;
 }
 
 function kimiRemove(): string {
@@ -1834,7 +1835,7 @@ function kimiRemove(): string {
     const restored = restoreKimiBackup({ log: (msg) => notes.push(msg) });
     if (restored.restored) notes.push("restored config.toml from the pre-install snapshot");
     else unrouteKimi({ log: (msg) => notes.push(msg) });
-    return removed ? `removed the billion-context plugin${notes.length > 0 ? ` (${notes.join("; ")})` : ""} — start a new Kimi Code session to finish` : "not installed";
+    return removed ? `removed the trillion-context plugin${notes.length > 0 ? ` (${notes.join("; ")})` : ""} — start a new Kimi Code session to finish` : "not installed";
 }
 
 function kimiStatus(): string {
@@ -1844,7 +1845,7 @@ function kimiStatus(): string {
         registered = readKimiInstalledRegistry(kimiRegistryFile()).plugins.some((p) => p.id === KIMI_PLUGIN_ID);
     } catch {}
     if (manifestOk && registered) return "installed";
-    if (manifestOk || registered) return "partially installed — rerun 'bili plugin install kimi' to fix";
+    if (manifestOk || registered) return "partially installed — rerun 'trillion plugin install kimi' to fix";
     return "not installed";
 }
 
@@ -1909,11 +1910,11 @@ function hermesInstall(): string {
     hermesInstallCore();
     const dir = hermesPluginDir();
     const enable = runHermesCli(["plugins", "enable", HERMES_PLUGIN_ID]);
-    if (enable.ok) return `wrote the billion-context plugin into ${dir} and enabled it — start a new hermes session to activate`;
+    if (enable.ok) return `wrote the trillion-context plugin into ${dir} and enabled it — start a new hermes session to activate`;
     const hint = enable.reason === "not-found"
         ? "the hermes CLI was not found on PATH — enable it manually: hermes plugins enable billion-context"
         : `enabling via the hermes CLI failed (${enable.reason}) — enable it manually: hermes plugins enable billion-context`;
-    return `wrote the billion-context plugin into ${dir}; ${hint}`;
+    return `wrote the trillion-context plugin into ${dir}; ${hint}`;
 }
 
 function hermesRemove(): string {
@@ -1922,8 +1923,8 @@ function hermesRemove(): string {
     fs.rmSync(dir, { recursive: true, force: true });
     const disable = runHermesCli(["plugins", "disable", HERMES_PLUGIN_ID]);
     return disable.ok
-        ? `removed the billion-context plugin (${dir}) and disabled it — start a new hermes session to finish`
-        : `removed the billion-context plugin (${dir}); if hermes still lists it, disable it manually: hermes plugins disable billion-context`;
+        ? `removed the trillion-context plugin (${dir}) and disabled it — start a new hermes session to finish`
+        : `removed the trillion-context plugin (${dir}); if hermes still lists it, disable it manually: hermes plugins disable billion-context`;
 }
 
 function hermesStatus(): string {
@@ -1979,7 +1980,7 @@ function applyZcodeManagedConfig(doc: Record<string, unknown>, opts: { hookEntry
     const events = zcodeAsPlain(hooks.events) ?? {};
     const sessionStart = Array.isArray(events.SessionStart) ? [...(events.SessionStart as unknown[])] : [];
     const kept = sessionStart.filter((e) => !isOursZcodeHookEntry(e));
-    if (kept.length !== sessionStart.length) notes.push("replaced a previous bili SessionStart entry");
+    if (kept.length !== sessionStart.length) notes.push("replaced a previous trillion SessionStart entry");
     kept.push({ hooks: [{ type: "process", command: "node", args: [opts.hookEntry] }] });
     events.SessionStart = kept;
     hooks.events = events;
@@ -2034,7 +2035,7 @@ function zcodeInstall(): string {
     const file = zcodeUserConfigFile();
     const { data, notes } = applyZcodeManagedConfig(readJson(file), { hookEntry, mcpEntry });
     writeJson(file, data);
-    return `wrote the billion-context hook+MCP into ${file}${notes.length > 0 ? ` (${notes.join("; ")})` : ""} — start a new ZCode session to activate`;
+    return `wrote the trillion-context hook+MCP into ${file}${notes.length > 0 ? ` (${notes.join("; ")})` : ""} — start a new ZCode session to activate`;
 }
 
 function zcodeRemove(): string {
@@ -2062,7 +2063,7 @@ function zcodeRemove(): string {
     } catch {}
     const restored = restoreZcodeBackup({ log: (msg) => notes.push(msg) });
     if (!restored.restored) unrouteZcode({ log: () => {} });
-    return notes.length > 0 ? `removed the billion-context zcode lane (${notes.join("; ")}) — start a new ZCode session to finish` : "not installed";
+    return notes.length > 0 ? `removed the trillion-context zcode lane (${notes.join("; ")}) — start a new ZCode session to finish` : "not installed";
 }
 
 function zcodeStatus(): string {
@@ -2074,7 +2075,7 @@ function zcodeStatus(): string {
         hasHook = Array.isArray(sessionStart) && (sessionStart as unknown[]).some(isOursZcodeHookEntry);
         hasMcp = isOursZcodeMcpServer(zcodeAsPlain(zcodeAsPlain(doc.mcp)?.servers)?.bili);
     } catch {}
-    let status = hasHook && hasMcp ? "installed" : hasHook || hasMcp ? "partially installed — rerun 'bili plugin install zcode' to fix" : "not installed";
+    let status = hasHook && hasMcp ? "installed" : hasHook || hasMcp ? "partially installed — rerun 'trillion plugin install zcode' to fix" : "not installed";
     try {
         const routed = inspectZcodeRouting(resolveZcodeDataDir(process.env));
         if (routed && routed.wrapped.length > 0) status += ` (routing ${routed.kind} store: ${routed.wrapped.map((w) => w.id).join(", ")})`;
@@ -2122,7 +2123,7 @@ function rootFromDistFile(file: string): string {
 // segment; anything non-numeric ("latest", file: specs) falls back to plain
 // string order — same relative position as before.
 function compareSpecSlots(a: string, b: string): number {
-    const SPEC_PREFIX = "billion-context@";
+    const SPEC_PREFIX = "trillion-context@";
     const av = a.startsWith(SPEC_PREFIX) ? a.slice(SPEC_PREFIX.length) : a;
     const bv = b.startsWith(SPEC_PREFIX) ? b.slice(SPEC_PREFIX.length) : b;
     const segments = (s: string): number[] | null => {
@@ -2158,14 +2159,14 @@ function compareSpecSlots(a: string, b: string): number {
  *  outer lockfile and the inner package version is expected and left alone. */
 export function opencodeCacheCopyRoot(env: NodeJS.ProcessEnv = process.env): string | undefined {
     const xdgCache = env.XDG_CACHE_HOME && env.XDG_CACHE_HOME.trim().length > 0 ? env.XDG_CACHE_HOME : path.join(os.homedir(), ".cache");
-    const npm = path.join(xdgCache, "opencode", "npm");
+    const npm = path.join(xdgCache, "opencode", "npm", "@mochi-fish");
     let slots: string[];
     try {
         slots = fs.readdirSync(npm);
     } catch {
         return undefined;
     }
-    for (const slot of slots.filter((s) => s.startsWith("billion-context@")).sort(compareSpecSlots).reverse()) {
+    for (const slot of slots.filter((s) => s.startsWith("trillion-context@")).sort(compareSpecSlots).reverse()) {
         let stamps: string[];
         try {
             stamps = fs.readdirSync(path.join(npm, slot));
@@ -2193,7 +2194,7 @@ export function inspectLanePresence(agent: PluginAgent): LanePresence {
         // the SAME pi-managed copy directory — the spec suffix never changes
         // the folder name — so match the form, not just the exact unpinned
         // string, and probe the real materialization path (piNpmCopyRoot).
-        if (entries.some((p) => /^npm:billion-context(@|$)/.test(p))) {
+        if (entries.some((p) => /^npm:@mochi-fish\/trillion-context(@|$)/.test(p))) {
             const store = piNpmCopyRoot(process.env);
             return {
                 installed: true,
@@ -2522,15 +2523,15 @@ export function pluginStatusAll(): PluginStatusRow[] {
 // bili install itself — hermes additionally re-copies its Python files via
 // `bili plugin update hermes`.
 export const UPDATE_CHANNEL: Record<PluginAgent, string> = {
-    pi: "pi update --extension npm:billion-context (pi owns the npm copy; its proxy self-drives the refresh every check cycle, #1196)",
-    omp: "the global bili install (entry points at it)",
-    claude: "the global bili install (hook/MCP point at it)",
-    codex: "the global bili install (the mcp launcher shells out to it)",
+    pi: "pi update --extension npm:@mochi-fish/trillion-context (pi owns the npm copy; its proxy self-drives the refresh every check cycle, #1196)",
+    omp: "the global trillion install (entry points at it)",
+    claude: "the global trillion install (hook/MCP point at it)",
+    codex: "the global trillion install (the mcp launcher shells out to it)",
     opencode: "the cache copy self-updates in place via its own proxy (#1234); OpenCode v2 'plugin update' is an extra manual channel — reload/restart OpenCode after a disk update to activate",
-    dsh: "the global bili self-update (profile bundles track it)",
-    kimi: "the global bili install (plugin points at its dist)",
-    hermes: "the global bili install (sidecar points at its dist); `bili plugin update hermes` re-copies the plugin",
-    zcode: "the global bili install (hook/MCP point at its dist)",
+    dsh: "the global trillion self-update (profile bundles track it)",
+    kimi: "the global trillion install (plugin points at its dist)",
+    hermes: "the global trillion install (sidecar points at its dist); `trillion plugin update hermes` re-copies the plugin",
+    zcode: "the global trillion install (hook/MCP point at its dist)",
 };
 
 /** Render `bili plugin list` as an aligned table with a version column (#2325).
@@ -2597,7 +2598,7 @@ export async function pluginUpdate(agents: readonly PluginAgent[] | undefined, o
     const lines: string[] = [];
     if (opts.globalCheck) {
         await opts.globalCheck();
-        lines.push("global bili copy: update check ran (see log above; it skips copies owned by a host)");
+        lines.push("global trillion copy: update check ran (see log above; it skips copies owned by a host)");
     }
     for (const agent of agents ?? PLUGIN_AGENTS) {
         try {
@@ -2615,8 +2616,8 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
         const root = selfPackageRoot();
         // #2850: versioned npm specs (@pinned/@latest) are the same pi-managed
         // copy, not a checkout pointer — route them to the same message.
-        if (list.some((p) => /^npm:billion-context(@|$)/.test(p))) {
-            return ["pi: the plugin copy is pi-managed (npm:billion-context) — `pi update` upgrades it; bili never overwrites it (#991)"];
+        if (list.some((p) => /^npm:@mochi-fish\/trillion-context(@|$)/.test(p))) {
+            return ["pi: the plugin copy is pi-managed (npm:@mochi-fish/trillion-context) — `pi update` upgrades it; trillion never overwrites it (#991)"];
         }
         if (list.some((p) => isPiEntry(p, root))) {
             return ["pi: entry points at this checkout — rebuild the checkout (`npm run build`) to pick up changes"];
@@ -2632,7 +2633,7 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
             const ver = root !== undefined ? pkgVersionAt(root) : undefined;
             const where = root !== undefined ? ` (${root})` : "";
             const v = ver !== undefined ? ` v${ver}` : "";
-            return [`opencode: the cache copy is bili-owned and self-updates in place through its own proxy${where}${v} (#1234) — this command does NOT run opencode's upgrade; OpenCode v2 'plugin update' is an extra manual channel, and reload/restart OpenCode after a disk update to activate it`];
+            return [`opencode: the cache copy is trillion-owned and self-updates in place through its own proxy${where}${v} (#1234) — this command does NOT run opencode's upgrade; OpenCode v2 'plugin update' is an extra manual channel, and reload/restart OpenCode after a disk update to activate it`];
         }
         if (PLUGIN_KEYS.some((k) => pluginEntries(data, k).some((p) => p === dir))) {
             return ["opencode: plugin points at this checkout — rebuild the checkout (`npm run build`) to pick up changes"];
@@ -2647,7 +2648,7 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
             return ["dsh: never initialized on this machine — nothing to update"];
         }
         const targets = dirs.filter((dir) => dshProfileDependsOnBili(dir));
-        if (targets.length === 0) return ["dsh: no profile depends on billion-context — nothing to update"];
+        if (targets.length === 0) return ["dsh: no profile depends on trillion-context — nothing to update"];
         const latest = await fetchRegistryVersion(opts, opts.packageName);
         if (!latest) return ["dsh: could not resolve the latest version from npm — leaving profile bundles alone"];
         const before = targets.length;
@@ -2663,8 +2664,8 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
     if (agent === "hermes") {
         if (hermesStatus() !== "installed") return ["hermes: not installed — nothing to update"];
         hermesInstallCore();
-        return [`hermes: re-copied the plugin into ${hermesPluginDir()} (bili ${selfVersion()}) — restart hermes to pick it up`];
+        return [`hermes: re-copied the plugin into ${hermesPluginDir()} (trillion ${selfVersion()}) — restart hermes to pick it up`];
     }
     const via = UPDATE_CHANNEL[agent];
-    return [`${agent}: the plugin entry follows the global bili install — it updates together with it (${via})`];
+    return [`${agent}: the plugin entry follows the global trillion install — it updates together with it (${via})`];
 }

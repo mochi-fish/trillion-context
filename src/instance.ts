@@ -734,11 +734,11 @@ export function registerInstanceAndWarn(entry: RegistryEntry, warn: (msg: string
             // warn-level "stop one" advice is a false positive that drowns real
             // signal; report it informationally instead.
             info(
-                `another bili instance is running (pid ${other.pid}, ${other.origin})${laneNote} — different sessions directories (ours: ${entry.sessionsDir}, theirs: ${other.sessionsDir}); no shared state, informational only (#394/#5046)`,
+                `another trillion instance is running (pid ${other.pid}, ${other.origin})${laneNote} — different sessions directories (ours: ${entry.sessionsDir}, theirs: ${other.sessionsDir}); no shared state, informational only (#394/#5046)`,
             );
         } else {
             warn(
-                `another bili instance is running (pid ${other.pid}, ${other.origin})${laneNote} — both processes will write the same sessions directory; stop one to avoid state pollution (#394)`,
+                `another trillion instance is running (pid ${other.pid}, ${other.origin})${laneNote} — both processes will write the same sessions directory; stop one to avoid state pollution (#394)`,
             );
         }
         warned.push(other.instanceId);
@@ -769,11 +769,11 @@ export function warnOnNewPeers(
             // #5046: same criterion as registerInstanceAndWarn — proven-apart
             // peers are informational, never the "stop one" advice.
             info(
-                `another bili instance appeared while this process was already running (pid ${other.pid}, ${other.origin})${laneNote} — different sessions directories (ours: ${own.sessionsDir}, theirs: ${other.sessionsDir}); no shared state, informational only (#394/#2401/#5046)`,
+                `another trillion instance appeared while this process was already running (pid ${other.pid}, ${other.origin})${laneNote} — different sessions directories (ours: ${own.sessionsDir}, theirs: ${other.sessionsDir}); no shared state, informational only (#394/#2401/#5046)`,
             );
         } else {
             warn(
-                `another bili instance appeared while this process was already running (pid ${other.pid}, ${other.origin})${laneNote} — both processes write the same sessions directory; stop one to avoid state pollution (#394/#2401)`,
+                `another trillion instance appeared while this process was already running (pid ${other.pid}, ${other.origin})${laneNote} — both processes write the same sessions directory; stop one to avoid state pollution (#394/#2401)`,
             );
         }
         fresh.push(other.instanceId);

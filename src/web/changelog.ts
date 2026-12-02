@@ -36,7 +36,7 @@ type ChangelogData = {
     error?: string;
 };
 
-const GITHUB_RELEASES_URL = "https://api.github.com/repos/ranxianglei/billion-context/releases?per_page=20";
+const GITHUB_RELEASES_URL = "https://api.github.com/repos/mochi-fish/trillion-context/releases?per_page=20";
 /** One network hit per window (mirrors the release-notes checker cadence);
  *  failures are throttled too, so an offline machine hammers nothing. */
 const THROTTLE_MS = 10 * 60 * 1000;
@@ -94,7 +94,7 @@ async function runCheck(): Promise<void> {
     try {
         const result = await fetchWithTimeout(
             GITHUB_RELEASES_URL,
-            { method: "GET", headers: { Accept: "application/json", "user-agent": "billion-context-changelog" } },
+            { method: "GET", headers: { Accept: "application/json", "user-agent": "trillion-context-changelog" } },
             FETCH_TIMEOUT_MS,
         );
         try {

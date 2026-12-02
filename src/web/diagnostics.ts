@@ -45,13 +45,13 @@ import { safeReadJson } from "../config.js";
 import { recentClientUas } from "../client-ua-registry.js";
 import { redactForPublish } from "../log-mask.js";
 import { getLogPath } from "../logger.js";
-import { configFile, defaultLogFile } from "../paths.js";
+import { configFile, defaultLogFile, logFileCandidates } from "../paths.js";
 import { listSessions } from "../session.js";
 import { safeSuffix } from "../text-safe.js";
 import { storageDiagnosticsLines } from "../storage/runtime-status.js";
 import { BUILD_COMMIT, PACKAGE_NAME, VERSION } from "../version.js";
 
-const GITHUB_NEW_ISSUE_URL = "https://github.com/ranxianglei/billion-context/issues/new";
+const GITHUB_NEW_ISSUE_URL = "https://github.com/mochi-fish/trillion-context/issues/new";
 const STORAGE_LOG_TAIL_LINES = 12;
 // #3611: budgets keep the blob pasteable. The copy button carries it
 // verbatim and is the reliable channel; the prefilled issues/new URL embeds
@@ -79,7 +79,7 @@ function baseLines(): string[] {
     return [
         `=== ${PACKAGE_NAME} diagnostics ===`,
         `generated: ${new Date().toISOString()}`,
-        `bili version: ${VERSION} (commit ${BUILD_COMMIT})`,
+        `trillion version: ${VERSION} (commit ${BUILD_COMMIT})`,
         `node: ${process.version}`,
         `platform: ${process.platform} ${process.arch}`,
         `os: ${os.type()} ${os.release()}`,
@@ -96,8 +96,7 @@ function candidateLogLines(): string[] {
     candidateLogReads += 1;
     try {
         const logFile = getLogPath() ?? defaultLogFile();
-        const dir = logFile ? path.dirname(logFile) + path.sep : "";
-        const candidates = [dir + "bili.log.old", dir + "bili.log"];
+        const candidates = logFile ? logFileCandidates(logFile) : [];
         let lines: string[] = [];
         for (const f of candidates) {
             try { if (!statSync(f).isFile()) continue; } catch { continue; }
@@ -287,7 +286,7 @@ function maskSecretValues(node: unknown, key?: string): unknown {
 }
 
 function configSectionLines(): string[] {
-    const lines: string[] = ["--- bili config (secrets masked) ---"];
+    const lines: string[] = ["--- trillion config (secrets masked) ---"];
     const file = configFile();
     let exists = false;
     try { exists = statSync(file).isFile(); } catch { exists = false; }
@@ -333,7 +332,7 @@ interface TopicDef {
 
 const TOPICS: Record<string, TopicDef> = {
     "storage-legacy-only": {
-        title: () => `SQLite unified storage degraded to legacy-only (bili v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
+        title: () => `SQLite unified storage degraded to legacy-only (trillion v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
         section: (ctx) => storageDiagnosticsLines(ctx),
     },
     // #3235: the compression-conflict banner rides the same #3040 facility —
@@ -341,11 +340,11 @@ const TOPICS: Record<string, TopicDef> = {
     // #3611: the ledger section alone was not diagnosable (no client version,
     // no config, no log evidence) — the matching log signatures ride along.
     "snapshot-shadow": {
-        title: () => `Snapshot-render shadow mismatch (bili v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
+        title: () => `Snapshot-render shadow mismatch (trillion v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
         section: () => snapshotShadowDiagnosticsLines(),
     },
     "conflict-banner": {
-        title: () => `Compression conflict banner (bili v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
+        title: () => `Compression conflict banner (trillion v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`,
         section: (ctx) => [
             ...conflictDiagnosticsLines(ctx.conflicts),
             "--- recent conflict-related log lines ---",
@@ -420,7 +419,7 @@ export function buildDiagnostics(topic?: string): DiagnosticsReport {
     const blob = redactForPublish(lines.join("\n"));
     const title = def
         ? def.title()
-        : `bili diagnostics report (v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`;
+        : `trillion diagnostics report (v${VERSION}, node ${process.version}, ${process.platform}-${process.arch})`;
     const url = `${GITHUB_NEW_ISSUE_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(blob)}`;
     return { blob, title, url };
 }

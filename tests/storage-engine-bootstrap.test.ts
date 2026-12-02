@@ -355,12 +355,12 @@ test("bootstrap: happy path downloads, verifies sha, extracts, registers loader;
             assert.equal(reg!.requests(), 1);
 
             const target = platformTargetKey();
-            const dir = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+            const dir = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
             assert.ok(fs.existsSync(path.join(dir, "package.json")), "package.json materialized");
             assert.ok(fs.existsSync(path.join(dir, "lib", "index.js")), "lib/index.js materialized");
             assert.ok(fs.existsSync(path.join(dir, "prebuilds", `${target}.node`)), "target prebuilt materialized");
             assert.ok(!fs.existsSync(path.join(dir, "src", "junk.cpp")), "excluded entry must not be materialized");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json")), "no cooldown marker on success");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json")), "no cooldown marker on success");
 
             // The registered loader must drive a real open through the driver.
             const o = openSqliteDatabase(":memory:");
@@ -401,7 +401,7 @@ test("#3818 unloadable cached copy is removed and a pinned download is retried (
             // lib/index.js is present but syntactically broken — exactly the
             // "cached copy unloadable" state after e.g. a truncated copy or a
             // platform change.
-            const cached = path.join(dir, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+            const cached = path.join(dir, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
             fs.mkdirSync(path.join(cached, "lib"), { recursive: true });
             fs.mkdirSync(path.join(cached, "prebuilds"), { recursive: true });
             fs.writeFileSync(path.join(cached, "package.json"), JSON.stringify({ name: "better-sqlite3", version: "13.0.3" }));
@@ -444,9 +444,9 @@ test("#3818 review: download ok but post-download registration fails -> 'failed'
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "failed", `registration failure must report failed, got ${JSON.stringify(out)}`);
             assert.match(out.detail ?? "", /post-download registration failed/);
-            const dir = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+            const dir = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
             assert.ok(fs.existsSync(dir), "the verified bytes remain on disk");
-            const marker = path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json");
+            const marker = path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json");
             assert.ok(fs.existsSync(marker), "cooldown armed for the broken environment");
             // Next boot: the unloadable cache is removed by #3135-5, but the
             // cooldown must still gate any re-download of ~11 MB.
@@ -478,9 +478,9 @@ test("bootstrap: sha512 mismatch quarantines the download and arms the cooldown"
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "failed");
             assert.match(out.detail ?? "", /sha512 mismatch/);
-            const dir = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+            const dir = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
             assert.ok(!fs.existsSync(dir), "failed download must leave no cache dir");
-            const marker = path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json");
+            const marker = path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json");
             assert.ok(fs.existsSync(marker), "cooldown marker written");
 
             // Cooldown: immediate retry makes NO network call.
@@ -505,7 +505,7 @@ test("bootstrap: expired cooldown re-attempts the download", async () => {
         const tgz = fakePackageTgz();
         setEngineBootstrapSpecForTests({ version: "13.0.3", sha512Base64: sha512B64(tgz), minNodeMajor: 20 });
         setSqliteProbeOverridesForTests({ builtin: false, host: false });
-        const sqliteDir = path.join(cachePrev, "billion-context", "sqlite");
+        const sqliteDir = path.join(cachePrev, "trillion-context", "sqlite");
         fs.mkdirSync(sqliteDir, { recursive: true });
         fs.writeFileSync(path.join(sqliteDir, ".bootstrap-failed.json"), JSON.stringify({ atMs: Date.now() - 7 * 3600_000, reason: "stale" }));
         reg = await startMockRegistry(tgz);
@@ -532,7 +532,7 @@ test("bootstrap: stale unusable cache dir is replaced instead of looping the coo
         setSqliteProbeOverridesForTests({ builtin: false, host: false });
         // Partial/corrupt publish from a killed run: dir exists but lacks the
         // target prebuilt, so cacheUsable() is false and rename-over would ENOTEMPTY.
-        const dir = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+        const dir = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
         fs.mkdirSync(path.join(dir, "lib"), { recursive: true });
         fs.writeFileSync(path.join(dir, "package.json"), "{}");
         reg = await startMockRegistry(tgz);
@@ -540,7 +540,7 @@ test("bootstrap: stale unusable cache dir is replaced instead of looping the coo
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "downloaded", `expected self-heal download, got ${JSON.stringify(out)}`);
             assert.ok(fs.existsSync(path.join(dir, "prebuilds", `${platformTargetKey()}.node`)), "stale dir replaced by a complete one");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json")), "self-heal must not arm the cooldown");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json")), "self-heal must not arm the cooldown");
         });
     } finally {
         await reg?.close();
@@ -570,8 +570,8 @@ test("bootstrap: a download that outlasts its timeout budget aborts fail-safe an
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "failed", `expected timeout failure, got ${JSON.stringify(out)}`);
             assert.match(out.detail ?? "", /abort|time/i, "failure reason names the abort/timeout");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3")), "aborted download must not publish a cache dir");
-            assert.ok(fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json")), "aborted download arms the cooldown");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3")), "aborted download must not publish a cache dir");
+            assert.ok(fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json")), "aborted download arms the cooldown");
         });
     } finally {
         await reg?.close();
@@ -595,7 +595,7 @@ test("bootstrap: a slow-but-completing download succeeds once the budget covers 
         await withRegistry(reg.base, async () => {
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "downloaded", `expected slow download to succeed, got ${JSON.stringify(out)}`);
-            assert.ok(fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3", "package.json")), "slow download materialized");
+            assert.ok(fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3", "package.json")), "slow download materialized");
         });
     } finally {
         await reg?.close();
@@ -614,8 +614,8 @@ test("bootstrap: offline (connection refused) degrades fail-safe with cooldown, 
         await withRegistry("http://127.0.0.1:1", async () => {
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "failed");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3")));
-            const marker = path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3")));
+            const marker = path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json");
             assert.ok(fs.existsSync(marker), "offline failure arms the cooldown");
         });
     } finally {
@@ -885,7 +885,7 @@ test("mirror fallback: a failing first mirror falls to the next and the bootstra
         assert.equal(out.status, "downloaded", `expected fallback success, got ${JSON.stringify(out)}`);
         assert.ok(bad.requests() >= 1, "the failing mirror was attempted first");
         assert.ok(good.requests() >= 1, "the fallback mirror served the tarball");
-        assert.ok(fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3", "package.json")), "fallback download materialized");
+        assert.ok(fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3", "package.json")), "fallback download materialized");
     } finally {
         await bad?.close();
         await good?.close();
@@ -913,7 +913,7 @@ test("mirror exhaustion: the cooldown reason lists every mirror attempted (#3338
         assert.ok(detail.includes(bad1.base), `reason must name the first mirror: ${detail}`);
         assert.ok(detail.includes(bad2.base), `reason must name the second mirror: ${detail}`);
         assert.match(detail, /tried mirrors: /, "reason enumerates the mirror list");
-        const marker = path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json");
+        const marker = path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json");
         assert.ok(fs.existsSync(marker), "exhaustion arms the cooldown");
     } finally {
         await bad1?.close();
@@ -1002,8 +1002,8 @@ test("bootstrap: below the artifact Node floor -> unsupported-node, no download,
             assert.equal(out.status, "unsupported-node", `expected the floor gate, got ${JSON.stringify(out)}`);
             assert.match(out.detail ?? "", /better-sqlite3@13\.0\.3 needs Node\.js >= 99/, "the detail names the artifact and its floor");
             assert.equal(reg!.requests(), 0, "below the floor the ~11 MB download must never start");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3")), "nothing materialized into the cache");
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", ".bootstrap-failed.json")), "a too-old Node is not a download failure - no cooldown armed");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3")), "nothing materialized into the cache");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", ".bootstrap-failed.json")), "a too-old Node is not a download failure - no cooldown armed");
             assert.throws(() => openSqliteDatabase(":memory:"), /no SQLite engine available/i, "no loader was registered");
         });
     } finally {
@@ -1023,7 +1023,7 @@ test("bootstrap: a cache that already exists is left in place (and unregistered)
         setEngineBootstrapSpecForTests({ version: "13.0.3", sha512Base64: sha512B64(tgz), minNodeMajor: 99 });
         setSqliteProbeOverridesForTests({ builtin: false, host: false });
         const target = platformTargetKey();
-        const cached = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
+        const cached = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
         fs.mkdirSync(path.join(cached, "lib"), { recursive: true });
         fs.mkdirSync(path.join(cached, "prebuilds"), { recursive: true });
         fs.writeFileSync(path.join(cached, "package.json"), JSON.stringify({ name: "better-sqlite3", version: "13.0.3" }));
@@ -1188,7 +1188,7 @@ test("bootstrap: a JS-only artifact downloads its ABI prebuild and binds it via 
             assert.equal(out.status, "downloaded", `the JS-only lane must install, got ${JSON.stringify(out)}`);
             assert.equal(npmReg!.requests(), 1, "the npm tarball was fetched");
             assert.equal(binReg!.requests(), 1, "the ABI prebuild was fetched from the binary mirror");
-            const cached = path.join(cachePrev, "billion-context", "sqlite", `better-sqlite3-12.9.0-abi${abi}`);
+            const cached = path.join(cachePrev, "trillion-context", "sqlite", `better-sqlite3-12.9.0-abi${abi}`);
             assert.ok(fs.existsSync(path.join(cached, "prebuilds", `${target}.node`)), "the binding is cached next to the JS package");
             const o = openSqliteDatabase(":memory:");
             assert.equal(o.engine, "better-sqlite3");
@@ -1229,7 +1229,7 @@ test("bootstrap: a prebuild whose ABI is not this Node is refused before any dow
             assert.match(out.detail ?? "", /no binding for Node ABI \d+/, "the detail names the ABI gap");
             assert.equal(npmReg!.requests(), 0, "neither artifact may be downloaded");
             assert.equal(binReg!.requests(), 0);
-            assert.ok(!fs.existsSync(path.join(cachePrev, "billion-context", "sqlite", `better-sqlite3-12.9.0-abi${process.versions.modules}`)), "nothing materialized into the cache");
+            assert.ok(!fs.existsSync(path.join(cachePrev, "trillion-context", "sqlite", `better-sqlite3-12.9.0-abi${process.versions.modules}`)), "nothing materialized into the cache");
             assert.throws(() => openSqliteDatabase(":memory:"), /no SQLite engine available/i, "no loader was registered");
         });
     } finally {
@@ -1327,7 +1327,7 @@ test("bootstrap: an ABI-keyed artifact keeps one cache dir per ABI so a second r
         // A cache dir from the SAME version but a DIFFERENT ABI: reusing it would
         // hand this runtime the wrong binding, so the bootstrap must not treat it
         // as a cache hit.
-        const wrongAbiDir = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-12.9.0-abi999");
+        const wrongAbiDir = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-12.9.0-abi999");
         fs.mkdirSync(path.join(wrongAbiDir, "lib"), { recursive: true });
         fs.mkdirSync(path.join(wrongAbiDir, "prebuilds"), { recursive: true });
         fs.writeFileSync(path.join(wrongAbiDir, "package.json"), JSON.stringify({ name: "better-sqlite3", version: "12.9.0" }));
@@ -1347,7 +1347,7 @@ test("bootstrap: an ABI-keyed artifact keeps one cache dir per ABI so a second r
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "downloaded", `a foreign-ABI cache dir must not be reused, got ${JSON.stringify(out)}`);
             assert.equal(npmReg!.requests(), 1, "the JS tarball was fetched into this ABI's own dir");
-            const ownDir = path.join(cachePrev, "billion-context", "sqlite", `better-sqlite3-12.9.0-abi${abi}`);
+            const ownDir = path.join(cachePrev, "trillion-context", "sqlite", `better-sqlite3-12.9.0-abi${abi}`);
             assert.ok(fs.existsSync(path.join(ownDir, "prebuilds", `${target}.node`)), "this runtime's own binding was published");
             assert.ok(fs.existsSync(wrongAbiDir), "the other ABI's cache dir survives the prune");
         });
@@ -1381,8 +1381,8 @@ test("bootstrap: pinned sibling cache dirs survive the prune; unpinned ones are 
         // version's dir must survive the post-publish prune (switching Node
         // majors must not force a re-download), an unpinned legacy version must
         // still be cleaned up.
-        const pinnedSibling = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-13.0.3");
-        const staleSibling = path.join(cachePrev, "billion-context", "sqlite", "better-sqlite3-9.9.9");
+        const pinnedSibling = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-13.0.3");
+        const staleSibling = path.join(cachePrev, "trillion-context", "sqlite", "better-sqlite3-9.9.9");
         fs.mkdirSync(path.join(pinnedSibling, "lib"), { recursive: true });
         fs.writeFileSync(path.join(pinnedSibling, "package.json"), JSON.stringify({ name: "better-sqlite3", version: "13.0.3" }));
         fs.writeFileSync(path.join(pinnedSibling, "lib", "index.js"), FAKE_LIB_INDEX);

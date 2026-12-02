@@ -164,7 +164,7 @@ function warnDroppedRequestParams(conversationId: string, request: Record<string
     droppedParamWarnPairs += unwarned.length;
     for (const key of unwarned) seen.add(key);
     droppedParamWarned.set(conversationId, seen);
-    console.error(`[bili-incremental] ${conversationId}: request parameter(s) outside the incremental allowlist are not sent: ${unwarned.join(", ")} — extend REQUEST_PARAM_KEYS (src/agent/incremental-client.ts) if they must reach the upstream (#3406)`);
+    console.error(`[trillion-incremental] ${conversationId}: request parameter(s) outside the incremental allowlist are not sent: ${unwarned.join(", ")} — extend REQUEST_PARAM_KEYS (src/agent/incremental-client.ts) if they must reach the upstream (#3406)`);
 }
 
 export interface IncrementalWireMessage {

@@ -985,7 +985,7 @@ withPristineEnv("#2180: fresh install (data root never created) serves empty dat
     assert.equal((await buildOverview()).sessions, 0, "overview aggregates zero sessions instead of 500ing");
     assert.equal(await buildSessionDetail("never-existed"), null, "detail 404s instead of 500ing");
 
-    const sessDir = path.join(xdg, "billion-context", "sessions");
+    const sessDir = path.join(xdg, "trillion-context", "sessions");
     const store = new SessionStore({ dir: sessDir, debounceMs: 0, enabled: true });
     await store.writeNow(makeSession("first-1", { protocol: "openai" }, { requests: 2, inputTokens: 10, contextTokens: 9 }));
     _resetDiskCacheForTest();
@@ -1014,12 +1014,12 @@ withPristineEnv("#2260(F): fresh install after proxy start (data root holds only
 withPristineEnv("#2180/#1937: data root deleted AFTER sessions existed serves stale snapshot, not empty", async (xdg) => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     _resetDiskCacheForTest();
-    const sessDir = path.join(xdg, "billion-context", "sessions");
+    const sessDir = path.join(xdg, "trillion-context", "sessions");
     const store = new SessionStore({ dir: sessDir, debounceMs: 0, enabled: true });
     await store.writeNow(makeSession("seed-1", { protocol: "openai" }, { requests: 2, inputTokens: 10, contextTokens: 9 }));
     _resetDiskCacheForTest();
     assert.deepEqual((await buildSessionList()).map((s) => s.id), ["seed-1"], "session indexed while the data root exists");
-    rmrf(path.join(xdg, "billion-context"));
+    rmrf(path.join(xdg, "trillion-context"));
     assert.deepEqual(
         (await buildSessionList()).map((s) => s.id),
         ["seed-1"],

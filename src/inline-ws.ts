@@ -48,7 +48,7 @@ export async function startInlineWsBridge(options: {
         // client dialed the loopback port without an Upgrade header — answer
         // with the protocol's own "use WebSocket" status, not a stack trace.
         res.writeHead(426, { "content-type": "text/plain; charset=utf-8" });
-        res.end("bili inline WS bridge: WebSocket upgrade required\n");
+        res.end("trillion inline WS bridge: WebSocket upgrade required\n");
     });
     const upgrade = installWebSocketBridge(
         server,

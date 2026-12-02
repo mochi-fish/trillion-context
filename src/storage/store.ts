@@ -431,7 +431,7 @@ export class StorageSecondWriterError extends Error {
     readonly pid: number;
     readonly dbPath: string;
     constructor(pid: number, dbPath: string) {
-        super(`another bili process (pid ${pid}) is already writing ${dbPath}`);
+        super(`another trillion process (pid ${pid}) is already writing ${dbPath}`);
         this.name = "StorageSecondWriterError";
         this.pid = pid;
         this.dbPath = dbPath;

@@ -237,7 +237,7 @@ export async function performSelfRestart(deps: SelfRestartDeps): Promise<SelfRes
     log("info", `[restart] self-restart v${deps.runningVersion} -> v${deps.diskVersion}: verifying the on-disk install first`);
     const bad = await verifyInstallLoadable(deps.installDir);
     if (bad) {
-        log("warn", `[restart] aborted: ${bad} — keeping the current process; restart bili manually`);
+        log("warn", `[restart] aborted: ${bad} — keeping the current process; restart trillion manually`);
         return { ok: false, error: bad };
     }
 
@@ -385,7 +385,7 @@ export async function performSelfRestart(deps: SelfRestartDeps): Promise<SelfRes
     if (outcome.kind === "misplaced") {
         log("error", `[restart] replacement bound port ${outcome.boundPort} instead of ${port} — terminating it; a drifted replacement serves no client while the prior instance keeps the real port (#3044)`);
     } else if (outcome.kind === "superseded") {
-        log("warn", `[restart] port ${port} is already served by another bili instance (pid ${outcome.peerPid}) — treating the upgrade as landed there; terminating our still-starting replacement`);
+        log("warn", `[restart] port ${port} is already served by another trillion instance (pid ${outcome.peerPid}) — treating the upgrade as landed there; terminating our still-starting replacement`);
     } else {
         log("warn", `[restart] aborted: replacement did not become ready within ${readyTimeoutMs / 1000}s${outcome.exitReason ? ` (${outcome.exitReason})` : ""}`);
     }
@@ -397,7 +397,7 @@ export async function performSelfRestart(deps: SelfRestartDeps): Promise<SelfRes
     // non-bili squatter keeps today's resume behavior.
     const biliPeer = listInstances().find((e) => e.port === port && e.pid !== process.pid && isPidAlive(e.pid));
     if (biliPeer !== undefined) {
-        log("warn", `[restart] port ${port} is served by bili instance pid ${biliPeer.pid} — exiting instead of resuming (a resumed old-code copy would drift to a new port and leak, #3044)`);
+        log("warn", `[restart] port ${port} is served by trillion instance pid ${biliPeer.pid} — exiting instead of resuming (a resumed old-code copy would drift to a new port and leak, #3044)`);
         (deps.finish ?? defaultFinish)();
         return { ok: true, childPid };
     }

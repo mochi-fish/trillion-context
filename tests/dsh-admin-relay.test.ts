@@ -158,7 +158,7 @@ test("#3373: with the gate on but no proxy bound, the relay answers 503 instead 
             const res = new RelayRes();
             await route.handler(fakeReq("GET", "/__bili/config", browserHeaders()), res);
             assert.equal(res.status, 503);
-            assert.deepEqual(JSON.parse(res.body), { error: "bili proxy not running" });
+            assert.deepEqual(JSON.parse(res.body), { error: "trillion proxy not running" });
         });
     } finally {
         rmrf(home);
@@ -218,7 +218,7 @@ test("#3373: an unreachable proxy behind the gate surfaces as 502 JSON, not a cr
             const res = new RelayRes();
             await route.handler(fakeReq("GET", "/__bili/config", browserHeaders()), res);
             assert.equal(res.status, 502);
-            assert.deepEqual(JSON.parse(res.body), { error: "bili proxy unreachable" });
+            assert.deepEqual(JSON.parse(res.body), { error: "trillion proxy unreachable" });
         });
     } finally {
         rmrf(home);

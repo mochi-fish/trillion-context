@@ -27,6 +27,7 @@
 //
 // The hook must NEVER fail claude: every error prints to stderr and exits 0.
 
+import "./env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -48,7 +49,7 @@ function proxyScriptPath(): string {
 }
 
 function log(msg: string): void {
-    process.stderr.write(`[bili-claude-bootstrap] ${msg}\n`);
+    process.stderr.write(`[trillion-claude-bootstrap] ${msg}\n`);
 }
 
 /** Pure decision (#964): what this hook does under the given environment.
@@ -107,7 +108,7 @@ export function claudeNativeRoutingCheck(env: NodeJS.ProcessEnv): { bypassed: bo
     }
     const url = env.ANTHROPIC_BASE_URL?.trim();
     if (url !== undefined && url.length > 0 && !isBiliClaudeBaseUrl(url)) {
-        reasons.push(`session environment carries ANTHROPIC_BASE_URL=${url}, which is not the managed bili URL`);
+        reasons.push(`session environment carries ANTHROPIC_BASE_URL=${url}, which is not the managed trillion URL`);
     }
     // Vertex routes on ANTHROPIC_VERTEX_BASE_URL and ignores ANTHROPIC_BASE_URL
     // entirely, so the checks above can pass while nothing reaches bili: either
@@ -116,9 +117,9 @@ export function claudeNativeRoutingCheck(env: NodeJS.ProcessEnv): { bypassed: bo
     if (vertexEnabled(env)) {
         const vertexUrl = env.ANTHROPIC_VERTEX_BASE_URL?.trim();
         if (vertexUrl === undefined || vertexUrl.length === 0) {
-            reasons.push("CLAUDE_CODE_USE_VERTEX is on and ANTHROPIC_VERTEX_BASE_URL is unset — claude derives the Vertex host itself, so the managed ANTHROPIC_BASE_URL cannot route this session through bili");
+            reasons.push("CLAUDE_CODE_USE_VERTEX is on and ANTHROPIC_VERTEX_BASE_URL is unset — claude derives the Vertex host itself, so the managed ANTHROPIC_BASE_URL cannot route this session through trillion");
         } else if (!isBiliClaudeBaseUrl(vertexUrl)) {
-            reasons.push(`session environment carries ANTHROPIC_VERTEX_BASE_URL=${vertexUrl}, which is not the managed bili URL`);
+            reasons.push(`session environment carries ANTHROPIC_VERTEX_BASE_URL=${vertexUrl}, which is not the managed trillion URL`);
         }
     }
     return { bypassed: reasons.length > 0, reasons };
@@ -142,9 +143,9 @@ function warnRoutingBypass(): void {
     const dacNote = claudeNativeInstalled()
         ? " In addition, the managed settings block sets DISABLE_AUTO_COMPACT=1, so native auto-compaction is OFF too — long sessions grow unbounded."
         : "";
-    log(`WARNING: this Claude session will BYPASS bili compression — ${check.reasons.join("; ")}.`);
-    log(`Model requests go direct to the upstream: bili sees no traffic for this conversation (acp_status / acp_cache / the bili MCP tools report "unknown plugin conversation").${dacNote}`);
-    log("Fix: terminal sessions route through bili via settings.json as usual; use the `bili claude` launcher when in doubt. If you ONLY use Claude Desktop, run `bili plugin remove claude` to restore your original settings (.bili-bak) — native auto-compact returns. A documented desktop lane is tracked in #2290.");
+    log(`WARNING: this Claude session will BYPASS trillion compression — ${check.reasons.join("; ")}.`);
+    log(`Model requests go direct to the upstream: trillion sees no traffic for this conversation (acp_status / acp_cache / the bili MCP tools report "unknown plugin conversation").${dacNote}`);
+    log("Fix: terminal sessions route through trillion via settings.json as usual; use the `trillion claude` launcher when in doubt. If you ONLY use Claude Desktop, run `trillion plugin remove claude` to restore your original settings (.bili-bak) — native auto-compact returns. A documented desktop lane is tracked in #2290.");
     recordClaudeRoutingWarning(check.reasons);
 }
 
@@ -518,7 +519,7 @@ async function run(payloadJson: string): Promise<void> {
     } catch (err) {
         log(
             `proxy bring-up failed on port ${plan.port} — ${err instanceof Error ? err.message : String(err)}` +
-                (plan.action === "start" ? ` — this port is NOT served by a session-managed proxy: model calls ride whatever answers there (an unmanaged or stale bili daemon has no lifecycle guarantees) or fail outright. Fix: kill the listener on this port or set BILI_CLAUDE_NATIVE_PORT, then reinstall (bili plugin install claude)` : ""),
+                (plan.action === "start" ? ` — this port is NOT served by a session-managed proxy: model calls ride whatever answers there (an unmanaged or stale trillion daemon has no lifecycle guarantees) or fail outright. Fix: kill the listener on this port or set BILI_CLAUDE_NATIVE_PORT, then reinstall (trillion plugin install claude)` : ""),
         );
     }
 }

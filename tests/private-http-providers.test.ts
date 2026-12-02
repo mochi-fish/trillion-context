@@ -20,7 +20,7 @@ const root = mkdtempSync(path.join(tmpdir(), "bili-private-http-"));
 // hermetic state-dir redirect so the pi gate case can read them back.
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = path.join(root, "state");
-const HOST_LOG_FILE = path.join(root, "state", "billion-context", "bili.log");
+const HOST_LOG_FILE = path.join(root, "state", "trillion-context", "trillion.log");
 const cfgFile = path.join(root, "billion-context.json");
 const prevConfigFile = process.env.BILI_CONFIG_FILE;
 const prevSwitch = process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;

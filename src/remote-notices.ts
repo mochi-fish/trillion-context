@@ -17,7 +17,7 @@ import type { NoticeRecord } from "./announcements.js";
 import { noticePassesGates, announcementPayload, validateRecord, contentHash16 } from "./announcements.js";
 
 /** Official feed location (trust boundary = who can push to this repo). */
-export const DEFAULT_ANNOUNCEMENTS_URL = "https://raw.githubusercontent.com/ranxianglei/billion-context/master/announcements/remote.json";
+export const DEFAULT_ANNOUNCEMENTS_URL = "https://raw.githubusercontent.com/mochi-fish/trillion-context/refs/heads/fish/main/announcements/remote.json";
 const MAX_REMOTE_BYTES = 512 * 1024;
 const MAX_ENTRIES = 50;
 const SUPPORTED_VERSION = 1;

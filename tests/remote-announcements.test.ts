@@ -15,7 +15,8 @@ process.env.BILI_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaul
 process.env.XDG_STATE_HOME = path.join(root, "state");
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 const annDir = path.join(root, "announcements");
-const snapshotFile = path.join(root, "cache", "billion-context", ".remote-notices-snapshot.json");
+// trillion: a fresh cache root has neither dir, so the new name is used.
+const snapshotFile = path.join(root, "cache", "trillion-context", ".remote-notices-snapshot.json");
 
 const { resolveAnnouncementsUrl, parseRemoteDoc, runRemoteNoticesCheck, visibleRemoteRecords, remoteAnnouncementPayloads, remoteDismissMode, getRemoteNoticesState, _resetRemoteNoticesForTest } = await import("../src/remote-notices.ts");
 const { mergedNotices } = await import("../src/announcements.ts");
@@ -40,7 +41,7 @@ function serve(handler: (res: http.ServerResponse) => void): Promise<{ url: stri
 }
 
 test("resolveAnnouncementsUrl: official default, override verbatim", () => {
-    assert.equal(resolveAnnouncementsUrl(undefined), "https://raw.githubusercontent.com/ranxianglei/billion-context/master/announcements/remote.json");
+    assert.equal(resolveAnnouncementsUrl(undefined), "https://raw.githubusercontent.com/mochi-fish/trillion-context/refs/heads/fish/main/announcements/remote.json");
     assert.equal(resolveAnnouncementsUrl(""), resolveAnnouncementsUrl(undefined));
     const relay = "http://relay.internal/bili/remote.json";
     assert.equal(resolveAnnouncementsUrl(relay), relay);

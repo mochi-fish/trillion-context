@@ -34,7 +34,7 @@ import { log as loggerLog, type Logger } from "./logger.js";
 import type { FetchOptions } from "./fetch-util.js";
 import { CHECK_INTERVAL_MS, egressDispatcher, findInstallDir, readDiskVersion, registryUrlFor } from "./update.js";
 
-const RELEASE_NOTES_PACKAGE = "billion-context-release-notes";
+const RELEASE_NOTES_PACKAGE = "@mochi-fish/trillion-context-release-notes";
 const SUPPORTED_SCHEMA = 1;
 /** Producer-side cap (release-notes/README): the doc keeps ~20 entries. */
 const MAX_RELEASE_NOTES_ENTRIES = 20;

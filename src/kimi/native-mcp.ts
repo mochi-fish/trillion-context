@@ -4,6 +4,7 @@
 // rides wire mode), then serves the ACP tools over stdio with a watchdog
 // that respawns the proxy or reverts routing on its death.
 
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { runMcpStdio } from "../mcp.js";
 import { fetchManifest } from "../agent/shared.js";
 import { nativeProxyScriptPath } from "../agent/native-bootstrap.js";
@@ -96,7 +97,7 @@ export async function main(): Promise<void> {
 
 if (process.argv[1] && /(?:^|[\\/])native-mcp\.(?:ts|js)$/.test(process.argv[1])) {
     main().catch((err) => {
-        process.stderr.write(`[bili-kimi] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
+        process.stderr.write(`[trillion-kimi] fatal: ${err instanceof Error ? err.stack ?? err.message : String(err)}\n`);
         process.exit(1);
     });
 }

@@ -247,7 +247,7 @@ export function restoreKimiBackup(opts: { env?: NodeJS.ProcessEnv; kimiHome?: st
 }
 
 export function defaultLog(msg: string): void {
-    process.stderr.write(`[bili-kimi] ${msg}\n`);
+    process.stderr.write(`[trillion-kimi] ${msg}\n`);
 }
 
 export type BootstrapMode =
@@ -280,7 +280,7 @@ export async function bootstrapKimiNative(opts: BootstrapKimiOptions = {}): Prom
         origin = plan.attachOrigin;
         attached = true;
         if (!(await waitForProxyHealthy(origin, opts.healthDeadlineMs))) {
-            throw new Error(`attach target ${origin} is not healthy — start your bili proxy first`);
+            throw new Error(`attach target ${origin} is not healthy — start your trillion proxy first`);
         }
     } else {
         const ensure = opts.ensureProxy ?? defaultEnsureProxy;

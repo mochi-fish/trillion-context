@@ -91,6 +91,9 @@ export function collectForbiddenLiveRoots(env: NodeJS.ProcessEnv = process.env, 
     const rawRoots: string[] = [];
     for (const h of homes) {
         rawRoots.push(
+            path.join(h, ".local", "state", "trillion-context"),
+            path.join(h, ".local", "share", "trillion-context"),
+            path.join(h, ".config", "trillion-context"),
             path.join(h, ".local", "state", "billion-context"),
             path.join(h, ".local", "share", "billion-context"),
             path.join(h, ".config", "billion-context"),
@@ -100,9 +103,11 @@ export function collectForbiddenLiveRoots(env: NodeJS.ProcessEnv = process.env, 
             path.join(h, "onebot-archive"),
         );
     }
-    if (env.XDG_STATE_HOME?.trim()) rawRoots.push(path.join(env.XDG_STATE_HOME.trim(), "billion-context"));
-    if (env.XDG_DATA_HOME?.trim()) rawRoots.push(path.join(env.XDG_DATA_HOME.trim(), "billion-context"));
-    if (env.XDG_CONFIG_HOME?.trim()) rawRoots.push(path.join(env.XDG_CONFIG_HOME.trim(), "billion-context"));
+    for (const name of ["trillion-context", "billion-context"]) {
+        if (env.XDG_STATE_HOME?.trim()) rawRoots.push(path.join(env.XDG_STATE_HOME.trim(), name));
+        if (env.XDG_DATA_HOME?.trim()) rawRoots.push(path.join(env.XDG_DATA_HOME.trim(), name));
+        if (env.XDG_CONFIG_HOME?.trim()) rawRoots.push(path.join(env.XDG_CONFIG_HOME.trim(), name));
+    }
     if (env.BILI_STATE_DIR?.trim()) rawRoots.push(env.BILI_STATE_DIR.trim());
     if (env.FISH_LEDGER_DIR?.trim()) rawRoots.push(env.FISH_LEDGER_DIR.trim());
 
@@ -593,7 +598,7 @@ export function runFishExportCli(argv: readonly string[]): { code: number; stdou
         return {
             code: 2,
             stdout: "",
-            stderr: "bili fish-export: --db <offline-db-or-json> is required\n",
+            stderr: "trillion fish-export: --db <offline-db-or-json> is required\n",
         };
     }
 
@@ -616,6 +621,6 @@ export function runFishExportCli(argv: readonly string[]): { code: number; stdou
         if (err instanceof FishExportLivePathError) {
             return { code: 2, stdout: "", stderr: `${err.message}\n` };
         }
-        return { code: 1, stdout: "", stderr: `bili fish-export: ${err instanceof Error ? err.message : String(err)}\n` };
+        return { code: 1, stdout: "", stderr: `trillion fish-export: ${err instanceof Error ? err.message : String(err)}\n` };
     }
 }

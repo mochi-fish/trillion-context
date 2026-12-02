@@ -42,6 +42,141 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 logger = logging.getLogger("billion_context.hermes")
 
+# — trillion-context: environment names, directories, upstream proxies --------------------------
+# Mirrors src/env-compat.ts, src/paths.ts and src/upstream-coinstall.ts (trillion-context is a fork
+# of billion-context; the code keeps reading the inherited BILI_* / BILLION_CONTEXT_* names).
+
+ENV_COMPAT_MARKER = "BILI_ENV_COMPAT"
+DIR_NAME = "trillion-context"
+LEGACY_DIR_NAME = "billion-context"
+CONFIG_FILE_NAME = "trillion-context.json"
+LEGACY_CONFIG_FILE_NAME = "billion-context.json"
+UPSTREAM_PACKAGE = "billion-context"
+
+
+def legacy_env_name(name: str) -> Optional[str]:
+    """TRILLION_CONTEXT_<X> -> BILLION_CONTEXT_<X>, TRILLION_<X> -> BILI_<X>; None otherwise."""
+    if name.startswith("TRILLION_CONTEXT_") and len(name) > len("TRILLION_CONTEXT_"):
+        return "BILLION_CONTEXT_" + name[len("TRILLION_CONTEXT_"):]
+    if name.startswith("TRILLION_") and len(name) > len("TRILLION_"):
+        return "BILI_" + name[len("TRILLION_"):]
+    return None
+
+
+def trillion_env_name(name: str) -> Optional[str]:
+    if name.startswith("BILLION_CONTEXT_") and len(name) > len("BILLION_CONTEXT_"):
+        return "TRILLION_CONTEXT_" + name[len("BILLION_CONTEXT_"):]
+    if name.startswith("BILI_") and len(name) > len("BILI_"):
+        return "TRILLION_" + name[len("BILI_"):]
+    return None
+
+
+def apply_env_compat(env: Any) -> Tuple[List[Tuple[str, str, bool]], List[str]]:
+    """Fold TRILLION_* onto the legacy names in `env` (mutates it): the new name wins, the
+    TRILLION_* entry is deleted so a child inherits only the value decided here. Returns the folds
+    and the legacy names set without a trillion counterpart (empty when an ancestor already ran
+    the fold: the marker rides into children)."""
+    folded: List[Tuple[str, str, bool]] = []
+    covered = set()
+    for src in [k for k in list(env.keys()) if legacy_env_name(k) is not None]:
+        dst = legacy_env_name(src)
+        value = env.get(src)
+        overrode = env.get(dst) is not None and env.get(dst) != value
+        if value is not None:
+            env[dst] = value
+        del env[src]
+        covered.add(dst)
+        folded.append((src, dst, overrode))
+    inherited = env.get(ENV_COMPAT_MARKER) == "1"
+    legacy_only: List[str] = [] if inherited else sorted(
+        k for k in env.keys() if k != ENV_COMPAT_MARKER and trillion_env_name(k) is not None and k not in covered)
+    env[ENV_COMPAT_MARKER] = "1"
+    return folded, legacy_only
+
+
+def _log_env_compat(folded: List[Tuple[str, str, bool]], legacy_only: List[str]) -> None:
+    if legacy_only:
+        shown = ", ".join(legacy_only[:12]) + (f", … ({len(legacy_only)} total)" if len(legacy_only) > 12 else "")
+        logger.info("trillion-context: environment: legacy billion-context names in use (%s); they keep working — "
+                    "the documented names are TRILLION_* / TRILLION_CONTEXT_*", shown)
+    for src, dst, overrode in folded:
+        if overrode:
+            logger.info("trillion-context: environment: %s overrides %s", src, dst)
+
+
+_log_env_compat(*apply_env_compat(os.environ))
+
+_root_choices: Dict[Tuple[str, str, str], Path] = {}
+
+
+def _is_empty_dir(p: Path) -> bool:
+    try:
+        return not any(p.iterdir())
+    except OSError:
+        return False
+
+
+def choose_root(kind: str, base: Path, new_name: str = DIR_NAME, old_name: str = LEGACY_DIR_NAME) -> Path:
+    """`<base>/trillion-context` or the inherited `<base>/billion-context`, decided once per process:
+    new dir present -> new; only the old one -> old, in place; neither -> new; new dir present but
+    EMPTY while the old one holds data -> old (reported loudly). Nothing is copied, moved or deleted."""
+    key = (kind, str(base), new_name)
+    hit = _root_choices.get(key)
+    if hit is not None:
+        return hit
+    fresh = base / new_name
+    old = base / old_name
+    if fresh.exists():
+        if fresh.is_dir() and _is_empty_dir(fresh) and old.is_dir() and not _is_empty_dir(old):
+            choice = old
+            logger.warning("trillion-context: %s dir: %s exists but is EMPTY while %s holds data — using %s. Remove "
+                           "the empty %s dir, or move the contents of %s into it, to settle on one dir.",
+                           kind, fresh, old, old, new_name, old_name)
+        else:
+            choice = fresh
+    elif old.is_dir():
+        choice = old
+        logger.info("trillion-context: %s dir: using the existing billion-context dir %s in place (no %s dir yet; "
+                    "nothing is copied or moved)", kind, old, new_name)
+    else:
+        choice = fresh
+    _root_choices[key] = choice
+    return choice
+
+
+def is_upstream_health(data: Any) -> bool:
+    """A /__bili/health answer from an upstream billion-context proxy: a `package` naming upstream, or no
+    `package` and a version without the fork's `-fish.` tag. Answers without a version are not judged."""
+    if not isinstance(data, dict):
+        return False
+    pkg = data.get("package")
+    if isinstance(pkg, str):
+        return pkg == UPSTREAM_PACKAGE
+    version = data.get("version")
+    return isinstance(version, str) and len(version) > 0 and "-fish." not in version
+
+
+_upstream_logged: set = set()
+
+
+def note_upstream(origin: str, health: Dict[str, Any]) -> None:
+    """One log line per origin for an upstream billion-context proxy: neither adopted nor shut down."""
+    if origin in _upstream_logged:
+        return
+    _upstream_logged.add(origin)
+    logger.warning("trillion-context: %s answers as an upstream billion-context proxy (v%s) — not ours: it is "
+                   "neither adopted nor shut down; trillion-context uses its own instance",
+                   origin, health.get("version"))
+
+
+def upstream_origin(origin: str) -> bool:
+    """True (logged once per origin) when `origin` answers /__bili/health as an upstream billion-context proxy."""
+    health = http_get_json(origin.rstrip("/") + "/__bili/health", HEALTH_PROBE_TIMEOUT_S)
+    if not is_upstream_health(health):
+        return False
+    note_upstream(origin, health)
+    return True
+
 AGENT_NAME = "hermes"
 PLUGIN_ID = "billion-context"
 OPT_OUT_ENV = "BILI_NATIVE_HERMES"
@@ -175,13 +310,13 @@ def state_dir() -> Path:
     # Mirrors src/paths.ts: XDG_STATE_HOME replaces ~/.local/state wholesale.
     raw = os.environ.get("XDG_STATE_HOME", "").strip()
     base = Path(raw).expanduser() if raw else Path.home() / ".local" / "state"
-    return base / "billion-context"
+    return choose_root("state", base)
 
 
 def data_dir() -> Path:
     raw = os.environ.get("XDG_DATA_HOME", "").strip()
     base = Path(raw).expanduser() if raw else Path.home() / ".local" / "share"
-    return base / "billion-context"
+    return choose_root("data", base)
 
 
 def hermes_home() -> Path:
@@ -271,14 +406,16 @@ def probe_proxy(origin: str) -> bool:
 
 
 def config_file_path() -> Path:
-    """Same file src/paths.ts configFile() reads: BILI_CONFIG_FILE override, else
-    XDG config dir /billion-context/billion-context.json."""
-    env = os.environ.get("BILI_CONFIG_FILE", "").strip()
+    """Same file src/paths.ts configFile() reads: TRILLION_CONFIG_FILE / BILI_CONFIG_FILE override,
+    else the config root (trillion-context, or an inherited billion-context) with the file name that
+    follows the dir: trillion-context.json / billion-context.json."""
+    env = (os.environ.get("TRILLION_CONFIG_FILE", "") or os.environ.get("BILI_CONFIG_FILE", "")).strip()
     if env:
         return Path(env).expanduser()
     raw = os.environ.get("XDG_CONFIG_HOME", "").strip()
     base = Path(raw).expanduser() if raw else Path.home() / ".config"
-    return base / "billion-context" / "billion-context.json"
+    root = choose_root("config", base)
+    return root / (LEGACY_CONFIG_FILE_NAME if root.name == LEGACY_DIR_NAME else CONFIG_FILE_NAME)
 
 
 def resolve_attach_external() -> bool:
@@ -328,13 +465,13 @@ def register_watcher(origin: str) -> None:
     try:
         status, _body = http_post_json(origin + "/__bili/watcher", {"pid": os.getpid()}, HEALTH_PROBE_TIMEOUT_S)
         if status is None:
-            logger.warning("billion-context: watcher registration failed (no response from %s) — "
+            logger.warning("trillion-context: watcher registration failed (no response from %s) — "
                            "the shared proxy may exit when its first owner does", origin)
         elif status != 200 and status != 409:
-            logger.warning("billion-context: watcher registration returned HTTP %s — "
+            logger.warning("trillion-context: watcher registration returned HTTP %s — "
                            "the shared proxy may exit when its first owner does", status)
     except Exception as exc:
-        logger.warning("billion-context: watcher registration failed (%s) — "
+        logger.warning("trillion-context: watcher registration failed (%s) — "
                        "the shared proxy may exit when its first owner does", exc)
 
 
@@ -479,7 +616,7 @@ def _sha256_file(path: str) -> Optional[str]:
 
 
 _REFUSAL_TEXT = {
-    "code-fingerprint-mismatch": "it runs different bili code than this plugin would spawn (stale/foreign build)",
+    "code-fingerprint-mismatch": "it runs different trillion code than this plugin would spawn (stale/foreign build)",
     "lane-mismatch": "it belongs to another lane — lane isolation (#1225/#2905); list its lane in native.attachLanePriority to allow",
     "host-or-passthrough-mismatch": "its bind host or passthrough posture differs from this hook's",
     "mitm-domains-mismatch": "its MITM whitelist does not cover this hermes's providers — model traffic would blind-tunnel",
@@ -509,7 +646,7 @@ def _refuse(origin: str, message: str) -> None:
     if origin in _state["refused"]:
         return
     _state["refused"].add(origin)
-    logger.warning("billion-context: refusing to attach to %s — %s.", origin, message)
+    logger.warning("trillion-context: refusing to attach to %s — %s.", origin, message)
 
 
 def discover_instance(script: str, deadline: Optional[float] = None,
@@ -552,6 +689,9 @@ def discover_instance(script: str, deadline: Optional[float] = None,
         health = http_get_json(origin.rstrip("/") + "/__bili/health", HEALTH_PROBE_TIMEOUT_S)
         if not isinstance(health, dict) or health.get("ok") is not True:
             continue
+        if is_upstream_health(health):
+            note_upstream(origin, health)
+            continue
         hid = health.get("instanceId")
         if isinstance(hid, str) and hid != inst["instance_id"]:
             continue
@@ -560,9 +700,9 @@ def discover_instance(script: str, deadline: Optional[float] = None,
         user_zone = inst["lane"] is None and inst["launch_token"] is None
         if not attach_external and armed is not True and not user_zone:
             _refuse(origin, "it reports "
-                            + ("NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `bili start`)"
+                            + ("NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `trillion start`)"
                                if armed is False
-                               else "no watchdog state (older bili build) — its lifecycle is unverifiable")
+                               else "no watchdog state (older trillion build) — its lifecycle is unverifiable")
                             + " (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true "
                             + "or " + ATTACH_EXTERNAL_ENV + "=1 to attach anyway.")
             continue
@@ -694,7 +834,7 @@ def mitm_domains_from_config() -> List[str]:
         load = _yaml_loader()
     except Exception as exc:
         logger.warning(
-            "billion-context: no usable YAML parser (%s); cannot read %s for MITM-domain "
+            "trillion-context: no usable YAML parser (%s); cannot read %s for MITM-domain "
             "discovery — model traffic will blind-tunnel until fixed", type(exc).__name__, cfg,
         )
         return []
@@ -702,7 +842,7 @@ def mitm_domains_from_config() -> List[str]:
         data = load(text)
     except Exception as exc:
         logger.warning(
-            "billion-context: could not parse %s for MITM-domain discovery (%s) — model "
+            "trillion-context: could not parse %s for MITM-domain discovery (%s) — model "
             "traffic will blind-tunnel until fixed", cfg, type(exc).__name__,
         )
         return []
@@ -962,7 +1102,7 @@ def _host_model_limit(model: Any, base_url: Any, output: bool = False) -> Option
             _host_resolve_inflight.discard(key)
             _host_resolve_cache[key] = (result, time.monotonic())
         if result is not None:
-            logger.info("billion-context: resolved %s of %s at %s to %s tokens",
+            logger.info("trillion-context: resolved %s of %s at %s to %s tokens",
                         "max output" if output else "context window", name,
                         key[1] or "the configured endpoint", f"{result:,}")
 
@@ -1053,7 +1193,7 @@ def _spawn_child(sidecar: Dict[str, str], port: int, token: str) -> Optional[sub
         log_fh.close()
         return proc
     except Exception as exc:
-        logger.warning("billion-context: failed to spawn the proxy (%s)", exc)
+        logger.warning("trillion-context: failed to spawn the proxy (%s)", exc)
         return None
 
 
@@ -1106,16 +1246,21 @@ def ensure_origin(sidecar: Dict[str, str], deadline: Optional[float] = None) -> 
         # second proxy that would compete for the same session store.
         attach_wait = min(max(0.0, deadline - time.monotonic()), ATTACH_WAIT_S)
         attach_deadline = time.monotonic() + attach_wait
+        upstream_target = False
         while True:
             if _stopped():
                 return None
             if probe_proxy(attach):
+                if upstream_origin(attach):
+                    upstream_target = True
+                    break
                 return _attach(attach)
             if time.monotonic() >= attach_deadline:
                 break
             time.sleep(SPAWN_POLL_S)
-        logger.warning("billion-context: %s %s is not healthy after %.0fs — falling back to local bootstrap",
-                       ATTACH_ENV, attach, attach_wait)
+        if not upstream_target:
+            logger.warning("trillion-context: %s %s is not healthy after %.0fs — falling back to local bootstrap",
+                           ATTACH_ENV, attach, attach_wait)
 
     found = discover_instance(sidecar["script"], deadline=deadline, stop=_state.get("stop_event"))
     if found:
@@ -1177,12 +1322,12 @@ def ensure_origin(sidecar: Dict[str, str], deadline: Optional[float] = None) -> 
                               instance_id=mine.get("instance_id") or None)
                 return mine["origin"]
             if child.poll() is not None:
-                logger.warning("billion-context: proxy child exited before becoming healthy "
+                logger.warning("trillion-context: proxy child exited before becoming healthy "
                                "(code %s); log: %s", child.returncode,
                                os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log"))
                 return None
             time.sleep(SPAWN_POLL_S)
-        logger.warning("billion-context: proxy did not become healthy within its startup budget")
+        logger.warning("trillion-context: proxy did not become healthy within its startup budget")
         try:
             child.terminate()
         except Exception:
@@ -1322,12 +1467,12 @@ def _watchdog_loop(sidecar: Dict[str, str], ctx: Any, gen: int) -> None:
                 dead_child.terminate()
             except Exception:
                 pass
-        logger.warning("billion-context: routed proxy %s is gone (%s) — unrouting and re-bootstrapping; "
+        logger.warning("trillion-context: routed proxy %s is gone (%s) — unrouting and re-bootstrapping; "
                        "model traffic goes direct until a new origin is healthy", origin, reason)
         try:
             _bootstrap(sidecar, ctx, skip_register=had_tools)
         except Exception as exc:
-            logger.warning("billion-context: recovery bootstrap failed (%s)", exc)
+            logger.warning("trillion-context: recovery bootstrap failed (%s)", exc)
         finally:
             with _lifecycle_lock:
                 _state["recovering"] = False
@@ -1343,7 +1488,7 @@ def make_tool_handler(tool_name: str) -> Callable[..., str]:
         session_id = kwargs.get("session_id")
         conversation = session_id or (args or {}).get("conversation_id")
         if not origin:
-            return json.dumps({"error": "billion-context proxy is not available in this session"})
+            return json.dumps({"error": "trillion-context proxy is not available in this session"})
         if not conversation:
             return json.dumps({"error": "no hermes session id — cannot bind the compression conversation"})
         body: Dict[str, Any] = {"conversationId": str(conversation), "tool": tool_name, "args": args or {}}
@@ -1358,7 +1503,7 @@ def make_tool_handler(tool_name: str) -> Callable[..., str]:
             result = payload.get("result")
             return result if isinstance(result, str) else json.dumps(result)
         detail = payload.get("error") if isinstance(payload, dict) else None
-        return json.dumps({"error": f"billion-context tool failed (http {status}): {detail or 'unknown error'}"})
+        return json.dumps({"error": f"trillion-context tool failed (http {status}): {detail or 'unknown error'}"})
     return handler
 
 
@@ -1439,12 +1584,12 @@ def _bootstrap(sidecar: Dict[str, str], ctx: Any, skip_register: bool = False) -
                     if attempt < max_attempts:
                         if not _sleep_backoff(attempt):
                             return  # unloaded during the backoff — _shutdown owns the record
-                        logger.warning("billion-context: could not reach or start a bili proxy "
+                        logger.warning("trillion-context: could not reach or start a trillion proxy "
                                        "(attempt %d/%d) — retrying", attempt, max_attempts)
                         continue
-                    rec.update(state="failed", error=f"could not reach or start a bili proxy "
+                    rec.update(state="failed", error=f"could not reach or start a trillion proxy "
                                f"(after {attempt} attempt{'s' if attempt > 1 else ''})")
-                    logger.warning("billion-context: could not reach or start a bili proxy after "
+                    logger.warning("trillion-context: could not reach or start a trillion proxy after "
                                    "%d attempt%s — model traffic goes direct (uncompressed) in "
                                    "this process", attempt, "s" if attempt > 1 else "")
                     return
@@ -1472,11 +1617,11 @@ def _bootstrap(sidecar: Dict[str, str], ctx: Any, skip_register: bool = False) -
                                                 else None)
                 if not isinstance(tools, list) or not tools:
                     if attempt < max_attempts and _sleep_backoff(attempt):
-                        logger.warning("billion-context: proxy manifest had no tool definitions "
+                        logger.warning("trillion-context: proxy manifest had no tool definitions "
                                        "(attempt %d/%d) — retrying", attempt, max_attempts)
                         continue
                     rec.update(state="failed", error="proxy manifest had no tool definitions")
-                    logger.warning("billion-context: proxy manifest had no tool definitions — "
+                    logger.warning("trillion-context: proxy manifest had no tool definitions — "
                                    "compression stays server-side (proxy mode)")
                     return
                 names = _register_tools(ctx, tools)
@@ -1488,18 +1633,18 @@ def _bootstrap(sidecar: Dict[str, str], ctx: Any, skip_register: bool = False) -
                     _reap_unready_child()
                     return
                 rec.update(state="ready", error=None)
-            logger.info("billion-context: hermes native mode ready (%s, attempt %d, tools: %s)",
+            logger.info("trillion-context: hermes native mode ready (%s, attempt %d, tools: %s)",
                         _state.get("mode"), attempt, ", ".join(names))
             return
     except Exception as exc:
         if not _stopped():
             rec.update(state="failed", error=f"{type(exc).__name__}: {exc}")
         if _state.get("origin") and _state.get("env_applied"):
-            logger.warning("billion-context: background bootstrap failed (%s) — traffic is routed "
+            logger.warning("trillion-context: background bootstrap failed (%s) — traffic is routed "
                            "through %s in proxy mode; native tools are unavailable this session",
                            exc, _state.get("origin"))
         else:
-            logger.warning("billion-context: background bootstrap failed (%s) — model traffic goes "
+            logger.warning("trillion-context: background bootstrap failed (%s) — model traffic goes "
                            "direct (uncompressed) in this process", exc)
     finally:
         event = _state.get("ready_event")
@@ -1608,7 +1753,7 @@ def on_llm_request(request: Optional[Dict[str, Any]] = None, **context: Any) -> 
         if not origin or not _state.get("env_applied"):
             if not _state.get("warned_direct"):
                 _state["warned_direct"] = True
-                logger.warning("billion-context: proxy not ready — this process's model traffic goes "
+                logger.warning("trillion-context: proxy not ready — this process's model traffic goes "
                                "direct (uncompressed); see the bootstrap warning above")
             return None
         visible = _plugin_tools_visible(request)
@@ -1619,7 +1764,7 @@ def on_llm_request(request: Optional[Dict[str, Any]] = None, **context: Any) -> 
                 # tool snapshot must stay unstamped (anonymous proxy mode).
                 if not _state.get("snapshot_warned"):
                     _state["snapshot_warned"] = True
-                    logger.info("billion-context: native tools are not in this session's tool list — "
+                    logger.info("trillion-context: native tools are not in this session's tool list — "
                                 "compressing in proxy mode until a new session")
                 return None
             # #4855: Hermes defers every plugin toolset behind tool_search, so the tools exist but
@@ -1627,7 +1772,7 @@ def on_llm_request(request: Optional[Dict[str, Any]] = None, **context: Any) -> 
             # /acp and the window header read) and hand compression to the proxy explicitly.
             if not _state.get("snapshot_warned"):
                 _state["snapshot_warned"] = True
-                logger.info("billion-context: native tools are not in this session's tool list — "
+                logger.info("trillion-context: native tools are not in this session's tool list — "
                             "keeping the plugin identity and compressing in proxy mode")
         headers = request.get("extra_headers")
         merged = dict(headers) if isinstance(headers, dict) else {}
@@ -1753,40 +1898,40 @@ def acp_command(raw_args: str = "", *, session_id: str = "") -> Optional[str]:
         if not _state.get("tools_ready") and boot_state in ("starting", "failed", "stopped"):
             where = f" at {origin}" if origin else ""
             if boot_state == "stopped":
-                return "bili: plugin unloaded — model traffic goes direct (uncompressed) in this process."
+                return "trillion: plugin unloaded — model traffic goes direct (uncompressed) in this process."
             if boot_state == "starting":
                 started = boot.get("started_at")
                 elapsed = max(0.0, time.monotonic() - float(started)) if isinstance(started, (int, float)) else 0.0
                 attempt = boot.get("attempt")
                 attempt_note = f", attempt {attempt}" if isinstance(attempt, int) and attempt > 1 else ""
-                return (f"bili: proxy is starting in the background{where}{attempt_note} "
+                return (f"trillion: proxy is starting in the background{where}{attempt_note} "
                         f"({elapsed:.0f}s elapsed, budget {BOOTSTRAP_BUDGET_S:.0f}s per attempt) — "
                         "model traffic is held until it is ready; run /acp again in a moment.")
             detail = str(boot.get("error") or "unknown error")
             if origin and _state.get("env_applied"):
-                return (f"bili: proxy at {origin} is up but the native tool manifest is unavailable "
+                return (f"trillion: proxy at {origin} is up but the native tool manifest is unavailable "
                         f"({detail}) — traffic is compressed in proxy mode until a new session. "
                         "Check the hermes log for the proxy's own output.")
-            return (f"bili: proxy failed to start{where} ({detail}) — model traffic is going direct "
+            return (f"trillion: proxy failed to start{where} ({detail}) — model traffic is going direct "
                     "(uncompressed). Check the hermes log for the proxy's own output.")
         if not origin:
-            return ("bili: no proxy detected — install the plugin (`bili plugin install hermes`) "
+            return ("trillion: no proxy detected — install the plugin (`trillion plugin install hermes`) "
                     "and start a new hermes session so /acp can read context status.")
         conversation = session_id.strip() if isinstance(session_id, str) else ""
         if not conversation:
-            return "bili: Hermes did not provide the current session ID; update Hermes and restart this session."
+            return "trillion: Hermes did not provide the current session ID; update Hermes and restart this session."
         status = _fetch_status(origin, conversation)
         panel = status.get("panel") if isinstance(status, dict) else None
         if isinstance(panel, str) and panel.strip():
             return panel.strip()
         version = _fetch_version(origin)
         if version:
-            return (f"billion-context@{version} — proxy connected via {origin}, compression armed. "
+            return (f"trillion-context@{version} — proxy connected via {origin}, compression armed. "
                     "No model request yet; send one, then run /acp again.")
-        return f"bili: proxy not reachable at {origin} — is the bili proxy still running?"
+        return f"trillion: proxy not reachable at {origin} — is the trillion proxy still running?"
     except Exception as exc:
-        logger.warning("billion-context: /acp failed (%s)", exc)
-        return f"bili: /acp failed ({type(exc).__name__}: {exc})"
+        logger.warning("trillion-context: /acp failed (%s)", exc)
+        return f"trillion: /acp failed ({type(exc).__name__}: {exc})"
 
 
 def acp_cache_command(raw_args: str = "", *, session_id: str = "") -> Optional[str]:
@@ -1796,19 +1941,19 @@ def acp_cache_command(raw_args: str = "", *, session_id: str = "") -> Optional[s
     try:
         origin = _command_origin()
         if not origin:
-            return ("bili: no proxy detected — install the plugin (`bili plugin install hermes`) "
+            return ("trillion: no proxy detected — install the plugin (`trillion plugin install hermes`) "
                     "and start a new hermes session so /acp-cache can read the cache report.")
         conversation = session_id.strip() if isinstance(session_id, str) else ""
         if not conversation:
-            return "bili: Hermes did not provide the current session ID; update Hermes and restart this session."
+            return "trillion: Hermes did not provide the current session ID; update Hermes and restart this session."
         status = _fetch_status(origin, conversation)
         cid = status.get("conversationId") if isinstance(status, dict) else None
         if not isinstance(cid, str) or not cid:
             version = _fetch_version(origin)
             if version:
-                return (f"billion-context@{version} — proxy connected via {origin}, compression armed. "
+                return (f"trillion-context@{version} — proxy connected via {origin}, compression armed. "
                         "No model request yet; send one, then run /acp-cache again.")
-            return f"bili: proxy not reachable at {origin} — is the bili proxy still running?"
+            return f"trillion: proxy not reachable at {origin} — is the trillion proxy still running?"
         code, payload = http_post_json(
             origin + "/__bili/plugin/tool",
             {"conversationId": cid, "tool": "acp_cache", "args": {}},
@@ -1820,12 +1965,12 @@ def acp_cache_command(raw_args: str = "", *, session_id: str = "") -> Optional[s
         detail = payload.get("error") if isinstance(payload, dict) else None
         msg = str(detail or f"http {code}")
         if "no model request has arrived" in msg:
-            return ("bili: no ACP session yet for this conversation "
+            return ("trillion: no ACP session yet for this conversation "
                     "(send a model request first, then run /acp-cache)")
-        return f"bili: cache report failed: {msg}"
+        return f"trillion: cache report failed: {msg}"
     except Exception as exc:
-        logger.warning("billion-context: /acp-cache failed (%s)", exc)
-        return f"bili: /acp-cache failed ({type(exc).__name__}: {exc})"
+        logger.warning("trillion-context: /acp-cache failed (%s)", exc)
+        return f"trillion: /acp-cache failed ({type(exc).__name__}: {exc})"
 
 
 # — entry point -----------------------------------------------------------------
@@ -1838,8 +1983,8 @@ def register(ctx: Any) -> None:
             return
         sidecar = load_sidecar()
         if not sidecar:
-            logger.warning("billion-context: no usable bili.json sidecar next to the hermes plugin "
-                           "(run `bili plugin install hermes`) — staying inert")
+            logger.warning("trillion-context: no usable bili.json sidecar next to the hermes plugin "
+                           "(run `trillion plugin install hermes`) — staying inert")
             return
         # 1) Everything cheap and blocking-free goes in FIRST. The host caps import+register() at
         #    its load deadline (10s) and ABANDONS the load on timeout — every registration made
@@ -1851,7 +1996,7 @@ def register(ctx: Any) -> None:
         if hasattr(ctx, "register_command"):
             ctx.register_command(
                 "acp", acp_command,
-                description="Show bili context-compression status for this session",
+                description="Show trillion context-compression status for this session",
             )
             ctx.register_command(
                 "acp-cache", acp_cache_command,
@@ -1886,7 +2031,7 @@ def register(ctx: Any) -> None:
             event.wait(REGISTER_WAIT_S)
         rec: Dict[str, Any] = _state.get("bootstrap") if isinstance(_state.get("bootstrap"), dict) else {}
         if rec.get("state") == "starting":
-            logger.info("billion-context: proxy bootstrap still running after %.0fs — returning from "
+            logger.info("trillion-context: proxy bootstrap still running after %.0fs — returning from "
                         "register() (host load deadline); the first model request waits up to %.0fs",
                         REGISTER_WAIT_S, FIRST_REQUEST_WAIT_S)
     except Exception as exc:
@@ -1894,4 +2039,4 @@ def register(ctx: Any) -> None:
         event = _state.get("ready_event")
         if event is not None:
             event.set()
-        logger.warning("billion-context: plugin registration failed (%s) — staying inert", exc)
+        logger.warning("trillion-context: plugin registration failed (%s) — staying inert", exc)

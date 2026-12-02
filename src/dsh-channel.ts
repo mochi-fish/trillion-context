@@ -17,7 +17,7 @@ import { resolveDshHome } from "./client-config.js";
 import { cacheDir } from "./paths.js";
 import { winCmdUnsafeToken, winCmdRefusalError } from "./win-cmd.js";
 
-export const DSH_PACKAGE = "billion-context";
+export const DSH_PACKAGE = "@mochi-fish/trillion-context";
 // The profile owned by dsh's own desktop app. Its billion-context copy is
 // updated in place by bili itself (#1575 owner decision — the CLI refuses this
 // profile by design), so every channel-side refresh path must skip it.
@@ -230,7 +230,7 @@ export function planDshProfileManifestSpec(profileDir: string, installedVersion:
         return { action: "keep", reason: "malformed package.json" };
     }
     const deps = doc.dependencies;
-    if (!deps || typeof deps[DSH_PACKAGE] !== "string") return { action: "keep", reason: "no billion-context dependency declared" };
+    if (!deps || typeof deps[DSH_PACKAGE] !== "string") return { action: "keep", reason: "no trillion-context dependency declared" };
     const spec = deps[DSH_PACKAGE];
     if (!isRegistryDepSpec(spec)) return { action: "keep", reason: `local pin ${spec} respected` };
     const m = spec.match(/^\^?(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)/);
@@ -630,7 +630,7 @@ export async function refreshDshProfileBundles(
         const name = path.basename(dir);
         const spec = dshProfileDepSpec(dir);
         if (spec !== undefined && !isRegistryDepSpec(spec)) {
-            log("info", `[update] dsh profile ${name}: billion-context pinned to ${spec} (local source) — leaving it alone`);
+            log("info", `[update] dsh profile ${name}: trillion-context pinned to ${spec} (local source) — leaving it alone`);
             continue;
         }
         if (name === DSH_DESKTOP_PROFILE) {
@@ -647,7 +647,7 @@ export async function refreshDshProfileBundles(
             if (prev?.version !== undefined) {
                 copies[dir] = { ...prev, brokenAt: Date.now(), updatedAt: Date.now() };
                 ledgerDirty = true;
-                log("warn", `[update] dsh profile ${name}: billion-context was ${prev.version} but its node_modules copy is now missing — a host package operation destroyed the profile's dependencies between checks (#5642). Leaving the profile untouched: re-running \`dsh plugin --profile ${name} add\` repeats the damage. Manual repair: \`dsh plugin --profile ${name} add billion-context@${prev.version}\`; updates resume automatically once the copy is readable again.`);
+                log("warn", `[update] dsh profile ${name}: trillion-context was ${prev.version} but its node_modules copy is now missing — a host package operation destroyed the profile's dependencies between checks (#5642). Leaving the profile untouched: re-running \`dsh plugin --profile ${name} add\` repeats the damage. Manual repair: \`dsh plugin --profile ${name} add @mochi-fish/trillion-context@${prev.version}\`; updates resume automatically once the copy is readable again.`);
                 continue;
             }
             // declared but never observed — normal install path below (#1196)
@@ -656,7 +656,7 @@ export async function refreshDshProfileBundles(
             if (prev?.brokenAt !== undefined) {
                 // repair detected — clear the marker (also when the version is
                 // unchanged, or it would linger and re-log on every cycle)
-                log("info", `[update] dsh profile ${name}: billion-context copy readable again (${before}) after a host-side destruction — resuming normal updates (#5642)`);
+                log("info", `[update] dsh profile ${name}: trillion-context copy readable again (${before}) after a host-side destruction — resuming normal updates (#5642)`);
             }
             // Touch on EVERY readable observation — an in-step profile must keep
             // its entry alive past the TTL, or after 7 days a later destruction
@@ -686,7 +686,7 @@ export async function refreshDshProfileBundles(
         } catch (err) {
             failed += 1;
             const detail = err instanceof Error ? err.message : String(err);
-            log("warn", `[update] dsh profile ${name}: bundle refresh to ${targetVersion} failed: ${detail} — manual fix: run \`dsh plugin --profile ${name} add billion-context@${targetVersion}\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`);
+            log("warn", `[update] dsh profile ${name}: bundle refresh to ${targetVersion} failed: ${detail} — manual fix: run \`dsh plugin --profile ${name} add @mochi-fish/trillion-context@${targetVersion}\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`);
         }
     }
     // Prune entries whose profile no longer declares a registry-pinned bili,

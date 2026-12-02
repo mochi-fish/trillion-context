@@ -70,5 +70,5 @@ test("remove deletes the file and errors on the second call", () => {
 
 test("packDirFor distinguishes project vs user targets", () => {
     assert.equal(packDirFor(false), userPacksDir);
-    assert.equal(packDirFor(true), path.join(process.cwd(), ".billion-context", "packs"));
+    assert.equal(packDirFor(true), path.join(process.cwd(), ".trillion-context", "packs"));
 });

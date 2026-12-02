@@ -8,13 +8,28 @@
 // service atomically (the #3354 ordering guarantee survives the split);
 // WHETHER the transform actually disables rows is decided per process by the
 // verdict bili-native declares — see dsh-compaction-disable.ts.
+import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { registerCompactionDisable, type CompactionDisableHost } from "./dsh-compaction-disable.js";
+import { COINSTALL_MESSAGE, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule } from "../upstream-coinstall.js";
+import { fileURLToPath } from "node:url";
+import { pushStartupNotice } from "../startup-notices.js";
 
 type PluginContext = CompactionDisableHost;
 
-export const name = "bili-compaction-gate";
+export const name = "trillion-context-compaction-gate";
 export const inject: string[] = [];
 
 export function apply(ctx: PluginContext): void {
-    registerCompactionDisable(ctx);
+    // trillion-context: upstream billion-context in the same profile provides the
+    // same service — detect it first so a clash reads as what it is.
+    const finding = detectUpstreamCoinstall({ profileDir: profileDirFromModule(fileURLToPath(import.meta.url)) });
+    if (finding.found) {
+        noteUpstreamCoinstall(finding);
+        pushStartupNotice("warn", COINSTALL_MESSAGE + ` (seen in: ${finding.via.join(", ")})`, true);
+    }
+    try {
+        registerCompactionDisable(ctx);
+    } catch (err) {
+        throw explainCoinstallError(err, finding);
+    }
 }

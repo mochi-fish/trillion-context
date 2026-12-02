@@ -93,11 +93,11 @@ test("hostManagedInstall: dsh desktop profile copy is bili-owned in place (#1575
         const ds = path.join(base, "dsh-root");
         const env = { DSH_HOME: ds };
         // flat node_modules entry (the pnpm forwarder path the proxy runs from)
-        assert.equal(hostManagedInstall(path.join(ds, "profiles", "desktop", "node_modules", "billion-context"), env), undefined);
+        assert.equal(hostManagedInstall(path.join(ds, "profiles", "desktop", "node_modules", "@mochi-fish", "trillion-context"), env), undefined);
         // realpath form: the virtual-store target beneath the desktop profile
-        assert.equal(hostManagedInstall(path.join(ds, "profiles", "desktop", ".pnpm", "billion-context@0.1.178_x", "node_modules", "billion-context"), env), undefined);
+        assert.equal(hostManagedInstall(path.join(ds, "profiles", "desktop", ".pnpm", "@mochi-fish+trillion-context@0.1.178_x", "node_modules", "@mochi-fish", "trillion-context"), env), undefined);
         // identical shape under any OTHER profile stays pnpm-owned
-        assert.equal(hostManagedInstall(path.join(ds, "profiles", "web", ".pnpm", "billion-context@0.1.178_x", "node_modules", "billion-context"), env)?.owner, "pnpm");
+        assert.equal(hostManagedInstall(path.join(ds, "profiles", "web", ".pnpm", "@mochi-fish+trillion-context@0.1.178_x", "node_modules", "@mochi-fish", "trillion-context"), env)?.owner, "pnpm");
     } finally {
         rmrf(base);
     }

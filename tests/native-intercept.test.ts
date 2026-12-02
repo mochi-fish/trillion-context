@@ -638,7 +638,7 @@ test("install: a missing live-state slot logs direct sends once per generation (
     const saved = process.env.XDG_STATE_HOME;
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5405-state-log-"));
     process.env.XDG_STATE_HOME = root;
-    const logFile = path.join(root, "billion-context", "bili.log");
+    const logFile = path.join(root, "trillion-context", "trillion.log");
     try {
         const state: NativeInterceptState = { origin: "http://127.0.0.1:40907", ready: Promise.resolve("http://127.0.0.1:40907") };
         const { sink } = await withPatch(state, async (fetch) => {
@@ -1483,7 +1483,7 @@ test("#3923 noteRoutedOrigin spawn-mode fallback: foreign origin warns once per 
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3923-routed-"));
     process.env.XDG_STATE_HOME = root;
     // XDG_STATE_HOME override replaces the base dir entirely — no .local/state
-    const logFile = path.join(root, "billion-context", "bili.log");
+    const logFile = path.join(root, "trillion-context", "trillion.log");
     try {
         const state: NativeInterceptState = { origin: "http://127.0.0.1:18802", ready: Promise.resolve("http://127.0.0.1:18802") };
         noteRoutedOrigin(state, "http://127.0.0.1:18991/bili/https://api.anthropic.com/v1/messages");

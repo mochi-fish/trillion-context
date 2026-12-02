@@ -4,6 +4,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { limitsReceiveBytes } from "./knobs.js";
 import { checkTunnelDestination, tunnelAllowlistFromEnv } from "./tunnel-guard.js";
 import { isLoopbackAddress } from "./util.js";
+import { canonicalRouteUrl } from "./own-route.js";
 
 // Generic WebSocket bridge (#1467 phase-2 shell).
 //
@@ -108,6 +109,8 @@ export function installWebSocketBridge(
         wss.close();
     });
     return (source, socket, head) => {
+        // trillion-context: /trillion/… upgrade targets are aliases of /bili/….
+        if (source.url !== undefined) source.url = canonicalRouteUrl(source.url);
         const admitted = isLoopbackAddress(source.socket.remoteAddress);
         const claim = admitted ? codecs.flatMap(candidate => {
             const conversation = source.headers[candidate.conversationHeader ?? "x-bili-plugin-conversation"];
