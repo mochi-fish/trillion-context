@@ -1,4 +1,4 @@
-// trillion-context 0.1.213-fish.1202: the rename from billion-context keeps every
+// trillion-context 1.0.0: the rename from billion-context keeps every
 // inherited name working. One file pins the migration contract:
 //   - the four XDG roots (+ the project dir) are decided once per process:
 //     new dir → new; only the old one → old in place; neither → new; new dir
@@ -89,7 +89,7 @@ import {
 } from "../src/upstream-coinstall.ts";
 import { probeOwnerInfo } from "../src/port-owner.ts";
 import { isUpstreamBillionEntry } from "../src/thirdparty-scan.ts";
-import { PACKAGE_NAME, VERSION } from "../src/version.ts";
+import { PACKAGE_NAME, UPSTREAM_BASE, VERSION } from "../src/version.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -595,7 +595,8 @@ describe("markers", () => {
 describe("upstream billion-context next to us", () => {
     test("package identity", () => {
         assert.equal(PACKAGE_NAME, "@mochi-fish/trillion-context");
-        assert.match(VERSION, /-fish\./);
+        assert.match(VERSION, /^\d+\.\d+\.\d+$/, "a plain X.Y.Z release version (npm refuses an untagged prerelease)");
+        assert.equal(UPSTREAM_BASE, "0.1.213");
     });
 
     test("profile co-install: dependencies, dsh.profile.bundles, started bundles", () => {
@@ -637,7 +638,7 @@ describe("upstream billion-context next to us", () => {
     test("port owner probe: an upstream holder is not adopted", async () => {
         const fake = (body: unknown) => async () => ({ ok: true, json: async () => body });
         assert.equal(await probeOwnerInfo("http://127.0.0.1:1", fake({ ok: true, pid: 42, instanceId: "u", version: "0.1.216" })), undefined);
-        assert.deepEqual(await probeOwnerInfo("http://127.0.0.1:1", fake({ ok: true, pid: 42, instanceId: "t", package: "@mochi-fish/trillion-context", version: "0.1.213-fish.1202" })), { pid: 42, instanceId: "t", version: "0.1.213-fish.1202" });
+        assert.deepEqual(await probeOwnerInfo("http://127.0.0.1:1", fake({ ok: true, pid: 42, instanceId: "t", package: "@mochi-fish/trillion-context", version: "1.0.0" })), { pid: 42, instanceId: "t", version: "1.0.0" });
     });
 
     test("launcher line about an upstream proxy is emitted once per origin", () => {
@@ -651,7 +652,7 @@ describe("upstream billion-context next to us", () => {
         for (const e of ["billion-context", "npm:billion-context", "npm:billion-context@0.1.216", "/p/node_modules/billion-context", "C:\\p\\node_modules\\billion-context\\dist"]) {
             assert.equal(isUpstreamBillionEntry(e), true, e);
         }
-        for (const e of ["@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@0.1.213-fish.1202", "/home/u/.config/opencode/plugin/billion-context"]) {
+        for (const e of ["@mochi-fish/trillion-context", "npm:@mochi-fish/trillion-context@1.0.0", "/home/u/.config/opencode/plugin/billion-context"]) {
             assert.equal(isUpstreamBillionEntry(e), false, e);
         }
     });

@@ -1,4 +1,4 @@
-// trillion-context 0.1.213-fish.1202: the route aliases over real HTTP. The
+// trillion-context 1.0.0: the route aliases over real HTTP. The
 // request entry maps /__trillion/ → /__bili/ and /trillion/ → /bili/ before
 // the admin dispatch and the management-plane gate, so both spellings reach
 // the same handlers; health names the package so a launcher can tell this

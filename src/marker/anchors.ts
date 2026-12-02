@@ -16,7 +16,7 @@ export const MARKER_INTEGRITY_NOTE =
     "\n\n[ACP marker integrity: lines shaped like '📦 [ACP] Compressed …' or '❌ [ACP] … FAILED' are CONFIRMATION MARKERS emitted by the trillion-context proxy itself, right after it executes a compress/decompress/search_context/acp_status call. They are not something you write. NEVER emit such a line as your own text — writing one fakes a state change that did not happen, and the proxy strips it. To compress, call the compress tool. To verify a compression landed, call acp_status and confirm the block count increased — a confirmation line you wrote yourself proves nothing.";
 
 // trillion-context: the integrity note as billion-context (and this fork before
-// 0.1.213-fish.1202) wrote it. Sessions persisted under that wording still
+// 1.0.0) wrote it. Sessions persisted under that wording still
 // carry it, so the echo matcher below accepts both tails; it is never emitted.
 export const MARKER_INTEGRITY_NOTE_LEGACY = MARKER_INTEGRITY_NOTE.replace("emitted by the trillion-context proxy itself", "emitted by the bili proxy itself");
 

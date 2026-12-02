@@ -73,7 +73,7 @@ test("unwired process: every action degrades to a plain error string, never thro
 });
 
 test("installVersionAction rejects non-semver shapes before touching the updater (#3719)", async () => {
-    const fixture = makeFixture("0.9.400");
+    const fixture = makeFixture("9.9.400");
     try {
         ua._resetUpdateActionsForTest();
         ua.registerUpdateActions({ packageName: "billion-context", currentVersion: VERSION, autoUpdate: false, installDir: fixture });
@@ -90,27 +90,27 @@ test("installVersionAction rejects non-semver shapes before touching the updater
 });
 
 test("updateStateSnapshot maps span notices + on-disk view, no registry access (#3719)", async () => {
-    const fixture = makeFixture("0.9.400");
+    const fixture = makeFixture("9.9.400");
     try {
         ua._resetUpdateActionsForTest();
         _resetReleaseNotesWatcherForTest();
         _setReleaseNotesStateForTest({
             entries: [
-                { version: "0.1.500", tier: "critical", summary: "fix crash", date: "2026-10-21" },
-                { version: "0.2.0", tier: "routine", summary: "misc" },
+                { version: "9.1.500", tier: "critical", summary: "fix crash", date: "2026-10-21" },
+                { version: "9.2.0", tier: "routine", summary: "misc" },
             ],
-            diskVersion: "0.9.400",
+            diskVersion: "9.9.400",
         });
         ua.registerUpdateActions({ packageName: "billion-context", currentVersion: VERSION, autoUpdate: false, installDir: fixture });
         const snap = await ua.updateStateSnapshot(VERSION);
         assert.equal(snap.running, VERSION);
         // Disk read from the fixture package.json wins over the watcher view.
-        assert.equal(snap.disk, "0.9.400");
+        assert.equal(snap.disk, "9.9.400");
         assert.equal(snap.pendingRestart, true, "disk strictly newer than running → restart pending");
         assert.equal(snap.critical, true);
         assert.equal(snap.notices.length, 2, "span stays oldest→newest");
-        assert.deepEqual(snap.notices[0], { version: "0.1.500", tier: "critical", summary: "fix crash", date: "2026-10-21" });
-        assert.deepEqual(snap.notices[1], { version: "0.2.0", tier: "routine", summary: "misc" });
+        assert.deepEqual(snap.notices[0], { version: "9.1.500", tier: "critical", summary: "fix crash", date: "2026-10-21" });
+        assert.deepEqual(snap.notices[1], { version: "9.2.0", tier: "routine", summary: "misc" });
         // Fresh cache dir ⇒ no throttle marker yet ⇒ field omitted entirely
         // (JSON drops it) instead of carrying null.
         assert.ok(!("lastCheckAt" in snap), "no last-check marker written yet → field absent");
@@ -217,7 +217,7 @@ function stubRegistryFetch(state: RegistryStubState): () => void {
 
 test("web panel Check now is check-only: gate ladder runs, nothing downloads or installs (#4791)", async () => {
     const fixture = makeFixture("0.9.300");
-    const state: RegistryStubState = { latest: "0.9.400", tarballs: new Map([["0.9.400", makeNpmTgz("0.9.400")]]), hits: {} };
+    const state: RegistryStubState = { latest: "9.9.400", tarballs: new Map([["9.9.400", makeNpmTgz("9.9.400")]]), hits: {} };
     const restore = stubRegistryFetch(state);
     try {
         ua._resetUpdateActionsForTest();
@@ -227,9 +227,9 @@ test("web panel Check now is check-only: gate ladder runs, nothing downloads or 
         const r = await ua.triggerManualCheck();
         assert.equal(r.ok, true);
         assert.equal(r.status, "update-available");
-        assert.equal(r.latest, "0.9.400");
-        assert.equal(r.candidate, "0.9.400");
-        assert.equal(state.hits["tarball:0.9.400"] ?? 0, 0, "check-only must never fetch the tarball");
+        assert.equal(r.latest, "9.9.400");
+        assert.equal(r.candidate, "9.9.400");
+        assert.equal(state.hits["tarball:9.9.400"] ?? 0, 0, "check-only must never fetch the tarball");
         assert.equal(await readDiskVersion(fixture), "0.9.300", "check-only must never install — on-disk version untouched");
         assert.ok(await lastUpdateCheckTime(), "the last-checked marker still refreshes — that is what the button promises");
     } finally {
@@ -240,16 +240,16 @@ test("web panel Check now is check-only: gate ladder runs, nothing downloads or 
 
 test("web panel Check now reports an advisory-blocked version instead of installing it (#4791/#1588)", async () => {
     const fixture = makeFixture("0.9.300");
-    const state: RegistryStubState = { latest: "0.9.400", tarballs: new Map([["0.9.400", makeNpmTgz("0.9.400")]]), hits: {} };
+    const state: RegistryStubState = { latest: "9.9.400", tarballs: new Map([["9.9.400", makeNpmTgz("9.9.400")]]), hits: {} };
     const restore = stubRegistryFetch(state);
     try {
         ua._resetUpdateActionsForTest();
-        ua.registerUpdateActions({ packageName: "billion-context", currentVersion: VERSION, autoUpdate: false, installDir: fixture, advisoryBlocksVersion: (v) => v === "0.9.400" });
+        ua.registerUpdateActions({ packageName: "billion-context", currentVersion: VERSION, autoUpdate: false, installDir: fixture, advisoryBlocksVersion: (v) => v === "9.9.400" });
         const r = await ua.triggerManualCheck();
         assert.equal(r.ok, true);
         assert.equal(r.status, "blocked-advisory");
-        assert.equal(r.latest, "0.9.400");
-        assert.equal(state.hits["tarball:0.9.400"] ?? 0, 0);
+        assert.equal(r.latest, "9.9.400");
+        assert.equal(state.hits["tarball:9.9.400"] ?? 0, 0);
         assert.equal(await readDiskVersion(fixture), "0.9.300");
     } finally {
         restore();
@@ -258,8 +258,8 @@ test("web panel Check now reports an advisory-blocked version instead of install
 });
 
 test("web panel Check now reports up-to-date when dist-tag equals the on-disk version (#4791)", async () => {
-    const fixture = makeFixture("0.9.400");
-    const state: RegistryStubState = { latest: "0.9.400", tarballs: new Map([["0.9.400", makeNpmTgz("0.9.400")]]), hits: {} };
+    const fixture = makeFixture("9.9.400");
+    const state: RegistryStubState = { latest: "9.9.400", tarballs: new Map([["9.9.400", makeNpmTgz("9.9.400")]]), hits: {} };
     const restore = stubRegistryFetch(state);
     try {
         ua._resetUpdateActionsForTest();
@@ -267,9 +267,9 @@ test("web panel Check now reports up-to-date when dist-tag equals the on-disk ve
         const r = await ua.triggerManualCheck();
         assert.equal(r.ok, true);
         assert.equal(r.status, "up-to-date");
-        assert.equal(r.latest, "0.9.400");
-        assert.equal(state.hits["tarball:0.9.400"] ?? 0, 0);
-        assert.equal(await readDiskVersion(fixture), "0.9.400");
+        assert.equal(r.latest, "9.9.400");
+        assert.equal(state.hits["tarball:9.9.400"] ?? 0, 0);
+        assert.equal(await readDiskVersion(fixture), "9.9.400");
     } finally {
         restore();
         ua._resetUpdateActionsForTest();
@@ -278,7 +278,7 @@ test("web panel Check now reports up-to-date when dist-tag equals the on-disk ve
 
 test("web panel Check now defers to an active advisory without racing it (#4791/#1481)", async () => {
     const fixture = makeFixture("0.9.300");
-    const state: RegistryStubState = { latest: "0.9.400", tarballs: new Map([["0.9.400", makeNpmTgz("0.9.400")]]), hits: {} };
+    const state: RegistryStubState = { latest: "9.9.400", tarballs: new Map([["9.9.400", makeNpmTgz("9.9.400")]]), hits: {} };
     const restore = stubRegistryFetch(state);
     try {
         ua._resetUpdateActionsForTest();
@@ -295,20 +295,20 @@ test("web panel Check now defers to an active advisory without racing it (#4791/
 
 test("panel installs attribute manual-web; advisory callers keep the legacy label (#4791)", async () => {
     const fixture = makeFixture("0.9.300");
-    const state: RegistryStubState = { latest: "0.9.400", tarballs: new Map([["0.9.400", makeNpmTgz("0.9.400")]]), hits: {} };
+    const state: RegistryStubState = { latest: "9.9.400", tarballs: new Map([["9.9.400", makeNpmTgz("9.9.400")]]), hits: {} };
     const restore = stubRegistryFetch(state);
     await _resetLastInstallForTest();
     try {
         const opts = { packageName: "billion-context", currentVersion: "0.9.300", autoUpdate: false, installDir: fixture };
-        const panel = await forceInstallVersion("0.9.400", fixture, opts, "web-panel", "manual-web");
+        const panel = await forceInstallVersion("9.9.400", fixture, opts, "web-panel", "manual-web");
         assert.equal(panel.ok, true);
         const rec = await getLastInstall();
         assert.equal(rec?.source, "manual-web", "a user-initiated panel install must not be misfiled under an advisory id");
-        assert.equal(rec?.version, "0.9.400");
-        assert.equal(await readDiskVersion(fixture), "0.9.400");
+        assert.equal(rec?.version, "9.9.400");
+        assert.equal(await readDiskVersion(fixture), "9.9.400");
         await _resetLastInstallForTest();
         const fixture2 = makeFixture("0.9.300");
-        const adv = await forceInstallVersion("0.9.400", fixture2, { ...opts, installDir: fixture2 }, "adv-test");
+        const adv = await forceInstallVersion("9.9.400", fixture2, { ...opts, installDir: fixture2 }, "adv-test");
         assert.equal(adv.ok, true);
         assert.equal((await getLastInstall())?.source, "advisory:adv-test", "advisory callers omitting the explicit source keep the legacy label");
     } finally {
@@ -323,8 +323,8 @@ test("admin routes: state surfaces notices; install enforces charset/auth gates 
     ua._resetUpdateActionsForTest(); // unwired process: actions answer the plain string
     _resetReleaseNotesWatcherForTest();
     _setReleaseNotesStateForTest({
-        entries: [{ version: "0.1.500", tier: "critical", summary: "security fix", date: "2026-10-21" }],
-        diskVersion: "0.9.400",
+        entries: [{ version: "9.1.500", tier: "critical", summary: "security fix", date: "2026-10-21" }],
+        diskVersion: "9.9.400",
     });
     const opts: ProxyOptions = {
         port: 0,
@@ -387,7 +387,7 @@ test("admin routes: state surfaces notices; install enforces charset/auth gates 
         assert.equal(st.running, VERSION);
         assert.equal(st.pendingRestart, true);
         assert.equal(st.critical, true);
-        assert.deepEqual(st.notices, [{ version: "0.1.500", tier: "critical", summary: "security fix", date: "2026-10-21" }]);
+        assert.deepEqual(st.notices, [{ version: "9.1.500", tier: "critical", summary: "security fix", date: "2026-10-21" }]);
         // Same DNS-rebinding defense as every other /__bili/ route.
         const stateSpoofed = await call("GET", "/__bili/update/state", spoofedHeaders);
         assert.equal(stateSpoofed.status, 403, "rebound attacker domain must be rejected on the state route too");

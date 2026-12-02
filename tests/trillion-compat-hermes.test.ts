@@ -1,4 +1,4 @@
-// trillion-context 0.1.213-fish.1202: the hermes Python plugin carries its own
+// trillion-context 1.0.0: the hermes Python plugin carries its own
 // copy of the migration rules (src/paths.ts, src/env-compat.ts,
 // src/upstream-coinstall.ts). Each scenario runs the plugin module in a fresh
 // python subprocess so the import-time env fold sees exactly the env we hand it.

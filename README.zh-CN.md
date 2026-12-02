@@ -96,7 +96,8 @@ trillion --version
 - **包名与命令**：npm 包是 `@mochi-fish/trillion-context`，命令是 `trillion`（同一个程序另有别名 `trillion-proxy`），不占用上游的 `bili`；程序自己的帮助、日志、提示和面板里也都写作 `trillion`。
 - **作为 DSH 插件**：`dsh plugin --profile <名字> add @mochi-fish/trillion-context`，或装好命令行后运行 `trillion plugin install dsh`。包里的 [`dsh.bundle.patch.yml`](dsh.bundle.patch.yml) 按 npm 包名挂载条目 `trillion-context`（`@mochi-fish/trillion-context`）和 `trillion-context-compaction-gate`（`@mochi-fish/trillion-context/dsh-compaction-gate`），浏览器那一半的模块 id 和设置页的面板也按这个名字认。
 - **缺省不连远端源**：自动更新（`autoUpdate`）、安全公告检查（`advisoryCheck`）、发布说明检查（`releaseNotesCheck`）缺省关闭。要开就在配置文件里写 `"autoUpdate": true` / `"advisoryCheck": true` / `"releaseNotesCheck": true`，或者设环境变量 `ACP_AUTO_UPDATE=1` / `TRILLION_ADVISORY_CHECK=1` / `TRILLION_RELEASE_NOTES_CHECK=1`。开了以后查的也只是本仓自己的东西：npm 上的 `@mochi-fish/trillion-context`（及 `@mochi-fish/trillion-context-advisories`、`@mochi-fish/trillion-context-release-notes` 两个源包）、本仓 `fish/main` 上的更新策略与公告、本仓的 Releases，**不会把你「更新」成上游的 `billion-context`**。那两个源包还没发布；发布之前打开 `advisoryCheck` / `releaseNotesCheck` 只会在日志里记一行「源取不到」（两者都是取不到就放行）。
-- **怎么打出来的**：从 `0.1.213-fish.1202` 起，源码本身就是 `@mochi-fish/trillion-context` 这个包，`npm run build`、`npm pack` 打出来的就是发出去的 tgz，由 [`release-npm-trillion`](.github/workflows/release-npm-trillion.yml) 工作流经 npm 可信发布打出，带来源证明（provenance）。`0.1.213-fish.1129` 及以前的版本源码里还叫上游的 `billion-context`，只在发 npm 时改名；按原名装过那些 tgz 的 profile 要换一次依赖（去掉 `billion-context`、加上 `@mochi-fish/trillion-context`），配置和数据在原处接着用（见下文）。
+- **版本号**：从 `1.0.0` 起是本仓自己的版本线；代码基于的上游版本（现在是 `0.1.213`）记在 `package.json` 的 `trillion.upstreamBase`，`/__trillion/health` 也以 `upstreamBase` 报出。更早的构建编号是 `0.1.213-fish.<月日>`。
+- **怎么打出来的**：从 `1.0.0` 起，源码本身就是 `@mochi-fish/trillion-context` 这个包，`npm run build`、`npm pack` 打出来的就是发出去的 tgz，由 [`release-npm-trillion`](.github/workflows/release-npm-trillion.yml) 工作流经 npm 可信发布打出，带来源证明（provenance）。`0.1.213-fish.1129` 及以前的版本源码里还叫上游的 `billion-context`，只在发 npm 时改名；按原名装过那些 tgz 的 profile 要换一次依赖（去掉 `billion-context`、加上 `@mochi-fish/trillion-context`），配置和数据在原处接着用（见下文）。
 
 ### 和上游 `billion-context` 的关系
 
@@ -141,7 +142,7 @@ trillion --version
 ## 🌿 分支约定与上游通用文档
 
 - 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`trillion sessions`、`trillion storage gc`，上游写作 `bili …`）与完整配置表，请参阅仓内 [`CLIENTS.zh-CN.md`](CLIENTS.zh-CN.md) 与 [`CONFIGURATION.zh-CN.md`](CONFIGURATION.zh-CN.md)（上游 [`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context) 自己的文档把同样的命令写作 `bili …`）；`trillion --help` 列出全部命令。
-- **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；**`v0.1.213-fish.1129`** 带来 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复；**`v0.1.213-fish.1202`** 把包名、命令、目录和人与模型看得到的字都改成 `trillion-context`，历史、正在运行的实例和宿主配置认的上游名字一个不动。`master` 跟进上游镜像，通用修复优先通过独立分支向上游提交 PR。
+- **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；**`v0.1.213-fish.1129`** 带来 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复；**`v1.0.0`** 把包名、命令、目录和人与模型看得到的字都改成 `trillion-context`，历史、正在运行的实例和宿主配置认的上游名字一个不动，并从这一版起用本仓自己的版本线。`master` 跟进上游镜像；本仓不再向上游提交 issue 或 PR，上游的修复经 `scripts/upstream-port/` 搬进来。
 
 ## ⚖️ 许可与上游署名
 

@@ -168,7 +168,8 @@ def choose_root(kind: str, base: Path, new_name: str = DIR_NAME, old_name: str =
 
 def is_upstream_health(data: Any) -> bool:
     """A /__bili/health answer from an upstream billion-context proxy: a `package` naming upstream, or no
-    `package` and a version without the fork's `-fish.` tag. Answers without a version are not judged."""
+    `package` and a version without the `-fish.` tag of the fork's pre-1.0.0 builds (every build from 1.0.0 on sends
+    `package`). Answers without a version are not judged."""
     if not isinstance(data, dict):
         return False
     pkg = data.get("package")

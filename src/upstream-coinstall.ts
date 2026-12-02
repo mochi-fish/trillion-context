@@ -13,8 +13,9 @@
  *   2. On the machine, an upstream proxy can answer health on the port our
  *      launcher probes. Our launcher must neither adopt it (her traffic would
  *      ride a build we did not ship) nor shut it down (it belongs to someone
- *      else). Our health answer carries a `package` field; a responder without
- *      one whose version lacks the fork's `-fish.` tag is upstream. */
+ *      else). Our health answer carries a `package` field (1.0.0 on); a responder
+ *      without one is ours only when its version carries the `-fish.` tag the
+ *      fork's builds before 1.0.0 used (0.1.213-fish.<n>), otherwise upstream. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -95,8 +96,9 @@ export function explainCoinstallError(err: unknown, finding: UpstreamCoinstall =
 }
 
 /** A /__bili/health answer from an upstream billion-context proxy (not one of
- *  ours): no `package` field and a version without the fork's `-fish.` tag, or
- *  a `package` naming upstream. Answers without a version string are not
+ *  ours): no `package` field and a version without the `-fish.` tag of the
+ *  fork's pre-1.0.0 builds, or a `package` naming upstream (every build from
+ *  1.0.0 on sends `package`). Answers without a version string are not
  *  judged (pre-#3544 builds and test doubles that carry no generation). */
 export function isUpstreamHealthAnswer(data: { package?: unknown; version?: unknown }): boolean {
     if (typeof data.package === "string") return data.package === UPSTREAM_PACKAGE;

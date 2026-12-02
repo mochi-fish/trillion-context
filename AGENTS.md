@@ -198,7 +198,7 @@ One change = one scope; never bundle unrelated changes or mass whitespace/reform
 1. **`version` changes ONLY in a release commit** made by a maintainer — on `fish/main` or on a `release/*` branch (CI `version-guard` rejects version changes in any other PR). Feature/fix/refactor/docs commits leave it untouched.
 2. **A release commit changes ONLY `version`** (+ `package-lock.json` if it drifts, + the plugin manifest versions synced by `node scripts/sync-codex-plugin-version.mjs`). One bump = one isolated commit `release v{VERSION}`.
 
-The version line today is `<upstream base>-fish.<n>` (e.g. `0.1.213-fish.1202`), and `release-npm-trillion.yml` requires a `-fish.` version and a tag `v{VERSION}` equal to it. If the version line changes, change the workflow check in the same commit.
+Versions are this fork's own release line, plain `X.Y.Z` from `1.0.0` on (npm refuses to publish a prerelease without `--tag`, so there are no prerelease versions); the upstream release the code is based on is recorded separately as `trillion.upstreamBase` in `package.json` (also reported by `/__trillion/health`). `release-npm-trillion.yml` requires a plain `X.Y.Z` version and a tag `v{VERSION}` equal to it. Builds up to `0.1.213-fish.1129` used `<upstream base>-fish.<n>`; `isVersionNewer` still orders those after their upstream base, and a health answer without a `package` field is judged ours only when its version carries `-fish.`.
 
 ## 5. Release Workflow
 

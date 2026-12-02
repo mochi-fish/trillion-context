@@ -5,7 +5,7 @@
 //   - 浏览器那一半的模块 id 等于包名；
 //   - 命令行是 trillion / trillion-proxy，没有 bili；`--version`、`--help` 跑得通。
 // 不起代理、不连端口；子进程的家目录指到 <目录>/home。
-// （从 export/npm-1201 搬来；0.1.213-fish.1202 起源码本身就是这个包，不再有发包前的改名，build-info 里也就没有 npmIdentity。）
+// （从 export/npm-1201 搬来；1.0.0 起源码本身就是这个包，不再有发包前的改名，build-info 里也就没有 npmIdentity。）
 //
 // 用法：node scripts/npm/smoke-installed.mjs <包.tgz> <目录> [-- <传给 npm 的额外参数，如 --offline>]
 //   <目录> 是空的：在里面 `npm install <包.tgz>`（要能取到依赖的元数据）。

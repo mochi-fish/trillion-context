@@ -25,6 +25,25 @@ function readPkgField(field: string, fallback: string): string {
 export const VERSION = readPkgField("version", "dev");
 export const PACKAGE_NAME = readPkgField("name", "@mochi-fish/trillion-context");
 
+/** trillion-context: the upstream billion-context release this build is based on
+ *  (package.json `trillion.upstreamBase`). The fork numbers its own releases
+ *  (1.0.0 on), so the version alone no longer says which upstream code it carries.
+ *  Display and health only — never used for update decisions. */
+export const UPSTREAM_BASE = readUpstreamBase();
+
+function readUpstreamBase(): string {
+    const here = fileURLToPath(import.meta.url);
+    for (const rel of ["..", "../.."]) {
+        try {
+            const base = (JSON.parse(readFileSync(path.join(path.dirname(here), rel, "package.json"), "utf8")) as { trillion?: { upstreamBase?: unknown } }).trillion?.upstreamBase;
+            return typeof base === "string" && base.length > 0 ? base : "unknown";
+        } catch {
+            // try the next candidate, then the fallback
+        }
+    }
+    return "unknown";
+}
+
 // Which git commit this running code was built from. Display-only (never used
 // for update decisions — the updater compares package.json semver).
 // Resolution order:

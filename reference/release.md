@@ -21,8 +21,9 @@ An Agent may do steps 1–3 locally and propose the release; steps 4–5 are a m
    node scripts/sync-codex-plugin-version.mjs        # plugin manifest versions follow package.json
    git commit -am "release v<VERSION>"
    ```
-   The version line today is `<upstream base>-fish.<n>` (e.g. `0.1.213-fish.1202`);
-   the workflow rejects a version without `-fish.`.
+   Versions are plain `X.Y.Z` (this fork's own line, `1.0.0` on); the workflow rejects
+   anything else, prereleases included. When the code moves to a newer upstream base,
+   update `trillion.upstreamBase` in `package.json` in the same release commit.
 3. **Pre-flight** on that commit: `npm run typecheck`, the targeted suites for what changed
    since the last tag, `npm run build`. Optionally run the workflow by hand
    (`workflow_dispatch`, `publish` unchecked) on the branch: it does everything except the
@@ -31,7 +32,7 @@ An Agent may do steps 1–3 locally and propose the release; steps 4–5 are a m
 5. **Tag and push the tag**: `git tag v<VERSION> && git push origin v<VERSION>`.
    The workflow checks that the tag equals the package.json version, the package identity
    (name, bins `trillion` / `trillion-proxy`, repository) and the manifest sync, runs the
-   tests this fork added or changed since `v0.1.213` (and the changed kernel tests), builds,
+   tests this fork added or changed since the upstream base tag (`v` + `trillion.upstreamBase`, and the changed kernel tests), builds,
    packs, smoke-tests the tarball in an empty directory, and hands the tarball to a separate
    `publish` job (environment `npm`, `id-token: write`) that only verifies its checksum and
    publishes it.

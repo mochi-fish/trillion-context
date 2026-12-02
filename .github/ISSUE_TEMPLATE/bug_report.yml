@@ -26,7 +26,7 @@ body:
     attributes:
       label: trillion version *
       description: "Output of `trillion --version`. If not on the latest release, please upgrade and confirm it still reproduces first."
-      placeholder: "0.1.213-fish.1202"
+      placeholder: "1.0.0"
     validations:
       required: true
 

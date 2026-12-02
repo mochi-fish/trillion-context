@@ -1,6 +1,9 @@
 {
   "name": "@mochi-fish/trillion-context",
-  "version": "0.1.213-fish.1202",
+  "version": "1.0.0",
+  "trillion": {
+    "upstreamBase": "0.1.213"
+  },
   "description": "trillion-context: a companion-oriented fork of billion-context (https://github.com/ranxianglei/billion-context, MIT with an attribution term) — context compression for long-lived agent sessions.",
   "type": "module",
   "main": "dist/index.js",
