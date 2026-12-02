@@ -13,11 +13,14 @@ on:
     # every push; `labeled` lets the `ci:full` label widen a PR to the FULL
     # matrix without a re-push (other labels no-op in the plan job).
     types: [opened, synchronize, reopened, labeled]
-  # Three-layer CI (#3295): pushes and PRs pay for the CORE matrix; every 30
-  # minutes this cron asks the plan job whether fish/main moved since the last
-  # green scheduled run, and only then runs the FULL matrix there.
+  # Three-layer CI (#3295): pushes and PRs pay for the CORE matrix; once a
+  # day this cron asks the plan job whether fish/main moved since the last
+  # green scheduled run, and only then runs the FULL matrix there
+  # (trillion-context: daily instead of upstream's every 30 minutes — this
+  # repository moves slowly, and a red full run would otherwise repeat every
+  # half hour until fixed).
   schedule:
-    - cron: '3/30 * * * *'   # :03/:33 — a few seconds ahead of the lanes (:04+)
+    - cron: '3 18 * * *'   # 18:03 UTC daily
   # Manual runs, e.g. the FULL matrix on a branch before a release tag.
   workflow_dispatch:
     inputs:
@@ -35,7 +38,7 @@ concurrency:
   # #3772: a non-ci:full `labeled` run is skip-scoped by its plan job below —
   # keep it in its own group so it can never cancel the in-flight real run.
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}${{ (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name != 'ci:full') && '-skip' || '' }}
-  # #3331: cancel-in-progress applies WITHIN the group too — a 30-min cron whose
+  # #3331: cancel-in-progress applies WITHIN the group too — a cron whose
   # run outlives the interval would kill its predecessor mid-suite (tokens spent,
   # no green recorded, gate can never skip). Cancel only same-ref superseded
   # runs; scheduled runs queue behind each other instead.

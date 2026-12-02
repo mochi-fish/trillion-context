@@ -1,14 +1,16 @@
 # trillion-context：发 npm 包 @mochi-fish/trillion-context（npm 可信发布 / OIDC，自动带来源证明 provenance）。
 #
 # 触发：
-#   - 推送标签 v<版本>，版本里要有 "-fish."，而且和 package.json 的 version 逐字相同 → 构建、测试、真的发布；
+#   - 推送标签 v<版本>（X.Y.Z，不带预发布后缀），和 package.json 的 version 逐字相同 → 构建、测试、真的发布；
 #   - 手动触发（workflow_dispatch）→ 缺省只构建、测试、npm publish --dry-run；勾上 publish 才真的发。
 # 不用 NPM_TOKEN：发布那一步靠 GitHub 签发的 OIDC 令牌，npm 那边要先把
 #   组织 mochi-fish / 仓库 trillion-context / 工作流文件 release-npm-trillion.yml / 环境 npm
 # 登记成这个包的可信发布者。npm 上还没有这个包时登记不了，所以第一次要手动发。
 #
-# 0.1.213-fish.1202 起源码本身就是 @mochi-fish/trillion-context（包名、命令、目录都改过来了），
+# 1.0.0 起源码本身就是 @mochi-fish/trillion-context（包名、命令、目录都改过来了），
 # 不再在发包前的临时拷贝上改名：这里直接 npm run build、npm pack。
+# 版本号是我们自己的正式版本线（1.0.0 起），上游的底另记在 package.json 的 trillion.upstreamBase。
+# 不发预发布版本：npm 11 发预发布版本必须带 --tag，这里一律不带 --tag（进 latest）。
 #
 # 构建和发布分两个 job：装依赖、跑测试、构建、打包都在没有 id-token 权限的 build 里做；
 # publish 只下载 build 打好的包、核 sha256、发布，不跑仓里的任何代码。
@@ -18,7 +20,7 @@ name: release-npm-trillion
 on:
   push:
     tags:
-      - "v*-fish.*"
+      - "v[0-9]+.[0-9]+.[0-9]+"
   workflow_dispatch:
     inputs:
       publish:
@@ -54,7 +56,10 @@ jobs:
         if: github.event_name == 'push'
         run: |
           V="$(node -p "require('./package.json').version")"
-          case "$V" in *-fish.*) ;; *) echo "::error::version $V is not a -fish.N version"; exit 1 ;; esac
+          if ! printf '%s' "$V" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::version $V is not a plain X.Y.Z release version"
+            exit 1
+          fi
           if [ "$GITHUB_REF_NAME" != "v$V" ]; then
             echo "::error::tag $GITHUB_REF_NAME does not match package.json version v$V"
             exit 1
@@ -74,11 +79,13 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-      - name: Fork tests (files this fork added or changed since v0.1.213)
+      - name: Fork tests (files this fork added or changed since the upstream base)
         run: |
-          FILES="$(git diff --name-only --diff-filter=AM v0.1.213 -- 'tests/*.test.ts' | tr '\n' ' ')"
+          BASE="v$(node -p "require('./package.json').trillion.upstreamBase")"
+          git rev-parse -q --verify "refs/tags/$BASE^{commit}" >/dev/null || { echo "::error::upstream base tag $BASE is missing"; exit 1; }
+          FILES="$(git diff --name-only --diff-filter=AM "$BASE" -- 'tests/*.test.ts' | tr '\n' ' ')"
           node --import ./tests/preload-storage-baseline.mjs --import ./tests/preload-test-env.mjs --import tsx --test --test-concurrency=4 $FILES
-          KFILES="$(git diff --name-only --diff-filter=AM v0.1.213 -- 'kernel/tests/*.test.ts' | sed 's#^kernel/##' | tr '\n' ' ')"
+          KFILES="$(git diff --name-only --diff-filter=AM "$BASE" -- 'kernel/tests/*.test.ts' | sed 's#^kernel/##' | tr '\n' ' ')"
           if [ -n "$KFILES" ]; then (cd kernel && node --import tsx --test $KFILES); fi
 
       - name: Build
@@ -97,7 +104,7 @@ jobs:
         run: node scripts/npm/smoke-installed.mjs "$(ls "$RUNNER_TEMP"/npm-out/*.tgz)" "$RUNNER_TEMP/smoke"
 
       - name: npm publish --dry-run
-        run: npm publish "$(ls "$RUNNER_TEMP"/npm-out/*.tgz)" --access public --tag latest --dry-run
+        run: npm publish "$(ls "$RUNNER_TEMP"/npm-out/*.tgz)" --access public --dry-run
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -133,5 +140,8 @@ jobs:
 
       - name: Publish (trusted publishing, provenance)
         run: |
-          npm --version
-          npm publish "$(ls npm-out/*.tgz)" --access public --tag latest --provenance
+          # trusted publishing (OIDC) needs npm >= 11.5.1
+          NPMV="$(npm --version)"
+          echo "npm $NPMV"
+          node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$NPMV" || { echo "::error::npm $NPMV is too old for trusted publishing (needs >= 11.5.1)"; exit 1; }
+          npm publish "$(ls npm-out/*.tgz)" --access public --provenance
