@@ -91,6 +91,28 @@ jobs:
       - name: Build
         run: npm run build
 
+      # 打包前的隐私扫描：扫 npm 要放进包的那些文件（npm pack --dry-run 列的清单，拷到临时目录里），
+      # 按仓库根 .privacy-scan.json 的 allow / allowBinary / built 扫（dist/** 按构建产物扫）。
+      # 只跑公开规则：私有层只在维护者那台机器上。扫描器钉精确版本。
+      - name: Privacy scan (public rules, the files that go into the package)
+        run: |
+          set -euo pipefail
+          SCAN="$RUNNER_TEMP/scan-pkg"
+          rm -rf "$SCAN" && mkdir -p "$SCAN"
+          npm pack --dry-run --json --ignore-scripts > "$RUNNER_TEMP/packlist.json"
+          node -e '
+            const fs = require("fs"), path = require("path");
+            const [list, out] = process.argv.slice(1);
+            const files = JSON.parse(fs.readFileSync(list, "utf8"))[0].files;
+            for (const f of files) {
+              const to = path.join(out, f.path);
+              fs.mkdirSync(path.dirname(to), { recursive: true });
+              fs.copyFileSync(f.path, to);
+            }
+            console.log(`${files.length} files to scan`);
+          ' "$RUNNER_TEMP/packlist.json" "$SCAN"
+          npx --yes @mochi-fish/privacy-scan@0.3.0 --config .privacy-scan.json "$SCAN"
+
       - name: Pack
         run: |
           mkdir -p "$RUNNER_TEMP/npm-out"
