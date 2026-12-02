@@ -22,7 +22,7 @@ import * as tar from "tar";
 // update-backoff.test.ts / update-owner-lane-backoff.test.ts.
 const __cacheRoot = mkdtempSync(path.join(tmpdir(), "bc-2082-smoke-cache-"));
 process.env.XDG_CACHE_HOME = path.join(__cacheRoot, "cache");
-const { installViaTarball, readDiskVersion, refreshDshDesktopCopy } = await import("../src/update.ts");
+const { installViaTarball, readDiskVersion, refreshDshDesktopCopy, registryPackagePath } = await import("../src/update.ts");
 const { DSH_PACKAGE } = await import("../src/dsh-channel.ts");
 import { rmrf } from "./tmp-rm.ts";
 
@@ -69,7 +69,7 @@ function buildFixture(root: string, storeVersion: string, tarballVersion: string
 function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, integrity: string): void {
     globalThis.fetch = ((url: unknown) => {
         const u = String(url);
-        if (u.endsWith(`/${encodeURIComponent(DSH_PACKAGE)}/${version}`)) {
+        if (u.endsWith(`/${registryPackagePath(DSH_PACKAGE)}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {

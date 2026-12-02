@@ -20,7 +20,7 @@ import * as tar from "tar";
 // discipline as update-backoff.test.ts).
 const __cacheRoot = mkdtempSync(path.join(tmpdir(), "bc-desktop-inplace-cache-"));
 process.env.XDG_CACHE_HOME = path.join(__cacheRoot, "cache");
-const { installViaTarball, readDiskVersion, refreshDshDesktopCopy, dshDesktopCopyPathMatches } = await import("../src/update.ts");
+const { installViaTarball, readDiskVersion, refreshDshDesktopCopy, dshDesktopCopyPathMatches, registryPackagePath } = await import("../src/update.ts");
 import { refreshDshProfileBundles, syncDshProfileManifestSpec } from "../src/dsh-channel.ts";
 import { rmrf } from "./tmp-rm.ts";
 
@@ -126,7 +126,7 @@ function buildDesktopFixture(root: string, storeVersion: string, tarballVersion:
 function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, integrity: string): void {
     globalThis.fetch = ((url: unknown) => {
         const u = String(url);
-        if (u.endsWith(`/${encodeURIComponent("@mochi-fish/trillion-context")}/${version}`)) {
+        if (u.endsWith(`/${registryPackagePath("@mochi-fish/trillion-context")}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {

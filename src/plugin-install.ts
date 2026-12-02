@@ -224,6 +224,14 @@ export function piPackageStrings(packages: unknown): string[] {
     return Array.isArray(packages) ? packages.filter((p): p is string => typeof p === "string") : [];
 }
 
+// trillion-context: an entry isPiEntry() matches that is not ours is
+// upstream billion-context (or its old billion-context-pi package). It is
+// still replaced on install — two compression plugins would both compress —
+// and both install and update say so in plain words.
+export function isUpstreamPiEntry(entry: string, root: string): boolean {
+    return isPiEntry(entry, root) && !isTrillionPiEntry(entry, root);
+}
+
 function isTrillionPiString(p: unknown, root: string): boolean {
     return typeof p === "string" && isPiEntry(p, root);
 }
@@ -246,8 +254,10 @@ function piInstall(): string {
     // idea their config changed. Project-scope reminder mirrors the opencode
     // installer's LOCAL-scope note: a `pi install -l` entry lives in
     // <project>/.pi/settings.json, which this global strip never touches.
+    const upstream = removed.filter((p) => isUpstreamPiEntry(p, root));
     const note = removed.length > 0
         ? `\npi: replaced existing entries: ${removed.join(", ")}`
+          + (upstream.length > 0 ? `\npi: pi settings listed upstream billion-context (${upstream.join(", ")}); it is replaced with @mochi-fish/trillion-context so only one compression plugin loads` : "")
           + "\npi: also check <project>/.pi/settings.json — a project-scope billion-context-pi entry (pi install -l) lives there, not in this global settings"
         : "";
     const form = entry === PI_NPM_ENTRY ? " (pi-managed — pi installs it; the proxy self-refreshes it via `pi update --extension npm:@mochi-fish/trillion-context`, or run that manually)" : "";
@@ -2621,8 +2631,12 @@ async function updateLane(agent: PluginAgent, opts: PluginUpdateOpts, log: (leve
         if (list.some((p) => /^npm:@mochi-fish\/trillion-context(@|$)/.test(p))) {
             return ["pi: the plugin copy is pi-managed (npm:@mochi-fish/trillion-context) — `pi update` upgrades it; trillion never overwrites it (#991)"];
         }
-        if (list.some((p) => isPiEntry(p, root))) {
+        if (list.some((p) => isTrillionPiEntry(p, root))) {
             return ["pi: entry points at this checkout — rebuild the checkout (`npm run build`) to pick up changes"];
+        }
+        const upstream = list.filter((p) => isUpstreamPiEntry(p, root));
+        if (upstream.length > 0) {
+            return [`pi: pi settings load upstream billion-context (${upstream.join(", ")}), not trillion-context — nothing of ours to update; \`trillion plugin install pi\` replaces it with @mochi-fish/trillion-context`];
         }
         return ["pi: not installed"];
     }

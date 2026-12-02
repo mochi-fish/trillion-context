@@ -49,6 +49,7 @@ const {
     clearOwnerLaneBackoff,
     ownerLaneKey,
     ownerLaneIntervalMs,
+    registryPackagePath,
 } = await import("../src/update.ts");
 const { _setPiRunnersForTest } = await import("../src/pi-channel.ts");
 const { _setDshRunnersForTest } = await import("../src/dsh-channel.ts");
@@ -106,7 +107,7 @@ function stubRegistryFetch(tgz: Buffer, tarballUrl: string, version: string, int
     globalThis.fetch = ((url: unknown) => {
         hits.count += 1;
         const u = String(url);
-        if (u.endsWith(`/${encodeURIComponent("@mochi-fish/trillion-context")}/${version}`)) {
+        if (u.endsWith(`/${registryPackagePath("@mochi-fish/trillion-context")}/${version}`)) {
             return Promise.resolve(new Response(JSON.stringify({ dist: { tarball: tarballUrl, integrity } }), { headers: { "content-type": "application/json" } }));
         }
         if (u === tarballUrl) {

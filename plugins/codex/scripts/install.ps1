@@ -89,8 +89,13 @@ if (-not $codexBin) {
     throw "找不到 codex 可执行文件。请确认已安装 Codex 桌面版或 codex CLI。"
 }
 $existing = & $codexBin plugin marketplace list 2>&1 | Out-String
-if ($existing -match "billion-context") {
+# trillion-context 的 marketplace 和插件沿用了上游的名字 billion-context（Codex 里已装的
+# 照旧认得），所以不能按名字判断「已注册」：上游 ranxianglei/billion-context 注册的也叫这个名字。
+# 按仓库地址认我们的；名字被上游占着时停下，让用户先移除上游的 marketplace。
+if ($existing -match [regex]::Escape($repo)) {
     Write-Ok "marketplace 已存在"
+} elseif ($existing -match "billion-context") {
+    throw "已注册的 billion-context marketplace 不是 $repo（多半是上游 ranxianglei/billion-context），和本插件同名。先执行 codex plugin marketplace remove billion-context，再重跑本脚本。"
 } else {
     if (-not $WhatIfOnly) {
         Invoke-Codex plugin marketplace add $repo

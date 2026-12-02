@@ -204,7 +204,7 @@ export function registerCompactionDisable(ctx: CompactionDisableHost): void {
         }, { global: true });
     }
     // Publish only after the middleware is registered; the host owns both lifetimes.
-    ctx.reflect?.provide?.(TRILLION_COMPACTION_DISABLE_SERVICE, Object.freeze({ owner: "billion-context", issue: "#3354" }));
+    ctx.reflect?.provide?.(TRILLION_COMPACTION_DISABLE_SERVICE, Object.freeze({ owner: "trillion-context", issue: "#3354" }));
 }
 
 type CompactionOverlayGap = "no-config-hook" | "no-service-provide";

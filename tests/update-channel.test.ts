@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isVersionNewer, normalizeRegistryBase, normalizeUpdateTag, registryUrlFor } from "../src/update.ts";
+import { isVersionNewer, normalizeRegistryBase, normalizeUpdateTag, registryPackagePath, registryPackumentUrl, registryUrlFor } from "../src/update.ts";
 
 test("isVersionNewer compares numeric segments", () => {
     assert.equal(isVersionNewer("0.1.43", "0.1.41"), true);
@@ -47,6 +47,15 @@ test("normalizeUpdateTag defaults to latest and trims/blank-folds", () => {
     assert.equal(normalizeUpdateTag("  "), "latest");
     assert.equal(normalizeUpdateTag("dev"), "dev");
     assert.equal(normalizeUpdateTag(" dev "), "dev");
+});
+
+test("trillion-context: scoped names are spelled @scope%2Fname (npm CLI form) in every registry URL", () => {
+    assert.equal(registryPackagePath("@mochi-fish/trillion-context"), "@mochi-fish%2Ftrillion-context");
+    assert.equal(registryPackagePath("billion-context"), "billion-context");
+    assert.equal(registryUrlFor("@mochi-fish/trillion-context", "latest"), "https://registry.npmjs.org/@mochi-fish%2Ftrillion-context/latest");
+    assert.equal(registryUrlFor("@mochi-fish/trillion-context-advisories", "latest"), "https://registry.npmjs.org/@mochi-fish%2Ftrillion-context-advisories/latest");
+    assert.equal(registryPackumentUrl("@mochi-fish/trillion-context"), "https://registry.npmjs.org/@mochi-fish%2Ftrillion-context");
+    assert.equal(registryPackumentUrl("billion-context"), "https://registry.npmjs.org/billion-context");
 });
 
 test("registryUrlFor encodes exotic tag names and only follows them when explicitly configured", () => {

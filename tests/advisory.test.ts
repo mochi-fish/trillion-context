@@ -149,8 +149,8 @@ test("matchAdvisories: range, prerelease inclusion, fail-open on garbage", () =>
 
 test("resolveAdvisoryUrl: explicit override wins, default is the companion package", () => {
     assert.equal(resolveAdvisoryUrl("  https://example.test/feed.json "), "https://example.test/feed.json");
-    assert.ok(resolveAdvisoryUrl(undefined).endsWith("/@mochi-fish/trillion-context-advisories/latest"));
-    assert.ok(resolveAdvisoryUrl("   ").endsWith("/@mochi-fish/trillion-context-advisories/latest"));
+    assert.ok(resolveAdvisoryUrl(undefined).endsWith("/@mochi-fish%2Ftrillion-context-advisories/latest"));
+    assert.ok(resolveAdvisoryUrl("   ").endsWith("/@mochi-fish%2Ftrillion-context-advisories/latest"));
 });
 
 const EVAL_URL = "https://registry.test/billion-context-advisories/latest";

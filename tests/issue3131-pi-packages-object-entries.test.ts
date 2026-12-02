@@ -97,6 +97,7 @@ test("pi install/remove preserve object-form packages entries (#3131)", async ()
         await withEnv({ PI_CODING_AGENT_DIR: agentDir }, async () => {
             const out = pluginInstall("pi");
             assert.match(out, /replaced existing entries: npm:billion-context/);
+            assert.match(out, /pi settings listed upstream billion-context \(npm:billion-context\); it is replaced with @mochi-fish\/trillion-context/);
             const data = JSON.parse(fs.readFileSync(file, "utf8")) as { packages: unknown[] };
             assert.deepEqual(data.packages, [localPkgs[0], entry]);
         });

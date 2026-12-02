@@ -392,7 +392,7 @@ def _opener() -> urllib.request.OpenerDirector:
 
 def http_get_json(url: str, timeout: float) -> Optional[Any]:
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": f"billion-context-{AGENT_NAME}"})
+        req = urllib.request.Request(url, headers={"User-Agent": f"trillion-context-{AGENT_NAME}"})
         with _opener().open(req, timeout=timeout) as resp:
             body = resp.read()
             return json.loads(body.decode("utf-8")) if body else None
@@ -405,7 +405,7 @@ def http_post_json(url: str, payload: Dict[str, Any], timeout: float) -> Tuple[O
         data = json.dumps(payload).encode("utf-8")
         req = urllib.request.Request(
             url, data=data, method="POST",
-            headers={"Content-Type": "application/json", "User-Agent": f"billion-context-{AGENT_NAME}"},
+            headers={"Content-Type": "application/json", "User-Agent": f"trillion-context-{AGENT_NAME}"},
         )
         try:
             with _opener().open(req, timeout=timeout) as resp:

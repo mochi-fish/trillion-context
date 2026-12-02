@@ -56,9 +56,24 @@ export function normalizeUpdateTag(tag: string | undefined): string {
     return (tag ?? "latest").trim() || "latest";
 }
 
+/** trillion-context: the package-name segment of a registry URL, spelled the
+ *  way the npm CLI does — a scoped name keeps its "@" and encodes only the
+ *  slash ("@mochi-fish%2Ftrillion-context"); some mirrors and private
+ *  registries reject an unencoded slash. Every registry URL here (dist-tag
+ *  docs, the packument, one version's doc) goes through it. */
+export function registryPackagePath(packageName: string): string {
+    const m = /^@([^/]+)\/([^/]+)$/.exec(packageName);
+    return m ? `@${encodeURIComponent(m[1]!)}%2F${encodeURIComponent(m[2]!)}` : encodeURIComponent(packageName);
+}
+
 /** Registry URL for a package's dist-tag document (exported for tests). */
 export function registryUrlFor(packageName: string, tag: string): string {
-    return `${REGISTRY_BASE}/${packageName}/${encodeURIComponent(tag)}`;
+    return `${REGISTRY_BASE}/${registryPackagePath(packageName)}/${encodeURIComponent(tag)}`;
+}
+
+/** Registry URL for a package's full document (the packument). */
+export function registryPackumentUrl(packageName: string): string {
+    return `${REGISTRY_BASE}/${registryPackagePath(packageName)}`;
 }
 // update.checkIntervalMs / TRILLION_UPDATE_CHECK_INTERVAL_MS override the check
 // period in ms (must be > 0) so the hermetic e2e suite need not wait 3 minutes
@@ -1466,7 +1481,7 @@ async function passUpdatePolicyGate(args: {
                 currentVersion: args.currentVersion,
                 latest: args.latest,
                 doc,
-                packumentUrl: `${REGISTRY_BASE}/${encodeURIComponent(args.packageName)}`,
+                packumentUrl: registryPackumentUrl(args.packageName),
                 resolveProxy: args.resolveProxy,
             });
             if (res.kind === "deferred") {
@@ -2200,7 +2215,7 @@ async function fetchVersionDoc(
     packageName: string,
     version: string,
 ): Promise<{ tarball?: string; integrity?: string; shasum?: string } | undefined> {
-    const url = `${REGISTRY_BASE}/${encodeURIComponent(packageName)}/${encodeURIComponent(version)}`;
+    const url = `${registryPackumentUrl(packageName)}/${encodeURIComponent(version)}`;
     const dispatcher = egressDispatcher(opts, url);
     try {
         const res = await fetchWithEgress(url, {

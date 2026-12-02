@@ -42,9 +42,19 @@ test("pluginUpdate: pi lane reports its owner by entry form", async () => {
         let lines = await pluginUpdate(["pi"], OPTS);
         assert.match(lines[0], /pi: not installed/);
 
-        // npm entry → host-managed, bili never overwrites
+        // trillion-context: only upstream billion-context listed → said as such, never "this checkout"
         const settings = path.join(home, "agent", "settings.json");
         mkdirSync(path.join(home, "agent"), { recursive: true });
+        writeFileSync(settings, JSON.stringify({ packages: ["npm:billion-context@0.1.213", { source: "x" }] }));
+        lines = await pluginUpdate(["pi"], OPTS);
+        assert.match(lines[0], /pi: pi settings load upstream billion-context \(npm:billion-context@0\.1\.213\), not trillion-context/);
+        assert.match(lines[0], /trillion plugin install pi/);
+        assert.doesNotMatch(lines[0], /this checkout/);
+        writeFileSync(settings, JSON.stringify({ packages: [path.join(home, "src", "billion-context")] }));
+        lines = await pluginUpdate(["pi"], OPTS);
+        assert.match(lines[0], /upstream billion-context/, "a directory named billion-context counts as upstream too");
+
+        // npm entry → host-managed, bili never overwrites
         writeFileSync(settings, JSON.stringify({ packages: ["npm:@mochi-fish/trillion-context"] }));
         lines = await pluginUpdate(["pi"], OPTS);
         assert.match(lines[0], /pi-managed/);

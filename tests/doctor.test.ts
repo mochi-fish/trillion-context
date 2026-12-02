@@ -11,6 +11,7 @@ import { dshBundleShadowWarning, globalVerdict, laneVerdict, renderDoctorReport,
 import { PLUGIN_AGENTS, inspectLanePresence } from "../src/plugin-install.ts";
 import { rmrf } from "./tmp-rm.ts";
 import { PACKAGE_NAME } from "../src/version.ts";
+import { registryPackagePath } from "../src/update.ts";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>): Promise<void> | void {
     const effective: Record<string, string | undefined> = { ...vars };
@@ -540,7 +541,7 @@ test("runDoctor: full report against a mocked registry, sandboxed homes", async 
                 OPENCODE_CONFIG: undefined,
             }, async () => {
                 const report = await runDoctor({ packageName: PACKAGE_NAME, runningVersion: "0.1.143" });
-                assert.ok(urls.some((u) => u.includes(`registry.npmjs.org/${PACKAGE_NAME}/latest`)), `registry URL hit: ${urls.join(", ")}`);
+                assert.ok(urls.some((u) => u.includes(`registry.npmjs.org/${registryPackagePath(PACKAGE_NAME)}/latest`)), `registry URL hit: ${urls.join(", ")}`);
                 assert.equal(report.global.registryVersion, "999.0.0");
                 assert.equal(report.global.updateTag, "latest");
                 assert.deepEqual(report.lanes.map((l) => l.agent).sort(), [...PLUGIN_AGENTS].sort());

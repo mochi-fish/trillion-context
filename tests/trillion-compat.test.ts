@@ -42,6 +42,9 @@ import { _resetStartupNoticesForTest, startupNoticeHistory, takeStartupNotices }
 import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, setOwnEnv, trillionEnvName, unsetOwnEnv, withLegacyEnvTwins } from "../src/env-compat.ts";
 import { canonicalOwnHeaders } from "../src/own-route.ts";
 import { readStoredValue, WEB_CLIENT } from "../src/web/client.ts";
+import { expandExternalSummaryChain, parseExternalSummaryChain, parseExternalSummarySettings } from "../src/external-summary-settings.ts";
+import { detectCurrentZcodeOrigin, zcodeStoreCandidates } from "../src/zcode/json-edit.ts";
+import { unrouteZcode } from "../src/zcode/native.ts";
 import {
     canonicalRouteUrl,
     containsOwnAdminPath,
@@ -503,6 +506,31 @@ describe("own-address checks accept both spellings", () => {
             assert.deepEqual(report.registered, {});
             assert.deepEqual(report.skipped.map((s) => s.name).sort(), ["admin", "tunnel"]);
             for (const s of report.skipped) assert.match(s.reason, /proxy recursion/);
+        });
+        test(`/${seg}/: external summary endpoint guard (explicit and derived)`, () => {
+            const target = (url: string) => ({ enabled: true, targets: [{ name: "t", protocol: "openai", url, model: "m", credentialRef: "env:K" }] });
+            assert.doesNotThrow(() => parseExternalSummarySettings(target("https://api.example.com/v1/chat/completions")));
+            assert.throws(() => parseExternalSummarySettings(target(`https://relay.example.com/${seg}/https://api.example.com/v1/chat/completions`)), /proxy recursion/);
+            assert.throws(() => parseExternalSummarySettings(target(`https://relay.example.com/__${seg}/v1/chat/completions`)), /proxy recursion/);
+            const chain = parseExternalSummaryChain({ enabled: true, targets: ["r/m"] });
+            const recipe = (baseUrl: string) => ({ r: { baseUrl, api: "openai" as const, apiKeyEnv: "K", models: { m: {} } } });
+            assert.equal(expandExternalSummaryChain(chain, recipe("https://api.example.com/v1")).targets[0]!.url, "https://api.example.com/v1/chat/completions");
+            assert.throws(() => expandExternalSummaryChain(chain, recipe(`https://relay.example.com/${seg}/https://api.example.com/v1`)), /proxy recursion/);
+            assert.throws(() => expandExternalSummaryChain(chain, recipe(`https://relay.example.com/__${seg}`)), /proxy recursion/);
+        });
+        test(`/${seg}/: zcode store — origin read back and unrouted`, () => {
+            const dir = tmp(`zcode-${seg}`);
+            try {
+                const file = zcodeStoreCandidates(dir, "legacy", {})[0]!;
+                fs.mkdirSync(path.dirname(file), { recursive: true });
+                fs.writeFileSync(file, JSON.stringify({ provider: { p: { options: { baseURL: `http://127.0.0.1:18787/${seg}/https://open.example.com/api/v4` } }, q: { options: { baseURL: "https://other.example.com" } } } }));
+                assert.equal(detectCurrentZcodeOrigin(dir, {}), "http://127.0.0.1:18787");
+                unrouteZcode({ dataDir: dir, env: {}, log: () => {} });
+                const after = JSON.parse(fs.readFileSync(file, "utf8")) as { provider: Record<string, { options: { baseURL: string } }> };
+                assert.equal(after.provider.p!.options.baseURL, "https://open.example.com/api/v4");
+                assert.equal(after.provider.q!.options.baseURL, "https://other.example.com");
+                assert.equal(detectCurrentZcodeOrigin(dir, {}), undefined);
+            } finally { rmrf(dir); }
         });
     }
     test("management-plane gate prefix", () => {
