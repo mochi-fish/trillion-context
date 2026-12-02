@@ -1,10 +1,81 @@
 {
-  "$comment": "tools/privacy-scan 的公开配置（发布前的隐私扫描用）。",
+  "$comment": "tools/privacy-scan 的公开配置：推送前（fish-deploy/push.mjs）、本机发包演练（npm-publish.mjs）和 .github/workflows/release-npm-trillion.yml 发包前都按它扫。 built：dist/ 是 tsup 把依赖库整个打进去的产物，少跑在第三方代码里大片误报的几条公开规则；私有层、user-path、lan-host、像真凭据的形状照跑。 allow：别的误报逐个文件、逐条规则放行，每条写明是什么。 allowBinary：paper/figures 里论文的 6 张配图（上游原有，随包发布）；新加二进制要在这里逐个登记。",
   "allow": [
     {
       "path": "tests/fish-host-image-paths.test.ts",
       "rule": "user-path",
-      "reason": "合成的 Windows 8.3 短名路径（C:UsersUSER~1…），测的是短名不被认成家目录"
+      "reason": "合成的 Windows 8.3 短名路径（用户目录那一段写成 USER~1 的临时目录），测的是短名写法的临时目录认不出、按 unknown 处理；USER~1 不是哪台机器上的用户名"
+    },
+    {
+      "path": "CONFIGURATION.md",
+      "rule": "private-ip",
+      "reason": "上游文档 providers 配置示例里按提供方设的 proxy 地址（私网示例，不是哪台真机器）"
+    },
+    {
+      "path": "CONFIGURATION.zh-CN.md",
+      "rule": "private-ip",
+      "reason": "同上，中文版的同一个示例"
+    },
+    {
+      "path": "CONFIGURATION.md",
+      "rule": "qq-context",
+      "reason": "上游文档里的 openai/codex issue 编号、modelContextLimit 示例的 token 数、流里两块数据之间的超时毫秒数（缺省 12 分钟），不是号码"
+    },
+    {
+      "path": "paper/model-driven-incremental-hierarchical-compression-training-free-multi-generational-context-management-for-long-lived-coding-agents.md",
+      "rule": "email",
+      "reason": "上游论文署名里的作者联系地址（上游原文，已经公开）"
+    },
+    {
+      "path": "paper/模型驱动的分层增量压缩-免训练多代上下文管理.md",
+      "rule": "email",
+      "reason": "同上，论文中文版的署名"
+    },
+    {
+      "path": "tests/instance-governance.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里 TRILLION_MCP_PROXY 指的 MCP 代理示例地址（私网）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"
+    },
+    {
+      "path": "tests/omp-native.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里 TRILLION_CONTEXT_ATTACH 指的 attach 目标示例地址（私网）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"
+    },
+    {
+      "path": "tests/opencode-native.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里 attach 目标的示例地址（私网，TRILLION_CONTEXT_ATTACH 和测试里的同一个 origin）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"
+    },
+    {
+      "path": "tests/pi-native.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里 TRILLION_CONTEXT_ATTACH 指的 attach 目标示例地址（私网）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"
+    },
+    {
+      "path": "tests/plugin-agent.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里 TRILLION_MCP_PROXY 指的 MCP 代理示例地址（私网）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"
+    },
+    {
+      "path": "tests/tunnel-guard.test.ts",
+      "rule": "private-ip",
+      "reason": "上游测试数据里的私网和链路本地示例地址：IP 分类与映射写法、隧道目标判定、解析桩和 mDNS 的返回值、TRILLION_TUNNEL_ALLOWED_HOSTS 放行表；地址都是上游原有的"
+    },
+    {
+      "path": "tests/golden/storage-render/chat.json",
+      "rule": "qq-context",
+      "reason": "存储渲染回归基准里每一轮请求体的字节数（golden 是脚本生成的），不是号码"
     }
+  ],
+  "allowBinary": [
+    "paper/figures/fig1-fold-layout.png",
+    "paper/figures/fig2-retention.png",
+    "paper/figures/fig3-marathon-trajectories.png",
+    "paper/figures/fig4-cache-stratification.png",
+    "paper/figures/fig5-corpus-buckets.png",
+    "paper/figures/fig6-capacity-sim.png"
+  ],
+  "built": [
+    "dist/**"
   ]
 }
