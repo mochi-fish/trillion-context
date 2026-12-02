@@ -98,7 +98,9 @@ describe("plugin bypass header (#920)", () => {
         const seen = JSON.parse(h!.captured[0]!.body) as { tools?: unknown[]; messages: unknown[] };
         assert.equal(seen.tools, undefined);
         assert.deepEqual(seen.messages, body.messages);
-        assert.equal(h!.captured[0]!.headers["x-bili-plugin-bypass"], "1");
+        // #6335 / #3905: the bypass MARKER is proxy-private like the
+        // rest of the x-bili-plugin* family and stops at egress; the BODY above stays verbatim.
+        assert.equal(h!.captured[0]!.headers["x-bili-plugin-bypass"], undefined);
     });
 
     it("without the header the same request gets the plugin pipeline (tools injected)", { timeout: 60_000 }, async () => {

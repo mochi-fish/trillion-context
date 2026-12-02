@@ -104,6 +104,36 @@ export function stripRemoteCompactionBetaFeature(headers: Record<string, string>
     else delete headers[betaKey];
 }
 
+/** #6335 / #3905 (upstream PR #3915 was closed unmerged): the
+ *  proxy's own request headers — the x-bili-plugin* family (agent marker,
+ *  conversation id = the HOST's session id, model / window declarations,
+ *  bypass, the evidence-ledger request id) and every other x-bili-* /
+ *  x-trillion-* name — are consumed at THIS instance's ingress. None means
+ *  anything to a model endpoint, yet the HTTP forward copied every inbound
+ *  header through, so a third-party endpoint could string one long
+ *  conversation together by the host's session id. They are dropped at every
+ *  egress that builds headers from an inbound request (buildForwardTarget and
+ *  the Responses WebSocket egress).
+ *
+ *  Kept: the three trillion→trillion protocol markers. x-bili-hop (#300: an
+ *  opaque per-process instance id) and x-bili-tunnel (#409/#1073: literally
+ *  "1") are read by a DOWNSTREAM instance's ingress — chain-skip so a chained
+ *  pair does not compress twice, and the management-plane refusal for tunneled
+ *  requests (the #6334 fix relies on it). x-bili-ws-lane names the WS codec.
+ *  Egress cannot tell a downstream instance from a terminal provider, and none
+ *  of the three carries a session, user or content value. */
+const EGRESS_KEPT_OWN_HEADERS = new Set(["x-bili-hop", "x-bili-tunnel", "x-bili-ws-lane"]);
+
+export function isProxyPrivateHeader(name: string): boolean {
+    const k = name.toLowerCase();
+    return (k.startsWith("x-bili-") || k.startsWith("x-trillion-")) && !EGRESS_KEPT_OWN_HEADERS.has(k);
+}
+
+/** #6335: remove every proxy-private header (see isProxyPrivateHeader). Mutates in place. */
+export function stripProxyPrivateHeaders(headers: Record<string, string>): void {
+    for (const k of Object.keys(headers)) if (isProxyPrivateHeader(k)) delete headers[k];
+}
+
 export function buildForwardHeaders(headers: Record<string, string>): Record<string, string> {
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(headers)) {

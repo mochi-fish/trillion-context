@@ -25,10 +25,10 @@ test("a tagged anthropic turn reaches the fake upstream without the fish header"
         assert.equal(untagged.status, 200);
         assert.ok(h.hits.length >= 2, "both turns reached the upstream");
         for (const hit of h.hits) assert.ok(!hit.headerKeys.includes(HEADER), `${HEADER} leaked to the model endpoint`);
-        // Unrelated headers ride exactly as before (only the new name is stripped).
-        assert.equal(h.hits[0].headers["x-bili-plugin-probe"], "kept");
+        // #6335: every other x-bili-plugin* header stops at egress too (it used to ride on).
+        assert.equal(h.hits[0].headers["x-bili-plugin-probe"], undefined);
         // Same request shape with and without the tag: identical header-name set.
-        const names = (i: number): string[] => h.hits[i].headerKeys.filter((k) => k !== "x-bili-plugin-probe" && k !== "content-length").sort();
+        const names = (i: number): string[] => h.hits[i].headerKeys.filter((k) => k !== "content-length").sort();
         assert.deepEqual(names(0), names(1));
     } finally {
         h.store.cancelAll();

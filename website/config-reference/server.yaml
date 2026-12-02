@@ -403,8 +403,8 @@ entries:
     default: "disabled"
     env: ACP_PROMPT_CACHE_ROUTING
     group: behavior
-    desc_en: "Posture of bili's own `prompt_cache_key` emission (both wires); client-supplied keys always forward verbatim."
-    desc_zh: "bili 自注入 `prompt_cache_key` 的姿态（两条 wire 同时生效）；客户端自带的 key 永远原样转发。"
+    desc_en: "Posture of bili's own `prompt_cache_key` emission (both wires); client-supplied keys always forward verbatim. Also gates the `x-session-id` minted from a plugin host's conversation id (#6335): disabled never sends it."
+    desc_zh: "bili 自注入 `prompt_cache_key` 的姿态（两条 wire 同时生效）；客户端自带的 key 永远原样转发。插件宿主会话 id 转成的 `x-session-id` 也跟着它（#6335）：disabled 时不发。"
   - key: cacheKeepalive.enabled
     type: boolean
     default: "false"

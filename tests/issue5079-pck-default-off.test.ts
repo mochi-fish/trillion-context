@@ -183,8 +183,10 @@ test("#5079 e2e: default-off — plugin lane no longer stamps prompt_cache_key a
         const [b] = h.captured;
         // the affinity BODY signal is gone by default…
         assert.equal(b.body.prompt_cache_key, undefined);
-        // …but the header identity path (workbuddy hub style relays) is untouched
-        assert.equal(b.headers["x-session-id"], "dsh-sid-off");
+        // …and since the #6335 fix the header copy of the same host
+        // session id is too: x-session-id from the plugin conversation id now
+        // follows the same switch (tests/fish-egress-private-headers.test.ts).
+        assert.equal(b.headers["x-session-id"], undefined);
     } finally {
         await h.close();
     }

@@ -10,7 +10,7 @@ import { responsesToCoreWithToolImages } from "./responses-tool-output.js";
 import { identitySig, SnapshotAnchorFallbackError, WS_ANCHORED_REQ_PROP } from "./server/snapshot-render.js";
 import { markWsLaneTransport, withFetchTransport } from "./fetch-transport.js";
 import { TRILLION_HOP_HEADER } from "./server/context-window.js";
-import { connectionNamedHeaders, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
+import { connectionNamedHeaders, stripProxyPrivateHeaders, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
 import { TRILLION_TUNNEL_HEADER } from "./tunnel-guard.js";
 import { normalizeSseLineEndings, finalizeSseLineEndings } from "./sse-util.js";
 import type { WsBridgeCodec, WsBridgeContext, WsBridgeSession } from "./ws-bridge.js";
@@ -99,15 +99,21 @@ function isAzureOpenAiHost(url: string): boolean {
 /** Final wire header set for an upstream Responses WebSocket upgrade: drop
  *  hop-by-hop + sec-websocket- markers, strip codex's own remote-compaction
  *  beta feature (#3073: parity with the HTTP forward path — probe and turn
- *  must present the same surface), then (azure only) the consumed x-bili-*
- *  metadata. Exported so the exact egress decision — including the #2359 azure
- *  custom-header-cap strip — is asserted directly rather than via a permissive
+ *  must present the same surface), then the proxy's own headers: every
+ *  x-bili-* / x-trillion-* on azure (#2359 custom-header cap — a terminal
+ *  provider, markers included), elsewhere all but the hop / tunnel / ws-lane
+ *  markers (#6335, parity with buildForwardTarget). Exported so the exact
+ *  egress decision is asserted directly rather than via a permissive
  *  round-trip mock. */
 export function finalizeResponsesWsUpstreamHeaders(url: string, rawHeaders: FetchOptions["headers"]): Record<string, string> {
     const headers = Object.fromEntries(new Headers(rawHeaders).entries());
     for (const key of Object.keys(headers)) if (UPSTREAM_HOP_HEADERS.has(key) || key.startsWith("sec-websocket-")) delete headers[key];
     stripRemoteCompactionBetaFeature(headers);
-    if (isAzureOpenAiHost(url)) for (const key of Object.keys(headers)) if (key.startsWith("x-bili-")) delete headers[key];
+    if (isAzureOpenAiHost(url)) {
+        for (const key of Object.keys(headers)) if (key.startsWith("x-bili-") || key.startsWith("x-trillion-")) delete headers[key];
+    } else {
+        stripProxyPrivateHeaders(headers);
+    }
     return headers;
 }
 

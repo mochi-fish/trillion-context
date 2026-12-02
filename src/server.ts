@@ -155,7 +155,7 @@ import {
     streamKeepAliveMs as knobStreamKeepAliveMs,
 } from "./knobs.js";
 import { TRILLION_HOP_HEADER, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow, LAUNCHER_MODEL_WINDOWS, LAUNCHER_MODEL_MAX_OUTPUTS, launcherContextWindow, launcherMaxOutput, parseLauncherModelWindows, windowSourceLogged } from "./server/context-window.js";
-import { connectionNamedHeaders, NO_IDENTITY_MESSAGE, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
+import { connectionNamedHeaders, isProxyPrivateHeader, NO_IDENTITY_MESSAGE, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
 import { installWebSocketBridge } from "./ws-bridge.js";
 import { codexResponsesCodec, responsesCodec } from "./responses-ws.js";
 import { currentFetchTransport } from "./fetch-transport.js";
@@ -3176,6 +3176,10 @@ export function buildForwardTarget(
         // #1884: loopback re-sign markers are internal to the bili tunnel —
         // they must never reach the upstream (they carry the credential).
         if (lower === APIG_RESIGN_HEADER || lower === APIG_RESIGN_CREDENTIAL_HEADER) continue;
+        // #6335: the proxy's own x-bili-* / x-trillion-*
+        // request headers stay here (only the hop / tunnel / ws-lane markers
+        // ride on) — see isProxyPrivateHeader.
+        if (isProxyPrivateHeader(lower)) continue;
         headers[k] = Array.isArray(v) ? v.join(", ") : v;
     }
     // #300: stamp the chain marker AFTER copying inbound headers so it wins
@@ -3226,8 +3230,18 @@ export function buildForwardTarget(
     // at a relay with zero usable session signal and lose sticky routing /
     // cache pools (workbuddy hub and sub2api both key off x-session-id).
     // Treat it like "no header": forward the affinity as x-session-id.
+    // #6335: that value is the HOST's own session id (dsh's
+    // conversation id); sent as x-session-id it lets the model endpoint string
+    // one long conversation together. It now goes out only when the operator
+    // opted into relay affinity with promptCache.routing auto / enabled — the
+    // switch that already governs the body-side prompt_cache_key stamp of the
+    // same value (#5079); with the default ("disabled") it stays in the proxy.
+    // A client's own conversation header still forwards verbatim, and a
+    // body-carried client identity is still mirrored: the client already sends
+    // both to the endpoint itself.
     const convSource = conversationHeaderSource(req.headers);
-    if (affinity && (!convSource || convSource.name === "x-bili-plugin-conversation")) {
+    const pluginConversationOut = convSource?.name === "x-bili-plugin-conversation" && effectivePromptCacheRouting(opts.promptCache) !== "disabled";
+    if (affinity && (!convSource || pluginConversationOut)) {
         headers["x-session-id"] = affinity;
     }
     const decision = resolveProxyDecision(opts.routes, opts.proxy, route?.rewrittenUrl ?? upstreamUrl, opts.proxyFallback);
