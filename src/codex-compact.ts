@@ -8,10 +8,10 @@ import { codexCompactMode as knobCodexCompactMode } from "./knobs.js";
 // loop/tag-echo-filter.ts, so importing it back would close an ESM cycle and
 // crash on the TDZ of CODEX_FORGED_HANDOFF_HEADER. Same discipline as
 // session-id.ts / anon-provenance.ts reading the wire literal.
-const BILI_PLUGIN_MARKER = "x-bili-plugin";
+const TRILLION_PLUGIN_MARKER = "x-bili-plugin";
 
 function declaredPluginAgent(headers: Record<string, string | string[] | undefined>): string | undefined {
-    const v = headers[BILI_PLUGIN_MARKER];
+    const v = headers[TRILLION_PLUGIN_MARKER];
     const s = Array.isArray(v) ? v[0] : v;
     const t = typeof s === "string" ? s.trim() : undefined;
     return t !== undefined && t.length > 0 ? t : undefined;
@@ -29,7 +29,7 @@ const CODEX_UA_PREFIXES = ["codex_cli_rs/", "codex_exec/", "codex desktop/"];
 export type CodexCompactMode = "intercept" | "pass";
 
 // Read per-request (not cached at startup) so a running proxy can flip the
-// kill-switch without a restart (env BILI_CODEX_COMPACT or config codexCompact).
+// kill-switch without a restart (env TRILLION_CODEX_COMPACT or config codexCompact).
 export function codexCompactMode(): CodexCompactMode {
     return knobCodexCompactMode();
 }

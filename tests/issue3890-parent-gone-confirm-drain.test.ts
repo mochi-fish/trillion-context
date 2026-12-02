@@ -96,8 +96,8 @@ test("#3890 shutdown backstop extends while a connection is alive, then exits wh
     env.XDG_STATE_HOME = path.join(root, "state");
     env.XDG_CACHE_HOME = path.join(root, "cache");
     for (const d of [env.XDG_CONFIG_HOME, env.XDG_STATE_HOME, env.XDG_CACHE_HOME]) mkdirSync(d, { recursive: true });
-    delete env.BILI_PARENT_PID;
-    delete env.BILLION_CONTEXT_PROXY;
+    delete env.TRILLION_PARENT_PID;
+    delete env.TRILLION_CONTEXT_PROXY;
     const child = spawn(process.execPath, ["--import", "tsx", FIXTURE], { env, stdio: ["ignore", "pipe", "pipe"] });
     let stdout = "";
     let stderr = "";

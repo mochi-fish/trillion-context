@@ -81,7 +81,7 @@ export interface Ports {
    *  attribute on the render node. Default false: neither runs, so a
    *  flag-off core renders byte-identically to pre-#4313 masters (hydrated
    *  ts values are carried but never displayed). Set true by hosts whose
-   *  session opted in via compress.messageTimestamps / BILI_MESSAGE_TIMESTAMPS.
+   *  session opted in via compress.messageTimestamps / TRILLION_MESSAGE_TIMESTAMPS.
    *  Resolved ONCE per core (instance scope) — storage-layer stamping stays
    *  unconditional either way, so enabling later renders full history times. */
   timestamps?: boolean;

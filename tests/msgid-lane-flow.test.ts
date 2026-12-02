@@ -45,10 +45,10 @@ async function harness(pin: boolean): Promise<Harness> {
     // the in-memory canonical either way; only with the feature ON does the
     // assembled body re-stamp biliMsgIds so the pipeline session (and the
     // unified rows) carry the client ids too — the full end-to-end pin.
-    if (pin) process.env.BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY = "1";
-    else delete process.env.BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
+    if (pin) process.env.TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY = "1";
+    else delete process.env.TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();

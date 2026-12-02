@@ -58,13 +58,13 @@ export function _resetIdleTimerSeamsForTest(): void {
 }
 
 /** Idle-timeout budget for upstream requests; overridable via
- *  BILI_UPSTREAM_TIMEOUT_MS (milliseconds). Read on each call so tests can
+ *  TRILLION_UPSTREAM_TIMEOUT_MS (milliseconds). Read on each call so tests can
  *  tune it live. Local-model deployments with very large contexts can need
  *  prefills longer than the 12-minute default before their first token.
  *
  *  This budget is the SOLE silence bound by design: there is deliberately no
  *  finer-grained mid-stream stall detector. A #1452-era opt-in guard
- *  (BILI_STREAM_STALL_MS) was retired in #1706/#1714 — local-model
+ *  (TRILLION_STREAM_STALL_MS) was retired in #1706/#1714 — local-model
  *  deployments legitimately go silent for minutes mid-stream (thinking
  *  phases, long prefills), so any finite sub-budget false-positived healthy
  *  turns into truncations. Do not re-add a shorter timer here. */
@@ -401,7 +401,7 @@ function parseJsonObject(text: string): object | undefined {
 /** Total requests per replay attempt (initial + retries). */
 export const REPLAY_MAX_ATTEMPTS = 3;
 
-/** Total requests per replay attempt; overridable via BILI_REPLAY_RETRY_MAX
+/** Total requests per replay attempt; overridable via TRILLION_REPLAY_RETRY_MAX
  *  (1 = legacy fail-fast behavior, no retry). Read on each call so tests can
  *  tune it live. */
 export function replayMaxAttempts(): number {
@@ -504,8 +504,8 @@ export async function fetchWithRetry(
  *  DNS/reset/refused blip killed the whole round while acp-loop/preflight
  *  already replayed. Unlike fetchWithRetry this retries ONLY pre-response
  *  network deaths (isFailFastUpstreamKind — nothing reached the upstream, so a
- *  replay cannot double-deliver) under the same BILI_REPLAY_RETRY_MAX /
- *  BILI_REPLAY_RETRY_BASE_MS budget and backoff; it NEVER touches HTTP-level
+ *  replay cannot double-deliver) under the same TRILLION_REPLAY_RETRY_MAX /
+ *  TRILLION_REPLAY_RETRY_BASE_MS budget and backoff; it NEVER touches HTTP-level
  *  verdicts — any response (ok, 4xx, 5xx alike) is returned to the caller
  *  untouched, because the main path passes upstream error bodies through
  *  verbatim and must not convert them into proxy-side errors (fetchWithRetry

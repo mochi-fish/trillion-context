@@ -24,13 +24,13 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // The D-lane renders from the unified store's tail view, so its sidecar must be
-// open. Pin shadow explicitly: an ambient BILI_STORAGE_UNIFIED of legacy/0/false
+// open. Pin shadow explicitly: an ambient TRILLION_STORAGE_UNIFIED of legacy/0/false
 // (or a config value) otherwise resolves mode to "legacy", where maybeOpen returns
 // null SILENTLY and every D-on test degrades to the legacy path (#3771).
-process.env.BILI_STORAGE_UNIFIED = "shadow";
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-snap-hermetic-")), "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-snap-hermetic-")), "no-config.json");
 
 import { defaultConfig } from "acp-kernel";
 import { __setMessageIdSaltForTests } from "acp-kernel/wire";
@@ -171,7 +171,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>, storeEnabled: bool
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
         __setMessageIdSaltForTests(null);
-        delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+        delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
         store.closeQuietly();
         void rmrf(dir);
     }
@@ -290,7 +290,7 @@ async function armBlock(h: Harness, label: string): Promise<void> {
 }
 
 test("D on: steady state — anchor rendered once, covered rows absent, prefix byte-stable", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-steady", history, history);
@@ -324,7 +324,7 @@ test("D on: steady state — anchor rendered once, covered rows absent, prefix b
 });
 
 test("D on: identity-seed upgrade — outbound prefix byte-identical, block alive, no destroy verdict", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-upg", history, history);
@@ -355,7 +355,7 @@ test("D on: identity-seed upgrade — outbound prefix byte-identical, block aliv
 });
 
 test("D on: client drops/checkpoints the covered region — server-authoritative prefix, client checkpoint ignored", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-drop", history, history);
@@ -404,7 +404,7 @@ test("D on: client drops/checkpoints the covered region — server-authoritative
 });
 
 test("D on: rewind — dropped tail messages do not come back", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-rw", history, history);
@@ -424,7 +424,7 @@ test("D on: rewind — dropped tail messages do not come back", async () => {
 });
 
 test("D on: protocol switch mid-session — anchors render on the new wire, session not forked", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-switch", history, history);
@@ -448,7 +448,7 @@ test("D on: protocol switch mid-session — anchors render on the new wire, sess
 });
 
 test("D off (default): the seed-upgrade scenario churns — documents the bug this lane fixes", async () => {
-    delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+    delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-legacy", history, history);
@@ -470,7 +470,7 @@ test("D off (default): the seed-upgrade scenario churns — documents the bug th
 });
 
 test("D on but storage unavailable: legacy fallback, request still served", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, h.openaiUrl, "s-nostore", history, history);
@@ -541,7 +541,7 @@ function prefixThroughSummary(joined: string): string | null {
 }
 
 test("D on · google: steady state — anchor rendered once, covered rows suppressed, prefix byte-stable", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turnGoogle(h, "g-steady", history, history);
@@ -567,7 +567,7 @@ test("D on · google: steady state — anchor rendered once, covered rows suppre
 });
 
 test("D on · google: identity-seed upgrade — prefix byte-identical, block alive, no destroy verdict", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turnGoogle(h, "g-upg", history, history);
@@ -597,7 +597,7 @@ test("D on · google: identity-seed upgrade — prefix byte-identical, block ali
 });
 
 test("D off (default) · google: the seed-upgrade scenario churns — documents the bug this lane fixes", async () => {
-    delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+    delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turnGoogle(h, "g-legacy", history, history);
@@ -625,7 +625,7 @@ test("D off (default) · google: the seed-upgrade scenario churns — documents 
 // ---------------------------------------------------------------------------
 
 test("#3812 D on: repeated short user text must not silently truncate history", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         history[2] = { role: "user", content: "继续" }; // a covered-region duplicate of the turn-3 tail
@@ -659,7 +659,7 @@ test("#3812 D on: repeated short user text must not silently truncate history", 
 });
 
 test("#3812 D on: an uncovered same-text sibling in the prefix must render", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const dupText = "DUP_PAYLOAD_MARKER_ " + "SHARED_TEXT_".repeat(60);

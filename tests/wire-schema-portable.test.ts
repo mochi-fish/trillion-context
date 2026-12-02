@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-    BILI_ACP_TOOLS_ANTHROPIC,
-    BILI_ACP_TOOLS_OPENAI,
-    BILI_ACP_TOOLS_RESPONSES,
-    BILI_ACP_TOOLS_GOOGLE,
+    TRILLION_ACP_TOOLS_ANTHROPIC,
+    TRILLION_ACP_TOOLS_OPENAI,
+    TRILLION_ACP_TOOLS_RESPONSES,
+    TRILLION_ACP_TOOLS_GOOGLE,
 } from "../src/compress-tool.js";
 
 /**
@@ -49,10 +49,10 @@ function schemaOf(tool: {
 }
 
 const surfaces: ReadonlyArray<readonly [string, ReadonlyArray<{ name?: string; function?: { name?: string } } | unknown>]> = [
-    ["anthropic", BILI_ACP_TOOLS_ANTHROPIC as unknown as ReadonlyArray<unknown>],
-    ["openai", BILI_ACP_TOOLS_OPENAI as unknown as ReadonlyArray<unknown>],
-    ["responses", BILI_ACP_TOOLS_RESPONSES as unknown as ReadonlyArray<unknown>],
-    ["google", BILI_ACP_TOOLS_GOOGLE as unknown as ReadonlyArray<unknown>],
+    ["anthropic", TRILLION_ACP_TOOLS_ANTHROPIC as unknown as ReadonlyArray<unknown>],
+    ["openai", TRILLION_ACP_TOOLS_OPENAI as unknown as ReadonlyArray<unknown>],
+    ["responses", TRILLION_ACP_TOOLS_RESPONSES as unknown as ReadonlyArray<unknown>],
+    ["google", TRILLION_ACP_TOOLS_GOOGLE as unknown as ReadonlyArray<unknown>],
 ];
 
 for (const [wire, tools] of surfaces) {

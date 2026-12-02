@@ -30,10 +30,10 @@ const FP_HASH = createHash("sha256").update(fs.readFileSync(FP_SCRIPT)).digest("
 const BOX = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4850-"));
 const CONFIG_FILE = path.join(BOX, "billion-context.json");
 const PREV_STATE = process.env.XDG_STATE_HOME;
-const PREV_CONFIG_FILE = process.env.BILI_CONFIG_FILE;
+const PREV_CONFIG_FILE = process.env.TRILLION_CONFIG_FILE;
 const PREV_ACP_PASSTHROUGH = process.env.ACP_PASSTHROUGH;
 process.env.XDG_STATE_HOME = path.join(BOX, "state");
-process.env.BILI_CONFIG_FILE = CONFIG_FILE;
+process.env.TRILLION_CONFIG_FILE = CONFIG_FILE;
 
 before(() => {
     fs.writeFileSync(CONFIG_FILE, "{}\n");
@@ -43,7 +43,7 @@ before(() => {
 after(() => {
     for (const [key, prev] of [
         ["XDG_STATE_HOME", PREV_STATE],
-        ["BILI_CONFIG_FILE", PREV_CONFIG_FILE],
+        ["TRILLION_CONFIG_FILE", PREV_CONFIG_FILE],
         ["ACP_PASSTHROUGH", PREV_ACP_PASSTHROUGH],
     ] as const) {
         if (prev === undefined) delete process.env[key];

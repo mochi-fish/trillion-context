@@ -44,7 +44,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { getSession, peekSession, _resetSessionsForTest } from "../src/session.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 // Hermetic state dirs (#7.2: no environmental luck). Without these, each rig
 // hydrates the shared prefix-affinity snapshot left by the PREVIOUS run of

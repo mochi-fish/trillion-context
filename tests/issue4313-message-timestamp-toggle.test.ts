@@ -3,13 +3,13 @@
 // pre-feature master — wire tags carry no time= attr, compress receipts
 // carry no [start – end] coverage span, and the prompt defaults are the
 // exact pre-feature originals whenever the flag resolves false (file
-// `compress.messageTimestamps: false` or env BILI_MESSAGE_TIMESTAMPS="0").
+// `compress.messageTimestamps: false` or env TRILLION_MESSAGE_TIMESTAMPS="0").
 // This suite pins the HOST side of that contract (the kernel side lives in
 // kernel/tests/issue4313-message-timestamps.test.ts):
-//   - resolveMessageTimestamps env-over-file cascade (BILI_MESSAGE_TIMESTAMPS)
+//   - resolveMessageTimestamps env-over-file cascade (TRILLION_MESSAGE_TIMESTAMPS)
 //   - messageTimestampSections variant selection at the prompt exits
 //   - the compress-receipt fingerprint SPAN gate inside applyRanges
-// NOTE: setToggleLayers() deletes/re-sets process.env.BILI_MESSAGE_TIMESTAMPS
+// NOTE: setToggleLayers() deletes/re-sets process.env.TRILLION_MESSAGE_TIMESTAMPS
 // per case, so every assertion here drives resolution EXPLICITLY —
 // independent of the ambient suite pin (tests/preload-test-env.mjs pins "0"
 // so all OTHER suites keep their pre-feature byte baselines).
@@ -33,30 +33,30 @@ const SANDBOX = mkdtempSync(path.join(tmpdir(), "bili-4313-toggle-"));
 const ABSENT_CONFIG = path.join(SANDBOX, "absent.json"); // deliberately never created
 const LIVE_CONFIG = path.join(SANDBOX, "live.json");
 
-const PREV_ENV = process.env.BILI_MESSAGE_TIMESTAMPS;
-const PREV_CFG = process.env.BILI_CONFIG_FILE;
+const PREV_ENV = process.env.TRILLION_MESSAGE_TIMESTAMPS;
+const PREV_CFG = process.env.TRILLION_CONFIG_FILE;
 
 /** Point BOTH resolution layers where we want them: env value (or unset) and an
  *  optional config-file body (or none). Every assertion below runs under this. */
 function setToggleLayers(envValue: string | undefined, configBody?: string): void {
-    if (envValue === undefined) delete process.env.BILI_MESSAGE_TIMESTAMPS;
-    else process.env.BILI_MESSAGE_TIMESTAMPS = envValue;
+    if (envValue === undefined) delete process.env.TRILLION_MESSAGE_TIMESTAMPS;
+    else process.env.TRILLION_MESSAGE_TIMESTAMPS = envValue;
     if (configBody !== undefined) {
         writeFileSync(LIVE_CONFIG, configBody, "utf8");
-        process.env.BILI_CONFIG_FILE = LIVE_CONFIG;
+        process.env.TRILLION_CONFIG_FILE = LIVE_CONFIG;
     } else {
-        delete process.env.BILI_CONFIG_FILE;
-        process.env.BILI_CONFIG_FILE = ABSENT_CONFIG;
+        delete process.env.TRILLION_CONFIG_FILE;
+        process.env.TRILLION_CONFIG_FILE = ABSENT_CONFIG;
     }
 }
 
 before(() => _setStoreForTest(new SessionStore({ enabled: false })));
 
 after(() => {
-    if (PREV_ENV === undefined) delete process.env.BILI_MESSAGE_TIMESTAMPS;
-    else process.env.BILI_MESSAGE_TIMESTAMPS = PREV_ENV;
-    if (PREV_CFG === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = PREV_CFG;
+    if (PREV_ENV === undefined) delete process.env.TRILLION_MESSAGE_TIMESTAMPS;
+    else process.env.TRILLION_MESSAGE_TIMESTAMPS = PREV_ENV;
+    if (PREV_CFG === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = PREV_CFG;
     rmSync(SANDBOX, { recursive: true, force: true });
 });
 
@@ -69,9 +69,9 @@ test("resolveMessageTimestamps: env > file > default TRUE", () => {
     // file opt-out stays an honest switch...
     assert.equal(resolveMessageTimestamps({ messageTimestamps: false }, {}), false);
     // ...and the env layers are untouched:
-    assert.equal(resolveMessageTimestamps(undefined, { BILI_MESSAGE_TIMESTAMPS: "1" }), true);
-    assert.equal(resolveMessageTimestamps({ messageTimestamps: true }, { BILI_MESSAGE_TIMESTAMPS: "0" }), false);
-    assert.equal(resolveMessageTimestamps({ messageTimestamps: false }, { BILI_MESSAGE_TIMESTAMPS: "anything" }), true);
+    assert.equal(resolveMessageTimestamps(undefined, { TRILLION_MESSAGE_TIMESTAMPS: "1" }), true);
+    assert.equal(resolveMessageTimestamps({ messageTimestamps: true }, { TRILLION_MESSAGE_TIMESTAMPS: "0" }), false);
+    assert.equal(resolveMessageTimestamps({ messageTimestamps: false }, { TRILLION_MESSAGE_TIMESTAMPS: "anything" }), true);
 });
 
 test("messageTimestampSections: explicit-off returns the input by reference (zero divergence)", () => {
@@ -162,7 +162,7 @@ test("receipt span GATE: PRODUCTION DEFAULT appends the coverage span (no env, a
     assert.match(foldReceiptText(), SPAN_RE, "default-on must append the [start – end] span");
 });
 
-test("receipt span GATE: BILI_MESSAGE_TIMESTAMPS=1 turns the span on (env layer)", () => {
+test("receipt span GATE: TRILLION_MESSAGE_TIMESTAMPS=1 turns the span on (env layer)", () => {
     setToggleLayers("1");
     assert.match(foldReceiptText(), SPAN_RE, "env-on must append the [start – end] span");
 });

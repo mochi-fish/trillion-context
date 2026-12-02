@@ -116,7 +116,7 @@ test("#1569 A1: stamps window+output from ctx.model.list (v2.0.x stable seam)", 
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const fake = makeMinimalCtx({
                 model: { list: async () => ({ data: [{ providerID: "prov", id: "gpt-6-sol", limit: { context: 302000, output: 32768 } }] }) },
             });
@@ -141,7 +141,7 @@ test("#1569 A2: stamps window from catalog.provider.list Map records (dev-build 
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const fake = makeMinimalCtx({
                 catalog: {
                     provider: {
@@ -168,7 +168,7 @@ test("#1569 A3: stamps window from catalog.provider.list plain-object records (R
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const fake = makeMinimalCtx({
                 catalog: {
                     provider: {
@@ -195,7 +195,7 @@ test("#1569 A4: legacy catalog.model.list seam still works (build parity)", asyn
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const fake = makeMinimalCtx({
                 catalog: { model: { list: async () => ({ data: [{ providerID: "qwen", id: "m1", limit: { context: 262144 } }] }) } },
             });
@@ -223,7 +223,7 @@ test("#1569 A5: every seam empty → header unstamped + exactly ONE degradation 
     const origWarn = console.warn;
     console.warn = (...args: unknown[]) => { termLines.push(args.map(String).join(" ")); };
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined, XDG_STATE_HOME: stateHome }, async () => {
             const fake = makeMinimalCtx({
                 model: { list: async () => ({ data: [] }) },
                 catalog: {
@@ -263,7 +263,7 @@ test("#1569 A6: malformed entries ignored; rejecting seams inert-safe", async ()
     const proxy = await startMiniProxy();
     globalThis.__miniOrigin = proxy.origin;
     try {
-        await withEnv1569({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv1569({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const fake = makeMinimalCtx({
                 model: {
                     list: async () => ({

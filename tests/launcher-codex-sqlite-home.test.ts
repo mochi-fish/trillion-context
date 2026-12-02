@@ -62,7 +62,7 @@ test("resolveCodexStateMode: auto follows capability, explicit values win", () =
     const errs2 = capturedErrors(() => {
         assert.equal(resolveCodexStateMode("bogus", true), "shared");
     });
-    assert.ok(errs2.some((e) => e.includes('unrecognized BILI_CODEX_STATE_MODE')), errs2.join("; "));
+    assert.ok(errs2.some((e) => e.includes('unrecognized TRILLION_CODEX_STATE_MODE')), errs2.join("; "));
 });
 
 test("codexSupportsSqliteHome gates on the probed version", () => {

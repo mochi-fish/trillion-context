@@ -330,7 +330,7 @@ async function startProxy(home: string, cfg: Record<string, unknown>, tag: strin
             XDG_CACHE_HOME: home,
             XDG_DATA_HOME: home,
             XDG_CONFIG_HOME: home,
-            BILI_CONFIG_FILE: cfgPath,
+            TRILLION_CONFIG_FILE: cfgPath,
         },
         stdio: ["ignore", "pipe", "pipe"],
     });

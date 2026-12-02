@@ -294,7 +294,7 @@ const REFUSAL_MESSAGE =
  * 5038-retry storm). Present at the top level of both protocol shapes and,
  * for the openai error envelope (where `retryable` lives), inside `error`
  * too. */
-const BILI_FINAL_FIELD = "bili_final" as const;
+const TRILLION_FINAL_FIELD = "bili_final" as const;
 
 /** Protocol-shaped refusal body (mirrors the #554 side-request guard shape so
  * clients render it natively). 422: a policy refusal of this one request — not
@@ -305,19 +305,19 @@ export function dshCompactionRefusal(protocol: string): Refusal {
     if (protocol === "anthropic") {
         return {
             status: 422,
-            body: { type: "error", [BILI_FINAL_FIELD]: true, error: { type: "invalid_request_error", message: REFUSAL_MESSAGE } },
+            body: { type: "error", [TRILLION_FINAL_FIELD]: true, error: { type: "invalid_request_error", message: REFUSAL_MESSAGE } },
         };
     }
     return {
         status: 422,
         body: {
-            [BILI_FINAL_FIELD]: true,
+            [TRILLION_FINAL_FIELD]: true,
             error: {
                 type: "server_error",
                 code: "dsh_compaction_refused",
                 message: REFUSAL_MESSAGE,
                 retryable: false,
-                [BILI_FINAL_FIELD]: true,
+                [TRILLION_FINAL_FIELD]: true,
             },
         },
     };

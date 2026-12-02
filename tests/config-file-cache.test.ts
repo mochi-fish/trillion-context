@@ -21,18 +21,18 @@ const T1 = new Date("2026-01-02T00:00:00Z");
 const T2 = new Date("2026-01-03T00:00:00Z");
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-cfg-cache-"));
-const savedConfigEnv = process.env.BILI_CONFIG_FILE;
+const savedConfigEnv = process.env.TRILLION_CONFIG_FILE;
 
 test.after(() => {
     setLogCapture(null);
-    if (savedConfigEnv === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = savedConfigEnv;
+    if (savedConfigEnv === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = savedConfigEnv;
     fs.rmSync(root, { recursive: true, force: true });
 });
 
 function pointAt(name: string): string {
     const f = path.join(root, name);
-    process.env.BILI_CONFIG_FILE = f;
+    process.env.TRILLION_CONFIG_FILE = f;
     return f;
 }
 
@@ -102,12 +102,12 @@ test("#2078: malformed file logs once per change, not once per call", () => {
     }
 });
 
-test("#2078: switching BILI_CONFIG_FILE re-resolves", () => {
+test("#2078: switching TRILLION_CONFIG_FILE re-resolves", () => {
     const a = pointAt("a.json");
     writeAt(a, JSON.stringify({ update: { checkIntervalMs: 1 } }), T0);
     const b = pointAt("b.json");
     writeAt(b, JSON.stringify({ update: { checkIntervalMs: 2 } }), T0);
     assert.equal(loadConfigFile().update?.checkIntervalMs, 2);
-    process.env.BILI_CONFIG_FILE = a;
+    process.env.TRILLION_CONFIG_FILE = a;
     assert.equal(loadConfigFile().update?.checkIntervalMs, 1);
 });

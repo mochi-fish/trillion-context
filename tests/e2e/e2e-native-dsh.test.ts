@@ -206,12 +206,13 @@ const PROXY_ENV_KEYS = [
 ];
 
 function cleanEnv(): NodeJS.ProcessEnv {
-  // This suite may run INSIDE a bili-driven shell (BILLION_CONTEXT_PROXY et
+  // This suite may run INSIDE a bili-driven shell (TRILLION_CONTEXT_PROXY et
   // al. preset): the native lane must bootstrap its OWN proxy, so every bili
   // side-channel has to go. Host proxy env leaks a real dispatcher policy.
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
+      key.startsWith("TRILLION") ||
       key.startsWith("BILI") ||
       key.startsWith("BILLION_CONTEXT") ||
       key.startsWith("ACP_")
@@ -473,7 +474,7 @@ function dshRun(
       E2E_FAKE_KEY: "e2e-fake-key",
       DSH_TELEMETRY_MODE: "DISABLED",
       LANG: "C.UTF-8",
-      ...(EXTERNAL_ATTACH.length > 0 ? { BILLION_CONTEXT_ATTACH: EXTERNAL_ATTACH } : {}),
+      ...(EXTERNAL_ATTACH.length > 0 ? { TRILLION_CONTEXT_ATTACH: EXTERNAL_ATTACH } : {}),
       // #1158/#1187 coexistence: activate the non-direct dispatcher policy
       // path with dead loopback targets (LOOPBACK_NO_PROXY keeps fixture
       // traffic direct — see file header).

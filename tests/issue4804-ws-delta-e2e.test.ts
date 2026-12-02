@@ -30,11 +30,11 @@ process.env.XDG_DATA_HOME = testHome;
 process.env.XDG_CACHE_HOME = testHome;
 // Delta continuation needs unified reads (#4804); flush immediately so the
 // transcript probe can settle without sleeping on the debounce.
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_PERSIST_DEBOUNCE_MS = "0";
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(testHome, "no-such-bili-config.json");
-process.env.BILI_ROLLOUT_WS_DELTA_CONTINUATION = "1";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_PERSIST_DEBOUNCE_MS = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(testHome, "no-such-bili-config.json");
+process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION = "1";
 
 const user = (text: string): Item => ({ type: "message", role: "user", content: [{ type: "input_text", text }] });
 

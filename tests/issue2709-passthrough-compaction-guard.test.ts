@@ -171,7 +171,7 @@ test("#2709: gzip-encoded compaction body is still refused (decode path)", async
 });
 
 test("#2709/#3666: the removed allowDshCompaction opt-in no longer relays (legacy env ignored)", async () => {
-    process.env.BILI_ALLOW_DSH_COMPACTION = "1";
+    process.env.TRILLION_ALLOW_DSH_COMPACTION = "1";
     try {
         const h = await startHarness();
         try {
@@ -187,7 +187,7 @@ test("#2709/#3666: the removed allowDshCompaction opt-in no longer relays (legac
             await h.close();
         }
     } finally {
-        delete process.env.BILI_ALLOW_DSH_COMPACTION;
+        delete process.env.TRILLION_ALLOW_DSH_COMPACTION;
     }
 });
 

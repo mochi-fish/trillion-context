@@ -40,7 +40,7 @@ import { UnifiedStore } from "../src/storage/store.ts";
 import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 type Call = { kind: "exec" | "run" | "get" | "all"; sql: string; args: unknown[] };
 

@@ -1,6 +1,6 @@
 // Thin opencode plugin for the billion-context proxy (`bili opencode`).
 //
-// Activates ONLY when BILLION_CONTEXT_PROXY is set (the launcher sets it);
+// Activates ONLY when TRILLION_CONTEXT_PROXY is set (the launcher sets it);
 // otherwise it is a no-op so shipping it inside the package is harmless.
 // Mirrors the pi/omp plugin (src/agent/pi.ts):
 //   - registers the /acp command (config hook + command.execute.before)
@@ -24,6 +24,7 @@ import { createLiveOriginResolver, installNativeFetchIntercept, isModelApiUrl, r
 import { createOpencodeV2Setup, type V2HttpRequestEvent, type V2State } from "./opencode-v2.js";
 import { fetchProxyVersion } from "./shared.js";
 import { logHostEvent } from "./host-log.js";
+import { setOwnEnv, unsetOwnEnv } from "../env-compat.js";
 
 export { showAcpText } from "./opencode-acp-command.js";
 export type {
@@ -58,7 +59,7 @@ interface OpencodeHooks {
     "command.execute.before"?: (input: import("./opencode-acp-command.js").OpencodeCommandInput, output: { parts: unknown[] }) => Promise<void>;
 }
 
-const proxyBase = process.env.BILLION_CONTEXT_PROXY ?? "";
+const proxyBase = process.env.TRILLION_CONTEXT_PROXY ?? "";
 
 // #1135: shared lifecycle state for BOTH lanes — the V1 fetch patch and the
 // V2 http.request route observe the same proxy and drive the same recovery.
@@ -88,7 +89,7 @@ const intercept: NativeInterceptState | undefined = proxyBase === "" ? undefined
     ready: Promise.resolve(proxyBase),
     respawn: singleFlight(() => (_respawnForTest ?? respawnOwnProxy)()),
     onGiveUp: () => {
-        delete process.env.BILLION_CONTEXT_PROXY;
+        unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     },
 };
 
@@ -100,7 +101,7 @@ async function respawnOwnProxy(): Promise<string | undefined> {
         const version = await fetchProxyVersion(proxyBase).catch(() => undefined);
         if (version !== undefined) {
             if (intercept !== undefined) intercept.origin = proxyBase;
-            process.env.BILLION_CONTEXT_PROXY = proxyBase;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", proxyBase);
             return proxyBase;
         }
     }
@@ -110,7 +111,7 @@ async function respawnOwnProxy(): Promise<string | undefined> {
             { scriptPath: nativeProxyScriptPath() },
         );
         if (intercept !== undefined) intercept.origin = handle.origin;
-        process.env.BILLION_CONTEXT_PROXY = handle.origin;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", handle.origin);
         return handle.origin;
     } catch (err) {
         logHostEvent("error", "[native-client]", `[trillion-opencode] proxy respawn failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);

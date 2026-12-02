@@ -72,7 +72,7 @@ function tickFixture(origin: string = ORIGIN): {
 test("readClaudeManagedBaseUrl: extracts the repinned origin; foreign/absent → undefined", () => {
     const box = sandbox();
     try {
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
         assert.equal(readClaudeManagedBaseUrl(), undefined);
         fs.writeFileSync(box.settings, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:19999/bili/https://api.anthropic.com" } }));
         assert.equal(readClaudeManagedBaseUrl(), "http://127.0.0.1:19999");
@@ -133,20 +133,20 @@ test("watchdogTick: explicit pin stays strict-port with the exact port", async (
     assert.equal(f.ensureCalls[0].opts.strictPort, true);
 });
 
-test("watchdogTick: drifted respawn repins settings and follows in BILI_MCP_PROXY", async () => {
-    const prevPin = process.env.BILI_MCP_PROXY;
+test("watchdogTick: drifted respawn repins settings and follows in TRILLION_MCP_PROXY", async () => {
+    const prevPin = process.env.TRILLION_MCP_PROXY;
     try {
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
         const f = tickFixture();
         f.setHandle({ origin: DRIFTED, attached: false });
         const log = (m: string) => f.logs.push(m);
         for (let i = 0; i < 3; i++) await watchdogTick(f.state, { port: ZONE_PORT_BASE, strict: false }, f.deps, log);
         assert.deepEqual(f.repinCalls, [DRIFTED]);
-        assert.equal(process.env.BILI_MCP_PROXY, DRIFTED);
+        assert.equal(process.env.TRILLION_MCP_PROXY, DRIFTED);
         assert.equal(f.state.origin, DRIFTED);
     } finally {
-        if (prevPin === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevPin;
+        if (prevPin === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevPin;
     }
 });
 
@@ -168,20 +168,20 @@ test("watchdogTick: refusedWatcher surfaces the #1322 warning", async () => {
 });
 
 test("watchdogTick: a failing repin is non-fatal — state still follows the new origin", async () => {
-    const prevPin = process.env.BILI_MCP_PROXY;
+    const prevPin = process.env.TRILLION_MCP_PROXY;
     try {
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
         const f = tickFixture();
         f.setHandle({ origin: DRIFTED, attached: false });
         f.deps.repin = () => { throw new Error("settings unreadable"); };
         const log = (m: string) => f.logs.push(m);
         for (let i = 0; i < 3; i++) await watchdogTick(f.state, { port: ZONE_PORT_BASE, strict: false }, f.deps, log);
         assert.equal(f.state.origin, DRIFTED);
-        assert.equal(process.env.BILI_MCP_PROXY, DRIFTED);
+        assert.equal(process.env.TRILLION_MCP_PROXY, DRIFTED);
         assert.match(f.logs.join("\n"), /repin failed \(non-fatal\)/);
     } finally {
-        if (prevPin === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevPin;
+        if (prevPin === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevPin;
     }
 });
 
@@ -232,7 +232,7 @@ test("main: attach posture serves tools only, never arms the watchdog", async ()
     const ensureCalls: unknown[] = [];
     try {
         await withEnv(
-            { NODE_TEST_CONTEXT: undefined, BILLION_CONTEXT_PROXY: "http://127.0.0.1:9999/v1", BILI_NATIVE_CLAUDE: undefined, BILLION_CONTEXT_PLUGIN: undefined, BILI_PROVIDER_REWRITES: undefined, BILI_MCP_PROXY: undefined },
+            { NODE_TEST_CONTEXT: undefined, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:9999/v1", TRILLION_NATIVE_CLAUDE: undefined, TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_MCP_PROXY: undefined },
             async () => {
                 await main({
                     runStdio: () => { stdio += 1; },
@@ -255,7 +255,7 @@ test("main: passthrough posture (opt-out) serves tools only", async () => {
     let stdio = 0;
     try {
         await withEnv(
-            { NODE_TEST_CONTEXT: undefined, BILI_NATIVE_CLAUDE: "0", BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined, BILI_PROVIDER_REWRITES: undefined, BILI_MCP_PROXY: undefined },
+            { NODE_TEST_CONTEXT: undefined, TRILLION_NATIVE_CLAUDE: "0", TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_MCP_PROXY: undefined },
             async () => {
                 await main({ runStdio: () => { stdio += 1; }, intervalMs: 10_000 });
             },
@@ -273,7 +273,7 @@ test("main: native posture arms the watchdog on the managed-block origin", async
     const probes: string[] = [];
     try {
         await withEnv(
-            { NODE_TEST_CONTEXT: undefined, BILI_NATIVE_CLAUDE: undefined, BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined, BILI_PROVIDER_REWRITES: undefined, BILI_MCP_PROXY: undefined },
+            { NODE_TEST_CONTEXT: undefined, TRILLION_NATIVE_CLAUDE: undefined, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_MCP_PROXY: undefined },
             async () => {
                 await main({
                     runStdio: () => { stdio += 1; },
@@ -318,17 +318,17 @@ function mcpFaceSandbox(): { box: ReturnType<typeof sandbox>; cli: string; logFi
     const box = sandbox();
     const { cli, logFile } = fakeClaudeLog(box.dir);
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     process.env.CLAUDE = cli;
-    delete process.env.BILI_NATIVE_CLAUDE;
+    delete process.env.TRILLION_NATIVE_CLAUDE;
     return {
         box, cli, logFile,
         cleanup: () => {
             rmrf(box.dir);
             if (prevClaude === undefined) delete process.env.CLAUDE;
             else process.env.CLAUDE = prevClaude;
-            if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-            else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+            if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+            else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
         },
     };
 }
@@ -360,7 +360,7 @@ test("installer: legacy dist/mcp.js registration is migrated (remove + add)", ()
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "mcp.js")],
-            env: { BILI_MCP_PROXY: ORIGIN },
+            env: { TRILLION_MCP_PROXY: ORIGIN },
         });
         const note = pluginInstall("claude");
         assert.match(note, /migrated from dist\/mcp\.js/);
@@ -380,11 +380,31 @@ test("installer: current registration with matching pin is left alone", () => {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
-            env: { BILI_MCP_PROXY: `http://127.0.0.1:${ZONE_PORT_BASE}` },
+            env: { TRILLION_MCP_PROXY: `http://127.0.0.1:${ZONE_PORT_BASE}`, BILI_MCP_PROXY: `http://127.0.0.1:${ZONE_PORT_BASE}` },
         });
         const note = pluginInstall("claude");
         assert.match(note, /MCP face current/);
         assert.equal(cliLog(logFile).length, 0);
+    } finally {
+        cleanup();
+    }
+});
+
+test("installer: an entry registered before the rename (only BILI_MCP_PROXY) is re-pinned under both names", () => {
+    const { box, logFile, cleanup } = mcpFaceSandbox();
+    try {
+        writeMcpBili(box, {
+            type: "stdio",
+            command: "node",
+            args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
+            env: { BILI_MCP_PROXY: `http://127.0.0.1:${ZONE_PORT_BASE}` },
+        });
+        const note = pluginInstall("claude");
+        assert.match(note, /re-pinned/);
+        const calls = cliLog(logFile);
+        assert.equal(calls.length, 2);
+        assert.ok(calls[1].includes(`-e TRILLION_MCP_PROXY=http://127.0.0.1:${ZONE_PORT_BASE}`), calls[1]);
+        assert.ok(calls[1].includes(`-e BILI_MCP_PROXY=http://127.0.0.1:${ZONE_PORT_BASE}`), calls[1]);
     } finally {
         cleanup();
     }
@@ -397,7 +417,7 @@ test("installer: our entry with a stale port pin gets re-pinned", () => {
             type: "stdio",
             command: "node",
             args: [path.join(selfPackageRoot(), "dist", "claude-mcp-entry.js")],
-            env: { BILI_MCP_PROXY: "http://127.0.0.1:1" },
+            env: { TRILLION_MCP_PROXY: "http://127.0.0.1:1" },
         });
         const note = pluginInstall("claude");
         assert.match(note, /re-pinned/);

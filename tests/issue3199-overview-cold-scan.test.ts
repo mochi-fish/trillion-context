@@ -25,18 +25,18 @@ import { rmrf } from "./tmp-rm.ts";
 //   T3 — legacy-mode boot keeps the synchronous full parse (control).
 
 // Plain JSON session files so seeds and round-trips stay deterministic (#1080)
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // Hermetic config: a developer machine's real billion-context.json must not
 // leak storage settings into this suite's tmp-dir stores (same discipline as
 // tests/web-sessions.test.ts).
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-3199-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere resolves to the shadow DEFAULT (#2815 rollout flip); pin
 // the explicit legacy baseline — legs flip per test.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 interface Stats {
     requests: number;
@@ -104,12 +104,12 @@ const mkBlock = (blockId: string, compressedTokens: number, active: boolean, top
 function withSessionsDir<T>(name: string, fn: (dir: string) => Promise<T>): void {
     test(name, async () => {
         const dir = mkdtempSync(path.join(tmpdir(), "bili-3199-"));
-        const prev = process.env.BILI_SESSIONS_DIR;
-        process.env.BILI_SESSIONS_DIR = dir;
+        const prev = process.env.TRILLION_SESSIONS_DIR;
+        process.env.TRILLION_SESSIONS_DIR = dir;
         try {
             await fn(dir);
         } finally {
-            if (prev === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prev;
+            if (prev === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prev;
             _resetSessionsForTest();
             _resetDiskCacheForTest();
             rmrf(dir);
@@ -122,12 +122,12 @@ function withSessionsDir<T>(name: string, fn: (dir: string) => Promise<T>): void
  *  resolved at construction), so each leg sees its own engine honestly. */
 function withShadowMode<T>(name: string, fn: (dir: string) => Promise<T>): void {
     withSessionsDir(name, async (dir) => {
-        const prev = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = "shadow";
+        const prev = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = "shadow";
         try {
             await fn(dir);
         } finally {
-            if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prev;
+            if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prev;
         }
     });
 }

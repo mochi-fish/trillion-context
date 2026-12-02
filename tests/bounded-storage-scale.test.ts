@@ -37,9 +37,9 @@ store.closeQuietly();
 `;
         const entry = path.join(root, "check.mjs");
         writeFileSync(entry, script);
-        const env: NodeJS.ProcessEnv = { ...process.env, BILI_PERSIST_ZSTD: "0", BILI_SESSIONS_DIR: dir };
-        delete env.BILI_ENCRYPTION_KEY;
-        delete env.BILI_STORAGE_UNIFIED;
+        const env: NodeJS.ProcessEnv = { ...process.env, TRILLION_PERSIST_ZSTD: "0", TRILLION_SESSIONS_DIR: dir };
+        delete env.TRILLION_ENCRYPTION_KEY;
+        delete env.TRILLION_STORAGE_UNIFIED;
         for (const kind of ["DATA", "STATE", "CONFIG", "CACHE"]) env[`XDG_${kind}_HOME`] = path.join(root, kind.toLowerCase());
         const result = spawnSync(process.execPath, ["--max-old-space-size=128", "--import", pathToFileURL(path.join(source, "node_modules/tsx/dist/loader.mjs")).href, entry], {
             env, encoding: "utf8", timeout: 90_000, maxBuffer: 1024 * 1024,

@@ -10,7 +10,7 @@ import path from "node:path";
 // plugin-conversations.json never leak into the rig (wiring-test pattern).
 const HOME = mkdtempSync(path.join(tmpdir(), "bc-2322-"));
 process.env.HOME = HOME;
-process.env.BILI_CONFIG_FILE = path.join(HOME, "billion-context.json");
+process.env.TRILLION_CONFIG_FILE = path.join(HOME, "billion-context.json");
 
 // Imported AFTER the env isolation above.
 const { defaultConfig } = await import("acp-kernel");
@@ -185,7 +185,7 @@ test("pi plugin wiring: session_info_changed reports rename and clear end-to-end
         return realFetch(input, init);
     }) as typeof fetch;
     try {
-        process.env.BILLION_CONTEXT_PROXY = rig.proxyUrl("");
+        process.env.TRILLION_CONTEXT_PROXY = rig.proxyUrl("");
         const host = makeFakePi();
         const ctx = { sessionManager: { getSessionId: () => "pi-sid-2322" } };
         biliPlugin(host as never);
@@ -224,7 +224,7 @@ test("pi plugin wiring: session_info_changed reports rename and clear end-to-end
         assert.equal(session.meta.hostTitle, undefined, "clear reported (undefined name → empty string)");
         assert.equal(namePosts, 2, "clear POSTed once");
     } finally {
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         globalThis.fetch = realFetch;
         await rig.closeAll();
     }

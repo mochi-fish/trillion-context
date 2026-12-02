@@ -129,8 +129,8 @@ async function startProxy(upstream: http.Server, { configJson }: StartOpts): Pro
     const biliConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(biliConfig, configJson, "utf8");
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const upstreamPort = (upstream.address() as { port: number }).port;
     const port = await freePort();
     const cfg = JSON.parse(configJson) as { compat?: { roles?: unknown; dropFields?: unknown } };
@@ -167,7 +167,7 @@ async function startProxy(upstream: http.Server, { configJson }: StartOpts): Pro
         port,
         stop: async () => { await close(proxy); },
         cleanup: () => {
-            if (previous === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous;
+            if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous;
             rmrf(root);
         },
     };

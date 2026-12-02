@@ -41,12 +41,12 @@ for (const mode of ["unchanged", "equivalent", "direct", "persistence", "covered
     let calls = 0;
     const staleSummary = "STALE SUMMARY: messages one through four established the original design and all their decisions are retained here.";
     const logs: string[] = [];
-    const previousStorage = process.env.BILI_STORAGE_UNIFIED;
+    const previousStorage = process.env.TRILLION_STORAGE_UNIFIED;
     t.after(() => {
-        if (previousStorage === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = previousStorage;
+        if (previousStorage === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = previousStorage;
     });
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     const dir = mkdtempSync(join(tmpdir(), "preflight-race-"));
     const writer = new SessionStore({ dir, enabled: true });
     await writer.writeNow(fresh);

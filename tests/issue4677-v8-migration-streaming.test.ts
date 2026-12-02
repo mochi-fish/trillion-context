@@ -29,9 +29,9 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
 import { migrateSchema } from "../src/storage/schema.ts";
 import { identityOfStoredContent } from "../src/storage/identity.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4677-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 
 type Db = ReturnType<typeof openSqliteDatabase>["db"];
 

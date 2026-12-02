@@ -593,8 +593,8 @@ test("install: a missing live-state slot refuses an oversized direct model reque
     }
 });
 
-test("the silent-direct ceiling defaults to 8 MiB and honors BILI_SILENT_DIRECT_MAX_MB (#5405 follow-up, #5826 review)", async () => {
-    const savedEnv = process.env.BILI_SILENT_DIRECT_MAX_MB;
+test("the silent-direct ceiling defaults to 8 MiB and honors TRILLION_SILENT_DIRECT_MAX_MB (#5405 follow-up, #5826 review)", async () => {
+    const savedEnv = process.env.TRILLION_SILENT_DIRECT_MAX_MB;
     const saved = globalThis.fetch;
     _resetForTest();
     const sink: string[] = [];
@@ -610,16 +610,16 @@ test("the silent-direct ceiling defaults to 8 MiB and honors BILI_SILENT_DIRECT_
         const imgish = "x".repeat(3 * 1024 * 1024);
         assert.equal((await globalThis.fetch("http://127.0.0.1:8199/v1/chat/completions", { method: "POST", body: imgish })).status, 200, "3 MiB passes the 8 MiB default");
         // The knob lowers the ceiling for installs that want the tight guard.
-        process.env.BILI_SILENT_DIRECT_MAX_MB = "1";
+        process.env.TRILLION_SILENT_DIRECT_MAX_MB = "1";
         const refused = await globalThis.fetch("http://127.0.0.1:8199/v1/chat/completions", { method: "POST", body: imgish });
         assert.equal(refused.status, 422);
         assert.equal(refused.headers.get("x-bili-gate"), "oversize-refusal-no-live-state");
         // Invalid values fall back to the default (tiny body passes again).
         for (const bad of ["abc", "0", "-2", ""]) {
-            process.env.BILI_SILENT_DIRECT_MAX_MB = bad;
+            process.env.TRILLION_SILENT_DIRECT_MAX_MB = bad;
             assert.equal((await globalThis.fetch("http://127.0.0.1:8199/v1/messages", { method: "POST", body: "{}" })).status, 200);
         }
-        delete process.env.BILI_SILENT_DIRECT_MAX_MB;
+        delete process.env.TRILLION_SILENT_DIRECT_MAX_MB;
         assert.equal((await globalThis.fetch("http://127.0.0.1:8199/v1/chat/completions", { method: "POST", body: imgish })).status, 200, "default restored");
         assert.deepEqual(
             sink.filter((u) => u.includes("chat/completions")),
@@ -628,8 +628,8 @@ test("the silent-direct ceiling defaults to 8 MiB and honors BILI_SILENT_DIRECT_
         );
     } finally {
         globalThis.fetch = saved;
-        if (savedEnv === undefined) delete process.env.BILI_SILENT_DIRECT_MAX_MB;
-        else process.env.BILI_SILENT_DIRECT_MAX_MB = savedEnv;
+        if (savedEnv === undefined) delete process.env.TRILLION_SILENT_DIRECT_MAX_MB;
+        else process.env.TRILLION_SILENT_DIRECT_MAX_MB = savedEnv;
         _resetForTest();
     }
 });
@@ -753,8 +753,8 @@ test("install: incident shape — declared window 262144 with a ~3 MiB body is r
     // 8 MiB no body can sit between the ceiling and the 4 MB doom bar — so
     // this isolation pin sets the knob back to 2 MiB (which also proves the
     // knob takes effect on the unattributed arm).
-    const savedEnv = process.env.BILI_SILENT_DIRECT_MAX_MB;
-    process.env.BILI_SILENT_DIRECT_MAX_MB = "2";
+    const savedEnv = process.env.TRILLION_SILENT_DIRECT_MAX_MB;
+    process.env.TRILLION_SILENT_DIRECT_MAX_MB = "2";
     const state: NativeInterceptState = {
         origin: "http://127.0.0.1:40911",
         ready: Promise.resolve("http://127.0.0.1:40911"),
@@ -772,8 +772,8 @@ test("install: incident shape — declared window 262144 with a ~3 MiB body is r
         });
         assert.deepEqual(sink, []);
     } finally {
-        if (savedEnv === undefined) delete process.env.BILI_SILENT_DIRECT_MAX_MB;
-        else process.env.BILI_SILENT_DIRECT_MAX_MB = savedEnv;
+        if (savedEnv === undefined) delete process.env.TRILLION_SILENT_DIRECT_MAX_MB;
+        else process.env.TRILLION_SILENT_DIRECT_MAX_MB = savedEnv;
     }
 });
 
@@ -1305,7 +1305,7 @@ test("install: routed /bili/ request against a dead attach origin recovers and r
 
 // #2496: a network blip against a ROUTED /bili/ URL whose recovery lands back
 // on the SAME origin used to be treated as give-up — the request went direct
-// AND onGiveUp fired (omp/pi lanes delete BILLION_CONTEXT_PROXY there, right
+// AND onGiveUp fired (omp/pi lanes delete TRILLION_CONTEXT_PROXY there, right
 // after bootstrap republished it), so the proxy variable stayed unset for the
 // whole host process even though the proxy never died.
 test("install: routed /bili/ transient failure recovering to the same origin retries there, no give-up (#2496)", async () => {
@@ -1543,9 +1543,9 @@ test("#1365 unattributed /bili/ riders never record evidence (#1117 boundary)", 
 });
 
 test("#1365 observeRoutedOrigin: pre-set evidence skips the window; expiry clean; mid-window arrival ends early", async () => {
-    const saved = process.env.BILI_ATTACH_EVIDENCE_GRACE_MS;
+    const saved = process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS;
     try {
-        process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "60000";
+        process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "60000";
         const withEvidence: NativeInterceptState = { origin: undefined, ready: Promise.resolve(undefined), routedOrigin: "http://127.0.0.1:8787" };
         const fast = await Promise.race([
             observeRoutedOrigin(withEvidence),
@@ -1553,21 +1553,21 @@ test("#1365 observeRoutedOrigin: pre-set evidence skips the window; expiry clean
         ]);
         assert.equal(fast, "http://127.0.0.1:8787", "pre-set evidence must not pay the (60s) grace window");
 
-        process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "50";
+        process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "50";
         const empty: NativeInterceptState = { origin: undefined, ready: Promise.resolve(undefined) };
         const t0 = Date.now();
         assert.equal(await observeRoutedOrigin(empty), undefined, "no evidence within the window → legacy path");
         assert.ok(Date.now() - t0 >= 40, "no-evidence path waits out the window");
 
-        process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "2000";
+        process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "2000";
         const late: NativeInterceptState = { origin: undefined, ready: Promise.resolve(undefined) };
         setTimeout(() => { late.routedOrigin = "http://127.0.0.1:9999"; }, 50);
         const t1 = Date.now();
         assert.equal(await observeRoutedOrigin(late), "http://127.0.0.1:9999", "mid-window arrival ends the wait early");
         assert.ok(Date.now() - t1 < 1500, "early return on mid-window evidence");
     } finally {
-        if (saved === undefined) delete process.env.BILI_ATTACH_EVIDENCE_GRACE_MS;
-        else process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = saved;
+        if (saved === undefined) delete process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS;
+        else process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = saved;
     }
 });
 

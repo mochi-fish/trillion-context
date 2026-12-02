@@ -126,8 +126,8 @@ function args(ctx: RewriteCtx, summary?: string): Record<string, unknown> {
 type Handler = (req: http.IncomingMessage, res: http.ServerResponse) => void;
 async function fixture(run: (base: string, externalSummary: Record<string, unknown>) => Promise<void>, handler: Handler): Promise<void> {
     const root = mkdtempSync(join(tmpdir(), "bili-no-ghostwrite-"));
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = join(root, "config.json");
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = join(root, "config.json");
     const server = http.createServer((req, res) => {
         req.resume();
         req.on("end", () => handler(req, res));
@@ -141,8 +141,8 @@ async function fixture(run: (base: string, externalSummary: Record<string, unkno
     finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = previous;
         rmrf(root);
     }
 }

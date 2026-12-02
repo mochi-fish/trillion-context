@@ -27,7 +27,7 @@
   由自包含适配器匹配；任何一处不判定 → 该轮整体退化为接线前路径，绝不做
   部分映射、绝不静默改键。
 
-采集门控（每请求全部满足才生效）：**env `BILI_IDENTITY_HARVEST` 非空（`all`
+采集门控（每请求全部满足才生效）：**env `TRILLION_IDENTITY_HARVEST` 非空（`all`
 或逗号来源列表）或灰度键 `rollout.features.identityChannelHarvest` 开——二者
 任其一即可使能、均默认关（刻意与无关的 `pluginLaneServerHistory` 解耦）**
 × 请求来源仅回环 × 适配器 join key 匹配。已接纳 id 的**行钉住**仍在两条 wire

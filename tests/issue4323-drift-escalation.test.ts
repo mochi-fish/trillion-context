@@ -37,14 +37,14 @@ import { _resetStorageRuntimeStatusForTest, storageStatusWire } from "../src/sto
 import type { Session } from "../src/session.ts";
 import type { CompressionBlock, CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4323-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
-const PREV_UNIFIED = process.env.BILI_STORAGE_UNIFIED;
+const PREV_UNIFIED = process.env.TRILLION_STORAGE_UNIFIED;
 
 type Captured = { level: string; msg: string };
 
@@ -109,7 +109,7 @@ function stats(shadow: UnifiedShadow): StatsView {
 
 function openShadow(dir: string): { shadow: UnifiedShadow; store: UnifiedStore } {
     const store = UnifiedStore.open(path.join(dir, "index.db"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow, "shadow mode sidecar must open");
     return { shadow, store };
 }
@@ -257,7 +257,7 @@ interface FullCase {
 
 async function runLatchedLoad(c: FullCase): Promise<{ reloaded: Session | null; captured: Captured[] }> {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = tmpDir(c.tag);
     try {
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -292,7 +292,7 @@ async function runLatchedLoad(c: FullCase): Promise<{ reloaded: Session | null; 
             rmBestEffort(dir);
         }
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
     }
 }
 
@@ -356,7 +356,7 @@ test("#4323 B4 negative gate: WITHOUT the latch an equal-progress load stays uni
 
 test("#4323 C: frozenEnvelopeSessions rides the /__bili/status wire", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = tmpDir("wire");
     try {
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -371,13 +371,13 @@ test("#4323 C: frozenEnvelopeSessions rides the /__bili/status wire", async () =
         store.closeQuietly();
         rmBestEffort(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
         _setStoreForTest(new SessionStore({ enabled: false, dir: tmpDir("wire-out") }));
     }
 });
 
 test.after(() => {
-    if (PREV_UNIFIED === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-    else process.env.BILI_STORAGE_UNIFIED = PREV_UNIFIED;
+    if (PREV_UNIFIED === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+    else process.env.TRILLION_STORAGE_UNIFIED = PREV_UNIFIED;
     rmBestEffort(HERMETIC);
 });

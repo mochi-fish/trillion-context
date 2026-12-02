@@ -68,12 +68,12 @@ import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBR
  *    debounced writes keep the on-disk state within ~debounce of in-memory.
  *  - Forward-compat: `mergeState` fills any fields missing on a file written
  *    by an older version, so a schema change never breaks old files.
- *  - Disable with BILI_PERSIST=0 for ephemeral/test runs.
+ *  - Disable with TRILLION_PERSIST=0 for ephemeral/test runs.
  *  - Storage encoding at rest: via the kernel store's codec hook, every file
- *    is optionally zstd-compressed when BILI_PERSIST_ZSTD=1/true (default
+ *    is optionally zstd-compressed when TRILLION_PERSIST_ZSTD=1/true (default
  *    off — plain JSON; #1080, BILIZSTD1 envelope) and, independently,
  *    AES-256-GCM-encrypted when
- *    BILI_ENCRYPTION_KEY (hex/base64, exactly 32 bytes) is set (#708,
+ *    TRILLION_ENCRYPTION_KEY (hex/base64, exactly 32 bytes) is set (#708,
  *    BILIENC1 envelope) — the body-mode byte records compression even inside
  *    BILIENC1, so the two stay separately configurable. Legacy plaintext
  *    files are NEVER rewritten at boot (downgrade safety — see
@@ -96,7 +96,7 @@ import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBR
  *  - No fsync of temp file or directory entry — a power loss can lose the
  *    most recent debounce window. Process crashes (SIGKILL) are safe up to
  *    the last successful write.
- *  - No cross-process lock — two proxy processes sharing BILI_SESSIONS_DIR
+ *  - No cross-process lock — two proxy processes sharing TRILLION_SESSIONS_DIR
  *    race on every write. The #405 monotonic-counter guard refuses to roll
  *    the disk record back, and since #2401 the stale resident additionally
  *    converges its in-memory state to the newer disk record at save time, so
@@ -246,7 +246,7 @@ interface PersistedSession {
     blockContents: Record<string, BlockContent>;
     /** Latest folded-view conversation snapshot (v3+): prune() rendered
      *  summaries in place of folded ranges, then truncated to the newest
-     *  BILI_PERSIST_TAIL_TOKENS tokens (#401) — the raw full history is NOT
+     *  TRILLION_PERSIST_TAIL_TOKENS tokens (#401) — the raw full history is NOT
      *  persisted (it duplicated 63% of the corpus; originals of folded
      *  ranges remain available offline via blockContents). Absent on v2
      *  files and when the tail budget is 0 — export falls back to
@@ -601,10 +601,10 @@ export class SessionStore {
         this.log = baseLog;
         // #708/#1080: env-only storage policy (a key file next to the data
         // sits on the same untrusted filesystem). Compression is OPT-IN
-        // (owner decision, #1080): BILI_PERSIST_ZSTD=1/true enables it, the
+        // (owner decision, #1080): TRILLION_PERSIST_ZSTD=1/true enables it, the
         // default stays plain JSON. Invalid key values throw here — fail
         // fast at startup instead of running silently unencrypted.
-        const keyEnv = process.env.BILI_ENCRYPTION_KEY;
+        const keyEnv = process.env.TRILLION_ENCRYPTION_KEY;
         let key: Buffer | null = null;
         if (keyEnv) key = parseEncryptionKey(keyEnv);
         this.codec = createStorageCodec({ key, compress: persistZstdEnabled() });
@@ -621,21 +621,21 @@ export class SessionStore {
             repeatMs: epermAlertRepeatMs(),
         });
         // #2671 Phase 1 dry-run / Phase 1.5 full: with the unified-storage knob
-        // set (env BILI_STORAGE_UNIFIED or file storage.unified), every
+        // set (env TRILLION_STORAGE_UNIFIED or file storage.unified), every
         // committed record is double-ingested into <dir>/index.db and
         // digest-reconciled against the legacy load view; with full, reads
         // additionally go unified-first with organic import and legacy
         // fallback (drop-in replacement; rollback = unset the knob).
         // Encryption is a hard opt-out: index.db holds the ingest payload in
-        // cleartext, so the sidecar refuses to open while BILI_ENCRYPTION_KEY
+        // cleartext, so the sidecar refuses to open while TRILLION_ENCRYPTION_KEY
         // is active and the store stays legacy-only.
         const storageMode = resolveStorageModeSafe();
         const unifiedBlockedByEncryption = storageMode !== "legacy" && key !== null;
         if (unifiedBlockedByEncryption) {
-            baseLog("warn", "[storage] unified sidecar DISABLED: BILI_ENCRYPTION_KEY is active and index.db would hold cleartext ingest payloads — staying legacy-only");
+            baseLog("warn", "[storage] unified sidecar DISABLED: TRILLION_ENCRYPTION_KEY is active and index.db would hold cleartext ingest payloads — staying legacy-only");
         }
         this.storageMode = storageMode;
-        // #3135 ②/#3818: persistence turned off (BILI_PERSIST=0 / enabled:false)
+        // #3135 ②/#3818: persistence turned off (TRILLION_PERSIST=0 / enabled:false)
         // is an intentional opt-out — the runtime banner must say so instead of
         // fabricating a "no SQLite engine" degrade for a sidecar that was never
         // supposed to open.
@@ -2586,7 +2586,7 @@ export class SessionStore {
     }
 
     private liveShadow(): UnifiedShadow {
-        if (!this.replicasAvailable()) throw new Error("[storage] replicas require the unified store (storage.unified=shadow|full or BILI_STORAGE_UNIFIED); this instance runs legacy-only");
+        if (!this.replicasAvailable()) throw new Error("[storage] replicas require the unified store (storage.unified=shadow|full or TRILLION_STORAGE_UNIFIED); this instance runs legacy-only");
         return this.shadow as UnifiedShadow;
     }
 
@@ -2731,7 +2731,7 @@ export class SessionStore {
     }
 
     /** #1937: sessions directory this store resolves against (the web summary
-     *  index walks it; tests swap BILI_SESSIONS_DIR between runs, so the value
+     *  index walks it; tests swap TRILLION_SESSIONS_DIR between runs, so the value
      *  must come from THIS instance, not a fresh env read). */
     get dir(): string {
         return this.sessionsDir;
@@ -2794,7 +2794,7 @@ export class SessionStore {
     }
 
     /** #405 fix #4: dual-instance rollback guard. When two proxy processes
-     *  share BILI_SESSIONS_DIR, whoever saves last used to win — an instance
+     *  share TRILLION_SESSIONS_DIR, whoever saves last used to win — an instance
      *  holding a STALE in-memory copy would roll counters back (requests:3 →
      *  2). Both signals below are monotonic per session id, so either being
      *  strictly smaller proves staleness. Returns the fresher-on-disk payload
@@ -3291,7 +3291,7 @@ export class SessionStore {
      *      transparently rebuildable from disk by its narrow-read loader
      *      (invariants #4/#7: media stays on the disk-only path, metadata
      *      stays a small proxy).
-     *  D1-A hard cap: exceeding BILI_SESSION_RESIDENT_HARD_MAX_BYTES forces
+     *  D1-A hard cap: exceeding TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES forces
      *  this same discharge even for sessions exempt from pool eviction and
      *  warns once per 60 s. The non-droppable remainder (state/transient) is
      *  out of scope here — state is hot every turn; transient is a separate
@@ -3584,7 +3584,7 @@ export class SessionStore {
      *  is never undefined while held: saveContentStore, the ingest's ccr_json /
      *  ccr_entries, fork records and publicSnapshotStoredRefs all see the full
      *  set transparently — only RAM goes quiet, one narrow read per burst.
-     *  BILI_SESSION_CONTENT_STORE_PIN restores the previous always-resident
+     *  TRILLION_SESSION_CONTENT_STORE_PIN restores the previous always-resident
      *  behavior for operators who want it. */
     private dropResidentContentStore(session: Session): void {
         // #5805: index-only saves leave the envelope stale; the lazy CCR
@@ -3890,7 +3890,7 @@ export class SessionStore {
  *  the unified sidecar, so from the file's perspective there is no db copy
  *  and the stamp is "legacy". Stamped into metadata on every save so the web
  *  UI can show, per session, whether an index.db copy exists — lanes with
- *  different BILI_STORAGE_UNIFIED settings share one sessions dir. Also the
+ *  different TRILLION_STORAGE_UNIFIED settings share one sessions dir. Also the
  *  stamp source for live (never-persisted) sessions at creation time (#3093)
  *  so the detail panel never falls back to a bogus legacy dash while a
  *  session is still running. */
@@ -3905,7 +3905,7 @@ export function effectiveFileStorageMode(): "legacy" | "shadow" | "full" {
     if (live) return live.liveStorageStamp;
     const mode = resolveStorageModeForProcess();
     if (mode === "legacy") return "legacy";
-    const keyEnv = process.env.BILI_ENCRYPTION_KEY;
+    const keyEnv = process.env.TRILLION_ENCRYPTION_KEY;
     return keyEnv !== undefined && keyEnv !== "" ? "legacy" : mode;
 }
 
@@ -4189,15 +4189,15 @@ function resolveStorageModeForProcess(): StorageMode {
 /** One-line effective-storage label for status panels (#2671). Mirrors the
  *  constructor's mode resolution so a panel can never claim a mode the store
  *  didn't take: encryption blocks the unified sidecar even when
- *  BILI_STORAGE_UNIFIED asks for it, and that must be visible. Uses the raw
+ *  TRILLION_STORAGE_UNIFIED asks for it, and that must be visible. Uses the raw
  *  env presence for the encryption check — an unparseable key never gets this
  *  far (the constructor throws first). */
 export function storageStatusLabel(): string {
     const mode = resolveStorageModeForProcess();
     if (mode === "legacy") return "storage: legacy (json only)";
-    const encrypted = process.env.BILI_ENCRYPTION_KEY !== undefined && process.env.BILI_ENCRYPTION_KEY !== "";
+    const encrypted = process.env.TRILLION_ENCRYPTION_KEY !== undefined && process.env.TRILLION_ENCRYPTION_KEY !== "";
     if (encrypted) {
-        return `storage: ${mode} requested — blocked by BILI_ENCRYPTION_KEY, running legacy-only`;
+        return `storage: ${mode} requested — blocked by TRILLION_ENCRYPTION_KEY, running legacy-only`;
     }
     if (mode !== "full") return "storage: shadow (dual-write dry-run → index.db)";
     return knobResolveJsonWriterOff(process.env, fileStorageJsonWriter()) && !encrypted
@@ -4219,7 +4219,7 @@ function persistEnabled(): boolean {
 
 /** #1080 (owner decision): session files stay plain JSON by default —
  *  recoverability (jq/grep-debuggable, no downgrade tail risk) beats silent
- *  disk savings. Only persist.enabled=false / BILI_PERSIST_ZSTD=1/true opts
+ *  disk savings. Only persist.enabled=false / TRILLION_PERSIST_ZSTD=1/true opts
  *  into zstd (BILIZSTD1); anything else keeps plain JSON. */
 function persistZstdEnabled(): boolean {
     return knobPersistZstdEnabled();
@@ -4376,7 +4376,7 @@ export function _setStoreForTest(store: SessionStore): void {
 }
 
 /** Test hook: close and drop the singleton so the next getStore() re-resolves
- *  env/config (BILI_SESSIONS_DIR, storage mode, persist.enabled). Closes first
+ *  env/config (TRILLION_SESSIONS_DIR, storage mode, persist.enabled). Closes first
  *  — in unified modes the store holds an index.db handle that would leak past
  *  rmSync on Windows (the #2690 review-4 class). #4990: the web read surface
  *  now rides this singleton, so its test reset funnels through here. */

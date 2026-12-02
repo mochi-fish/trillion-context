@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // The fake-completion fallback is opt-in (disabled by default to preserve
 // incremental streaming); these tests exercise it, so enable it explicitly.
-process.env.BILI_FAKE_COMPLETION_RETRIES = "2";
+process.env.TRILLION_FAKE_COMPLETION_RETRIES = "2";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

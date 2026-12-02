@@ -32,7 +32,7 @@ import { renderPage } from "../src/web/page.ts";
 import { WEB_CLIENT } from "../src/web/client.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 function close(server: http.Server): Promise<void> {
     return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
@@ -62,11 +62,11 @@ function entry(version: string, tier: "routine" | "recommended" | "critical", su
 test("#1870 web surface: /__bili/overview and /__bili/status share one updateReady line (banner data source)", async () => {
     // Hermetic sessions dir: /__bili/overview walks the disk store, and a missing
     // dir rejects loudly by design (#1937) — pin an existing temp dir.
-    const prevSessionsDir = process.env.BILI_SESSIONS_DIR;
-    const prevStorageMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    const prevSessionsDir = process.env.TRILLION_SESSIONS_DIR;
+    const prevStorageMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     const sessionsDir = mkdtempSync(path.join(tmpdir(), "bili-update-banner-"));
-    process.env.BILI_SESSIONS_DIR = sessionsDir;
+    process.env.TRILLION_SESSIONS_DIR = sessionsDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const upstreamPort = await freePort(); // never contacted — management endpoints only
@@ -147,10 +147,10 @@ test("#1870 web surface: /__bili/overview and /__bili/status share one updateRea
         _resetReleaseNotesWatcherForTest();
         await close(proxy);
         await rmrf(sessionsDir);
-        if (prevSessionsDir === undefined) delete process.env.BILI_SESSIONS_DIR;
-        else process.env.BILI_SESSIONS_DIR = prevSessionsDir;
-        if (prevStorageMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevStorageMode;
+        if (prevSessionsDir === undefined) delete process.env.TRILLION_SESSIONS_DIR;
+        else process.env.TRILLION_SESSIONS_DIR = prevSessionsDir;
+        if (prevStorageMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevStorageMode;
     }
 });
 

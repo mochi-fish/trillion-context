@@ -6,17 +6,17 @@ import path from "node:path";
 
 // #5548: notice dismissal receipts ride the unified storage (kv_store,
 // namespace "notices") instead of upgrade-notices.json — owner ruling 2026-11-03.
-// Hermetic: BILI_SESSIONS_DIR relocates the sidecar index.db into a temp tree,
+// Hermetic: TRILLION_SESSIONS_DIR relocates the sidecar index.db into a temp tree,
 // XDG_STATE_HOME isolates the legacy JSON fallback. Every gate asserts both
 // directions (triggers when it should, NOT when it should not — #3617).
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-noticestore-"));
-// CI's storage-baseline preload forces BILI_STORAGE_UNIFIED=legacy for the
+// CI's storage-baseline preload forces TRILLION_STORAGE_UNIFIED=legacy for the
 // broad corpus; this suite pins its own carrier like the storage family does
 // (tests/bounded-storage.test.ts precedent) — it asserts kv_store semantics,
 // which require full mode.
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_SESSIONS_DIR = path.join(root, "sessions");
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_SESSIONS_DIR = path.join(root, "sessions");
 process.env.XDG_STATE_HOME = path.join(root, "state");
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 

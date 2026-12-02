@@ -25,9 +25,9 @@ process.env.XDG_CACHE_HOME = path.join(root, "cache");
 // isolate the config tree too — a real bili config's update.registry would
 // reroute the mocked registry lookups (see update-dsh-self-refresh.test.ts).
 process.env.XDG_CONFIG_HOME = path.join(root, "config");
-process.env.BILI_UPDATE_STAGGER_MIN_MS = "0";
-process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
-process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+process.env.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+process.env.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
+process.env.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
 
 const { refreshPiNpmCopy } = await import("../src/update.ts");
 const { isPiNpmCopy, piNpmEntrySpec, resolvePiBinary, _setPiRunnersForTest } = await import("../src/pi-channel.ts");
@@ -35,13 +35,13 @@ const { isPiNpmCopy, piNpmEntrySpec, resolvePiBinary, _setPiRunnersForTest } = a
 after(() => {
     delete process.env.XDG_CACHE_HOME;
     delete process.env.XDG_CONFIG_HOME;
-    delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-    delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
-    delete process.env.BILI_UPDATE_POLICY_URL;
+    delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+    delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
+    delete process.env.TRILLION_UPDATE_POLICY_URL;
     rmrf(root);
 });
 
-test("resolvePiBinary: finds a stock npm install's pi-stable(.cmd), prefers canonical pi, honors BILI_PI_BIN", () => {
+test("resolvePiBinary: finds a stock npm install's pi-stable(.cmd), prefers canonical pi, honors TRILLION_PI_BIN", () => {
     const binDir = fs.mkdtempSync(path.join(root, "bindir-"));
     const norm = (p: string): string => p.split(path.sep).join("/");
 
@@ -67,7 +67,7 @@ test("resolvePiBinary: finds a stock npm install's pi-stable(.cmd), prefers cano
     assert.equal(pref, "probedir/pi");
 
     // The override short-circuits everything.
-    assert.equal(resolvePiBinary({ PATH: binDir, BILI_PI_BIN: "/opt/weird/pi-nightly" }, "linux", fs.existsSync, process.execPath), "/opt/weird/pi-nightly");
+    assert.equal(resolvePiBinary({ PATH: binDir, TRILLION_PI_BIN: "/opt/weird/pi-nightly" }, "linux", fs.existsSync, process.execPath), "/opt/weird/pi-nightly");
 
     // Nothing found → the bare name (spawn ENOENT is handled by the caller).
     assert.equal(resolvePiBinary({ PATH: binDir }, "linux", () => false, process.execPath), "pi");
@@ -334,7 +334,7 @@ test("refreshPiNpmCopy: a failed pi run warns with the manual fix and never thro
         await withRegistry("0.1.140", async () => {
             await refreshPiNpmCopy(fx.installDir, OPTS, fx.env, log);
         });
-        assert.ok(entries.some((l) => l.startsWith("warn") && l.includes("failed") && l.includes("pi update --extension npm:@mochi-fish/trillion-context") && l.includes("BILI_PI_BIN")), "actionable warn logged");
+        assert.ok(entries.some((l) => l.startsWith("warn") && l.includes("failed") && l.includes("pi update --extension npm:@mochi-fish/trillion-context") && l.includes("TRILLION_PI_BIN")), "actionable warn logged");
     } finally {
         _setPiRunnersForTest(undefined);
         fx.cleanup();

@@ -19,6 +19,7 @@ import { defaultLogFile } from "./paths.js";
 import { LAUNCHER_DEFAULT_HOST, ensureProxyRunning, healthUrl } from "./launcher.js";
 import { chooseWatchdogParentPid, planClaudeNativeBootstrap } from "./claude-native-bootstrap.js";
 import { repinClaudeManagedBaseUrl, readClaudeManagedBaseUrl } from "./plugin-install.js";
+import { setOwnEnv } from "./env-compat.js";
 
 const WATCHDOG_INTERVAL_MS = 30000;
 const WATCHDOG_FAILURE_LIMIT = 3;
@@ -65,7 +66,7 @@ export interface MutableWatchdogState extends WatchdogState {
  *  crash never kills a healthy proxy. A respawn on a drifted origin repins the
  *  managed settings (heals the NEXT session — the current one keeps dialing
  *  the base URL claude loaded at startup, the same #1660 constraint as the
- *  hook) and follows it in our own BILI_MCP_PROXY pin so bili tools keep working. */
+ *  hook) and follows it in our own TRILLION_MCP_PROXY pin so bili tools keep working. */
 export async function watchdogTick(state: MutableWatchdogState, plan: { port: number; strict: boolean }, deps: WatchdogDeps, log: (msg: string) => void): Promise<void> {
     const probeFn = deps.probe ?? probeProxyHealth;
     const limit = deps.failureLimit ?? WATCHDOG_FAILURE_LIMIT;
@@ -99,7 +100,7 @@ export async function watchdogTick(state: MutableWatchdogState, plan: { port: nu
         } catch (err) {
             log(`managed settings repin failed (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
         }
-        process.env.BILI_MCP_PROXY = handle.origin;
+        setOwnEnv(process.env, "TRILLION_MCP_PROXY", handle.origin);
         state.origin = handle.origin;
     }
     log(`proxy ${handle.attached ? "attached" : "respawned"} at ${handle.origin}`);
@@ -128,7 +129,7 @@ export async function main(opts: WatchdogDeps & { runStdio?: () => void } = {}):
     const log = (msg: string) => teeLog("info", `[trillion-claude-mcp] ${msg}`);
     const plan = planClaudeNativeBootstrap(process.env);
     if (plan.action !== "start") {
-        // attach (BILLION_CONTEXT_PROXY / BILI_PROVIDER_REWRITES) or passthrough
+        // attach (TRILLION_CONTEXT_PROXY / TRILLION_PROVIDER_REWRITES) or passthrough
         // (opt-out): someone else owns routing — serve tools only, NEVER respawn
         // (a second proxy beside an attach target would split sessions across two).
         (opts.runStdio ?? runMcpStdio)();

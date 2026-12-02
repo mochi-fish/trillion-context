@@ -38,9 +38,9 @@ import { createInitialState } from "acp-kernel";
 import type { Session } from "../src/session.js";
 
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5188-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
-delete process.env.BILI_ENCRYPTION_KEY;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
+delete process.env.TRILLION_ENCRYPTION_KEY;
 
 function mkSess(id = "rec-s1"): Session {
     return { id, meta: { protocol: "anthropic" }, metadata: {}, stats: { requests: 1 }, state: createInitialState() } as unknown as Session;
@@ -88,7 +88,7 @@ test("a proven-corrupt index alarms ONCE and the reopen hooks never re-scan it (
     const alarms = () => errors.filter((m) => m.includes("FAILED its integrity quick_check")).length;
     const store: SessionStore | undefined = (() => {
         // Direct probe: the alarm fires and the integrity latch trips.
-        const sh = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" }, () => null);
+        const sh = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => null);
         assert.equal(sh, null, "proven-corrupt index comes back as 'no sidecar'");
         assert.equal(hadIntegrityQuickCheckFailure(), true, "integrity latch tripped");
         // Now the actual boot: fresh in-boot scan (every boot decides from

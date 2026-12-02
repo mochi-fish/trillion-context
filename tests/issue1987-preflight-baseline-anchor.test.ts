@@ -5,7 +5,7 @@ import test from "node:test";
 
 process.env.NODE_ENV = "test";
 // One attempt per summarization call: this test is about the post-fold baseline, not retries.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 
 import { defaultConfig, type Config } from "acp-kernel";
 import { startServer, type ProxyOptions } from "../src/server.ts";

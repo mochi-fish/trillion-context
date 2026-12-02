@@ -24,7 +24,7 @@ import { configFile, stateDir } from "./paths.js";
  * tests/apig-resign.test.ts which validates signatures with the ak/sk it
  * issued.
  *
- * Kill switch: BILI_RESIGN=0 un-deploys the feature: the native lane stops
+ * Kill switch: TRILLION_RESIGN=0 un-deploys the feature: the native lane stops
  * arming signed requests (they fall through to the normal takeover path —
  * pre-#1884 behavior) and the server-side guard stays silent.
  *
@@ -35,14 +35,14 @@ import { configFile, stateDir } from "./paths.js";
  * pass-through mode, because letting a signed body through un-compressed
  * hides the bypass from the user. The sole exception is the pre-existing
  * #1884 escape hatch on the BUILT-IN scheme itself
- * (resign["sdk-hmac-sha256"].passthrough / BILI_RESIGN_PASSTHROUGH=1): its
+ * (resign["sdk-hmac-sha256"].passthrough / TRILLION_RESIGN_PASSTHROUGH=1): its
  * refusal has a user-side fix (provide the credential), so opting into
  * uncompressed forwarding there is a real decision. For every OTHER scheme
  * passthrough settings are INERT and the request always refuses. Refusals
  * are remembered (recordSignedRefusal → stateDir()/resign-pending.json) so
  * every bili startup lists still-unresolved schemes next to the listen
  * banner until bili ships their re-signer. resign["<scheme>"].enabled=false
- * / BILI_RESIGN=0 un-deploy the branch entirely (pre-#1884 rewrite behavior
+ * / TRILLION_RESIGN=0 un-deploy the branch entirely (pre-#1884 rewrite behavior
  * — upstream may reject the rewritten bodies; that choice also clears the
  * reminder).
  *
@@ -89,7 +89,7 @@ export interface ApigCredential {
 
 /** Benefit (free-quota) models require the signed `maas_type: benefit` header
  *  (InferHub.002002009.404 "model is not registered" otherwise). Strict
- *  three-level resolution (#1884): env BILI_RESIGN_BENEFIT (comma-separated
+ *  three-level resolution (#1884): env TRILLION_RESIGN_BENEFIT (comma-separated
  *  model list) wins over the whole tree; otherwise the per-model entry
  *  `providers.<url>.models.<name>.benefit` (true/false explicit, unset falls
  *  through) decides, and unset everywhere falls back to this static mirror of
@@ -99,7 +99,7 @@ const DEFAULT_BENEFIT_MODELS = ["glm-5.3-flash", "deepseek-v4.1-flash"];
 export function apigBenefitFor(model: string | undefined, route?: ProviderRoute): boolean {
     if (model === undefined) return false;
     const lower = model.toLowerCase();
-    const envBenefit = process.env.BILI_RESIGN_BENEFIT?.trim();
+    const envBenefit = process.env.TRILLION_RESIGN_BENEFIT?.trim();
     if (envBenefit !== undefined && envBenefit !== "") {
         const set = new Set(envBenefit.split(",").map((s) => s.trim().toLowerCase()).filter((s) => s.length > 0));
         return set.has(lower);
@@ -138,8 +138,8 @@ export function signedRefusal(scheme: string, protocol: "anthropic" | "openai"):
     const known = KNOWN_SIGNATURE_SCHEMES[scheme];
     const schemeName = known ? `${scheme} (${known.label}, ${known.source})` : scheme;
     const message = scheme === APIG_RESIGN_SCHEME
-        ? `trillion refused to forward this ${schemeName}-signed request: the signature covers the request body, and any rewrite (context compression) would invalidate it upstream (401 APIG.0301 / SignatureDoesNotMatch). No re-sign credential was available for this scheme. The link WORKS WITHOUT COMPRESSION if you opt in explicitly — that opt-in is the acknowledgment that this link runs uncompressed: add {"resign":{"${scheme}":{"passthrough":true}}} to the config file (${configFile()}) or set env BILI_RESIGN_PASSTHROUGH=1, then restart trillion; the trillion web UI (/__bili/, Configuration → Signed upstreams) lists this scheme too. Alternatively restore pre-resign handling with {"resign":{"${scheme}":{"enabled":false}}} / BILI_RESIGN=0 — the body is then rewritten and the upstream may reject it. Providing a signing credential (dsh: an enabled codearts account in jet-hub state.json via the dsh credentials service) makes trillion re-sign instead of refusing.`
-        : `trillion refused to forward this ${schemeName}-signed request: the signature covers the request body, and any rewrite (context compression) would invalidate it upstream (401 SignatureDoesNotMatch). trillion has no re-signer for this scheme yet, and by design signed requests are either RE-SIGNED+COMPRESSED or REFUSED — there is no unsigned pass-through mode, so NO configuration can make this link work (passthrough settings do not apply to this scheme). It stays unavailable until trillion ships re-signing support for it. Restoring pre-resign handling with {"resign":{"${scheme}":{"enabled":false}}} / BILI_RESIGN=0 is possible, but the upstream will reject the rewritten body.`;
+        ? `trillion refused to forward this ${schemeName}-signed request: the signature covers the request body, and any rewrite (context compression) would invalidate it upstream (401 APIG.0301 / SignatureDoesNotMatch). No re-sign credential was available for this scheme. The link WORKS WITHOUT COMPRESSION if you opt in explicitly — that opt-in is the acknowledgment that this link runs uncompressed: add {"resign":{"${scheme}":{"passthrough":true}}} to the config file (${configFile()}) or set env TRILLION_RESIGN_PASSTHROUGH=1, then restart trillion; the trillion web UI (/__bili/, Configuration → Signed upstreams) lists this scheme too. Alternatively restore pre-resign handling with {"resign":{"${scheme}":{"enabled":false}}} / TRILLION_RESIGN=0 — the body is then rewritten and the upstream may reject it. Providing a signing credential (dsh: an enabled codearts account in jet-hub state.json via the dsh credentials service) makes trillion re-sign instead of refusing.`
+        : `trillion refused to forward this ${schemeName}-signed request: the signature covers the request body, and any rewrite (context compression) would invalidate it upstream (401 SignatureDoesNotMatch). trillion has no re-signer for this scheme yet, and by design signed requests are either RE-SIGNED+COMPRESSED or REFUSED — there is no unsigned pass-through mode, so NO configuration can make this link work (passthrough settings do not apply to this scheme). It stays unavailable until trillion ships re-signing support for it. Restoring pre-resign handling with {"resign":{"${scheme}":{"enabled":false}}} / TRILLION_RESIGN=0 is possible, but the upstream will reject the rewritten body.`;
     if (protocol === "anthropic") {
         return { status: 403, contentType: "application/json", body: JSON.stringify({ type: "error", error: { type: "invalid_request_error", message } }) };
     }
@@ -408,7 +408,7 @@ export function recordSignedRefusal(scheme: string, url: string): void {
 
 /** Forget a scheme's refusal memory — called when the scheme is configured
  *  away (passthrough opted in, or the branch un-deployed via enabled=false /
- *  BILI_RESIGN=0), so startup reminders stop nagging about it. */
+ *  TRILLION_RESIGN=0), so startup reminders stop nagging about it. */
 export function clearSignedRefusal(scheme: string): void {
     const key = scheme.trim().toLowerCase();
     const map = readPendingRefusalsRaw();
@@ -423,20 +423,20 @@ export function readPendingRefusals(): Record<string, ResignPendingEntry> {
 
 /** Schemes whose refusal is still UNRESOLVED under the current settings —
  *  drives the startup banner and the web UI card. An entry resolves ONLY when
- *  the branch is un-deployed (enabled=false / BILI_RESIGN=0 — the user accepts
+ *  the branch is un-deployed (enabled=false / TRILLION_RESIGN=0 — the user accepts
  *  the upstream rejecting rewritten bodies) or, for the BUILT-IN scheme only,
  *  when its passthrough is opted in (the pre-existing #1884 escape hatch, file
- *  or BILI_RESIGN_PASSTHROUGH). Non-built-in schemes NEVER resolve via
+ *  or TRILLION_RESIGN_PASSTHROUGH). Non-built-in schemes NEVER resolve via
  *  passthrough (#2090 owner ruling: signed requests are re-signed+compressed
  *  or refused — no unsigned pass-through); they stay listed until bili ships
  *  their re-signer. */
 export function unresolvedRefusals(env: NodeJS.ProcessEnv = process.env): Record<string, ResignPendingEntry> {
-    if (env.BILI_RESIGN === "0") return {};
+    if (env.TRILLION_RESIGN === "0") return {};
     const out: Record<string, ResignPendingEntry> = {};
     for (const [scheme, entry] of Object.entries(readPendingRefusalsRaw())) {
         const settings = resolveResignSettings(env, {}, scheme);
         if (!settings.enabled) continue;
-        const builtinPassthrough = scheme === APIG_RESIGN_SCHEME && (settings.passthrough || env.BILI_RESIGN_PASSTHROUGH === "1" || env.BILI_RESIGN_PASSTHROUGH === "true");
+        const builtinPassthrough = scheme === APIG_RESIGN_SCHEME && (settings.passthrough || env.TRILLION_RESIGN_PASSTHROUGH === "1" || env.TRILLION_RESIGN_PASSTHROUGH === "true");
         if (builtinPassthrough) continue;
         out[scheme] = entry;
     }

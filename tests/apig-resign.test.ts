@@ -12,8 +12,8 @@ process.env.NODE_ENV = "test";
 // Hermetic config: point the config file at a per-process path that does not
 // exist (config absent → {}), so the default-path tests below never read the
 // developer machine's real billion-context.json. Per-test file configs use
-// withConfigFile() below, which overrides this via BILI_CONFIG_FILE.
-process.env.BILI_CONFIG_FILE = path.join(tmpdir(), `apig-resign-absent-${process.pid}.json`);
+// withConfigFile() below, which overrides this via TRILLION_CONFIG_FILE.
+process.env.TRILLION_CONFIG_FILE = path.join(tmpdir(), `apig-resign-absent-${process.pid}.json`);
 
 import {
     APIG_RESIGN_CREDENTIAL_HEADER,
@@ -220,7 +220,7 @@ test("#1884 benefit: maas_type only for benefit models; level-3 route entries an
     resignApig(d, CRED, "POST", url, benefitBody, declaredRoute, NOW);
     assert.equal(d["maas_type"], undefined, "models.<name>.benefit=false explicitly opts a fallback-set model out");
 
-    await withEnv({ BILI_RESIGN_BENEFIT: "custom-model" }, async () => {
+    await withEnv({ TRILLION_RESIGN_BENEFIT: "custom-model" }, async () => {
         const e: Record<string, string> = {};
         resignApig(e, CRED, "POST", url, JSON.stringify({ model: "custom-model", messages: [] }), declaredRoute, NOW);
         assert.equal(e["maas_type"], "benefit", "env override wins over the whole tree");
@@ -317,9 +317,9 @@ test("#1884 markers: credential encode/decode roundtrip, garbage tolerated", () 
     assert.equal(decodeApigCredential(Buffer.from(JSON.stringify({ ak: "", sk: "y" })).toString("base64")), undefined, "empty ak rejected");
 });
 
-test("#1884 kill switch: BILI_RESIGN=0 disables the arm only", async () => {
+test("#1884 kill switch: TRILLION_RESIGN=0 disables the arm only", async () => {
     assert.equal(resignEnabled(), true);
-    await withEnv({ BILI_RESIGN: "0" }, async () => assert.equal(resignEnabled(), false));
+    await withEnv({ TRILLION_RESIGN: "0" }, async () => assert.equal(resignEnabled(), false));
     assert.equal(resignEnabled(), true);
 });
 
@@ -429,12 +429,12 @@ test("#1884 intercept: no credential → REFUSED locally (403), nothing hits the
     assert.equal(result.headers.get("x-bili-resign"), "unavailable");
     const payload = JSON.parse(await result.text()) as { error: { code: string; message: string } };
     assert.equal(payload.error.code, "bili_resign_unavailable");
-    assert.match(payload.error.message, /BILI_RESIGN_PASSTHROUGH=1/, "message tells the user how to opt in");
+    assert.match(payload.error.message, /TRILLION_RESIGN_PASSTHROUGH=1/, "message tells the user how to opt in");
     assert.deepEqual(dispatches, ["refused"]);
 });
 
-test("#1884 intercept: no credential + BILI_RESIGN_PASSTHROUGH=1 → direct, untouched bytes (#1886 opt-in)", async () => {
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: "1" }, async () => {
+test("#1884 intercept: no credential + TRILLION_RESIGN_PASSTHROUGH=1 → direct, untouched bytes (#1886 opt-in)", async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: "1" }, async () => {
         const state = armedState({ resignCredentialFor: async () => undefined });
         const { sink } = await withIntercept(state, async (fetch) =>
             fetch("http://127.0.0.1:9199/v1/chat/completions", SIGNED_INIT()));
@@ -462,8 +462,8 @@ test("#1884 intercept: anthropic-wire signed request gets the anthropic refusal 
     assert.equal(payload.error.type, "invalid_request_error");
 });
 
-test("#1884 intercept: BILI_RESIGN=0 → signed branch un-deployed, normal takeover path (pre-resign behavior)", async () => {
-    await withEnv({ BILI_RESIGN: "0" }, async () => {
+test("#1884 intercept: TRILLION_RESIGN=0 → signed branch un-deployed, normal takeover path (pre-resign behavior)", async () => {
+    await withEnv({ TRILLION_RESIGN: "0" }, async () => {
         const dispatches: string[] = [];
         const state = armedState({ onDispatch: (_u, action) => dispatches.push(action) });
         const { sink } = await withIntercept(state, async (fetch) =>
@@ -493,7 +493,7 @@ test("#2090 intercept: non-built-in scheme (AWS4) → REFUSED, and passthrough s
     assert.match(payload.error.message, /no re-signer/i, "says the link waits for bili to ship the re-signer");
     assert.deepEqual(dispatches, ["refused"]);
     // the global env knob is INERT for non-built-in schemes — it only ever resolved the built-in (#1884 hatch)
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: "1" }, async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: "1" }, async () => {
         const dispatches2: string[] = [];
         const state2 = armedState({ onDispatch: (_u, action) => dispatches2.push(action) });
         const { sink: sink2, result: result2 } = await withIntercept(state2, async (fetch) =>
@@ -502,7 +502,7 @@ test("#2090 intercept: non-built-in scheme (AWS4) → REFUSED, and passthrough s
                 headers: { authorization: "AWS4-HMAC-SHA256 Credential=AK/20260101/cn-north-4/sms/sdk_request", "x-amz-content-sha256": "aa" },
                 body: "{}",
             }));
-        assert.equal(sink2.length, 0, "BILI_RESIGN_PASSTHROUGH=1 does NOT open non-built-in schemes");
+        assert.equal(sink2.length, 0, "TRILLION_RESIGN_PASSTHROUGH=1 does NOT open non-built-in schemes");
         assert.equal(result2.status, 403);
         assert.deepEqual(dispatches2, ["refused"]);
     });
@@ -581,21 +581,21 @@ test("#2090 refusal memory: record / clear / unresolved filter", async () => {
         assert.ok(!Object.keys(unresolvedRefusals()).includes("x-ofm-signature"), "un-deployed branch resolves the reminder");
     });
     recordSignedRefusal(APIG_RESIGN_SCHEME, "http://127.0.0.1:9199/v1/messages");
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: "1" }, async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: "1" }, async () => {
         const keys = Object.keys(unresolvedRefusals());
         assert.ok(!keys.includes(APIG_RESIGN_SCHEME), "global env passthrough resolves the BUILT-IN scheme (#1884 escape hatch)");
         assert.ok(keys.includes("x-ofm-signature"), "...but NOT non-built-in schemes — they wait for the re-signer");
     });
     clearSignedRefusal(APIG_RESIGN_SCHEME);
-    await withEnv({ BILI_RESIGN: "0" }, async () => {
-        assert.deepEqual(unresolvedRefusals(), {}, "BILI_RESIGN=0 un-deploys everything");
+    await withEnv({ TRILLION_RESIGN: "0" }, async () => {
+        assert.deepEqual(unresolvedRefusals(), {}, "TRILLION_RESIGN=0 un-deploys everything");
     });
 });
 
 test("#2090 intercept: passthrough blocks are INERT for non-built-in schemes — an aws4 block opens nothing", async () => {
     await withConfigFile({ resign: { "aws4-hmac-sha256": { passthrough: true } } }, async () => {
         // binary contract: even under its OWN block, aws4 traffic is refused (only the built-in scheme has a pass-through outcome)
-        await withEnv({ BILI_RESIGN_PASSTHROUGH: undefined }, async () => {
+        await withEnv({ TRILLION_RESIGN_PASSTHROUGH: undefined }, async () => {
             const dispatches: string[] = [];
             const { sink, result } = await withIntercept(armedState({ onDispatch: (_u, action) => dispatches.push(action) }), async (fetch) =>
                 fetch("http://127.0.0.1:9199/v1/chat/completions", {
@@ -754,7 +754,7 @@ test("e2e #1884: signed without the arm → REFUSED 403 by default (no silent pa
         assert.equal(r.headers.get("x-bili-resign"), "unavailable");
         const payload = JSON.parse(rBody) as { error: { code: string; message: string } };
         assert.equal(payload.error.code, "bili_resign_unavailable");
-        assert.match(payload.error.message, /BILI_RESIGN_PASSTHROUGH=1/);
+        assert.match(payload.error.message, /TRILLION_RESIGN_PASSTHROUGH=1/);
         assert.equal(calls.length, 0, "upstream never saw the request");
     } finally {
         proxy.close();
@@ -764,8 +764,8 @@ test("e2e #1884: signed without the arm → REFUSED 403 by default (no silent pa
     }
 });
 
-test("e2e #1884: signed without the arm + BILI_RESIGN_PASSTHROUGH=1 → byte-untouched passthrough (#1886 opt-in twin)", async () => {
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: "1" }, async () => {
+test("e2e #1884: signed without the arm + TRILLION_RESIGN_PASSTHROUGH=1 → byte-untouched passthrough (#1886 opt-in twin)", async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: "1" }, async () => {
         const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
         const { proxy, port: proxyPort } = await startResignProxy(upstreamPort);
         try {
@@ -928,8 +928,8 @@ test("e2e #1884 review: armed but credential marker undecodable → REFUSED 403 
     }
 });
 
-test("e2e #1884 review: armed but credential marker undecodable + BILI_RESIGN_PASSTHROUGH=1 → byte-untouched passthrough", async () => {
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: "1" }, async () => {
+test("e2e #1884 review: armed but credential marker undecodable + TRILLION_RESIGN_PASSTHROUGH=1 → byte-untouched passthrough", async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: "1" }, async () => {
         const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
         const { proxy, port: proxyPort } = await startResignProxy(upstreamPort);
         try {
@@ -953,8 +953,8 @@ test("e2e #1884 review: armed but credential marker undecodable + BILI_RESIGN_PA
     });
 });
 
-test("e2e #1884 review: BILI_RESIGN=0 un-deploys the /bili/-lane guard too (pre-resign behavior: rewritten, upstream 401)", async () => {
-    await withEnv({ BILI_RESIGN: "0" }, async () => {
+test("e2e #1884 review: TRILLION_RESIGN=0 un-deploys the /bili/-lane guard too (pre-resign behavior: rewritten, upstream 401)", async () => {
+    await withEnv({ TRILLION_RESIGN: "0" }, async () => {
         const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
         const { proxy, port: proxyPort } = await startResignProxy(upstreamPort);
         try {
@@ -1014,7 +1014,7 @@ test("#1884 review: non-streaming Responses JSON loop re-signs rebuilt rounds be
     }
 });
 // --- config-file surface (m-resign block): env wins over the file, the file
-// wins over the defaults. BILI_CONFIG_FILE redirects configFile() so each
+// wins over the defaults. TRILLION_CONFIG_FILE redirects configFile() so each
 // test writes its own config; that env var itself must be cleared/overridden
 // per-test to avoid leaking the developer machine's real config.
 
@@ -1022,7 +1022,7 @@ function withConfigFile<T>(config: unknown, fn: (file: string) => Promise<T> | T
     const dir = mkdtempSync(path.join(tmpdir(), "apig-resign-cfg-"));
     const file = path.join(dir, "billion-context.json");
     writeFileSync(file, JSON.stringify(config), "utf8");
-    return withEnv({ BILI_CONFIG_FILE: file }, async () => {
+    return withEnv({ TRILLION_CONFIG_FILE: file }, async () => {
         try {
             return await fn(file);
         } finally {
@@ -1033,7 +1033,7 @@ function withConfigFile<T>(config: unknown, fn: (file: string) => Promise<T> | T
 
 test("#1884 config file: resign.passthrough / enabled are honored without any env var", async () => {
     await withConfigFile({ resign: { [APIG_RESIGN_SCHEME]: { enabled: true, passthrough: true } } }, async () => {
-        await withEnv({ BILI_RESIGN: undefined, BILI_RESIGN_PASSTHROUGH: undefined, BILI_RESIGN_BENEFIT: undefined }, async () => {
+        await withEnv({ TRILLION_RESIGN: undefined, TRILLION_RESIGN_PASSTHROUGH: undefined, TRILLION_RESIGN_BENEFIT: undefined }, async () => {
             assert.equal(resignPassthroughEnabled(), true, "file passthrough wins over the default refusal");
             assert.equal(resignEnabled(), true);
         });
@@ -1042,7 +1042,7 @@ test("#1884 config file: resign.passthrough / enabled are honored without any en
 
 test("#1884 config file: resign.enabled=false unloads the arm (file-only kill switch)", async () => {
     await withConfigFile({ resign: { [APIG_RESIGN_SCHEME]: { enabled: false } } }, async () => {
-        await withEnv({ BILI_RESIGN: undefined }, async () => {
+        await withEnv({ TRILLION_RESIGN: undefined }, async () => {
             assert.equal(resignEnabled(), false);
         });
     });
@@ -1050,17 +1050,17 @@ test("#1884 config file: resign.enabled=false unloads the arm (file-only kill sw
 
 test("#1884 precedence: env wins over the config file for every resign knob", async () => {
     await withConfigFile({ resign: { [APIG_RESIGN_SCHEME]: { enabled: true, passthrough: true } } }, async () => {
-        await withEnv({ BILI_RESIGN: "0", BILI_RESIGN_PASSTHROUGH: "0", BILI_RESIGN_BENEFIT: "env-model" }, async () => {
-            assert.equal(resignEnabled(), false, "BILI_RESIGN=0 beats file enabled:true");
-            assert.equal(resignPassthroughEnabled(), false, "BILI_RESIGN_PASSTHROUGH=0 beats file passthrough:true");
-            assert.equal(apigBenefitFor("ENV-MODEL"), true, "BILI_RESIGN_BENEFIT beats the whole tree");
+        await withEnv({ TRILLION_RESIGN: "0", TRILLION_RESIGN_PASSTHROUGH: "0", TRILLION_RESIGN_BENEFIT: "env-model" }, async () => {
+            assert.equal(resignEnabled(), false, "TRILLION_RESIGN=0 beats file enabled:true");
+            assert.equal(resignPassthroughEnabled(), false, "TRILLION_RESIGN_PASSTHROUGH=0 beats file passthrough:true");
+            assert.equal(apigBenefitFor("ENV-MODEL"), true, "TRILLION_RESIGN_BENEFIT beats the whole tree");
         });
     });
 });
 
 test("e2e #1884: file-configured passthrough (no env var) → byte-untouched forwarding — the out-of-box surface", async () => {
     await withConfigFile({ resign: { [APIG_RESIGN_SCHEME]: { passthrough: true } } }, async () => {
-        await withEnv({ BILI_RESIGN_PASSTHROUGH: undefined }, async () => {
+        await withEnv({ TRILLION_RESIGN_PASSTHROUGH: undefined }, async () => {
             const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
             const { proxy, port: proxyPort } = await startResignProxy(upstreamPort);
             try {
@@ -1085,7 +1085,7 @@ test("e2e #1884: file-configured passthrough (no env var) → byte-untouched for
 // ── level-2 cascade: providers.<url>.resign (route-first ordering, #1884) ──
 
 test("unit #1884: provider-level resign block wins per-field over the global root", async () => {
-    await withEnv({ BILI_RESIGN: undefined, BILI_RESIGN_PASSTHROUGH: undefined, BILI_RESIGN_BENEFIT: undefined, BILI_CODEARTS_REF: undefined }, async () => {
+    await withEnv({ TRILLION_RESIGN: undefined, TRILLION_RESIGN_PASSTHROUGH: undefined, TRILLION_RESIGN_BENEFIT: undefined, TRILLION_CODEARTS_REF: undefined }, async () => {
         const env = { ...process.env };
         // provider flips passthrough on while the root default stays refuse
         assert.equal(resolveResignSettings(env, { [APIG_RESIGN_SCHEME]: { passthrough: true } }).passthrough, true);
@@ -1099,12 +1099,12 @@ test("unit #1884: provider-level resign block wins per-field over the global roo
             assert.equal(resolveResignSettings({ ...process.env }, {}).passthrough, true, "no provider field → root file block wins");
         });
         // env still outranks the provider entry
-        assert.equal(resolveResignSettings({ ...process.env, BILI_RESIGN_PASSTHROUGH: "1" }, { [APIG_RESIGN_SCHEME]: { passthrough: false } }).passthrough, true);
+        assert.equal(resolveResignSettings({ ...process.env, TRILLION_RESIGN_PASSTHROUGH: "1" }, { [APIG_RESIGN_SCHEME]: { passthrough: false } }).passthrough, true);
     });
 });
 
 test("unit #1884: scheme-keyed blocks never leak across schemes; the built-in key is out-of-box", async () => {
-    await withEnv({ BILI_RESIGN: undefined, BILI_RESIGN_PASSTHROUGH: undefined, BILI_RESIGN_BENEFIT: undefined, BILI_CODEARTS_REF: undefined }, async () => {
+    await withEnv({ TRILLION_RESIGN: undefined, TRILLION_RESIGN_PASSTHROUGH: undefined, TRILLION_RESIGN_BENEFIT: undefined, TRILLION_CODEARTS_REF: undefined }, async () => {
         const env = { ...process.env };
         const provider = { [APIG_RESIGN_SCHEME]: { passthrough: false }, "aws4-hmac-sha256": { passthrough: true } };
         assert.equal(resolveResignSettings(env, provider, "aws4-hmac-sha256").passthrough, true, "aws4 block honored for aws4");
@@ -1121,7 +1121,7 @@ test("unit #1884: scheme-keyed blocks never leak across schemes; the built-in ke
 });
 
 test("e2e #1884: provider-level resign.passthrough=true → byte-untouched forwarding for that host only (level 2)", async () => {
-    await withEnv({ BILI_RESIGN_PASSTHROUGH: undefined }, async () => {
+    await withEnv({ TRILLION_RESIGN_PASSTHROUGH: undefined }, async () => {
         const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
         const { proxy, port: proxyPort } = await startResignProxy(upstreamPort, { resign: { [APIG_RESIGN_SCHEME]: { passthrough: true } } });
         try {
@@ -1143,7 +1143,7 @@ test("e2e #1884: provider-level resign.passthrough=true → byte-untouched forwa
 });
 
 test("e2e #1884: provider-level resign.enabled=false → guard off for that host; signed traffic rides the normal path (pre-#1884)", async () => {
-    await withEnv({ BILI_RESIGN: undefined, BILI_RESIGN_PASSTHROUGH: undefined }, async () => {
+    await withEnv({ TRILLION_RESIGN: undefined, TRILLION_RESIGN_PASSTHROUGH: undefined }, async () => {
         const { server: upstream, port: upstreamPort, calls } = await startVerifyingUpstream(CRED.sk);
         const { proxy, port: proxyPort } = await startResignProxy(upstreamPort, { resign: { [APIG_RESIGN_SCHEME]: { enabled: false } } });
         try {

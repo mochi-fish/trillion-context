@@ -44,8 +44,8 @@ async function withTempDir(name: string, fn: (h: Harness) => Promise<void>): Pro
         try {
             await fn(h);
         } finally {
-            delete process.env.BILI_ENCRYPTION_KEY;
-            delete process.env.BILI_PERSIST_ZSTD;
+            delete process.env.TRILLION_ENCRYPTION_KEY;
+            delete process.env.TRILLION_PERSIST_ZSTD;
             rmrf(dir);
         }
     });
@@ -97,7 +97,7 @@ test("codec passes legacy plaintext through untouched", () => {
 });
 
 await withTempDir("writes are encrypted on disk when the key is set", async (h) => {
-    process.env.BILI_ENCRYPTION_KEY = KEY;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY;
     const store = newStore(h);
     try {
         await store.writeNow(makeSession("s-enc"));
@@ -114,19 +114,19 @@ await withTempDir("writes are encrypted on disk when the key is set", async (h) 
 
 await withTempDir("boot never rewrites legacy plaintext files (downgrade safety)", async (h) => {
     // Phase 1: pre-#1080 plaintext tree (zstd opt-out = what older bili wrote).
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const legacy = newStore(h);
     await legacy.writeNow(makeSession("s-1"));
     await legacy.writeNow(makeSession("s-2"));
     legacy.cancelAll();
-    delete process.env.BILI_PERSIST_ZSTD;
+    delete process.env.TRILLION_PERSIST_ZSTD;
 
     // Phase 2: boot with the key — files must load but stay byte-identical
     // plaintext. A boot-time mass rewrite (the #1083 draft) makes a
     // downgrade destroy history: old bili reads its own framing as
     // "corrupt", resumes into an empty session, and the next save
     // overwrites the real one.
-    process.env.BILI_ENCRYPTION_KEY = KEY;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY;
     const store = newStore(h);
     try {
         const loaded = await store.boot();
@@ -154,7 +154,7 @@ await withTempDir("boot never rewrites legacy plaintext files (downgrade safety)
         }
     } finally {
         store.cancelAll();
-        delete process.env.BILI_ENCRYPTION_KEY;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
     }
 });
 
@@ -166,7 +166,7 @@ await withTempDir("boot leaves foreign and corrupt files alone (no rewrites, no 
     const corrupt = join(h.dir, "openai", "garbage_deadbeef.json");
     writeFileSync(corrupt, "%%% not json %%%", "utf8");
 
-    process.env.BILI_ENCRYPTION_KEY = KEY;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY;
     const store = newStore(h);
     try {
         const loaded = await store.boot();
@@ -175,17 +175,17 @@ await withTempDir("boot leaves foreign and corrupt files alone (no rewrites, no 
         assert.equal(readFileSync(corrupt, "utf8"), "%%% not json %%%", "unreadable file left in place");
     } finally {
         store.cancelAll();
-        delete process.env.BILI_ENCRYPTION_KEY;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
     }
 });
 
 await withTempDir("boot sweeps orphaned .tmp-enc-* temps left by a crashed write", async (h) => {
     // Pre-#1080 plaintext file (zstd opt-out), same as what older bili wrote.
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const legacy = newStore(h);
     await legacy.writeNow(makeSession("s-crash"));
     legacy.cancelAll();
-    delete process.env.BILI_PERSIST_ZSTD;
+    delete process.env.TRILLION_PERSIST_ZSTD;
 
     // Simulate a process death between the temp write and the rename: a
     // stale temp sits next to an unencoded legacy file.
@@ -193,7 +193,7 @@ await withTempDir("boot sweeps orphaned .tmp-enc-* temps left by a crashed write
     const orphan = `${file}.tmp-enc-99999-1700000000000`;
     writeFileSync(orphan, "stale temp from a crashed write");
 
-    process.env.BILI_ENCRYPTION_KEY = KEY;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY;
     const store = newStore(h);
     try {
         const loaded = await store.boot();
@@ -202,17 +202,17 @@ await withTempDir("boot sweeps orphaned .tmp-enc-* temps left by a crashed write
         assert.equal(existsSync(orphan), false, "orphaned temp swept on next boot");
     } finally {
         store.cancelAll();
-        delete process.env.BILI_ENCRYPTION_KEY;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
     }
 });
 
 await withTempDir("an encrypted tree booted with the WRONG key loses those sessions as corrupt (no crash)", async (h) => {
-    process.env.BILI_ENCRYPTION_KEY = KEY;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY;
     const writer = newStore(h);
     await writer.writeNow(makeSession("s-secret"));
     writer.cancelAll();
 
-    process.env.BILI_ENCRYPTION_KEY = KEY_OTHER;
+    process.env.TRILLION_ENCRYPTION_KEY = KEY_OTHER;
     const reader = newStore(h);
     try {
         const loaded = await reader.boot();
@@ -223,12 +223,12 @@ await withTempDir("an encrypted tree booted with the WRONG key loses those sessi
 });
 
 await withTempDir("invalid key fails fast at construction", async (h) => {
-    process.env.BILI_ENCRYPTION_KEY = "beef";
-    assert.throws(() => newStore(h), /BILI_ENCRYPTION_KEY.*exactly 32 bytes/);
+    process.env.TRILLION_ENCRYPTION_KEY = "beef";
+    assert.throws(() => newStore(h), /TRILLION_ENCRYPTION_KEY.*exactly 32 bytes/);
 });
 
 await withTempDir("without a key and zstd opted out, files stay plaintext", async (h) => {
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const store = newStore(h);
     try {
         await store.writeNow(makeSession("s-plain"));

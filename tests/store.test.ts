@@ -23,7 +23,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 // Unit tests never touch the real data/state trees: persistence off by
 // default; the envelope round-trip builds its own throwaway SessionStore.
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 const PERSIST_TMP = mkdtempSync(path.join(tmpdir(), "bili-ccr-persist-"));
 
 const BIG_TEXT = "line of build output ".repeat(700);
@@ -455,7 +455,7 @@ test("#2674: boot sweep removes leftover .tmp-* orphans (not just .tmp-enc-*)", 
 
 // [#1343] Delivery-lifecycle coverage: every ack→loss path is observable
 // (counter + corrective note), never silent. Sessions are in-memory
-// (BILI_PERSIST=0); the durable ledger lives in session.metadata.
+// (TRILLION_PERSIST=0); the durable ledger lives in session.metadata.
 function seedCCR() {
     const session = getSession(`t-win-${Math.random().toString(36).slice(2)}`);
     storeEffectiveCcr(session, { enabled: true, toolName: "lookup", minToolTokens: 50 });

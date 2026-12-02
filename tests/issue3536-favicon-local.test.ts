@@ -151,8 +151,8 @@ test("#3536/#4830: GET /favicon.ico answers with the bundled icon locally and ne
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     const expected = Buffer.from(FAVICON_ICO_BASE64, "base64");
     const up = await startMockUpstream();
@@ -187,7 +187,7 @@ test("#3536/#4830: GET /favicon.ico answers with the bundled icon locally and ne
         assert.equal(other.status, 403, `unknown non-favicon paths keep the relay fallthrough (got ${other.status})`);
         assert.deepEqual(up.hits, ["POST /favicon.ico", "GET /definitely/not/an/admin/path"], "exactly the non-asset requests were relayed");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         bili.closeAllConnections?.();
         await close(bili);
         await up.close();

@@ -97,7 +97,7 @@ await test("boot restore: lastSeen=savedAt, restored flag, freshness-keyed trunc
 
         // Opt back into the #2803 eager warm set: the boot-time freshness-keyed
         // truncation still holds.
-        process.env.BILI_SESSION_WARM_MAX = "2";
+        process.env.TRILLION_SESSION_WARM_MAX = "2";
         _resetSessionsForTest(2);
         await initSessions();
         try {
@@ -110,7 +110,7 @@ await test("boot restore: lastSeen=savedAt, restored flag, freshness-keyed trunc
             assert.equal(a!.restored, true, "restored sessions are flagged until their first request in this process");
             assert.equal(c!.restored, true);
         } finally {
-            delete process.env.BILI_SESSION_WARM_MAX;
+            delete process.env.TRILLION_SESSION_WARM_MAX;
         }
 
         // fallback=latest must resolve the session with REAL post-boot

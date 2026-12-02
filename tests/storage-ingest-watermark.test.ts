@@ -27,13 +27,13 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
 import { planIngest, planIngestDelta, loadLegacyView, ingestSerializations, type LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests
 // (the shadow here is constructed directly with its own env object anyway).
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-watermark-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function tmpdir(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -84,7 +84,7 @@ interface StatsView {
 
 function openShadow(dir: string): { shadow: UnifiedShadow; store: UnifiedStore } {
     const store = UnifiedStore.open(path.join(dir, "index.db"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow, "shadow mode sidecar must open");
     return { shadow, store };
 }
@@ -630,7 +630,7 @@ test("watermark: v4 database migrates to v11 additively; newer user_version no-o
 
             // First save on a migrated DB: NULL watermark → full ingest →
             // watermark established; the second save deltas.
-            const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+            const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
             assert.ok(shadow);
             try {
                 const legacy = mkLegacy("v4-sess", [msg(0), msg(1)]);
@@ -678,7 +678,7 @@ test("watermark: restart handoff — the previous writer's rows and watermark do
             [mkLegacy(id, lastMessages), { lastMessages }];
         // Process A: ingests 10 messages, then exits mid-drain (a host
         // restart while the old instance still flushes — the #3285 shape).
-        const a = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const a = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(a, "first process must open");
         try {
             const msgsA = Array.from({ length: 10 }, (_, i) => msg(i));
@@ -690,7 +690,7 @@ test("watermark: restart handoff — the previous writer's rows and watermark do
         // resent AFTER the restart: two tail turns are gone (the desktop
         // rebuilt history from its own store), so B's truth is shorter than
         // what A ingested.
-        const b = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const b = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(b, "second process must open");
         const storeB = UnifiedStore.open(path.join(dir, "index.db"));
         try {

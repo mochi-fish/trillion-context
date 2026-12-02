@@ -75,36 +75,36 @@ function fileNetwork() {
     return loadConfigFile().network ?? {};
 }
 
-// --- network & timing (was BILI_*_MS / BILI_REPLAY_* env-only) ---
+// --- network & timing (was BILI_*_MS / TRILLION_REPLAY_* env-only) ---
 
-/** BILI_UPSTREAM_TIMEOUT_MS > network.upstreamTimeoutMs > 12 minutes. */
+/** TRILLION_UPSTREAM_TIMEOUT_MS > network.upstreamTimeoutMs > 12 minutes. */
 export function upstreamTimeoutMs(): number {
-    const v = tNum("BILI_UPSTREAM_TIMEOUT_MS", fileNetwork().upstreamTimeoutMs);
+    const v = tNum("TRILLION_UPSTREAM_TIMEOUT_MS", fileNetwork().upstreamTimeoutMs);
     return Number.isInteger(v) && v > 0 ? v : UPSTREAM_TIMEOUT_MS;
 }
 
-/** BILI_CA_FILE > network.caFile > unset. Path to a PEM bundle of extra root CAs
+/** TRILLION_CA_FILE > network.caFile > unset. Path to a PEM bundle of extra root CAs
  *  trusted by bili's OWN outbound upstream fetch — for security software doing
  *  HTTPS/encrypted-connection scanning (Kaspersky, enterprise DLP) or a corporate
  *  MITM proxy whose re-signed upstream cert Node's default trust (built-ins +
  *  NODE_EXTRA_CA_CERTS) rejects with SELF_SIGNED_CERT_IN_CHAIN (#3776). The PEM is
  *  MERGED with Node's built-in roots, never replacing them (#3776). */
 export function upstreamCaFile(): string | undefined {
-    const envRaw = process.env["BILI_CA_FILE"];
+    const envRaw = process.env["TRILLION_CA_FILE"];
     if (envRaw !== undefined && envRaw !== "") return envRaw;
     const fileValue = fileNetwork().caFile;
     return typeof fileValue === "string" && fileValue !== "" ? fileValue : undefined;
 }
 
-/** BILI_REPLAY_RETRY_MAX > network.replayRetryMax > 3. */
+/** TRILLION_REPLAY_RETRY_MAX > network.replayRetryMax > 3. */
 export function replayMaxAttempts(): number {
-    const v = tNum("BILI_REPLAY_RETRY_MAX", fileNetwork().replayRetryMax);
+    const v = tNum("TRILLION_REPLAY_RETRY_MAX", fileNetwork().replayRetryMax);
     return Number.isInteger(v) && v >= 1 ? v : REPLAY_MAX_ATTEMPTS;
 }
 
-/** BILI_REPLAY_RETRY_BASE_MS > network.replayRetryBaseMs > 1500. */
+/** TRILLION_REPLAY_RETRY_BASE_MS > network.replayRetryBaseMs > 1500. */
 export function replayBaseDelayMs(): number {
-    const v = tNum("BILI_REPLAY_RETRY_BASE_MS", fileNetwork().replayRetryBaseMs);
+    const v = tNum("TRILLION_REPLAY_RETRY_BASE_MS", fileNetwork().replayRetryBaseMs);
     return Number.isFinite(v) && v >= 0 ? v : REPLAY_BASE_DELAY_MS;
 }
 
@@ -114,38 +114,38 @@ const THROTTLE_429_MAX_CONSECUTIVE = 5;
 const THROTTLE_429_BASE_DELAY_MS = 2_000;
 const THROTTLE_429_MAX_DELAY_MS = 30_000;
 
-/** BILI_THROTTLE_429 > network.throttle429Enabled > true. The egress 429
+/** TRILLION_THROTTLE_429 > network.throttle429Enabled > true. The egress 429
  *  governor (#4204) is ON by default: consecutive upstream 429s put sends to
  *  that origin+credential on local backoff instead of amplifying a
  *  concurrency-style provider limit. "0"/"false" restores the legacy
  *  always-forward behavior. Read per request so the switch flips live. */
 export function throttle429Enabled(): boolean {
-    const envRaw = process.env.BILI_THROTTLE_429;
+    const envRaw = process.env.TRILLION_THROTTLE_429;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
     return fileNetwork().throttle429Enabled !== false;
 }
 
-/** BILI_THROTTLE_429_MAX_CONSECUTIVE > network.throttle429MaxConsecutive > 5.
+/** TRILLION_THROTTLE_429_MAX_CONSECUTIVE > network.throttle429MaxConsecutive > 5.
  *  Consecutive upstream 429s before the hold turns TERMINAL (local 424 answers
  *  outside every known SDK retry set, so hosts stop re-driving). */
 export function throttle429MaxConsecutive(): number {
-    const v = tInt("BILI_THROTTLE_429_MAX_CONSECUTIVE", fileNetwork().throttle429MaxConsecutive);
+    const v = tInt("TRILLION_THROTTLE_429_MAX_CONSECUTIVE", fileNetwork().throttle429MaxConsecutive);
     return Number.isInteger(v) && v >= 1 ? v : THROTTLE_429_MAX_CONSECUTIVE;
 }
 
-/** BILI_THROTTLE_429_BASE_DELAY_MS > network.throttle429BaseDelayMs > 2000. */
+/** TRILLION_THROTTLE_429_BASE_DELAY_MS > network.throttle429BaseDelayMs > 2000. */
 export function throttle429BaseDelayMs(): number {
-    const v = tNum("BILI_THROTTLE_429_BASE_DELAY_MS", fileNetwork().throttle429BaseDelayMs);
+    const v = tNum("TRILLION_THROTTLE_429_BASE_DELAY_MS", fileNetwork().throttle429BaseDelayMs);
     return Number.isFinite(v) && v >= 0 ? v : THROTTLE_429_BASE_DELAY_MS;
 }
 
-/** BILI_THROTTLE_429_MAX_DELAY_MS > network.throttle429MaxDelayMs > 30000. */
+/** TRILLION_THROTTLE_429_MAX_DELAY_MS > network.throttle429MaxDelayMs > 30000. */
 export function throttle429MaxDelayMs(): number {
-    const v = tNum("BILI_THROTTLE_429_MAX_DELAY_MS", fileNetwork().throttle429MaxDelayMs);
+    const v = tNum("TRILLION_THROTTLE_429_MAX_DELAY_MS", fileNetwork().throttle429MaxDelayMs);
     return Number.isFinite(v) && v >= 0 ? v : THROTTLE_429_MAX_DELAY_MS;
 }
 
-/** BILI_THROTTLE_429_SCOPE > network.throttle429Scope > "credential". Hold
+/** TRILLION_THROTTLE_429_SCOPE > network.throttle429Scope > "credential". Hold
  *  granularity for marker-less upstream 429s (#5199/#5853 decision 1, option
  *  A): "credential" keeps #5696's conservative default — an unrecognized 429
  *  body (RPM/quota text, opaque relay rewrites) holds the whole
@@ -157,60 +157,60 @@ export function throttle429MaxDelayMs(): number {
  *  credential-wide, so worst-case protection never widens beyond legacy.
  *  Read per settlement so the switch flips live. */
 export function throttle429Scope(): "credential" | "model" {
-    const env = process.env.BILI_THROTTLE_429_SCOPE;
+    const env = process.env.TRILLION_THROTTLE_429_SCOPE;
     const raw = env !== undefined && env !== "" ? env : fileNetwork().throttle429Scope;
     return raw === "model" ? "model" : "credential";
 }
 
-/** BILI_MAX_SHRINK_PER_COMPRESS > network.maxShrinkPerCompress > unset (no steering). */
+/** TRILLION_MAX_SHRINK_PER_COMPRESS > network.maxShrinkPerCompress > unset (no steering). */
 export function maxShrinkPerCompress(): number | undefined {
-    const v = tNum("BILI_MAX_SHRINK_PER_COMPRESS", fileNetwork().maxShrinkPerCompress);
+    const v = tNum("TRILLION_MAX_SHRINK_PER_COMPRESS", fileNetwork().maxShrinkPerCompress);
     return Number.isFinite(v) && v > 0 && v <= 1 ? v : undefined;
 }
 
-/** BILI_REQUEST_WATCHDOG_MS > network.requestWatchdogMs > 2× upstream timeout. */
+/** TRILLION_REQUEST_WATCHDOG_MS > network.requestWatchdogMs > 2× upstream timeout. */
 export function requestWatchdogBudgetMs(): number {
-    const v = tNumLoose("BILI_REQUEST_WATCHDOG_MS", fileNetwork().requestWatchdogMs);
+    const v = tNumLoose("TRILLION_REQUEST_WATCHDOG_MS", fileNetwork().requestWatchdogMs);
     return Number.isFinite(v) ? Math.floor(v) : 2 * upstreamTimeoutMs();
 }
 
-/** BILI_KEEP_ALIVE_TIMEOUT_MS > network.keepAliveTimeoutMs > 5000. */
+/** TRILLION_KEEP_ALIVE_TIMEOUT_MS > network.keepAliveTimeoutMs > 5000. */
 export function keepAliveTimeoutMs(): number {
-    const v = tNum("BILI_KEEP_ALIVE_TIMEOUT_MS", fileNetwork().keepAliveTimeoutMs);
+    const v = tNum("TRILLION_KEEP_ALIVE_TIMEOUT_MS", fileNetwork().keepAliveTimeoutMs);
     return Number.isInteger(v) && v > 0 ? v : 5_000;
 }
 
-/** BILI_CLIENT_ERROR_BACKSTOP_MS > network.clientErrorBackstopMs > 30000. */
+/** TRILLION_CLIENT_ERROR_BACKSTOP_MS > network.clientErrorBackstopMs > 30000. */
 export function clientErrorBackstopMs(): number {
-    const v = tNum("BILI_CLIENT_ERROR_BACKSTOP_MS", fileNetwork().clientErrorBackstopMs);
+    const v = tNum("TRILLION_CLIENT_ERROR_BACKSTOP_MS", fileNetwork().clientErrorBackstopMs);
     return Number.isInteger(v) && v >= 0 ? v : 30_000;
 }
 
-/** BILI_EXPOSURE_LOG_INTERVAL_MS > network.exposureLogIntervalMs; garbage → 3600000, 0 disables. */
+/** TRILLION_EXPOSURE_LOG_INTERVAL_MS > network.exposureLogIntervalMs; garbage → 3600000, 0 disables. */
 export function exposureLogIntervalMs(): number {
-    const v = tNum("BILI_EXPOSURE_LOG_INTERVAL_MS", fileNetwork().exposureLogIntervalMs);
+    const v = tNum("TRILLION_EXPOSURE_LOG_INTERVAL_MS", fileNetwork().exposureLogIntervalMs);
     return Number.isInteger(v) ? Math.max(0, v) : 3_600_000;
 }
 
 const STREAM_KEEPALIVE_DEFAULT_MS = 15_000;
 
-/** BILI_STREAM_KEEPALIVE_MS > network.streamKeepAliveMs > 15000 (0 disables the hold). */
+/** TRILLION_STREAM_KEEPALIVE_MS > network.streamKeepAliveMs > 15000 (0 disables the hold). */
 export function streamKeepAliveMs(): number {
-    const v = tNumLoose("BILI_STREAM_KEEPALIVE_MS", fileNetwork().streamKeepAliveMs);
+    const v = tNumLoose("TRILLION_STREAM_KEEPALIVE_MS", fileNetwork().streamKeepAliveMs);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : STREAM_KEEPALIVE_DEFAULT_MS;
 }
 
 const PREFLIGHT_HOLD_GRACE_DEFAULT_MS = 30_000;
 
-/** BILI_PREFLIGHT_HOLD_MS > network.preflightHoldMs > 30000. */
+/** TRILLION_PREFLIGHT_HOLD_MS > network.preflightHoldMs > 30000. */
 export function preflightHoldGraceMs(): number {
-    const v = tNumLoose("BILI_PREFLIGHT_HOLD_MS", fileNetwork().preflightHoldMs);
+    const v = tNumLoose("TRILLION_PREFLIGHT_HOLD_MS", fileNetwork().preflightHoldMs);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : PREFLIGHT_HOLD_GRACE_DEFAULT_MS;
 }
 
-/** BILI_PROXY_KEEPALIVE_MAX_MS > network.proxyKeepAliveMaxMs > 55000 (0 = one-shot connections). */
+/** TRILLION_PROXY_KEEPALIVE_MAX_MS > network.proxyKeepAliveMaxMs > 55000 (0 = one-shot connections). */
 export function proxyKeepAliveMaxMs(): number {
-    const v = tNum("BILI_PROXY_KEEPALIVE_MAX_MS", fileNetwork().proxyKeepAliveMaxMs);
+    const v = tNum("TRILLION_PROXY_KEEPALIVE_MAX_MS", fileNetwork().proxyKeepAliveMaxMs);
     return Number.isFinite(v) && v < 0 ? PROXY_KEEPALIVE_MAX_MS
         : v === 0 ? 0
             : Number.isFinite(v) && v > 0 ? Math.floor(v) : PROXY_KEEPALIVE_MAX_MS;
@@ -218,30 +218,30 @@ export function proxyKeepAliveMaxMs(): number {
 
 const POST_RESPONSE_LINGER_MS_DEFAULT = 5_000;
 
-/** BILI_POST_RESPONSE_LINGER_MS > network.postResponseLingerMs > 5000 (#1982
+/** TRILLION_POST_RESPONSE_LINGER_MS > network.postResponseLingerMs > 5000 (#1982
  *  post-response close linger budget; mirrors nginx lingering_time). Env tier
  *  preserves the historical parseInt parsing byte-exact: set (even empty/
  *  garbage) wins and non-numeric or non-positive values fall back to the
  *  default without consulting the file tier. */
 export function postResponseLingerMs(): number {
-    const v = tInt("BILI_POST_RESPONSE_LINGER_MS", fileNetwork().postResponseLingerMs);
+    const v = tInt("TRILLION_POST_RESPONSE_LINGER_MS", fileNetwork().postResponseLingerMs);
     return Number.isFinite(v) && v > 0 ? v : POST_RESPONSE_LINGER_MS_DEFAULT;
 }
 
-/** BILI_ALLOW_PRIVATE_HTTP_PROVIDERS > network.allowPrivateHttpProviders > false
+/** TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS > network.allowPrivateHttpProviders > false
  *  (#2984 opt-in plain-HTTP trust for private-network providers; positive
  *  judgment mirrors persistZstdEnabled — only "1"/"true" enable). */
 export function allowPrivateHttpProviders(): boolean {
-    const envRaw = process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;
+    const envRaw = process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS;
     if (envRaw !== undefined) return envRaw === "1" || envRaw === "true";
     return fileNetwork().allowPrivateHttpProviders === true;
 }
 
 const MITM_HANDSHAKE_TIMEOUT_MS_DEFAULT = 10_000;
 
-/** BILI_MITM_HANDSHAKE_TIMEOUT_MS > mitm.handshakeTimeoutMs > 10000. */
+/** TRILLION_MITM_HANDSHAKE_TIMEOUT_MS > mitm.handshakeTimeoutMs > 10000. */
 export function mitmHandshakeTimeoutMs(): number {
-    const v = tInt("BILI_MITM_HANDSHAKE_TIMEOUT_MS", loadConfigFile().mitm?.handshakeTimeoutMs);
+    const v = tInt("TRILLION_MITM_HANDSHAKE_TIMEOUT_MS", loadConfigFile().mitm?.handshakeTimeoutMs);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : MITM_HANDSHAKE_TIMEOUT_MS_DEFAULT;
 }
 
@@ -253,7 +253,7 @@ const DEFAULT_LIMITS_OUTBOUND_BYTES = 5 * 1024 * 1024 * 1024;
 const DEFAULT_WS_OUTBOUND_BYTES = 10 * 1024 * 1024;
 const DEFAULT_HTTP_OUTBOUND_BYTES = 10 * 1024 * 1024;
 
-/** BILI_RECEIVE_BODY_BYTES > network.receiveBodyBytes > 5 GiB. Max inbound wire bytes
+/** TRILLION_RECEIVE_BODY_BYTES > network.receiveBodyBytes > 5 GiB. Max inbound wire bytes
  *  read into memory per request. #3128: these were hardcoded 100 MiB constants; the
  *  HTTP path now resolves them here with a 5 GiB default so multi-gigabyte single
  *  requests are accepted instead of reset. They bound SINGLE-REQUEST in-RAM buffering
@@ -262,24 +262,24 @@ const DEFAULT_HTTP_OUTBOUND_BYTES = 10 * 1024 * 1024;
  *  frames, reconstructed-body admission, upstream guards and checkpoint accounting
  *  (#4804: they previously kept a fixed 100 MiB surface). */
 export function limitsReceiveBytes(): number {
-    const v = tInt("BILI_RECEIVE_BODY_BYTES", loadConfigFile().network?.receiveBodyBytes);
+    const v = tInt("TRILLION_RECEIVE_BODY_BYTES", loadConfigFile().network?.receiveBodyBytes);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : DEFAULT_LIMITS_RECEIVE_BYTES;
 }
 
-/** BILI_DECODED_BODY_BYTES > network.decodedBodyBytes > 10 GiB. Max DECODED bytes after
+/** TRILLION_DECODED_BODY_BYTES > network.decodedBodyBytes > 10 GiB. Max DECODED bytes after
  *  content-encoding expansion (2x the receive default, mirroring the legacy decode cap). */
 export function limitsDecodedBytes(): number {
-    const v = tInt("BILI_DECODED_BODY_BYTES", loadConfigFile().network?.decodedBodyBytes);
+    const v = tInt("TRILLION_DECODED_BODY_BYTES", loadConfigFile().network?.decodedBodyBytes);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : DEFAULT_LIMITS_DECODED_BYTES;
 }
 
-/** BILI_OUTBOUND_BODY_BYTES > network.outboundBodyBytes > 5 GiB. Max rebuilt bytes forwarded upstream. */
+/** TRILLION_OUTBOUND_BODY_BYTES > network.outboundBodyBytes > 5 GiB. Max rebuilt bytes forwarded upstream. */
 export function limitsOutboundBytes(): number {
-    const v = tInt("BILI_OUTBOUND_BODY_BYTES", loadConfigFile().network?.outboundBodyBytes);
+    const v = tInt("TRILLION_OUTBOUND_BODY_BYTES", loadConfigFile().network?.outboundBodyBytes);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : DEFAULT_LIMITS_OUTBOUND_BYTES;
 }
 
-/** BILI_WS_OUTBOUND_BYTES > network.wsOutboundBytes > 10 MiB. Soft egress byte budget for the
+/** TRILLION_WS_OUTBOUND_BYTES > network.wsOutboundBytes > 10 MiB. Soft egress byte budget for the
  *  WebSocket lane (#3701): above it, older non-protected images are archived/downscaled from
  *  the OUTBOUND COPY before sending, because the observed WS gateway rejects oversized frames
  *  with close 1009 and zero events regardless of token usage. The default sits below the
@@ -288,11 +288,11 @@ export function limitsOutboundBytes(): number {
  *  (legacy send-as-is). The HTTP lane is unaffected: its hard refusal cap stays
  *  network.outboundBodyBytes. */
 export function limitsWsOutboundBytes(): number {
-    const v = tInt("BILI_WS_OUTBOUND_BYTES", loadConfigFile().network?.wsOutboundBytes);
+    const v = tInt("TRILLION_WS_OUTBOUND_BYTES", loadConfigFile().network?.wsOutboundBytes);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : DEFAULT_WS_OUTBOUND_BYTES;
 }
 
-/** BILI_HTTP_OUTBOUND_BYTES > network.httpOutboundBytes > 10 MiB. Soft egress byte budget for the
+/** TRILLION_HTTP_OUTBOUND_BYTES > network.httpOutboundBytes > 10 MiB. Soft egress byte budget for the
  *  plain/proxy/pi-native HTTP relay lane (#3909): above it, older non-protected images are shed from
  *  the OUTBOUND COPY before sending, because an image-dense session can carry tens of MiB of base64
  *  that upstreams reject on raw bytes / pixel-decode CPU (Cloudflare Worker 503) while token-space
@@ -301,30 +301,30 @@ export function limitsWsOutboundBytes(): number {
  *  shed (#3701 Finding 1). 0 disables the pre-send shed (legacy send-as-is). The hard refusal cap
  *  stays network.outboundBodyBytes. */
 export function limitsHttpOutboundBytes(): number {
-    const v = tInt("BILI_HTTP_OUTBOUND_BYTES", loadConfigFile().network?.httpOutboundBytes);
+    const v = tInt("TRILLION_HTTP_OUTBOUND_BYTES", loadConfigFile().network?.httpOutboundBytes);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : DEFAULT_HTTP_OUTBOUND_BYTES;
 }
 
-// --- session persistence (was BILI_PERSIST_* env-only) ---
+// --- session persistence (was TRILLION_PERSIST_* env-only) ---
 
 function filePersist() {
     return loadConfigFile().persist ?? {};
 }
 
-/** BILI_PERSIST > persist.enabled > true (any non-"0"/non-"false" env value means ON). */
+/** TRILLION_PERSIST > persist.enabled > true (any non-"0"/non-"false" env value means ON). */
 export function persistEnabled(): boolean {
-    const envRaw = process.env.BILI_PERSIST;
+    const envRaw = process.env.TRILLION_PERSIST;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
     return filePersist().enabled !== false;
 }
 
 // --- auto-mode classifier forge (#2740) ---
 
-/** BILI_AUTO_MODE_FORGE > autoModeForge.enabled > true (#2740 owner decision:
+/** TRILLION_AUTO_MODE_FORGE > autoModeForge.enabled > true (#2740 owner decision:
  *  local forge ON by default — zero egress/billing for the lane; "0"/"false"
  *  restores pure passthrough for users who pay for real verdicts). */
 export function autoModeForgeEnabled(): boolean {
-    const envRaw = process.env.BILI_AUTO_MODE_FORGE;
+    const envRaw = process.env.TRILLION_AUTO_MODE_FORGE;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
     return loadConfigFile().autoModeForge?.enabled !== false;
 }
@@ -333,30 +333,30 @@ export function autoModeForgeEnabled(): boolean {
 // process, so the env tier is what the launcher forwards; the FILE tier reads
 // the same state dir's config the proxy reads. ---
 
-/** BILI_GUARDRAIL_BASH_TIMEOUT > guardrails.bashTimeout > 60 (#3066 owner
+/** TRILLION_GUARDRAIL_BASH_TIMEOUT > guardrails.bashTimeout > 60 (#3066 owner
  *  intent, re-affirmed in #3366: an unsupervised bash call could hang a pi
  *  session for a whole day — the host schema provides no default, so the
  *  proxy injects one). Positive N = inject N seconds as the bash `timeout`
  *  when the model omits it; 0 (or negative) disables injection for hosts
  *  that want pi-native behavior. */
 export function guardrailBashTimeout(): number | undefined {
-    const n = tNumLoose("BILI_GUARDRAIL_BASH_TIMEOUT", loadConfigFile().guardrails?.bashTimeout);
+    const n = tNumLoose("TRILLION_GUARDRAIL_BASH_TIMEOUT", loadConfigFile().guardrails?.bashTimeout);
     if (!Number.isFinite(n)) return 60;
     return n > 0 ? Math.floor(n) : undefined; // 0 or negative = no injection
 }
 
-/** BILI_GUARDRAIL_MAX_OUTPUT_BYTES > guardrails.maxOutputBytes > 50000 (50KB). 0 disables the cap. */
+/** TRILLION_GUARDRAIL_MAX_OUTPUT_BYTES > guardrails.maxOutputBytes > 50000 (50KB). 0 disables the cap. */
 export function guardrailMaxOutputBytes(): number | undefined {
-    const n = tNumLoose("BILI_GUARDRAIL_MAX_OUTPUT_BYTES", loadConfigFile().guardrails?.maxOutputBytes);
+    const n = tNumLoose("TRILLION_GUARDRAIL_MAX_OUTPUT_BYTES", loadConfigFile().guardrails?.maxOutputBytes);
     if (!Number.isFinite(n)) return 50_000;
     return n > 0 ? Math.floor(n) : undefined; // 0 or negative = no cap
 }
 
-/** BILI_GUARDRAIL_REPETITION (truthy/disabled) > guardrails.repetition > true
+/** TRILLION_GUARDRAIL_REPETITION (truthy/disabled) > guardrails.repetition > true
  *  (identical-call loop-breaker, warn 3 / abort 5). Object form is file-only.
  *  #5505: object shape { enabled?, warn?, abort?, recovery? }. */
 export function guardrailRepetition(): boolean | { enabled?: boolean; warn?: number; abort?: number; recovery?: boolean } {
-    const envRaw = process.env.BILI_GUARDRAIL_REPETITION;
+    const envRaw = process.env.TRILLION_GUARDRAIL_REPETITION;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
     const val = loadConfigFile().guardrails?.repetition;
     // undefined → default on; boolean/object forms pass through untouched,
@@ -369,7 +369,7 @@ export function guardrailRepetition(): boolean | { enabled?: boolean; warn?: num
  *  drift apart. */
 export const DEFAULT_TEXT_RUN_THRESHOLD = 200;
 
-/** BILI_GUARDRAIL_TEXT_RUN_THRESHOLD > guardrails.textRunThreshold > 200
+/** TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD > guardrails.textRunThreshold > 200
  *  (#3406 item 1, from the #3331 review: the output-side single-codepoint
  *  repetition breaker had no escape hatch — legit long same-char output (code
  *  comment separators, ASCII rules) got cut mid-stream, and the
@@ -378,47 +378,47 @@ export const DEFAULT_TEXT_RUN_THRESHOLD = 200;
  *  disables the lane. Unlike the three guardrail knobs above this one is read
  *  in the PROXY process (the stream guard), not the pi/omp host. */
 export function guardrailTextRunThreshold(): number {
-    const n = tNumLoose("BILI_GUARDRAIL_TEXT_RUN_THRESHOLD", loadConfigFile().guardrails?.textRunThreshold);
+    const n = tNumLoose("TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD", loadConfigFile().guardrails?.textRunThreshold);
     if (!Number.isFinite(n)) return DEFAULT_TEXT_RUN_THRESHOLD;
     return n > 0 ? Math.floor(n) : 0; // 0 or negative = lane off
 }
 
-/** BILI_PERSIST_ZSTD > persist.zstd > false (#1080 owner decision: plain JSON default). */
+/** TRILLION_PERSIST_ZSTD > persist.zstd > false (#1080 owner decision: plain JSON default). */
 export function persistZstdEnabled(): boolean {
-    const envRaw = process.env.BILI_PERSIST_ZSTD;
+    const envRaw = process.env.TRILLION_PERSIST_ZSTD;
     if (envRaw !== undefined) return envRaw === "1" || envRaw === "true";
     return filePersist().zstd === true;
 }
 
-/** BILI_PERSIST_DEBOUNCE_MS > persist.debounceMs > 500. */
+/** TRILLION_PERSIST_DEBOUNCE_MS > persist.debounceMs > 500. */
 export function persistDebounceMs(): number {
-    const v = tInt("BILI_PERSIST_DEBOUNCE_MS", filePersist().debounceMs);
+    const v = tInt("TRILLION_PERSIST_DEBOUNCE_MS", filePersist().debounceMs);
     return Number.isFinite(v) && v >= 0 ? v : 500;
 }
 
-/** BILI_PERSIST_TAIL_TOKENS > persist.tailTokens > 16384 (0 disables message persistence). */
+/** TRILLION_PERSIST_TAIL_TOKENS > persist.tailTokens > 16384 (0 disables message persistence). */
 export function persistTailTokens(): number {
-    const v = tInt("BILI_PERSIST_TAIL_TOKENS", filePersist().tailTokens);
+    const v = tInt("TRILLION_PERSIST_TAIL_TOKENS", filePersist().tailTokens);
     return Number.isFinite(v) && v >= 0 ? v : 16_384;
 }
 
-/** BILI_PERSIST_EPERM_ALERT_THRESHOLD > persist.epermAlertThreshold > 5. */
+/** TRILLION_PERSIST_EPERM_ALERT_THRESHOLD > persist.epermAlertThreshold > 5. */
 export function persistEpermAlertThreshold(): number {
-    const v = tInt("BILI_PERSIST_EPERM_ALERT_THRESHOLD", filePersist().epermAlertThreshold);
+    const v = tInt("TRILLION_PERSIST_EPERM_ALERT_THRESHOLD", filePersist().epermAlertThreshold);
     return Number.isFinite(v) && v > 0 ? v : 5;
 }
 
-/** BILI_PERSIST_EPERM_ALERT_REPEAT_MS > persist.epermAlertRepeatMs > 0 (no repeat cap). */
+/** TRILLION_PERSIST_EPERM_ALERT_REPEAT_MS > persist.epermAlertRepeatMs > 0 (no repeat cap). */
 export function persistEpermAlertRepeatMs(): number {
-    const v = tInt("BILI_PERSIST_EPERM_ALERT_REPEAT_MS", filePersist().epermAlertRepeatMs);
+    const v = tInt("TRILLION_PERSIST_EPERM_ALERT_REPEAT_MS", filePersist().epermAlertRepeatMs);
     return Number.isFinite(v) && v >= 0 ? v : 0;
 }
 
-// --- session pool & GC (was BILI_MAX_SESSIONS / BILI_SESSION_GC* env-only) ---
+// --- session pool & GC (was TRILLION_MAX_SESSIONS / TRILLION_SESSION_GC* env-only) ---
 
-/** BILI_MAX_SESSIONS > sessions.max > 256. */
+/** TRILLION_MAX_SESSIONS > sessions.max > 256. */
 export function maxSessions(): number {
-    const envRaw = process.env.BILI_MAX_SESSIONS;
+    const envRaw = process.env.TRILLION_MAX_SESSIONS;
     const v = envRaw !== undefined
         ? Number.parseInt(envRaw, 10)
         : (() => {
@@ -428,53 +428,53 @@ export function maxSessions(): number {
     return Math.max(1, v || 256);
 }
 
-/** BILI_SESSION_WARM_MAX > sessions.warmMax > 0 (#2803 bounded startup, #3050 R3 ②-0:
+/** TRILLION_SESSION_WARM_MAX > sessions.warmMax > 0 (#2803 bounded startup, #3050 R3 ②-0:
  *  how many most-recently-saved sessions boot hydrates before listening; 0 warms none.
  *  Default 0 — measured -151 MB RSS at boot with no traffic-facing cost: an un-warmed
  *  session pays one on-demand load (file read or unified lookup) on first touch
  *  instead. Set 8 to restore the #2803 eager warm set.) */
 export function sessionWarmMax(): number {
-    const v = tInt("BILI_SESSION_WARM_MAX", loadConfigFile().sessions?.warmMax);
+    const v = tInt("TRILLION_SESSION_WARM_MAX", loadConfigFile().sessions?.warmMax);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0;
 }
 
-/** BILI_SESSION_WARM_MAX_BYTES > sessions.warmMaxBytes > 64 MiB (#2803 decoded-byte
+/** TRILLION_SESSION_WARM_MAX_BYTES > sessions.warmMaxBytes > 64 MiB (#2803 decoded-byte
  *  budget for the boot warm set; a single file over the budget is never warmed). */
 export function sessionWarmMaxBytes(): number {
-    const v = tInt("BILI_SESSION_WARM_MAX_BYTES", loadConfigFile().sessions?.warmMaxBytes);
+    const v = tInt("TRILLION_SESSION_WARM_MAX_BYTES", loadConfigFile().sessions?.warmMaxBytes);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 64 * 1024 * 1024;
 }
 
-/** BILI_SESSION_RESIDENT_MAX_BYTES > sessions.residentMaxBytes > 4 GiB (#2803 soft
+/** TRILLION_SESSION_RESIDENT_MAX_BYTES > sessions.residentMaxBytes > 4 GiB (#2803 soft
  *  target for estimated resident session bytes; active/in-flight state stays pinned.
  *  #5779 raised the default from 512 MiB: single sessions routinely exceed half a
  *  GiB and ping-ponged against the old budget forever — evicted every inter-request
  *  gap, cold-loaded on every request, which under memory pressure OOM'd the decode
  *  and manufactured the .corrupt-* disk-fill loop.) */
 export function sessionResidentMaxBytes(): number {
-    const v = tInt("BILI_SESSION_RESIDENT_MAX_BYTES", loadConfigFile().sessions?.residentMaxBytes);
+    const v = tInt("TRILLION_SESSION_RESIDENT_MAX_BYTES", loadConfigFile().sessions?.residentMaxBytes);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : 4 * 1024 * 1024 * 1024;
 }
 
-/** BILI_SESSION_RESIDENT_HARD_MAX_BYTES > sessions.hardMaxBytes > pool soft cap
+/** TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES > sessions.hardMaxBytes > pool soft cap
  *  (#4788 D1-A): per-session HARD byte cap on estimated resident weight. Unlike
  *  the pool soft cap (which evicts OTHER cold sessions and exempts the only
  *  active one — structural blind spot #4788), this bounds ONE session and
  *  triggers the between-turns field drops even for an exempt/only-active
  *  session. `0` disables the cap check entirely. */
 export function sessionResidentHardMaxBytes(): number {
-    const v = tInt("BILI_SESSION_RESIDENT_HARD_MAX_BYTES", loadConfigFile().sessions?.hardMaxBytes);
+    const v = tInt("TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES", loadConfigFile().sessions?.hardMaxBytes);
     return Number.isFinite(v) && v >= 0 ? Math.floor(v) : sessionResidentMaxBytes();
 }
 
-/** BILI_SESSION_CONTENT_STORE_PIN (1/true): keep each session's CCR content
+/** TRILLION_SESSION_CONTENT_STORE_PIN (1/true): keep each session's CCR content
  *  store ({byRef}/{byHash} originals) RESIDENT in memory instead of folding
  *  it away after its save lands (#4788 phase 2, discussion #3916-E; the
  *  store re-materializes on first touch from the unified ccr mirror or the
  *  .content-store.json sidecar — payload-first write order, #2674). Unset,
  *  0/false or any other value = fold (the default). */
 export function contentStorePinned(env: NodeJS.ProcessEnv = process.env): boolean {
-    const raw = env.BILI_SESSION_CONTENT_STORE_PIN?.trim().toLowerCase();
+    const raw = env.TRILLION_SESSION_CONTENT_STORE_PIN?.trim().toLowerCase();
     return raw === "1" || raw === "true";
 }
 
@@ -487,16 +487,16 @@ interface GcSettings {
 
 const GC_DAY_MS = 86_400_000;
 
-/** BILI_SESSION_GC{,_MAX_AGE_DAYS,_MAX_TOKENS,_INTERVAL_MS} > sessions.gc.* > off/7d/1M/1h. */
+/** TRILLION_SESSION_GC{,_MAX_AGE_DAYS,_MAX_TOKENS,_INTERVAL_MS} > sessions.gc.* > off/7d/1M/1h. */
 export function gcSettings(): GcSettings {
     const gc = loadConfigFile().sessions?.gc ?? {};
-    const envRaw = process.env.BILI_SESSION_GC;
+    const envRaw = process.env.TRILLION_SESSION_GC;
     const enabled = envRaw !== undefined
         ? ["1", "true", "on"].includes(envRaw.toLowerCase())
         : gc.enabled === true;
-    const ageDays = tIntLoose("BILI_SESSION_GC_MAX_AGE_DAYS", gc.maxAgeDays);
-    const maxTokens = tIntLoose("BILI_SESSION_GC_MAX_TOKENS", gc.maxTokens);
-    const intervalMs = tIntLoose("BILI_SESSION_GC_INTERVAL_MS", gc.intervalMs);
+    const ageDays = tIntLoose("TRILLION_SESSION_GC_MAX_AGE_DAYS", gc.maxAgeDays);
+    const maxTokens = tIntLoose("TRILLION_SESSION_GC_MAX_TOKENS", gc.maxTokens);
+    const intervalMs = tIntLoose("TRILLION_SESSION_GC_INTERVAL_MS", gc.intervalMs);
     return {
         enabled,
         maxAgeMs: (Number.isFinite(ageDays) && ageDays > 0 ? Math.floor(ageDays) : 7) * GC_DAY_MS,
@@ -505,54 +505,54 @@ export function gcSettings(): GcSettings {
     };
 }
 
-// --- updater (was BILI_UPDATE_REGISTRY / BILI_UPDATE_CHECK_INTERVAL_MS env-only) ---
+// --- updater (was TRILLION_UPDATE_REGISTRY / TRILLION_UPDATE_CHECK_INTERVAL_MS env-only) ---
 
-/** BILI_UPDATE_REGISTRY > update.registry > undefined (caller applies normalizeRegistryBase). */
+/** TRILLION_UPDATE_REGISTRY > update.registry > undefined (caller applies normalizeRegistryBase). */
 export function updateRegistryBase(): string | undefined {
-    const envRaw = process.env.BILI_UPDATE_REGISTRY;
+    const envRaw = process.env.TRILLION_UPDATE_REGISTRY;
     if (envRaw !== undefined && envRaw.trim().length > 0) return envRaw.trim();
     const f = loadConfigFile().update?.registry;
     return typeof f === "string" && f.trim().length > 0 ? f.trim() : undefined;
 }
 
-/** BILI_UPDATE_CHECK_INTERVAL_MS > update.checkIntervalMs > 180000. */
+/** TRILLION_UPDATE_CHECK_INTERVAL_MS > update.checkIntervalMs > 180000. */
 export function updateCheckIntervalMs(): number {
-    const v = tNumLoose("BILI_UPDATE_CHECK_INTERVAL_MS", loadConfigFile().update?.checkIntervalMs);
+    const v = tNumLoose("TRILLION_UPDATE_CHECK_INTERVAL_MS", loadConfigFile().update?.checkIntervalMs);
     return Number.isFinite(v) && v > 0 ? Math.floor(v) : 3 * 60 * 1000;
 }
 
-/** BILI_UPDATE_POLICY_URL > update.policyUrl > undefined (caller applies the
+/** TRILLION_UPDATE_POLICY_URL > update.policyUrl > undefined (caller applies the
  *  official-repo raw default). The override exists for TESTS — the production
  *  URL is fixed to the official repo (#3619 security boundary). */
 export function updatePolicyUrl(): string | undefined {
-    const envRaw = process.env.BILI_UPDATE_POLICY_URL;
+    const envRaw = process.env.TRILLION_UPDATE_POLICY_URL;
     if (envRaw !== undefined && envRaw.trim().length > 0) return envRaw.trim();
     const f = loadConfigFile().update?.policyUrl;
     return typeof f === "string" && f.trim().length > 0 ? f.trim() : undefined;
 }
 
-/** BILI_UPDATE_STAGGER_MIN_MS > update.staggerMinDelayMs > undefined. The
+/** TRILLION_UPDATE_STAGGER_MIN_MS > update.staggerMinDelayMs > undefined. The
  *  undefined result means "not set locally": the caller composes with the
  *  remote policy's default window and then the built-in 15-min floor (#3619).
  *  0 is valid: it disables the delay for this machine (legacy immediate).
  *  The env var is raw ms (programmatic); the config-file value additionally
  *  accepts human-readable durations like "15m" / "1d12h" (#3619). */
 export function updateStaggerMinDelayMs(): number | undefined {
-    const v = staggerKnobMs("BILI_UPDATE_STAGGER_MIN_MS", loadConfigFile().update?.staggerMinDelayMs);
+    const v = staggerKnobMs("TRILLION_UPDATE_STAGGER_MIN_MS", loadConfigFile().update?.staggerMinDelayMs);
     return Number.isInteger(v) && v >= 0 ? Math.floor(v) : undefined;
 }
 
-/** BILI_UPDATE_STAGGER_MAX_MS > update.staggerMaxDelayMs > undefined (built-in 48 h).
+/** TRILLION_UPDATE_STAGGER_MAX_MS > update.staggerMaxDelayMs > undefined (built-in 48 h).
  *  0 is valid: together with min 0 it restores legacy immediate upgrades.
  *  Same string-duration support as the min knob above. */
 export function updateStaggerMaxDelayMs(): number | undefined {
-    const v = staggerKnobMs("BILI_UPDATE_STAGGER_MAX_MS", loadConfigFile().update?.staggerMaxDelayMs);
+    const v = staggerKnobMs("TRILLION_UPDATE_STAGGER_MAX_MS", loadConfigFile().update?.staggerMaxDelayMs);
     return Number.isInteger(v) && v >= 0 ? Math.floor(v) : undefined;
 }
 
 // --- CCR / codex / misc host-adjacent knobs ---
 
-/** BILI_PUBLIC_SNAPSHOT_CAP_BYTES > plugin.snapshotCapBytes > 100 MiB (#2017
+/** TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES > plugin.snapshotCapBytes > 100 MiB (#2017
  *  D-B). Caps the raw wire-history snapshot retained per plugin session for
  *  the public fork API; beyond it the session fails closed (409) instead of
  *  retaining an unbounded raw copy. Default raised from 16 MiB on 2026-10-08
@@ -562,7 +562,7 @@ export function updateStaggerMaxDelayMs(): number | undefined {
  *  preserves the original plugin.ts parsing byte-exact: set (even empty/garbage
  *  → Number() semantics) wins; NaN/negative falls back to the default. */
 export function publicSnapshotCapBytes(): number {
-    const raw = process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
+    const raw = process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
     const v = raw !== undefined
         ? Number(raw)
         : (() => {
@@ -572,9 +572,9 @@ export function publicSnapshotCapBytes(): number {
     return Number.isFinite(v) && v >= 0 ? v : 104_857_600;
 }
 
-/** BILI_CCR_RETRIEVAL_TTL_MS > ccrRetrievalTtlMs > 600000. */
+/** TRILLION_CCR_RETRIEVAL_TTL_MS > ccrRetrievalTtlMs > 600000. */
 export function ccrRetrievalTtlMs(): number {
-    const envRaw = process.env.BILI_CCR_RETRIEVAL_TTL_MS;
+    const envRaw = process.env.TRILLION_CCR_RETRIEVAL_TTL_MS;
     const v = envRaw === undefined || envRaw === ""
         ? (() => {
             const f = loadConfigFile().ccrRetrievalTtlMs;
@@ -586,14 +586,14 @@ export function ccrRetrievalTtlMs(): number {
 
 export type CodexCompactMode = "intercept" | "pass";
 
-/** BILI_CODEX_COMPACT > codexCompact > "intercept". Read per-request so the kill-switch flips without a restart. */
+/** TRILLION_CODEX_COMPACT > codexCompact > "intercept". Read per-request so the kill-switch flips without a restart. */
 export function codexCompactMode(): CodexCompactMode {
-    const envRaw = process.env.BILI_CODEX_COMPACT;
+    const envRaw = process.env.TRILLION_CODEX_COMPACT;
     if (envRaw !== undefined) return envRaw.trim().toLowerCase() === "pass" ? "pass" : "intercept";
     return loadConfigFile().codexCompact === "pass" ? "pass" : "intercept";
 }
 
-/** BILI_DSH_AUTHORED_COMPACTION — #3733 bili-authored dsh client compaction.
+/** TRILLION_DSH_AUTHORED_COMPACTION — #3733 bili-authored dsh client compaction.
  *  Default OFF ("0"/unset): the #1729 guard keeps refusing dsh's native
  *  compaction summarize calls, exactly as before. "1": when the session
  *  holds active fold blocks, the guard site answers the call LOCALLY with
@@ -602,7 +602,7 @@ export function codexCompactMode(): CodexCompactMode {
  *  running proxy flips without a restart. Env-only for the rollout window;
  *  the #2028-style file/web toggle follows once adopted. */
 export function dshAuthoredCompactionEnabled(): boolean {
-    const envRaw = process.env.BILI_DSH_AUTHORED_COMPACTION;
+    const envRaw = process.env.TRILLION_DSH_AUTHORED_COMPACTION;
     if (envRaw !== undefined) return envRaw.trim() !== "0";
     // #3723/#3901 flip: ON by default since the 0.1.203 dogfood window held
     // (the guard answers locally, zero egress — the failure mode is a dsh
@@ -614,7 +614,7 @@ export function dshAuthoredCompactionEnabled(): boolean {
     return true;
 }
 
-/** BILI_DSH_CONTEXT_TAB > dsh.contextTab > true (#4237). Whether the official
+/** TRILLION_DSH_CONTEXT_TAB > dsh.contextTab > true (#4237). Whether the official
  *  dsh client registers its per-session Context tab (conversation.view slot).
  *  Default ON = today's behavior; "0"/"false" (env) or false (file) hides the
  *  top-bar entry only — compression is untouched and the ledger stays
@@ -622,7 +622,7 @@ export function dshAuthoredCompactionEnabled(): boolean {
  *  Web UI and /acp. Resolved by the host half at page-load time and shipped to
  *  the browser half via the __BILI__ snapshot / /bili/origin route. */
 export function dshContextTabEnabled(): boolean {
-    const envRaw = process.env.BILI_DSH_CONTEXT_TAB;
+    const envRaw = process.env.TRILLION_DSH_CONTEXT_TAB;
     if (envRaw !== undefined) return !(envRaw.trim() === "0" || envRaw.trim().toLowerCase() === "false");
     return loadConfigFile().dsh?.contextTab !== false;
 }
@@ -638,39 +638,39 @@ export function dshContextTabLabel(): string | undefined {
     return s.length > 0 ? s : undefined;
 }
 
-/** BILI_DECOMPRESS_TMP_CAP > decompressTmpCap > 50. */
+/** TRILLION_DECOMPRESS_TMP_CAP > decompressTmpCap > 50. */
 export function decompressTmpCap(): number {
-    const v = tIntLoose("BILI_DECOMPRESS_TMP_CAP", loadConfigFile().decompressTmpCap);
+    const v = tIntLoose("TRILLION_DECOMPRESS_TMP_CAP", loadConfigFile().decompressTmpCap);
     return Number.isFinite(v) && v > 0 ? v : 50;
 }
 
 // --- image rescale (#3400) ---
 
 /** Default longest-edge target of the egress rescale pass (single source of
- *  truth; BILI_IMAGE_RESCALE_MAX_DIM overrides). */
+ *  truth; TRILLION_IMAGE_RESCALE_MAX_DIM overrides). */
 const IMAGE_RESCALE_DEFAULT_MAX_DIM = 1600;
 
-/** BILI_IMAGE_RESCALE > imageRescale > true. The egress image-rescale pass is
+/** TRILLION_IMAGE_RESCALE > imageRescale > true. The egress image-rescale pass is
  *  ON by default (owner decision, #3400): big images are sent downscaled and
  *  the original stays in local session storage. "0"/"false" disables it
  *  (every image passes through untouched). Read per request so the switch
  *  flips without a restart. */
 export function imageRescaleEnabled(): boolean {
-    const envRaw = process.env.BILI_IMAGE_RESCALE;
+    const envRaw = process.env.TRILLION_IMAGE_RESCALE;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
     return loadConfigFile().imageRescale !== false;
 }
 
-/** BILI_IMAGE_RESCALE_MAX_DIM > IMAGE_RESCALE_DEFAULT_MAX_DIM. Longest-edge
+/** TRILLION_IMAGE_RESCALE_MAX_DIM > IMAGE_RESCALE_DEFAULT_MAX_DIM. Longest-edge
  *  target of the rescale pass (fit-inside, never upscale). Env-only by design
  *  (#3400 spec): the config file carries just the on/off key. Floor 128 keeps
  *  a typo'd 0/16 from degenerating every image to an icon. */
 export function imageRescaleMaxDim(): number {
-    const v = tIntLoose("BILI_IMAGE_RESCALE_MAX_DIM", undefined);
+    const v = tIntLoose("TRILLION_IMAGE_RESCALE_MAX_DIM", undefined);
     return Number.isInteger(v) && v >= 128 ? v : IMAGE_RESCALE_DEFAULT_MAX_DIM;
 }
 
-// --- diagnostics & debug surface (was ACP_DUMP_*/BILI_DUMP_*/ACP_RENDER_NONE etc.) ---
+// --- diagnostics & debug surface (was ACP_DUMP_*/TRILLION_DUMP_*/ACP_RENDER_NONE etc.) ---
 
 function fileDiag() {
     return loadConfigFile().diagnostics ?? {};
@@ -699,26 +699,26 @@ export function rawDumpDir(): string {
     return path.join(stateDir(), "raw");
 }
 
-/** BILI_DUMP_4XX > diagnostics.dump4xx > false. */
+/** TRILLION_DUMP_4XX > diagnostics.dump4xx > false. */
 export function dump4xxEnabled(): boolean {
-    const envRaw = process.env.BILI_DUMP_4XX;
+    const envRaw = process.env.TRILLION_DUMP_4XX;
     if (envRaw !== undefined) return envRaw === "1";
     return fileDiag().dump4xx === true;
 }
 
-/** BILI_DUMP_4XX_MAX_BYTES > diagnostics.dump4xxMaxBytes > 2 MiB (floor 1 KiB). */
+/** TRILLION_DUMP_4XX_MAX_BYTES > diagnostics.dump4xxMaxBytes > 2 MiB (floor 1 KiB). */
 export function dump4xxMaxBytes(): number {
-    const envRaw = process.env.BILI_DUMP_4XX_MAX_BYTES;
+    const envRaw = process.env.TRILLION_DUMP_4XX_MAX_BYTES;
     if (envRaw !== undefined) return Math.max(1024, Number(envRaw) || 2 * 1024 * 1024);
     const f = fileDiag().dump4xxMaxBytes;
     const n = typeof f === "number" && Number.isFinite(f) && f > 0 ? f : NaN;
     return Math.max(1024, n || 2 * 1024 * 1024);
 }
 
-/** BILI_DUMP_MAX_TOTAL_BYTES > diagnostics.maxTotalBytes > off (null). Total-size cap
+/** TRILLION_DUMP_MAX_TOTAL_BYTES > diagnostics.maxTotalBytes > off (null). Total-size cap
  *  for debug dump dirs (#2412); floor 1 MiB; 0/negative/non-numeric = off. */
 export function dumpGcMaxTotalBytes(): number | null {
-    const envRaw = process.env.BILI_DUMP_MAX_TOTAL_BYTES;
+    const envRaw = process.env.TRILLION_DUMP_MAX_TOTAL_BYTES;
     if (envRaw !== undefined) {
         const v = Number(envRaw);
         return Number.isFinite(v) && v > 0 ? Math.max(1 << 20, v) : null;
@@ -728,10 +728,10 @@ export function dumpGcMaxTotalBytes(): number | null {
     return null;
 }
 
-/** BILI_DUMP_MAX_AGE_DAYS > diagnostics.maxAgeDays > off (null). Age cap for debug dump
+/** TRILLION_DUMP_MAX_AGE_DAYS > diagnostics.maxAgeDays > off (null). Age cap for debug dump
  *  dirs (#2412); floor 1 h; 0/negative/non-numeric = off. */
 export function dumpGcMaxAgeMs(): number | null {
-    const envRaw = process.env.BILI_DUMP_MAX_AGE_DAYS;
+    const envRaw = process.env.TRILLION_DUMP_MAX_AGE_DAYS;
     if (envRaw !== undefined) {
         const d = Number(envRaw);
         return Number.isFinite(d) && d > 0 ? Math.max(1 / 24, d) * 86_400_000 : null;
@@ -748,13 +748,13 @@ export function renderNone(): boolean {
     return fileDiag().renderNone === true;
 }
 
-/** BILI_INVARIANT_JUDGE > diagnostics.invariantJudge > true (#3938 decision ②).
+/** TRILLION_INVARIANT_JUDGE > diagnostics.invariantJudge > true (#3938 decision ②).
  * The I1/I2 outbound-invariant judge runs as an L1 advisory on every request —
  * violations log at warn, clean verdicts at debug, traffic is never blocked.
  * "0"/"false" disarms (env precedence follows the boolean-off convention so an
  * operator can silence a noisy judge without a config edit). */
 export function invariantJudgeEnabled(): boolean {
-    const envRaw = process.env.BILI_INVARIANT_JUDGE;
+    const envRaw = process.env.TRILLION_INVARIANT_JUDGE;
     if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false" || envRaw === "off");
     const f = fileDiag().invariantJudge;
     return typeof f === "boolean" ? f : true;
@@ -797,25 +797,25 @@ export function keepResponseId(): boolean {
     return loadConfigFile().compat?.keepResponseId === true;
 }
 
-/** BILI_NO_CACHE_CONTROL > compat.noCacheControl > false. Historical quirk preserved in the env
+/** TRILLION_NO_CACHE_CONTROL > compat.noCacheControl > false. Historical quirk preserved in the env
  *  tier: ANY non-empty value (even "0") disables stamping; the file tier is a strict boolean. */
 export function noCacheControl(): boolean {
-    const envRaw = process.env.BILI_NO_CACHE_CONTROL;
+    const envRaw = process.env.TRILLION_NO_CACHE_CONTROL;
     if (envRaw !== undefined) return envRaw.length > 0;
     return loadConfigFile().compat?.noCacheControl === true;
 }
 
-// --- fake-completion fallback (was BILI_FAKE_COMPLETION_* env-only) ---
+// --- fake-completion fallback (was TRILLION_FAKE_COMPLETION_* env-only) ---
 
-/** BILI_FAKE_COMPLETION_RETRIES > fakeCompletion.retries > 0 (disabled; opt-in). */
+/** TRILLION_FAKE_COMPLETION_RETRIES > fakeCompletion.retries > 0 (disabled; opt-in). */
 export function fakeCompletionRetries(): number {
-    const v = tInt("BILI_FAKE_COMPLETION_RETRIES", loadConfigFile().fakeCompletion?.retries);
+    const v = tInt("TRILLION_FAKE_COMPLETION_RETRIES", loadConfigFile().fakeCompletion?.retries);
     return Number.isFinite(v) && v >= 0 ? v : 0;
 }
 
-/** BILI_FAKE_BUF_CAP > fakeCompletion.bufCapBytes > 16 MiB. */
+/** TRILLION_FAKE_BUF_CAP > fakeCompletion.bufCapBytes > 16 MiB. */
 export function fakeBufCapBytes(): number {
-    const v = tInt("BILI_FAKE_BUF_CAP", loadConfigFile().fakeCompletion?.bufCapBytes);
+    const v = tInt("TRILLION_FAKE_BUF_CAP", loadConfigFile().fakeCompletion?.bufCapBytes);
     return Number.isFinite(v) && v > 0 ? v : 16 * 1024 * 1024;
 }
 
@@ -848,7 +848,7 @@ export function fileStorageBackend(): string | undefined {
 }
 
 /** storage.mysql.dsn (#3388 step 2): the DSN for storage.backend="mysql".
- *  env BILI_MYSQL_DSN wins (resolveMysqlDsn applies the precedence). */
+ *  env TRILLION_MYSQL_DSN wins (resolveMysqlDsn applies the precedence). */
 export function fileStorageMysqlDsn(): string | undefined {
     const v = loadConfigFile().storage?.mysql?.dsn;
     return typeof v === "string" && v.trim().length > 0 ? v : undefined;
@@ -860,7 +860,7 @@ export function fileStorageWalJournalSizeLimit(): number | undefined {
 }
 
 /** Tiered storage-migration switch (#2671): legacy | shadow | full. Lives here
- *  per the env-var discipline — env tier BILI_STORAGE_UNIFIED (1/true = shadow,
+ *  per the env-var discipline — env tier TRILLION_STORAGE_UNIFIED (1/true = shadow,
  *  full/unified = full, 0/false/legacy/garbage = legacy) wins over the
  *  config-file `storage.unified` value (strict spellings); absent everywhere =
  *  full (#3818 flip — the shadow dry-run ran as the default since #2815 and
@@ -875,10 +875,10 @@ export type StorageMode = "legacy" | "shadow" | "full";
 /** #3901/#3463: session retention window in days. Sessions whose
  *  updated_at is older than the cutoff are archived by gc() (export +
  *  tombstone + CAS release). 0 disables the age sweep entirely. env
- *  BILI_STORAGE_ARCHIVE_AFTER_DAYS > file storage.archiveAfterDays >
+ *  TRILLION_STORAGE_ARCHIVE_AFTER_DAYS > file storage.archiveAfterDays >
  *  default 365. */
 export function resolveArchiveAfterDays(env: NodeJS.ProcessEnv = process.env, fileDays?: number): number {
-    const raw = env.BILI_STORAGE_ARCHIVE_AFTER_DAYS?.trim();
+    const raw = env.TRILLION_STORAGE_ARCHIVE_AFTER_DAYS?.trim();
     if (raw !== undefined && raw !== "") {
         const n = Number.parseInt(raw, 10);
         if (Number.isFinite(n) && n >= 0) return n;
@@ -888,7 +888,7 @@ export function resolveArchiveAfterDays(env: NodeJS.ProcessEnv = process.env, fi
 }
 
 export function resolveStorageMode(env: NodeJS.ProcessEnv = process.env, fileUnified?: string): StorageMode {
-    const raw = env.BILI_STORAGE_UNIFIED?.trim().toLowerCase();
+    const raw = env.TRILLION_STORAGE_UNIFIED?.trim().toLowerCase();
     if (raw) {
         if (raw === "full" || raw === "unified") return "full";
         if (raw === "1" || raw === "true" || raw === "shadow") return "shadow";
@@ -905,14 +905,14 @@ export function resolveStorageMode(env: NodeJS.ProcessEnv = process.env, fileUni
  *  full mode, `storage.jsonWriter=off` stops writing the legacy JSON envelope —
  *  the SQLite index becomes the only persistent copy (reads were already
  *  unified-first since #2671; boot enumerates the index union since #2992).
- *  Env BILI_STORAGE_JSON_WRITER (0/false/off = off; 1/true/on = on) wins over
+ *  Env TRILLION_STORAGE_JSON_WRITER (0/false/off = off; 1/true/on = on) wins over
  *  the config-file `storage.jsonWriter` value; absent = on. Only honored when
  *  the effective mode is full — under shadow/legacy the JSON file remains the
  *  sole source of truth and the request is ignored with a one-time warning.
  *  Rollback: unset the knob (JSON writing resumes; index-only sessions keep
  *  loading via the boot union, and replicas/restore re-materialize envelopes). */
 export function resolveJsonWriterOff(env: NodeJS.ProcessEnv = process.env, fileValue?: string): boolean {
-    const raw = env.BILI_STORAGE_JSON_WRITER?.trim().toLowerCase();
+    const raw = env.TRILLION_STORAGE_JSON_WRITER?.trim().toLowerCase();
     if (raw === "0" || raw === "false" || raw === "off") return true;
     if (raw === "1" || raw === "true" || raw === "on") return false;
     return fileValue?.trim().toLowerCase() === "off";
@@ -925,38 +925,38 @@ export function resolveJsonWriterOff(env: NodeJS.ProcessEnv = process.env, fileV
  *  `snapshot-shadow` diagnostics topic. This is how the fleet proves the
  *  render engine healthy BEFORE the rollout flip — the same dry-run-then-flip
  *  discipline storage used (#2815 shadow → #3818 full default).
- *  Env BILI_SNAPSHOT_SHADOW (0/false/off = off; 1/true/on = on) wins over the
+ *  Env TRILLION_SNAPSHOT_SHADOW (0/false/off = off; 1/true/on = on) wins over the
  *  config-file `snapshot.shadow` boolean; absent everywhere = ON (the render
  *  lane itself stays rollout-gated at 0%, so the shadow lane is pure
  *  observation). Garbage spellings fall through to the file/default tier.
  *  Pure: env + file value in, decision out (never throws). */
 export function resolveSnapshotShadow(env: NodeJS.ProcessEnv = process.env, fileShadow?: boolean): boolean {
-    const raw = env.BILI_SNAPSHOT_SHADOW?.trim().toLowerCase();
+    const raw = env.TRILLION_SNAPSHOT_SHADOW?.trim().toLowerCase();
     if (raw === "1" || raw === "true" || raw === "on") return true;
     if (raw === "0" || raw === "false" || raw === "off") return false;
     return typeof fileShadow === "boolean" ? fileShadow : true;
 }
 
-/** SQLite engine self-download switch (#2833): env BILI_SQLITE_AUTO_DOWNLOAD
+/** SQLite engine self-download switch (#2833): env TRILLION_SQLITE_AUTO_DOWNLOAD
  *  (1/true vs 0/false, strict) wins over config-file `storage.sqliteAutoDownload`
  *  (strict boolean); absent = true (enabled). Garbage env values fall through to
  *  the file/default tier rather than silently disabling the download. Pure:
  *  env + file value in, decision out (never throws). */
 export function resolveSqliteAutoDownload(env: NodeJS.ProcessEnv = process.env, fileValue?: boolean): boolean {
-    const raw = env.BILI_SQLITE_AUTO_DOWNLOAD?.trim().toLowerCase();
+    const raw = env.TRILLION_SQLITE_AUTO_DOWNLOAD?.trim().toLowerCase();
     if (raw === "1" || raw === "true") return true;
     if (raw === "0" || raw === "false") return false;
     return typeof fileValue === "boolean" ? fileValue : true;
 }
 
 /** #3250 WAL reclamation cap in bytes. Env
- *  BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (positive integer) wins over the
+ *  TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (positive integer) wins over the
  *  config-file `storage.walJournalSizeLimitBytes`; a garbage/non-positive env
  *  value falls through to the file/default tier (same discipline as
  *  resolveSqliteAutoDownload — never crash boot on a typo'd knob). Pure:
  *  env + file value in, bytes out (never throws). */
 export function resolveStorageWalJournalSizeLimit(env: NodeJS.ProcessEnv = process.env, fileValue?: number): number {
-    const raw = env.BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES?.trim();
+    const raw = env.TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES?.trim();
     if (raw) {
         const n = Number(raw);
         if (Number.isInteger(n) && n > 0) return n;
@@ -974,28 +974,28 @@ export function resolveStorageWalJournalSizeLimit(env: NodeJS.ProcessEnv = proce
  *  identically every turn; off = byte-identical to the pre-feature layout.
  *  OPT-IN (default OFF; verified on real models 2026-11-01 #5470, kept opt-in
  *  per owner decision).
- *  Env BILI_COMPRESS_AT_FOLD_POINT (0/false/off vs 1/true/on) wins over the
+ *  Env TRILLION_COMPRESS_AT_FOLD_POINT (0/false/off vs 1/true/on) wins over the
  *  config-file `compress.compressAtFoldPoint` boolean; absent everywhere = OFF.
  *  Garbage spellings fall through tiers. Pure: never throws. */
 export function resolveCompressAtFoldPoint(env: NodeJS.ProcessEnv = process.env, fileValue?: unknown): boolean {
-    const raw = env.BILI_COMPRESS_AT_FOLD_POINT?.trim().toLowerCase();
+    const raw = env.TRILLION_COMPRESS_AT_FOLD_POINT?.trim().toLowerCase();
     if (raw === "1" || raw === "true" || raw === "on") return true;
     if (raw === "0" || raw === "false" || raw === "off") return false;
     return typeof fileValue === "boolean" ? fileValue : false;
 }
 
-/** Second opt-in riding on BILI_COMPRESS_AT_FOLD_POINT: drop the contiguous
+/** Second opt-in riding on TRILLION_COMPRESS_AT_FOLD_POINT: drop the contiguous
  *  run of unsigned reasoning cores immediately preceding a relocated pair at
  *  the moment of repositioning (the turn's "think" about the fold itself).
  *  Default OFF; both switches must be set for anything to be dropped, and the
  *  host additionally refuses any core carrying a wire signature or running
  *  under strict reasoning-echo (#1658/#684 doctrine — signed bytes are never
  *  rewritten or deleted).
- *  Env BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING wins over config-file
+ *  Env TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING wins over config-file
  *  `compress.compressAtFoldPointClearThinking`; absent = OFF. Pure: never
  *  throws. */
 export function resolveCompressAtFoldPointClearThinking(env: NodeJS.ProcessEnv = process.env, fileValue?: unknown): boolean {
-    const raw = env.BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING?.trim().toLowerCase();
+    const raw = env.TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING?.trim().toLowerCase();
     if (raw === "1" || raw === "true" || raw === "on") return true;
     if (raw === "0" || raw === "false" || raw === "off") return false;
     return typeof fileValue === "boolean" ? fileValue : false;

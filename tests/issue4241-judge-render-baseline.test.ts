@@ -26,11 +26,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // The D-lane renders from the unified store's tail view — its sidecar must be
 // open (see tests/snapshot-render.test.ts for the #3771 note on ambient env).
-process.env.BILI_STORAGE_UNIFIED = "shadow";
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-4241-hermetic-")), "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-4241-hermetic-")), "no-config.json");
 
 import { defaultConfig, type CoreMessage } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -144,7 +144,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>): Promise<void> {
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+        delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
         store.closeQuietly();
         void rmrf(dir);
     }
@@ -204,7 +204,7 @@ function textOf(m: { role: string; content: unknown }): string {
 }
 
 test("#4241: render turn with a host-side history edit — judge reconciles against the rendered baseline, stays clean, teeth intact", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     const verdicts: JudgeVerdict[] = [];
     _setInvariantJudgeForTest(true, (v) => verdicts.push(v));
     try {

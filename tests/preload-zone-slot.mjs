@@ -1,7 +1,7 @@
 // CI-only preload (#3182 fix): assign the running test file its own zone
 // port band. run-ci-tests.mjs loads this via --import before every per-file
 // child process; node --test runs each file in its own process, so scanning
-// process.argv identifies THIS file unambiguously. Setting BILI_ZONE_PORT in
+// process.argv identifies THIS file unambiguously. Setting TRILLION_ZONE_PORT in
 // the test process propagates to spawned daemons (children inherit the env)
 // and to every assertion via resolveZonePortBase(process.env) — see
 // port-zone-live.test.ts / claude-native.test.ts.
@@ -16,5 +16,5 @@ const argvFile = process.argv
 if (argvFile) {
     const rel = argvFile.slice(argvFile.indexOf("tests/"));
     const slot = LIVE_FILES.indexOf(rel);
-    if (slot >= 0) process.env.BILI_ZONE_PORT = String(zonePortForSlot(slot));
+    if (slot >= 0) process.env.TRILLION_ZONE_PORT = String(zonePortForSlot(slot));
 }

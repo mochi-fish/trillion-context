@@ -27,7 +27,7 @@
  * Node >= 20 (global fetch). Fails loud: any error exits non-zero and the next
  * qualifying push retries from scratch.
  *
- * BILI_BLOG_DRY_RUN=1 runs the entire pipeline (manifest read, category
+ * TRILLION_BLOG_DRY_RUN=1 runs the entire pipeline (manifest read, category
  * resolution, idempotency scans, title/body build) against a real repository
  * but makes NO write calls: creations are printed instead and no write-back
  * commit is pushed. Used for pre-merge verification.
@@ -42,7 +42,7 @@ const BASE = "https://api.github.com";
 const GRAPHQL = `${BASE}/graphql`;
 const MANIFEST_REL = "website/articles.json";
 const WRITE_BACK_PREFIX = "[bili-blog-pipeline]";
-const DRY_RUN = process.env.BILI_BLOG_DRY_RUN === "1";
+const DRY_RUN = process.env.TRILLION_BLOG_DRY_RUN === "1";
 const DISCUSSION_SCAN_PAGES = 2; // 100 per page — plenty for a human-sized repo
 if (!TOKEN) {
     console.error("blog-discussions: GITHUB_TOKEN is required");
@@ -399,7 +399,7 @@ async function main() {
         return e;
     });
     if (failed) {
-        if (process.env.NODE_TEST_CONTEXT !== undefined || process.env.BILI_BLOG_PIPELINE_TEST === "1") {
+        if (process.env.NODE_TEST_CONTEXT !== undefined || process.env.TRILLION_BLOG_PIPELINE_TEST === "1") {
             globalThis.__biliBlogPipelineError = failed; // test mode: surface, don't exit
         } else {
             process.exit(1);

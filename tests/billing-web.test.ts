@@ -8,21 +8,21 @@ import { Readable } from "node:stream";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Hermetic config + legacy storage baseline (same discipline as
 // tests/issue3199-overview-cold-scan.test.ts): a developer machine's real
 // billion-context.json and unified store must not leak into these rows.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-billing-web-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 process.env.XDG_STATE_HOME = `${import.meta.dirname ?? "."}/.billing-web-state-${process.pid}`;
 // Isolate the disk index from the real machine corpus (same discipline as
 // tests/issue3199-overview-cold-scan.test.ts): buildOverview walks the
 // sessions dir when no index row exists, and this suite asserts exact USD
 // totals — a real session with priced folds would break them.
-process.env.BILI_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-billing-web-sessions-"));
+process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-billing-web-sessions-"));
 
 import { handleConfigPut, handlePricingGet } from "../src/web/api.js";
 import { buildOverview, buildSessionList, _resetDiskCacheForTest } from "../src/web/sessions-data.ts";
@@ -80,10 +80,10 @@ function withRawConfig(t: test.TestContext, rawText: string): string {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-billing-web-cfg-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, rawText, "utf8");
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = p;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = p;
     t.after(() => {
-        process.env.BILI_CONFIG_FILE = prev ?? "";
+        process.env.TRILLION_CONFIG_FILE = prev ?? "";
         rmrf(dir);
     });
     return p;
@@ -122,7 +122,7 @@ test("#4899 pricing PUT: writes billing.prices, hot-applies overrides, empty map
 
     const put = await putConfig({ billing: { prices: { "anthropic/claude-bill": { input: 6, output: 30, cacheRead: 0.6 } } } });
     assert.equal(put.status, 200, `save accepted (${JSON.stringify(put.payload)})`);
-    const saved = JSON.parse(readFileSync(process.env.BILI_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
+    const saved = JSON.parse(readFileSync(process.env.TRILLION_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
     assert.deepEqual(
         saved.billing,
         { prices: { "anthropic/claude-bill": { input: 6, output: 30, cacheRead: 0.6 } } },
@@ -138,7 +138,7 @@ test("#4899 pricing PUT: writes billing.prices, hot-applies overrides, empty map
     // Saving an empty prices map deletes the block (registry defaults take over).
     const put2 = await putConfig({ billing: { prices: {} } });
     assert.equal(put2.status, 200);
-    const saved2 = JSON.parse(readFileSync(process.env.BILI_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
+    const saved2 = JSON.parse(readFileSync(process.env.TRILLION_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
     assert.equal(saved2.billing, undefined, "empty prices map removes the block");
     assert.equal(resolveBillingPrice("claude-bill")?.source, "registry", "registry row back in charge");
 });
@@ -152,7 +152,7 @@ test("#4899 pricing PUT: invalid shapes are rejected loudly (400), never silentl
     assert.equal(bad2.status, 400);
     const bad3 = await putConfig({ billing: { prices: "x" } });
     assert.equal(bad3.status, 400);
-    const saved = JSON.parse(readFileSync(process.env.BILI_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
+    const saved = JSON.parse(readFileSync(process.env.TRILLION_CONFIG_FILE!, "utf8")) as Record<string, unknown>;
     assert.equal(saved.billing, undefined, "nothing written on rejection");
 });
 

@@ -26,7 +26,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 import { __resetIncrementalLaneForTests, handleIncrementalTurn } from "../src/incremental-lane.ts";
 import { adminGateDenial } from "../src/server/admin.ts";
-import { BILI_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
+import { TRILLION_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
 
 process.env.NODE_ENV = "test";
 const testRoot = mkdtempSync(join(tmpdir(), "bili-3343-"));
@@ -50,7 +50,7 @@ interface Harness {
 async function harness(): Promise<Harness> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -143,12 +143,12 @@ test("#3343 unit: adminGateDenial — the checks the divert now shares", () => {
     assert.match(deny(mkReq("192.168.1.50", { host: "127.0.0.1" })) ?? "", /loopback-only/, "a FORGED Host does not help a remote peer — the socket check precedes origin");
     assert.equal(deny(mkReq(undefined, { host: "127.0.0.1" })) !== undefined, true, "unix-socket peer (remoteAddress undefined) is non-loopback");
     assert.match(deny(mkReq("127.0.0.1", { host: "evil.example" })) ?? "", /origin/, "loopback peer with an untrusted Host is denied");
-    assert.match(deny(mkReq("127.0.0.1", { host: "127.0.0.1", [BILI_TUNNEL_HEADER]: "1" })) ?? "", /tunnel/, "anti-tunnel holds even on loopback");
+    assert.match(deny(mkReq("127.0.0.1", { host: "127.0.0.1", [TRILLION_TUNNEL_HEADER]: "1" })) ?? "", /tunnel/, "anti-tunnel holds even on loopback");
 });
 
 test("#3343: loopback marker'd shaped turn still works (fix must not break the lane)", async (t) => {
     if (win32HarnessSkip(t)) return;
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Harness | undefined;
     try {
         h = await harness();
@@ -162,14 +162,14 @@ test("#3343: loopback marker'd shaped turn still works (fix must not break the l
         const upstream = h.forwarded.at(-1) as { model?: string; messages?: unknown[] };
         assert.equal(upstream.model, "claude-test", "assembled request reached the upstream");
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
 
 test("#3343: non-loopback marker'd shaped turn → 403, no lane state written", async (t) => {
     if (win32HarnessSkip(t)) return;
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Harness | undefined;
     try {
         h = await harness();
@@ -190,14 +190,14 @@ test("#3343: non-loopback marker'd shaped turn → 403, no lane state written", 
         const probe = await udsRequest(sockPath, "GET", "/__bili/plugin/turn", { "x-bili-plugin": "dsh" });
         assert.equal(probe.status, 403);
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
 
 test("#3343: non-loopback marker'd shaped turn on /__acp/* → 403 admin gate, never diverted", async (t) => {
     if (win32HarnessSkip(t)) return;
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Harness | undefined;
     try {
         h = await harness();
@@ -214,14 +214,14 @@ test("#3343: non-loopback marker'd shaped turn on /__acp/* → 403 admin gate, n
         assert.equal(h.forwarded.length, 0);
         assert.equal(peekSession(conv), undefined, "no lane state under the caller-chosen id");
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
 
 test("#3343: marker'd FULL-RESEND body still rides the normal pipeline regardless of source (availability)", async (t) => {
     if (win32HarnessSkip(t)) return;
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Harness | undefined;
     try {
         h = await harness();
@@ -239,18 +239,18 @@ test("#3343: marker'd FULL-RESEND body still rides the normal pipeline regardles
         assert.equal(upstream.model, "claude-test");
         assert.equal("conversationId" in upstream, false, "not diverted — ordinary model traffic");
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
 
 test("#3343 unit: the synthetic forward carries the REAL socket, never a forged loopback", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     // Self-contained state: a bare store (no HTTP server), so this unit test
     // stays runnable on platforms where the full harness must be skipped. The
     // unified-storage env var is set here too — the lane-enablement gate
     // (replicasAvailable) needs it, and on win32 no earlier harness sets it.
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = mkdtempSync(join(testRoot, "unit-"));
     const store = new SessionStore({ dir: dir + "/sessions", enabled: true, debounceMs: 60000 });
     _resetSessionsForTest();
@@ -281,8 +281,8 @@ test("#3343 unit: the synthetic forward carries the REAL socket, never a forged 
         assert.equal(captured?.socket, remoteSocket, "identity: the caller's actual socket object, not a stand-in");
         assert.notEqual((captured?.socket as { remoteAddress?: string } | undefined)?.remoteAddress, "127.0.0.1", "no forged loopback identity downstream");
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
         store.closeQuietly();
     }
 });

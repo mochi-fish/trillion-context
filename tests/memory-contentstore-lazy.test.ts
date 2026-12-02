@@ -15,14 +15,14 @@ import { rmrf } from "./tmp-rm.ts";
 // Transparent to every consumer (one narrow read per burst); an unrecoverable
 // drop THROWS instead of letting a save erase the non-empty originals (#2674).
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-bc-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_PERSIST_TAIL_TOKENS = "600";
-delete process.env.BILI_SESSION_CONTENT_STORE_PIN;
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_PERSIST_TAIL_TOKENS = "600";
+delete process.env.TRILLION_SESSION_CONTENT_STORE_PIN;
 
 function makeSession(id: string): Session {
     return {
@@ -194,7 +194,7 @@ test("an unrecoverable drop REFUSES the thinned view — it throws, it never ser
     }
 });
 
-test("BILI_SESSION_CONTENT_STORE_PIN keeps the old always-resident behavior", async () => {
+test("TRILLION_SESSION_CONTENT_STORE_PIN keeps the old always-resident behavior", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-cs-6-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
@@ -202,14 +202,14 @@ test("BILI_SESSION_CONTENT_STORE_PIN keeps the old always-resident behavior", as
         s.contentStore = seedStore(30);
         s.contentStoreDirty = true; // what adoptContentStore does for real growth
         snapshotForSave(s);
-        process.env.BILI_SESSION_CONTENT_STORE_PIN = "1";
+        process.env.TRILLION_SESSION_CONTENT_STORE_PIN = "1";
         await store.writeNow(s);
         assert.ok(!isDroppedContentStore(s.contentStore), "pin honored — store stays resident");
-        delete process.env.BILI_SESSION_CONTENT_STORE_PIN;
+        delete process.env.TRILLION_SESSION_CONTENT_STORE_PIN;
         (store as unknown as { runIdleSpill(x: Session): void }).runIdleSpill(s);
         assert.ok(isDroppedContentStore(s.contentStore), "pin removed — folds as usual");
     } finally {
-        delete process.env.BILI_SESSION_CONTENT_STORE_PIN;
+        delete process.env.TRILLION_SESSION_CONTENT_STORE_PIN;
         await closeQuietly(store);
         rmrf(dir);
     }

@@ -294,12 +294,12 @@ async function runLane(agent, recipe) {
     // #1660 zone isolation: each native lane gets its own port ladder so a
     // stale proxy on the default 18787 (a leftover from another run/lane)
     // can neither capture the lane's traffic nor force a drift mid-run.
-    BILI_ZONE_PORT: String(19000 + (hashStr(agent) % 200)),
+    TRILLION_ZONE_PORT: String(19000 + (hashStr(agent) % 200)),
     // dsh native plugin: the boot-time model-info resolve can race the host's
     // provider-adapter registration ("no adapter registered"), which poisons
     // the failure-shaped cache for the default 30s cooldown — longer than a
     // whole short headless turn. Retry after 1s so request #2+ re-resolves.
-    BILI_MODEL_INFO_RETRY_MS: "1000",
+    TRILLION_MODEL_INFO_RETRY_MS: "1000",
   });
 
   const ctx = {
@@ -390,7 +390,7 @@ async function runLane(agent, recipe) {
       // dsh: a leading cheap tool call guarantees ≥2 LLM requests — the
       // boot-time model-info resolve races adapter registration and only
       // request #2+ carries the window header after the 1s retry (see
-      // BILI_MODEL_INFO_RETRY_MS above).
+      // TRILLION_MODEL_INFO_RETRY_MS above).
       const warm = recipe.warmupPrefix || "";
       t2 = await recipe.turn(ctx, warm + `Without reading any file again, and WITHOUT calling any tool (no search_context, no file reads, no commands — tool use invalidates the measurement): reply with ONLY the TITLE line of section S07.`, sid, "t2");
       fs.writeFileSync(path.join(ctx.laneDir, `turn-t2.txt`), t2.out || "");
@@ -605,7 +605,7 @@ async function startManualProxy(ctx, args) {
   ctx.proxyPort = args.port;
   const logFd = fs.openSync(path.join(ctx.laneDir, "proxy.log"), "a");
   ctx.proxy = spawn("node", [entry, "start", "--host", "127.0.0.1", "--port", String(args.port), "--no-auto-update"], {
-    env: { ...ctx.baseEnv, BILLION_CONTEXT_NO_AUTO_UPDATE: "1" },
+    env: { ...ctx.baseEnv, TRILLION_CONTEXT_NO_AUTO_UPDATE: "1" },
     stdio: ["ignore", logFd, logFd], detached: true,
   });
   for (let i = 0; i < 30; i++) {
@@ -758,7 +758,7 @@ function dshRecipe(api) {
   return {
     type: "native", pluginAgent: "dsh", wireApi: api,
     // guarantee ≥2 LLM requests per turn so the model-info retry (see
-    // BILI_MODEL_INFO_RETRY_MS) gets a second request to stamp the window on
+    // TRILLION_MODEL_INFO_RETRY_MS) gets a second request to stamp the window on
     warmupPrefix: DSH_WARMUP_PREFIX,
     async setup(ctx) {
       await dshProfileSetup(ctx, { api, baseURL: `${ctx.recUrl}${baseSuffix}`, withBili: true });
@@ -896,7 +896,7 @@ const RECIPES = {
           compaction: { auto: false },
         }, null, 2));
       ocFor(BIG_WINDOW);
-      ctx.env = { ...ctx.baseEnv, BILLION_CONTEXT_NODE: process.execPath };
+      ctx.env = { ...ctx.baseEnv, TRILLION_CONTEXT_NODE: process.execPath };
     },
     setWindow(ctx, w) {
       const file = path.join(ctx.laneDir, "xdg/config/opencode/opencode.json");
@@ -960,7 +960,7 @@ const RECIPES = {
         fs.writeFileSync(ctx.ocCfgCwd, JSON.stringify(cfg, null, 2));
       };
       ocFor(BIG_WINDOW);
-      ctx.env = { ...ctx.baseEnv, ACP_AUTO_UPDATE: "0", BILLION_CONTEXT_NODE: process.execPath };
+      ctx.env = { ...ctx.baseEnv, ACP_AUTO_UPDATE: "0", TRILLION_CONTEXT_NODE: process.execPath };
     },
     setWindow(ctx, w) {
       for (const f of [ctx.ocCfgFile, ctx.ocCfgCwd]) {
@@ -1002,7 +1002,7 @@ const RECIPES = {
           DISABLE_AUTO_COMPACT: "1",
         },
       }, null, 2));
-      ctx.env = { ...ctx.baseEnv, CLAUDE_CONFIG_DIR: cfgDir, BILI_CLAUDE_NATIVE_PORT: String(port) };
+      ctx.env = { ...ctx.baseEnv, CLAUDE_CONFIG_DIR: cfgDir, TRILLION_CLAUDE_NATIVE_PORT: String(port) };
       ctx.proxyArgs = () => ({ port });
       await startManualProxy(ctx, { port });
     },

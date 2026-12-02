@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // Fail fast on 4xx retries so the #2494 probe exercises immediately instead
 // of burning the default replay attempts.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

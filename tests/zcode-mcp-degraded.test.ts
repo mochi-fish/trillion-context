@@ -30,14 +30,14 @@ interface Harness {
 function sandboxEnv(sandbox: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of [
-        "BILLION_CONTEXT_PROXY",
-        "BILLION_CONTEXT_ATTACH",
-        "BILLION_CONTEXT_PLUGIN",
-        "BILI_MCP_PROXY",
-        "BILI_MCP_DEFAULT_ORIGIN",
-        "BILI_PROVIDER_REWRITES",
-        "BILI_MITM_HOSTS",
-        "BILI_ZCODE_ROUTE",
+        "TRILLION_CONTEXT_PROXY",
+        "TRILLION_CONTEXT_ATTACH",
+        "TRILLION_CONTEXT_PLUGIN",
+        "TRILLION_MCP_PROXY",
+        "TRILLION_MCP_DEFAULT_ORIGIN",
+        "TRILLION_PROVIDER_REWRITES",
+        "TRILLION_MITM_HOSTS",
+        "TRILLION_ZCODE_ROUTE",
         "NODE_TEST_CONTEXT",
     ]) {
         delete env[key];
@@ -92,7 +92,7 @@ test("mcp-entry serves an idle handshake instead of dying pre-initialize (#1892 
     const sandbox = mkdtempSync(path.join(tmpdir(), "zcode-degraded-idle-"));
     try {
         writeEmptyPersonalStore(sandbox);
-        const env = sandboxEnv(sandbox, { ZCODE_DATA_BASE_DIR: path.join(sandbox, "zcode-data"), BILI_MCP_DEFAULT_ORIGIN: "http://127.0.0.1:1" });
+        const env = sandboxEnv(sandbox, { ZCODE_DATA_BASE_DIR: path.join(sandbox, "zcode-data"), TRILLION_MCP_DEFAULT_ORIGIN: "http://127.0.0.1:1" });
         const h = spawnEntry(env);
         linesHolder = h.lines;
         try {
@@ -144,7 +144,7 @@ test("mcp-entry degraded with a healthy proxy still serves the real ACP tools (#
         writeEmptyPersonalStore(sandbox);
         const env = sandboxEnv(sandbox, {
             ZCODE_DATA_BASE_DIR: path.join(sandbox, "zcode-data"),
-            BILI_MCP_PROXY: `http://127.0.0.1:${port}`,
+            TRILLION_MCP_PROXY: `http://127.0.0.1:${port}`,
         });
         const h = spawnEntry(env);
         linesHolder = h.lines;

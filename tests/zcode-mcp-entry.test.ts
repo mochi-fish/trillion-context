@@ -76,8 +76,8 @@ test("below-limit failures never trigger recovery but still repair the store", a
 });
 
 test("third consecutive failure respawns a dead lane proxy (#1821)", async () => {
-    const savedPort = process.env.BILI_ZCODE_PORT;
-    delete process.env.BILI_ZCODE_PORT;
+    const savedPort = process.env.TRILLION_ZCODE_PORT;
+    delete process.env.TRILLION_ZCODE_PORT;
     try {
         const fx = tickFixture(ORIGIN);
         await runTicks(fx, false, 3);
@@ -90,17 +90,17 @@ test("third consecutive failure respawns a dead lane proxy (#1821)", async () =>
         assert.equal(opts.passthrough, false);
         // same-origin recovery: no re-route, counter reset
         assert.equal(fx.routeOrigins.length, 0);
-        assert.equal(process.env.BILI_MCP_PROXY, undefined);
+        assert.equal(process.env.TRILLION_MCP_PROXY, undefined);
         assert.equal(fx.state.failures, 0);
         assert.ok(fx.logs.some((l) => l.includes("recovered without a re-route")));
     } finally {
-        if (savedPort === undefined) delete process.env.BILI_ZCODE_PORT; else process.env.BILI_ZCODE_PORT = savedPort;
+        if (savedPort === undefined) delete process.env.TRILLION_ZCODE_PORT; else process.env.TRILLION_ZCODE_PORT = savedPort;
     }
 });
 
-test("an explicit BILI_ZCODE_PORT pin stays strict on respawn", async () => {
-    const saved = process.env.BILI_ZCODE_PORT;
-    process.env.BILI_ZCODE_PORT = "18801";
+test("an explicit TRILLION_ZCODE_PORT pin stays strict on respawn", async () => {
+    const saved = process.env.TRILLION_ZCODE_PORT;
+    process.env.TRILLION_ZCODE_PORT = "18801";
     try {
         const fx = tickFixture(ORIGIN);
         await runTicks(fx, false, 3);
@@ -108,23 +108,23 @@ test("an explicit BILI_ZCODE_PORT pin stays strict on respawn", async () => {
         assert.equal(fx.ensureCalls[0].port, 18801);
         assert.equal(fx.ensureCalls[0].strictPort, true);
     } finally {
-        if (saved === undefined) delete process.env.BILI_ZCODE_PORT; else process.env.BILI_ZCODE_PORT = saved;
+        if (saved === undefined) delete process.env.TRILLION_ZCODE_PORT; else process.env.TRILLION_ZCODE_PORT = saved;
     }
 });
 
 test("origin drift re-routes the config and follows the new origin (#1821)", async () => {
-    const savedProxy = process.env.BILI_MCP_PROXY;
-    delete process.env.BILI_MCP_PROXY;
+    const savedProxy = process.env.TRILLION_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
     try {
         const fx = tickFixture(ORIGIN);
         fx.setEnsureOrigin(DRIFTED);
         await runTicks(fx, false, 3);
         assert.equal(fx.state.origin, DRIFTED);
-        assert.equal(process.env.BILI_MCP_PROXY, DRIFTED);
+        assert.equal(process.env.TRILLION_MCP_PROXY, DRIFTED);
         assert.deepEqual(fx.routeOrigins, [DRIFTED]);
         assert.ok(fx.logs.some((l) => l.includes("config re-routed")));
     } finally {
-        if (savedProxy === undefined) delete process.env.BILI_MCP_PROXY; else process.env.BILI_MCP_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_MCP_PROXY; else process.env.TRILLION_MCP_PROXY = savedProxy;
     }
 });
 

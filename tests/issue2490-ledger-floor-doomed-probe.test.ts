@@ -238,8 +238,8 @@ test("e2e #2490 a: the guard records the refused replay SIZE on the session (hig
     const root = mkdtempSync(path.join(tmpdir(), "bili-2490-"));
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
     const { ctx, calls, close } = await setup();
     try {
         ctx.headers["x-acp-session"] = "s-2490-a";
@@ -269,8 +269,8 @@ test("e2e #2490 a: the guard records the refused replay SIZE on the session (hig
         assert.equal(s.metadata.dshCompactionRefusals, 2, "every refusal counted");
         assert.equal(calls.length, 0, "nothing reaches the upstream");
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
         await close();
         rmrf(root);
     }

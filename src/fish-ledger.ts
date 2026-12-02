@@ -11,7 +11,7 @@
 // Where it writes: `<root>/proxy/ledger-YYYY-MM[-pNNN].jsonl`. The root is NOT
 // derived from homedir() by default (ledger review M3): it is FISH_LEDGER_DIR
 // when that is an absolute path, otherwise `<home>/.dsh-fish-ledger` only when
-// the launcher marked this proxy as the DSH lane (BILI_LAUNCHER_LANE=dsh) and
+// the launcher marked this proxy as the DSH lane (TRILLION_LAUNCHER_LANE=dsh) and
 // neither DSH_HOME (pointing elsewhere) nor DSH_FISH_HOME is set. The root
 // must already exist and carry meta.json + salt, and the proxy additionally
 // needs `<root>/proxy/enabled`; otherwise nothing is written — not a lock, not
@@ -198,7 +198,7 @@ export function proxyLedgerRoot(opts: { env?: Record<string, string | undefined>
         // FISH_LEDGER_DIR names one: on Windows os.homedir() follows USERPROFILE only, so a test that swaps HOME
         // still resolves the real home (the #4977 suite starts real DSH-lane proxies exactly like that).
         if (e.NODE_ENV === "test" || (isStr(e.NODE_TEST_CONTEXT) && e.NODE_TEST_CONTEXT !== "")) return { root: null, why: "test" };
-        if (e.BILI_LAUNCHER_LANE !== "dsh") return { root: null, why: "lane" };
+        if (e.TRILLION_LAUNCHER_LANE !== "dsh") return { root: null, why: "lane" };
         if (isStr(e.DSH_HOME) && !samePath(expandTilde(e.DSH_HOME, h), path.join(h, ".dsh"), rp)) return { root: null, why: "dsh-home" };
         if (isStr(e.DSH_FISH_HOME)) return { root: null, why: "fish-home" };
         return { root: path.join(h, ".dsh-fish-ledger"), why: "live" };

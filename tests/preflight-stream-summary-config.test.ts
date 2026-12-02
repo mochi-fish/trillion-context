@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // One attempt per failed summary call so the 524 repro fails fast instead of
 // burning the default replay budget against the fake gateway.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

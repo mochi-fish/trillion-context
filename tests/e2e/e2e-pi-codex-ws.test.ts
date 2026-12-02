@@ -255,7 +255,7 @@ function cleanEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     // bootstrap/attach its OWN proxy, so every bili side-channel has to go.
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of Object.keys(env)) {
-        if (key.startsWith("BILI") || key.startsWith("BILLION_CONTEXT") || key.startsWith("ACP_")) delete env[key];
+        if (key.startsWith("TRILLION") || key.startsWith("BILI") || key.startsWith("BILLION_CONTEXT") || key.startsWith("ACP_")) delete env[key];
     }
     // NODE_TEST_CONTEXT stands down pi-native inside node:test; the spawned pi
     // is a real client, not a test context (same rationale as e2e-native-pi).
@@ -727,14 +727,14 @@ test("E: two subagent-style sessions share one proxy — distinct state, identic
     // instance record — nothing left to discover, nothing for Y to attach to.
     // This scenario pins the legacy spawn/attach posture it was built on;
     // scenarios A–D intentionally ride the new inline default.
-    const legacyPosture: NodeJS.ProcessEnv = { BILI_PI_INLINE: "0" };
+    const legacyPosture: NodeJS.ProcessEnv = { TRILLION_PI_INLINE: "0" };
 
     ok("X warmup", await piRun(ctxX, "alpha marker ALPHA_X_SEED", { extraEnv: legacyPosture }));
     const origin = proxyOriginOf(ctxX);
     assert.ok(origin, "X's proxy origin discovered from its instance record");
     // Y attaches to X's proxy (real subagent posture: inherited
-    // BILLION_CONTEXT_PROXY), so ONE proxy serves BOTH conversations.
-    const yEnv = { BILLION_CONTEXT_PROXY: origin };
+    // TRILLION_CONTEXT_PROXY), so ONE proxy serves BOTH conversations.
+    const yEnv = { TRILLION_CONTEXT_PROXY: origin };
 
     ok("Y warmup", await piRun(ctxY, "beta marker BETA_Y_SEED", { extraEnv: yEnv }));
 

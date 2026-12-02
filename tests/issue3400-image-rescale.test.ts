@@ -16,7 +16,7 @@ import type { ProxyOptions } from "../src/config.js";
 // copy only; originals stay in session storage; the model is told both sizes
 // beside the image; acp_read_original_image returns the exact stored bytes and
 // its results are structurally exempt from re-shrinking (the #3266 loop guard).
-process.env.BILI_CONFIG_FILE = "/nonexistent/bili-issue3400-config.json";
+process.env.TRILLION_CONFIG_FILE = "/nonexistent/bili-issue3400-config.json";
 
 const { createSession, peekSession } = await import("../src/session.js");
 const {
@@ -63,7 +63,7 @@ async function makeBmp(width: number, height: number): Promise<{ b64: string; by
 test.beforeEach(() => {
     clearRescaleEncodeCache();
     logLines.length = 0;
-    delete process.env.BILI_IMAGE_RESCALE;
+    delete process.env.TRILLION_IMAGE_RESCALE;
 });
 
 const BIG = await makePng(2400, 1800);
@@ -255,15 +255,15 @@ test("structural loop guard: carrier message with toolName acp_read_original_ima
     assert.equal(out[0], input[0], "the returned ORIGINAL must survive subsequent rounds byte-identical (#3266 regression pin)");
 });
 
-test("knob off (BILI_IMAGE_RESCALE=0): pass returns the same array untouched", async () => {
-    process.env.BILI_IMAGE_RESCALE = "0";
+test("knob off (TRILLION_IMAGE_RESCALE=0): pass returns the same array untouched", async () => {
+    process.env.TRILLION_IMAGE_RESCALE = "0";
     try {
         const { session, ctx } = ctxFor("s-off");
         const input = [anthropicImageMsg("msg_off", BIG.b64)];
         const out = await applyImageRescalePass(input, ctx);
         assert.equal(out, input);
     } finally {
-        delete process.env.BILI_IMAGE_RESCALE;
+        delete process.env.TRILLION_IMAGE_RESCALE;
     }
 });
 

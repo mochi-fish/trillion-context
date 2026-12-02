@@ -153,6 +153,7 @@ function cleanEnv(): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
+      key.startsWith("TRILLION") ||
       key.startsWith("BILI") ||
       key.startsWith("BILLION_CONTEXT") ||
       key.startsWith("ACP_") ||

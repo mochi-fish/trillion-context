@@ -19,7 +19,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 // Isolate any incidental stateDir() writes under a throwaway dir (whole-block
 // restore spills >10K bodies to tmpdir(), not stateDir, but keep it hermetic).
 process.env.XDG_STATE_HOME = mkdtempSync(join(tmpdir(), "bili-imgref-dispatch-"));

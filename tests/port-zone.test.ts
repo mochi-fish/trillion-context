@@ -74,10 +74,10 @@ test("writeZonePort: rejects invalid ports and never throws", () => {
     }
 });
 
-test("lanePreferredPort: sticky record beats the base; base honors BILI_ZONE_PORT", () => {
+test("lanePreferredPort: sticky record beats the base; base honors TRILLION_ZONE_PORT", () => {
     const file = zoneFile();
     try {
-        assert.equal(lanePreferredPort("zcode", { BILI_ZONE_PORT: "20000" }), 20000, "env override of the base");
+        assert.equal(lanePreferredPort("zcode", { TRILLION_ZONE_PORT: "20000" }), 20000, "env override of the base");
         writeZonePort("zcode", 18788, file);
         // sticky lives in the DEFAULT state file — patch readZonePort's view by
         // pointing the default path at the temp file via the module seam: the
@@ -90,15 +90,15 @@ test("lanePreferredPort: sticky record beats the base; base honors BILI_ZONE_POR
     }
 });
 
-test("resolveZonePortBase: BILI_ZONE_PORT validated 1..65535, junk falls back to the default", () => {
+test("resolveZonePortBase: TRILLION_ZONE_PORT validated 1..65535, junk falls back to the default", () => {
     assert.equal(ZONE_PORT_BASE, 18787, "the zone base sits below the Linux ephemeral range (32768-60999)");
     assert.equal(resolveZonePortBase({}), ZONE_PORT_BASE);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "20000" }), 20000);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "1" }), 1);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "65535" }), 65535);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "0" }), ZONE_PORT_BASE);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "65536" }), ZONE_PORT_BASE);
-    assert.equal(resolveZonePortBase({ BILI_ZONE_PORT: "not-a-port" }), ZONE_PORT_BASE);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "20000" }), 20000);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "1" }), 1);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "65535" }), 65535);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "0" }), ZONE_PORT_BASE);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "65536" }), ZONE_PORT_BASE);
+    assert.equal(resolveZonePortBase({ TRILLION_ZONE_PORT: "not-a-port" }), ZONE_PORT_BASE);
 });
 
 test("portZoneFilePath: lives in the state dir", () => {
@@ -177,7 +177,7 @@ function makeZoneSim(zoneFile: string, lane: string) {
         let bind = want;
         while (sim.squatted.has(bind) || (sim.live !== undefined && bind === sim.live.port)) bind++;
         const childPid = ++sim.pidSeq;
-        const token = options.env?.BILI_LAUNCH_TOKEN ?? `sim-token-${childPid}`;
+        const token = options.env?.TRILLION_LAUNCH_TOKEN ?? `sim-token-${childPid}`;
         // inst.pid must be a LIVE pid — probeLiveInstances drops records whose
         // owner process is gone; the test process stands in for the daemon's.
         sim.live = recordedZoneInstance({
@@ -292,7 +292,7 @@ test("zone sequence: an explicit strictPort pin is exact and stays out of the st
         );
         assert.equal(sim.spawns.length, 1);
         assert.equal(spawnPortArg(sim.spawns[0]), String(pin), "the exact pin is the spawn port");
-        assert.equal(sim.spawns[0].env.BILI_STRICT_PORT, "1", "strictness crosses the process boundary");
+        assert.equal(sim.spawns[0].env.TRILLION_STRICT_PORT, "1", "strictness crosses the process boundary");
         assert.equal(h.port, pin);
         assert.deepEqual(sim.settles, [], "explicit pins never settle a zone record");
         assert.equal(readZonePort("zcode", zoneFile), undefined);

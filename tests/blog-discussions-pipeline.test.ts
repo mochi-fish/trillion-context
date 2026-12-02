@@ -55,9 +55,9 @@ function setEnv(manifestJson: string, extra?: Record<string, string | undefined>
     process.env.GITHUB_REPOSITORY = "o/r";
     process.env.GITHUB_TOKEN = "stub-token";
     process.env.GITHUB_REF_NAME = "master";
-    process.env.BILI_BLOG_PIPELINE_TEST = "1";
+    process.env.TRILLION_BLOG_PIPELINE_TEST = "1";
     delete process.env.GITHUB_EVENT_PATH;
-    delete process.env.BILI_BLOG_DRY_RUN;
+    delete process.env.TRILLION_BLOG_DRY_RUN;
     for (const [k, v] of Object.entries(extra ?? {})) {
         if (v === undefined) delete process.env[k]; else process.env[k] = v;
     }

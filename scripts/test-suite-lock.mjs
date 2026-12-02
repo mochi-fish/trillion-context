@@ -20,7 +20,7 @@
 // remnant on persistent $XDG_CACHE_HOME keeps kill(pid,0) succeeding FOREVER
 // and permanently wedges every later run (#3406 item 10). Past STALE_LOCK_MS
 // the pid probe stops being trusted: the lock is treated as dead, reclaimed
-// with a loud warning. BILI_TEST_FORCE=1 remains the escape hatch in the
+// with a loud warning. TRILLION_TEST_FORCE=1 remains the escape hatch in the
 // opposite direction (run unlocked despite a live fresh holder).
 //
 // Two modes (argv[2]):
@@ -99,7 +99,7 @@ export function isAlive(pid) {
     }
 }
 
-/** BILI_TEST_FORCE=1 (or true/yes) bypasses the lock entirely — documented in
+/** TRILLION_TEST_FORCE=1 (or true/yes) bypasses the lock entirely — documented in
  *  reference/env-vars.md as a per-process test-infra escape hatch. */
 export function forceEnabled(env = process.env) {
     const v = String(envOf(env, "TEST_FORCE") ?? "").trim().toLowerCase();
@@ -120,7 +120,7 @@ export function forceEnabled(env = process.env) {
  * (windows, pre-shard) ran ~1225s ≈ 20.4 min (#3143 measurement); sharded CI
  * legs and the kernel/pi-subagents suites (outside this lock) finish far
  * under it. A genuinely longer local run that gets reclaimed must simply be
- * rerun — the steal warns loudly. BILI_TEST_FORCE=1 bypasses when needed.
+ * rerun — the steal warns loudly. TRILLION_TEST_FORCE=1 bypasses when needed.
  */
 export const STALE_LOCK_MS = 30 * 60 * 1000;
 
@@ -135,7 +135,7 @@ export function staleStealMessage(holder, lockPath, now = Date.now()) {
         `⚠️  Stale test-suite lock at ${lockPath} — held ${formatAge(now - holder.ts)}, past the ${formatAge(STALE_LOCK_MS)} bound (#3406).`,
         `   holder: pid=${holder.pid} still answers kill(pid,0), but at this age that is presumed pid reuse,`,
         `   an unreaped orphan, or a reboot remnant — not the original suite. Reclaiming the lock; if a`,
-        `   suite genuinely ran this long, rerun it. BILI_TEST_FORCE=1 still bypasses the lock entirely.`,
+        `   suite genuinely ran this long, rerun it. TRILLION_TEST_FORCE=1 still bypasses the lock entirely.`,
     ];
     return lines.join("\n");
 }
@@ -163,7 +163,7 @@ export function blockedMessage(holder, lockPath, now = Date.now()) {
         `   holder:  pid=${holder.pid} · started ${formatAge(now - holder.ts)} ago`,
         `   command: ${shortCmdline(holder.cmdline)}`,
         `   lock:    ${lockPath}`,
-        "   Override anyway: BILI_TEST_FORCE=1 npm test",
+        "   Override anyway: TRILLION_TEST_FORCE=1 npm test",
         "   Note: a killed suite's orphan daemons/fake-upstreams do NOT hold this lock",
         "   and may still occupy ports — check with ps/ss before overriding.",
     ];
@@ -271,7 +271,7 @@ export function realSuiteArgs() {
 // its own sessions mid-run without any test fault).
 
 /** The PRODUCTION sessions dir as seen by this wrapper (pre-isolation env),
- *  mirroring src/paths.ts sessionsDir(): BILI_SESSIONS_DIR first, then
+ *  mirroring src/paths.ts sessionsDir(): TRILLION_SESSIONS_DIR first, then
  *  $XDG_DATA_HOME/billion-context/sessions, then ~/.local/share/.... */
 export function resolveProductionSessionsDir(env = process.env) {
     const explicit = envOf(env, "SESSIONS_DIR");
@@ -282,8 +282,8 @@ export function resolveProductionSessionsDir(env = process.env) {
     return path.join(chooseRootDir(xdg), "sessions");
 }
 
-/** Escape hatch: BILI_TEST_LEAK_GUARD=0/false/no/off disables the guard
- *  (documented in reference/env-vars.md next to BILI_TEST_FORCE). A live bili
+/** Escape hatch: TRILLION_TEST_LEAK_GUARD=0/false/no/off disables the guard
+ *  (documented in reference/env-vars.md next to TRILLION_TEST_FORCE). A live bili
  *  instance starting a brand-new session during a long local run is the
  *  expected false-positive that motivates it. */
 export function leakGuardEnabled(env = process.env) {
@@ -361,7 +361,7 @@ export function leakFailureMessage(prodDir, created) {
         "   The suite must stay hermetic (tests/preload-test-env.mjs redirects the ambient data roots).",
         "   A new file means a test bypassed the isolation — or a LIVE bili instance on this machine",
         "   started a brand-new session while the suite ran. Rerun once settled, or disable:",
-        "   BILI_TEST_LEAK_GUARD=0 npm test",
+        "   TRILLION_TEST_LEAK_GUARD=0 npm test",
     ];
     return lines.join("\n");
 }
@@ -377,7 +377,7 @@ export function leakWarningMessage(changed) {
 
 /**
  * Spawn the suite and resolve with its exit code. Test seam: when
- * BILI_TEST_SUITE_CMD is set to a JSON argv array it replaces [execPath, …args]
+ * TRILLION_TEST_SUITE_CMD is set to a JSON argv array it replaces [execPath, …args]
  * entirely (lets the regression test observe acquire/release without a full run).
  */
 function runSuite() {
@@ -392,7 +392,7 @@ function runSuite() {
                 args = parsed.slice(1);
             }
         } catch {
-            console.error("[test-suite-lock] BILI_TEST_SUITE_CMD is not a JSON string array — ignoring");
+            console.error("[test-suite-lock] TRILLION_TEST_SUITE_CMD is not a JSON string array — ignoring");
         }
     }
     return new Promise((resolve) => {

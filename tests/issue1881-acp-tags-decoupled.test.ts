@@ -103,8 +103,8 @@ async function startProxy(upstream: http.Server, injectTool: boolean): Promise<H
     const biliConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(biliConfig, `{"providers":{}}`, "utf8");
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     delete process.env.ACP_RENDER_NONE;
     delete process.env.ACP_NO_COMPRESS_PROMPT;
     const upstreamPort = (upstream.address() as { port: number }).port;
@@ -142,7 +142,7 @@ async function startProxy(upstream: http.Server, injectTool: boolean): Promise<H
         port,
         stop: async () => { await close(proxy); },
         cleanup: () => {
-            if (previous === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous;
+            if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous;
             rmSync(root, { recursive: true, force: true });
         },
     };

@@ -14,7 +14,7 @@ import { storageStatusWire, _resetStorageRuntimeStatusForTest } from "../src/sto
  * Seven stakes, one per defect plus the default flip itself:
  *
  *   1. resolveStorageMode absent-everywhere default: "full" (the flip).
- *   2. #3135 ②: BILI_PERSIST=0 (store disabled) must report
+ *   2. #3135 ②: TRILLION_PERSIST=0 (store disabled) must report
  *      intentionalOptOut, never a "storage degraded" banner with a false
  *      engine reason.
  *   3. #3135 ③: the per-record storageMode stamp tells the truth — a store
@@ -35,14 +35,14 @@ import { storageStatusWire, _resetStorageRuntimeStatusForTest } from "../src/sto
  *      guard too. They must stay envelope-served, never gutted into the index.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-full-flip-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
-delete process.env.BILI_STORAGE_JSON_WRITER;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
+delete process.env.TRILLION_STORAGE_JSON_WRITER;
 
-const PREV_UNIFIED = process.env.BILI_STORAGE_UNIFIED;
-const PREV_JSON_WRITER = process.env.BILI_STORAGE_JSON_WRITER;
+const PREV_UNIFIED = process.env.TRILLION_STORAGE_UNIFIED;
+const PREV_JSON_WRITER = process.env.TRILLION_STORAGE_JSON_WRITER;
 
 // Windows can still hold an ephemeral handle on index.db/-wal right after a
 // store closes (Defender scan, delayed close), so a bare rmSync throws EPERM
@@ -131,10 +131,10 @@ function countStateFiles(root: string): number {
 }
 
 test.after(() => {
-    if (PREV_UNIFIED === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-    else process.env.BILI_STORAGE_UNIFIED = PREV_UNIFIED;
-    if (PREV_JSON_WRITER === undefined) delete process.env.BILI_STORAGE_JSON_WRITER;
-    else process.env.BILI_STORAGE_JSON_WRITER = PREV_JSON_WRITER;
+    if (PREV_UNIFIED === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+    else process.env.TRILLION_STORAGE_UNIFIED = PREV_UNIFIED;
+    if (PREV_JSON_WRITER === undefined) delete process.env.TRILLION_STORAGE_JSON_WRITER;
+    else process.env.TRILLION_STORAGE_JSON_WRITER = PREV_JSON_WRITER;
     rmrf(HERMETIC);
 });
 
@@ -147,17 +147,17 @@ test("#3818 ① absent everywhere resolves to full (default flip)", () => {
     assert.equal(resolveStorageMode({}, undefined), "full");
     assert.equal(resolveStorageMode({}, ""), "full", "empty file value is absence, not a spelling");
     // Explicit tiers keep their meaning — the flip only moves the DEFAULT.
-    assert.equal(resolveStorageMode({ BILI_STORAGE_UNIFIED: "legacy" }, "full"), "legacy", "escape hatch intact");
-    assert.equal(resolveStorageMode({ BILI_STORAGE_UNIFIED: "shadow" }), "shadow", "explicit shadow still reachable");
+    assert.equal(resolveStorageMode({ TRILLION_STORAGE_UNIFIED: "legacy" }, "full"), "legacy", "escape hatch intact");
+    assert.equal(resolveStorageMode({ TRILLION_STORAGE_UNIFIED: "shadow" }), "shadow", "explicit shadow still reachable");
 });
 
 // ---------------------------------------------------------------------------
-// 2. BILI_PERSIST=0 reports intentional opt-out, never a false degrade banner
+// 2. TRILLION_PERSIST=0 reports intentional opt-out, never a false degrade banner
 // ---------------------------------------------------------------------------
 
 test("#3818 ② disabled persistence reports intentionalOptOut with no degraded banner (#3135 ②)", () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const dir = tmpDir("persist-off");
         const store = new SessionStore({ enabled: false, dir, debounceMs: 0 });
@@ -169,7 +169,7 @@ test("#3818 ② disabled persistence reports intentionalOptOut with no degraded 
         store.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
     }
 });
 
@@ -179,7 +179,7 @@ test("#3818 ② disabled persistence reports intentionalOptOut with no degraded 
 
 test("#3818 ③ an unopenable full-mode sidecar refuses to start (#3135 ③)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const dir = tmpDir("stamp-dead");
         // index.db-as-directory makes the sidecar open fail — under the
@@ -193,10 +193,10 @@ test("#3818 ③ an unopenable full-mode sidecar refuses to start (#3135 ③)", a
         );
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
         _setStoreForTest(new SessionStore({ enabled: false, dir: tmpDir("stamp-out") }));
     }
-    // #3135 ③ semantics: a disabled-by-config singleton (BILI_PERSIST=0)
+    // #3135 ③ semantics: a disabled-by-config singleton (TRILLION_PERSIST=0)
     // ALSO reports legacy — with persistence off nothing is unified either,
     // and the runtime banner (item ②) explains the intentional opt-out; the
     // knob tier below only remains for pre-store moments (fresh boot before
@@ -210,7 +210,7 @@ test("#3818 ③ an unopenable full-mode sidecar refuses to start (#3135 ③)", a
 
 test("#3818 ④ verifyDrift in the wire; drifted session reads the envelope while it exists (#3135 ④)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const dir = tmpDir("drift");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -243,7 +243,7 @@ test("#3818 ④ verifyDrift in the wire; drifted session reads the envelope whil
         store.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
     }
 });
 
@@ -254,7 +254,7 @@ test("#3818 ④ verifyDrift in the wire; drifted session reads the envelope whil
 // ---------------------------------------------------------------------------
 
 test("#4323 4b drifted session serves the richer side — a stale envelope loses to a newer index generation", async () => {
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const dir = tmpDir("drift-rich");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -293,7 +293,7 @@ test("#4323 4b drifted session serves the richer side — a stale envelope loses
         store.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
     }
 });
 
@@ -303,8 +303,8 @@ test("#4323 4b drifted session serves the richer side — a stale envelope loses
 
 test("#3818 ⑤ bounded boot warms pure-index sessions (#3135 ⑥)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "0";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "0";
     try {
         const dir = tmpDir("bounded");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -320,8 +320,8 @@ test("#3818 ⑤ bounded boot warms pure-index sessions (#3135 ⑥)", async () =>
         store2.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_STORAGE_JSON_WRITER;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
     }
 });
 
@@ -331,8 +331,8 @@ test("#3818 ⑤ bounded boot warms pure-index sessions (#3135 ⑥)", async () =>
 
 test("#3818 ⑥ writerOff mid-build disable no longer writes an envelope: index-only IS the contract (#3135 ①, breaker removed)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "0";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "0";
     try {
         const dir = tmpDir("threestrike");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -362,8 +362,8 @@ test("#3818 ⑥ writerOff mid-build disable no longer writes an envelope: index-
         store.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_STORAGE_JSON_WRITER;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
     }
 });
 
@@ -374,8 +374,8 @@ test("#3818 ⑥ writerOff mid-build disable no longer writes an envelope: index-
 
 test("#4242 ⑨ writerOff + reap-shape rides the index journal (orphans are representable, #4216)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "0";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "0";
     try {
         const dir = tmpDir("reap-writereoff");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -400,8 +400,8 @@ test("#4242 ⑨ writerOff + reap-shape rides the index journal (orphans are repr
         store2.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_STORAGE_JSON_WRITER;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
     }
 });
 
@@ -411,7 +411,7 @@ test("#4242 ⑨ writerOff + reap-shape rides the index journal (orphans are repr
 
 test("#4242 review: reap-shape records ride the ingest journal and reload fresh (#4216 freeze fix)", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const dir = tmpDir("reap-representable");
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -432,7 +432,7 @@ test("#4242 review: reap-shape records ride the ingest journal and reload fresh 
         store2.closeQuietly();
         rmrf(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
     }
 });
 
@@ -444,7 +444,7 @@ test("#4242 review: reap-shape records ride the ingest journal and reload fresh 
 // ---------------------------------------------------------------------------
 test("#4242 ⑦ full mode serves the index when only the envelope id was tampered (#4004)", async () => {
     const dir = tmpDir("authority");
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const { SessionStore } = await import("../src/persist.ts");
         // #4004/#4242: _setStoreForTest lives on persist.ts; keep the peek-only
@@ -477,7 +477,7 @@ test("#4242 ⑦ full mode serves the index when only the envelope id was tampere
         assert.equal(rejected, null, "with both carriers gone/tampered the load rejects");
         store2.closeQuietly();
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         rmrf(dir);
     }
 });

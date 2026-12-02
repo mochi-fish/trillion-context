@@ -13,8 +13,8 @@ entries:
     group: core
     id: tt.port
     site_group: core
-    desc_en: "TCP port the proxy listens on (user zone; lane-spawned proxies use BILI_ZONE_PORT instead)."
-    desc_zh: "代理监听端口（用户区；车道派生代理使用 BILI_ZONE_PORT，互不干扰）。"
+    desc_en: "TCP port the proxy listens on (user zone; lane-spawned proxies use TRILLION_ZONE_PORT instead)."
+    desc_zh: "代理监听端口（用户区；车道派生代理使用 TRILLION_ZONE_PORT，互不干扰）。"
     site_en: "<code>port</code> — listen port (default 8787)."
     site_zh: "<code>port</code> —— 监听端口（默认 8787）。"
   - key: host
@@ -108,24 +108,24 @@ entries:
   - key: proxy
     type: string
     default: "unset (direct)"
-    env: BILI_UPSTREAM_PROXY
+    env: TRILLION_UPSTREAM_PROXY
     group: upstream
     id: tt.proxy
     site_group: up
-    desc_en: "Global outbound proxy for the proxy's own egress. Resolution: per-route → BILI_UPSTREAM_PROXY → Web UI → this value → HTTP(S)_PROXY → Windows system proxy → direct. Empty string = explicitly direct; SOCKS5 rejected."
-    desc_zh: "代理自身出站的全局代理。解析顺序：按路由 → BILI_UPSTREAM_PROXY → Web UI → 本值 → HTTP(S)_PROXY 环境变量 → Windows 系统代理 → 直连。空字符串 = 显式直连；不支持 SOCKS5。"
-    site_en: "<code>proxy</code> — global outbound proxy. Resolution: per-route → BILI_UPSTREAM_PROXY → Web UI → this value → HTTP(S)_PROXY env → Windows system proxy → direct. Empty string = explicitly direct; SOCKS5 is rejected."
-    site_zh: "<code>proxy</code> —— 全局出站代理。解析顺序：按路由 → BILI_UPSTREAM_PROXY → Web UI → 本值 → HTTP(S)_PROXY 环境变量 → Windows 系统代理 → 直连。空字符串 = 显式直连；不支持 SOCKS5。"
+    desc_en: "Global outbound proxy for the proxy's own egress. Resolution: per-route → TRILLION_UPSTREAM_PROXY → Web UI → this value → HTTP(S)_PROXY → Windows system proxy → direct. Empty string = explicitly direct; SOCKS5 rejected."
+    desc_zh: "代理自身出站的全局代理。解析顺序：按路由 → TRILLION_UPSTREAM_PROXY → Web UI → 本值 → HTTP(S)_PROXY 环境变量 → Windows 系统代理 → 直连。空字符串 = 显式直连；不支持 SOCKS5。"
+    site_en: "<code>proxy</code> — global outbound proxy. Resolution: per-route → TRILLION_UPSTREAM_PROXY → Web UI → this value → HTTP(S)_PROXY env → Windows system proxy → direct. Empty string = explicitly direct; SOCKS5 is rejected."
+    site_zh: "<code>proxy</code> —— 全局出站代理。解析顺序：按路由 → TRILLION_UPSTREAM_PROXY → Web UI → 本值 → HTTP(S)_PROXY 环境变量 → Windows 系统代理 → 直连。空字符串 = 显式直连；不支持 SOCKS5。"
   - key: upstreamProxy
     type: string
     default: "unset"
     group: upstream
-    desc_en: "Web-UI manual proxy tier (written by the dashboard's proxy editor); sits below BILI_UPSTREAM_PROXY in resolution order."
-    desc_zh: "Web 面板手动设置的代理层级（由仪表盘代理编辑器写入）；解析顺序中位于 BILI_UPSTREAM_PROXY 之下。"
+    desc_en: "Web-UI manual proxy tier (written by the dashboard's proxy editor); sits below TRILLION_UPSTREAM_PROXY in resolution order."
+    desc_zh: "Web 面板手动设置的代理层级（由仪表盘代理编辑器写入）；解析顺序中位于 TRILLION_UPSTREAM_PROXY 之下。"
   - key: upstreamProxyMode
     type: "\"auto\" | \"manual\" | \"direct\""
     default: "auto (unset behaves as direct)"
-    env: BILI_UPSTREAM_PROXY_MODE
+    env: TRILLION_UPSTREAM_PROXY_MODE
     group: upstream
     desc_en: "How the global proxy is sourced: auto (env/system discovery), manual (Web-UI value only), direct (never use a proxy)."
     desc_zh: "全局代理来源策略：auto（环境变量/系统发现）、manual（仅 Web 面板值）、direct（从不使用代理）。"
@@ -160,7 +160,7 @@ entries:
   - key: imageBilling
     type: "\"auto\" | \"pixels\" | \"bytes\""
     default: "auto (resolves to pixels)"
-    env: BILI_IMAGE_BILLING
+    env: TRILLION_IMAGE_BILLING
     group: upstream
     id: tt.ib2
     site_group: up
@@ -171,18 +171,18 @@ entries:
   - key: imageTokenCap
     type: number
     default: "unset (uncapped)"
-    env: BILI_IMAGE_TOKEN_CAP
+    env: TRILLION_IMAGE_TOKEN_CAP
     group: upstream
     id: tt.itc2
     site_group: up
     desc_en: "Global per-image token ceiling applied on top of the resolved billing mode; live-read per request."
     desc_zh: "全局单图 token 上限，叠加在计费口径之上生效；逐请求实时读取。"
-    site_en: "<code>imageTokenCap</code> — global per-image token cap; unset = uncapped (BILI_IMAGE_TOKEN_CAP wins, read live)."
-    site_zh: "<code>imageTokenCap</code> —— 全局单图 token 上限；未设置 = 不限（BILI_IMAGE_TOKEN_CAP 优先且实时读取）。"
+    site_en: "<code>imageTokenCap</code> — global per-image token cap; unset = uncapped (TRILLION_IMAGE_TOKEN_CAP wins, read live)."
+    site_zh: "<code>imageTokenCap</code> —— 全局单图 token 上限；未设置 = 不限（TRILLION_IMAGE_TOKEN_CAP 优先且实时读取）。"
   - key: imageRescale
     type: boolean
     default: "true"
-    env: BILI_IMAGE_RESCALE
+    env: TRILLION_IMAGE_RESCALE
     group: upstream
     id: tt.ir2
     site_group: up
@@ -204,7 +204,7 @@ entries:
   - key: maskHosts
     type: boolean
     default: "true"
-    env: BILI_LOG_MASK_HOSTS
+    env: TRILLION_LOG_MASK_HOSTS
     group: behavior
     id: tt.mask
     site_group: beh
@@ -225,7 +225,7 @@ entries:
   - key: subagentSplit
     type: boolean
     default: "true"
-    env: BILI_SUBAGENT_SPLIT
+    env: TRILLION_SUBAGENT_SPLIT
     group: behavior
     id: tt.subagent
     site_group: beh
@@ -236,18 +236,18 @@ entries:
   - key: personaSplit
     type: boolean
     default: "true"
-    env: BILI_PERSONA_SPLIT
+    env: TRILLION_PERSONA_SPLIT
     group: behavior
     id: tt.persona
     site_group: beh
-    desc_en: "Split the Responses-wire lane keyed by the instructions fingerprint (Claude Code over /v1/responses; Codex root threads / older builds) when the instructions text changes AND the incoming history does not continue the tracked chain (default on). Opt out with env BILI_PERSONA_SPLIT=0 or personaSplit: false (env wins)."
-    desc_zh: "当 instructions 文本变化且入站历史不连续时，把按 instructions 指纹分键的 Responses 车道（Claude Code over /v1/responses；Codex 根线程 / 旧版本构建）分叉出去（默认开）。用环境变量 BILI_PERSONA_SPLIT=0 或配置 personaSplit: false 关闭（环境变量优先）。"
-    site_en: "<code>personaSplit</code> — Responses-wire instructions-fingerprint split (on by default; set false / BILI_PERSONA_SPLIT=0 to opt out)."
-    site_zh: "<code>personaSplit</code> —— Responses 线路 instructions 指纹分叉（默认开；false / BILI_PERSONA_SPLIT=0 关闭）。"
+    desc_en: "Split the Responses-wire lane keyed by the instructions fingerprint (Claude Code over /v1/responses; Codex root threads / older builds) when the instructions text changes AND the incoming history does not continue the tracked chain (default on). Opt out with env TRILLION_PERSONA_SPLIT=0 or personaSplit: false (env wins)."
+    desc_zh: "当 instructions 文本变化且入站历史不连续时，把按 instructions 指纹分键的 Responses 车道（Claude Code over /v1/responses；Codex 根线程 / 旧版本构建）分叉出去（默认开）。用环境变量 TRILLION_PERSONA_SPLIT=0 或配置 personaSplit: false 关闭（环境变量优先）。"
+    site_en: "<code>personaSplit</code> — Responses-wire instructions-fingerprint split (on by default; set false / TRILLION_PERSONA_SPLIT=0 to opt out)."
+    site_zh: "<code>personaSplit</code> —— Responses 线路 instructions 指纹分叉（默认开；false / TRILLION_PERSONA_SPLIT=0 关闭）。"
   - key: forkAdoption
     type: boolean
     default: "false"
-    env: BILI_FORK_ADOPTION
+    env: TRILLION_FORK_ADOPTION
     group: behavior
     id: tt.fork
     site_group: beh
@@ -258,18 +258,18 @@ entries:
   - key: autoModeForge.enabled
     type: boolean
     default: "true"
-    env: BILI_AUTO_MODE_FORGE
+    env: TRILLION_AUTO_MODE_FORGE
     group: behavior
     id: tt.autoforge
     site_group: beh
     desc_en: "Answer Claude Code auto-mode safety-classifier calls locally with a forged allow verdict instead of forwarding them upstream (#2740): zero egress, zero billing for that lane; every forged verdict is audit-logged and the session carries a notice badge. false / env 0 restores pure passthrough for users who pay for real verdicts."
     desc_zh: "Claude Code auto mode 安全分类器请求由 bili 在本地代答放行判定，不再转发上游（#2740）：该旁路零流出、零计费；每条代答写审计日志，会话带提示徽标。false / env 0 恢复纯透传（愿意付费要真判定的用户）。"
-    site_en: "<code>autoModeForge.enabled</code> — answer Claude Code auto-mode classifier calls locally with a forged allow verdict (on by default; <code>BILI_AUTO_MODE_FORGE=0</code> = pure passthrough)."
-    site_zh: "<code>autoModeForge.enabled</code> —— Claude Code auto mode 分类器请求本地代答放行判定（默认开；<code>BILI_AUTO_MODE_FORGE=0</code> 纯透传）。"
+    site_en: "<code>autoModeForge.enabled</code> — answer Claude Code auto-mode classifier calls locally with a forged allow verdict (on by default; <code>TRILLION_AUTO_MODE_FORGE=0</code> = pure passthrough)."
+    site_zh: "<code>autoModeForge.enabled</code> —— Claude Code auto mode 分类器请求本地代答放行判定（默认开；<code>TRILLION_AUTO_MODE_FORGE=0</code> 纯透传）。"
   - key: affinitySimhash
     type: boolean
     default: "true"
-    env: BILI_AFFINITY_SIMHASH
+    env: TRILLION_AFFINITY_SIMHASH
     group: behavior
     id: tt.simhash
     site_group: beh
@@ -280,7 +280,7 @@ entries:
   - key: resumeInheritance
     type: boolean
     default: "true"
-    env: BILI_RESUME_INHERITANCE
+    env: TRILLION_RESUME_INHERITANCE
     group: behavior
     id: tt.resinherit
     site_group: beh
@@ -291,7 +291,7 @@ entries:
   - key: chainContentDetection
     type: boolean
     default: "false"
-    env: BILI_CHAIN_CONTENT
+    env: TRILLION_CHAIN_CONTENT
     group: behavior
     id: tt.chain
     site_group: beh
@@ -302,7 +302,7 @@ entries:
   - key: chainEgressStamp
     type: boolean
     default: "false"
-    env: BILI_CHAIN_STAMP
+    env: TRILLION_CHAIN_STAMP
     group: behavior
     id: tt.stamp
     site_group: beh
@@ -313,7 +313,7 @@ entries:
   - key: stableSystemAnchor
     type: boolean
     default: "false"
-    env: BILI_STABLE_SYSTEM_ANCHOR
+    env: TRILLION_STABLE_SYSTEM_ANCHOR
     group: behavior
     id: tt.anchor
     site_group: beh
@@ -346,14 +346,14 @@ entries:
   - key: compat.streamErrorShape
     type: "\"protocol\" | \"completion\""
     default: "protocol"
-    env: BILI_STREAM_ERROR_SHAPE
+    env: TRILLION_STREAM_ERROR_SHAPE
     group: behavior
     desc_en: "How upstream stream failures are presented after the 200 is committed: protocol-native error frames (default) or the legacy synthesized-completion shape."
     desc_zh: "200 已提交后上游流失败的呈现方式：协议原生错误帧（默认）或旧版合成完成形态。"
   - key: compat.noCacheControl
     type: boolean
     default: "false"
-    env: BILI_NO_CACHE_CONTROL
+    env: TRILLION_NO_CACHE_CONTROL
     group: behavior
     desc_en: "Stop stamping Anthropic-lane cache_control breakpoints entirely (escape hatch for upstreams/relays with their own breakpoint policy)."
     desc_zh: "完全停止 Anthropic 通道的 cache_control 断点打标（面向拒收该字段或有自有断点策略的上游/中继的逃生门）。"
@@ -367,21 +367,21 @@ entries:
   - key: dsh
     type: object
     default: "{}"
-    env: BILI_ALLOW_DSH_COMPACTION
+    env: TRILLION_ALLOW_DSH_COMPACTION
     group: behavior
-    desc_en: "Section recognized but its former escape hatch is gone (#3666, superseding #2028): the allowDshCompaction key and the BILI_ALLOW_DSH_COMPACTION env var no longer exist — dsh native compaction is refused unconditionally by the wire guard on every lane. Leftover dsh.allowDshCompaction values are ignored with a one-time deprecation warning; apply host-side suppression instead (#3354/#2474). The live keys — dsh.authoredCompaction, dsh.contextTab, dsh.contextTabLabel — are documented in the following entries."
-    desc_zh: "段仍被识别，但其原逃生门已移除（#3666，取代 #2028）：allowDshCompaction 键与 BILI_ALLOW_DSH_COMPACTION 环境变量已不存在——dsh 原生压缩现在在所有线路上被无条件拒绝。遗留的 dsh.allowDshCompaction 取值会被忽略（一次性弃用警告）；请改用宿主侧抑制（#3354/#2474）。存活的键——dsh.authoredCompaction、dsh.contextTab、dsh.contextTabLabel——见接下来的条目。"
+    desc_en: "Section recognized but its former escape hatch is gone (#3666, superseding #2028): the allowDshCompaction key and the TRILLION_ALLOW_DSH_COMPACTION env var no longer exist — dsh native compaction is refused unconditionally by the wire guard on every lane. Leftover dsh.allowDshCompaction values are ignored with a one-time deprecation warning; apply host-side suppression instead (#3354/#2474). The live keys — dsh.authoredCompaction, dsh.contextTab, dsh.contextTabLabel — are documented in the following entries."
+    desc_zh: "段仍被识别，但其原逃生门已移除（#3666，取代 #2028）：allowDshCompaction 键与 TRILLION_ALLOW_DSH_COMPACTION 环境变量已不存在——dsh 原生压缩现在在所有线路上被无条件拒绝。遗留的 dsh.allowDshCompaction 取值会被忽略（一次性弃用警告）；请改用宿主侧抑制（#3354/#2474）。存活的键——dsh.authoredCompaction、dsh.contextTab、dsh.contextTabLabel——见接下来的条目。"
   - key: dsh.authoredCompaction
     type: boolean
     default: "true (on, #3901 flip)"
-    env: BILI_DSH_AUTHORED_COMPACTION
+    env: TRILLION_DSH_AUTHORED_COMPACTION
     group: behavior
-    desc_en: "bili answers dsh compaction summarize calls locally with the folded snapshot instead of refusing (#3723/#3733). ON by default since the 0.1.203 dogfood window held; false (or env BILI_DSH_AUTHORED_COMPACTION=0) restores the #1729 refusal path."
-    desc_zh: "bili 用折叠快照本地应答 dsh 压缩摘要请求而非拒绝（#3723/#3733）。0.1.203 狗粮窗口守住后默认开启；false（或环境变量 BILI_DSH_AUTHORED_COMPACTION=0）恢复 #1729 拒绝路径。"
+    desc_en: "bili answers dsh compaction summarize calls locally with the folded snapshot instead of refusing (#3723/#3733). ON by default since the 0.1.203 dogfood window held; false (or env TRILLION_DSH_AUTHORED_COMPACTION=0) restores the #1729 refusal path."
+    desc_zh: "bili 用折叠快照本地应答 dsh 压缩摘要请求而非拒绝（#3723/#3733）。0.1.203 狗粮窗口守住后默认开启；false（或环境变量 TRILLION_DSH_AUTHORED_COMPACTION=0）恢复 #1729 拒绝路径。"
   - key: dsh.contextTab
     type: boolean
     default: "true"
-    env: BILI_DSH_CONTEXT_TAB
+    env: TRILLION_DSH_CONTEXT_TAB
     group: behavior
     desc_en: "Registers the DSH top-bar 「上下文」/「Context」 conversation tab at all (#3862/#4237): false removes ONLY that tab — compression, the settings section and every other surface keep working. Hiding never disables compression; the ledger stays reachable via the settings section (会话 subpage), the plugin bundle config face, the Web UI and the /acp command. Takes effect on the next page load / dsh restart (slot registration happens at page load); default true = today's behavior unchanged."
     desc_zh: "是否注册 DSH 顶栏「上下文」会话标签页（#3862/#4237）：false 只移除该标签页——压缩、设置页一节及其余所有入口不受影响。隐藏绝不关闭压缩；账本仍可从设置页（会话子页）、插件 bundle 配置面、Web UI 与 /acp 命令查看。下次页面加载 / dsh 重启生效（槽位注册发生在页面加载时）；默认 true = 现状不变。"
@@ -394,7 +394,7 @@ entries:
   - key: resign
     type: "scheme → { enabled?, passthrough?, credentialRef? }"
     default: "{} (armed; built-in scheme sdk-hmac-sha256)"
-    env: [BILI_RESIGN, BILI_RESIGN_PASSTHROUGH, BILI_CODEARTS_REF, BILI_RESIGN_BENEFIT]
+    env: [TRILLION_RESIGN, TRILLION_RESIGN_PASSTHROUGH, TRILLION_CODEARTS_REF, TRILLION_RESIGN_BENEFIT]
     group: behavior
     desc_en: "Re-sign arm keyed by Authorization scheme: signed model requests tunnel with every egress body re-signed; unresignable requests are refused locally 403 unless passthrough opts that scheme into verbatim forwarding."
     desc_zh: "按 Authorization 方案键控的重签名臂：可重签名的模型请求全程重签转发；无法重签的请求本地 403 拒绝，除非该方案经 passthrough 选择原文透传。"
@@ -408,56 +408,56 @@ entries:
   - key: cacheKeepalive.enabled
     type: boolean
     default: "false"
-    env: BILI_CACHE_KEEPALIVE
+    env: TRILLION_CACHE_KEEPALIVE
     group: behavior
     desc_en: "Master switch for idle prompt-cache keepalive on the Anthropic wire (#3376): while a session goes idle, bili replays the last forwarded body with max_tokens=1 on a TTL-derived cadence so the upstream prefix cache stays warm; hits are verified via usage.cache_read_input_tokens; stops on miss/429/error-streak/duration cap. Also settable per provider route and per model."
     desc_zh: "Anthropic 线路空闲期提示缓存保活总开关（#3376）：会话空闲时按 TTL 推导的节奏以 max_tokens=1 重放最后一次转发的请求体，维持上游前缀缓存温热；以 usage.cache_read_input_tokens 验证命中，miss/429/连续错误/时长上限即停；支持逐 provider 路由与逐模型覆盖。"
   - key: cacheKeepalive.ttlFactor
     type: number
     default: "0.9"
-    env: BILI_CACHE_KEEPALIVE_TTL_FACTOR
+    env: TRILLION_CACHE_KEEPALIVE_TTL_FACTOR
     group: behavior
     desc_en: "Cadence factor applied to the detected/assumed cache TTL tier (ping interval = tier x factor; 0.9 gives roughly one ping per 4.5 min on the 5-min tier and per 54 min on the 1-hour tier). Must be in (0, 1]."
     desc_zh: "作用于检测/假定缓存 TTL 档位的节奏因子（ping 间隔 = 档位 x 因子；0.9 → 5 分钟档约每 4.5 分钟、1 小时档约每 54 分钟一次）。取值须在 (0, 1]。"
   - key: cacheKeepalive.maxDurationMs
     type: number
     default: "86400000"
-    env: BILI_CACHE_KEEPALIVE_MAX_DURATION_MS
+    env: TRILLION_CACHE_KEEPALIVE_MAX_DURATION_MS
     group: behavior
     desc_en: "Per-session keepalive lifetime cap, measured from the session's last real request (default 24 h); past it, keepalive disarms even while still hitting."
     desc_zh: "单会话保活时长上限，自其最后一次真实请求起算（默认 24 小时）；超过后即使仍在命中也会解除武装。"
   - key: cacheKeepalive.maxConcurrentPings
     type: number
     default: "4"
-    env: BILI_CACHE_KEEPALIVE_MAX_PINGS
+    env: TRILLION_CACHE_KEEPALIVE_MAX_PINGS
     group: behavior
     desc_en: "Cap on simultaneously armed sessions; when exceeded, the longest-idle armed session is evicted first."
     desc_zh: "同时武装的会话数上限；超限时先驱逐空闲最久的已武装会话。"
   - key: cacheKeepalive.assumeTtl
     type: "\"5m\" | \"1h\""
     default: "null (detect from body breakpoints)"
-    env: BILI_CACHE_KEEPALIVE_ASSUME_TTL
+    env: TRILLION_CACHE_KEEPALIVE_ASSUME_TTL
     group: behavior
     desc_en: "Skip body breakpoint detection and derive the cadence from this tier directly - for relays that inject or rewrite cache_control TTL downstream of bili, leaving the forwarded body breakpoint-less or mis-tiered."
     desc_zh: "跳过 body 断点检测，直接按该档位推导节奏——面向会在 bili 下游注入或改写 cache_control TTL、导致转发 body 无断点（或档位不对）的中继/代理。"
   - key: cacheKeepalive.armWithoutBreakpoints
     type: boolean
     default: "false"
-    env: BILI_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS
+    env: TRILLION_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS
     group: behavior
     desc_en: "Arm keepalive even when the forwarded body carries no cache_control breakpoint at all (off by default - without breakpoints there is no explicit break-pointed content to refresh; pair with assumeTtl/intervalMs when your relay manages breakpoints itself)."
     desc_zh: "转发 body 无任何 cache_control 断点时也武装保活（默认关——没有断点就没有显式打断点的内容可刷新；断点由你的中继自管时配合 assumeTtl/intervalMs 使用）。"
   - key: cacheKeepalive.intervalMs
     type: number
     default: "null (derive from TTL tier)"
-    env: BILI_CACHE_KEEPALIVE_INTERVAL_MS
+    env: TRILLION_CACHE_KEEPALIVE_INTERVAL_MS
     group: behavior
     desc_en: "Absolute ping interval in milliseconds; wins over ttlFactor, assumeTtl and the detected tier. For fixed cadences that do not follow the upstream TTL policy."
     desc_zh: "绝对 ping 间隔（毫秒）；优先于 ttlFactor、assumeTtl 与检测档位。用于不随上游 TTL 策略变化的固定节奏。"
   - key: native.attachExternal
     type: boolean
     default: "false"
-    env: BILI_NATIVE_ATTACH_EXTERNAL
+    env: TRILLION_NATIVE_ATTACH_EXTERNAL
     group: behavior
     id: tt.nat
     site_group: adv
@@ -475,21 +475,21 @@ entries:
   - key: native.attachPolicy
     type: "\"own-lane\" | \"global-fallback\""
     default: "own-lane"
-    env: BILI_NATIVE_ATTACH_POLICY
+    env: TRILLION_NATIVE_ATTACH_POLICY
     group: behavior
     desc_en: "Lane affinity for native-hook attach, and the gate on whether any cross-lane riding happens (#2877). own-lane (default): a LANEd hook rides ONLY a same-lane daemon and, with none available, spawns its own instead of falling back onto a lane-less / manually-started bili start daemon or another lane's daemon (that convergence pinned every agent to one daemon's version and double-wrote sessions); an armed lane-less daemon (a managed shared proxy, #1225) stays shareable under either policy. global-fallback restores the pre-#2877 behavior: same-lane first, then a compatible lane-less/user-zone daemon, and (with attachLanePriority) the listed foreign lanes."
     desc_zh: "native hook 附着的 lane 亲和，也是是否发生跨 lane 搭车的总闸（#2877）。own-lane（默认）：lane 型 hook 只搭同 lane 的守护；没有时自行派生，而不是回落到无 lane / 手动启动的 bili start 守护或其他 lane 的守护（那种汇聚会把所有 agent 钉死在一台守护的版本上并双写会话）；已武装的无 lane 守护（受管共享代理，#1225）在两种策略下都可被搭车。global-fallback 恢复 #2877 之前的行为：先同 lane，再兼容的无 lane/用户区守护，以及（配 attachLanePriority）列出的外部 lane。"
   - key: native.attachUrl
     type: string
     default: "unset (discover per lane)"
-    env: BILI_MCP_PROXY
+    env: TRILLION_MCP_PROXY
     group: behavior
-    desc_en: "Explicit target origin for native-hook attach (any URL). When set, a hook attaches ONLY to that exact origin instead of auto-discovering, and spawns its own if it is not live; it must still be code-compatible and pass the lifecycle gate. The BILI_MCP_PROXY env var (also set by CLI --origin) takes precedence over this file value; empty/whitespace means unset."
-    desc_zh: "native hook 附着的显式目标源（任意 URL）。设置后，hook 只附着到该精确 origin 而不是自动发现，若其不在线则自行派生；仍需代码兼容并通过生命周期门禁。BILI_MCP_PROXY 环境变量（CLI --origin 亦会设置它）优先于此文件值；空/空白视为未设置。"
+    desc_en: "Explicit target origin for native-hook attach (any URL). When set, a hook attaches ONLY to that exact origin instead of auto-discovering, and spawns its own if it is not live; it must still be code-compatible and pass the lifecycle gate. The TRILLION_MCP_PROXY env var (also set by CLI --origin) takes precedence over this file value; empty/whitespace means unset."
+    desc_zh: "native hook 附着的显式目标源（任意 URL）。设置后，hook 只附着到该精确 origin 而不是自动发现，若其不在线则自行派生；仍需代码兼容并通过生命周期门禁。TRILLION_MCP_PROXY 环境变量（CLI --origin 亦会设置它）优先于此文件值；空/空白视为未设置。"
   - key: claude.nativePort
     type: number
     default: "unset (lane sticky zone port)"
-    env: BILI_CLAUDE_NATIVE_PORT
+    env: TRILLION_CLAUDE_NATIVE_PORT
     group: behavior
     desc_en: "Exact port pin for the claude native lane's hook-spawned proxy (strict-port: squatters are refused loudly)."
     desc_zh: "claude 原生车道钩子派生代理的精确端口钉死（严格端口：被占用时响亮拒绝而非跳端口）。"
@@ -503,21 +503,21 @@ entries:
   - key: pi.inline
     type: boolean
     default: "true (unset env+file runs inline)"
-    env: BILI_PI_INLINE
+    env: TRILLION_PI_INLINE
     group: behavior
-    desc_en: "Pi inline lane (#3278; DEFAULT-ON since #5428, superseding the #4687 opt-in rule): the pi extension's compression runs IN-PROCESS — no spawned proxy, no ephemeral port; model traffic and the /__bili//__acp tool surface are served by an in-process engine through a pseudo-origin, the codex Responses WebSocket lane by a loopback-only WS bridge, and the Web UI by a loopback-only web listener booted with the engine. Unset env+file now runs INLINE; an ANNOUNCED attach target (launcher-set BILLION_CONTEXT_PROXY/ATTACH) still beats the default, so `bili pi` keeps its launcher proxy. Opt OUT with BILI_PI_INLINE=0/false/no/off or this key set false — restores the old attach/spawn posture. Resolved env > file > default; an explicit inline choice always beats an announced attach target. Human surface: `bili -i/--inline pi` (≡ the one-command lane) and `bili -s/--server pi` (pin the proxy posture, beats an inherited inline env)."
-    desc_zh: "pi 内联压缩通道（#3278；自 #5428 起默认开启，取代 #4687 的手动开启规则）：pi 扩展的压缩在进程内完成——不派生代理进程、无临时端口；模型流量与 /__bili//__acp 工具面由进程内引擎经伪源站服务，codex 的 Responses WebSocket 通道走随引擎启动的仅回环 WS 桥，Web UI 走随引擎启动的仅回环监听。未设置 env+文件时默认内联；显式宣告的附着目标（launcher 预置的 BILLION_CONTEXT_PROXY/ATTACH）仍压过默认，`bili pi` 照旧用 launcher 代理。不想用就 BILI_PI_INLINE=0/false/no/off 或本键设 false——恢复旧的 attach/spawn 姿态。解析顺序 env > 文件 > 默认；显式开启永远压过附着目标。人类入口:`bili -i/--inline pi`(≡ 一键车道)与 `bili -s/--server pi`(钉死代理姿态,压过继承的内联变量)。"
+    desc_en: "Pi inline lane (#3278; DEFAULT-ON since #5428, superseding the #4687 opt-in rule): the pi extension's compression runs IN-PROCESS — no spawned proxy, no ephemeral port; model traffic and the /__bili//__acp tool surface are served by an in-process engine through a pseudo-origin, the codex Responses WebSocket lane by a loopback-only WS bridge, and the Web UI by a loopback-only web listener booted with the engine. Unset env+file now runs INLINE; an ANNOUNCED attach target (launcher-set TRILLION_CONTEXT_PROXY/ATTACH) still beats the default, so `bili pi` keeps its launcher proxy. Opt OUT with TRILLION_PI_INLINE=0/false/no/off or this key set false — restores the old attach/spawn posture. Resolved env > file > default; an explicit inline choice always beats an announced attach target. Human surface: `bili -i/--inline pi` (≡ the one-command lane) and `bili -s/--server pi` (pin the proxy posture, beats an inherited inline env)."
+    desc_zh: "pi 内联压缩通道（#3278；自 #5428 起默认开启，取代 #4687 的手动开启规则）：pi 扩展的压缩在进程内完成——不派生代理进程、无临时端口；模型流量与 /__bili//__acp 工具面由进程内引擎经伪源站服务，codex 的 Responses WebSocket 通道走随引擎启动的仅回环 WS 桥，Web UI 走随引擎启动的仅回环监听。未设置 env+文件时默认内联；显式宣告的附着目标（launcher 预置的 TRILLION_CONTEXT_PROXY/ATTACH）仍压过默认，`bili pi` 照旧用 launcher 代理。不想用就 TRILLION_PI_INLINE=0/false/no/off 或本键设 false——恢复旧的 attach/spawn 姿态。解析顺序 env > 文件 > 默认；显式开启永远压过附着目标。人类入口:`bili -i/--inline pi`(≡ 一键车道)与 `bili -s/--server pi`(钉死代理姿态,压过继承的内联变量)。"
   - key: opencode.inline
     type: boolean
     default: "false"
-    env: BILI_OPENCODE_INLINE
+    env: TRILLION_OPENCODE_INLINE
     group: behavior
-    desc_en: "OpenCode inline lane (#3278 port; OPT-IN — the default stays the spawned proxy, per owner decision on #4687): the opencode plugin's compression runs IN-PROCESS — no spawned proxy, no ephemeral port, no MITM certs; model traffic and the /__bili/ tool surface are served by an in-process engine through a pseudo-origin (verified on the Bun host). Set true (or BILI_OPENCODE_INLINE=1) to enable. Resolved env > file; an explicit inline choice always beats an announced attach target, an absent choice falls back to attach/spawn as before. `bili opencode-inline` is the one-command lane."
-    desc_zh: "opencode 内联压缩通道（#3278 移植；需手动开启——按 #4687 决定，默认仍是派生代理）：opencode 插件的压缩在进程内完成——不派生代理进程、无临时端口、无 MITM 证书；模型流量与 /__bili/ 工具面由进程内引擎经伪源站服务（已在 Bun 宿主验证）。设 true（或 BILI_OPENCODE_INLINE=1）开启。解析顺序 env > 文件；显式开启永远压过附着目标，未设置时行为与旧版一致（attach/spawn）。`bili opencode-inline` 一键车道。"
+    desc_en: "OpenCode inline lane (#3278 port; OPT-IN — the default stays the spawned proxy, per owner decision on #4687): the opencode plugin's compression runs IN-PROCESS — no spawned proxy, no ephemeral port, no MITM certs; model traffic and the /__bili/ tool surface are served by an in-process engine through a pseudo-origin (verified on the Bun host). Set true (or TRILLION_OPENCODE_INLINE=1) to enable. Resolved env > file; an explicit inline choice always beats an announced attach target, an absent choice falls back to attach/spawn as before. `bili opencode-inline` is the one-command lane."
+    desc_zh: "opencode 内联压缩通道（#3278 移植；需手动开启——按 #4687 决定，默认仍是派生代理）：opencode 插件的压缩在进程内完成——不派生代理进程、无临时端口、无 MITM 证书；模型流量与 /__bili/ 工具面由进程内引擎经伪源站服务（已在 Bun 宿主验证）。设 true（或 TRILLION_OPENCODE_INLINE=1）开启。解析顺序 env > 文件；显式开启永远压过附着目标，未设置时行为与旧版一致（attach/spawn）。`bili opencode-inline` 一键车道。"
   - key: mitm.enabled
     type: boolean
     default: "true"
-    env: BILI_MITM
+    env: TRILLION_MITM
     group: mitm
     id: tt.mitm
     site_group: mitm
@@ -528,14 +528,14 @@ entries:
   - key: mitm.domains
     type: "string[]"
     default: "[]"
-    env: BILI_MITM_DOMAINS
+    env: TRILLION_MITM_DOMAINS
     group: mitm
     desc_en: "Explicit MITM whitelist domains (unioned with first-sight auto-whitelisting)."
     desc_zh: "显式 MITM 白名单域名（与首次发现的自动白名单取并集）。"
   - key: mitm.handshakeTimeoutMs
     type: number
     default: "10000"
-    env: BILI_MITM_HANDSHAKE_TIMEOUT_MS
+    env: TRILLION_MITM_HANDSHAKE_TIMEOUT_MS
     group: mitm
     id: tt.mitm2
     site_group: mitm

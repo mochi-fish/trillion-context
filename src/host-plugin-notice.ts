@@ -57,7 +57,7 @@ const KNOWN_HOST_PLUGINS: readonly HostPluginEntry[] = [
 ];
 
 /** bili's own dsh lane package name — present in the same profile's deps, or no compression happens there. */
-const BILI_DSH_PACKAGE = "@mochi-fish/trillion-context";
+const TRILLION_DSH_PACKAGE = "@mochi-fish/trillion-context";
 
 const SCAN_TTL_MS = 5 * 60 * 1000;
 let cache: { key: string; at: number; result: HostPluginNotice[] } | undefined;
@@ -125,7 +125,7 @@ export function detectHostPluginNotices(env: NodeJS.ProcessEnv = process.env): H
             const deps = depsOf(doc);
             if (!deps.has(p.depName)) continue;
             if (!selectedBundlesOf(doc).has(p.depName)) continue;
-            if (p.requiresBiliLane && !deps.has(BILI_DSH_PACKAGE)) continue;
+            if (p.requiresBiliLane && !deps.has(TRILLION_DSH_PACKAGE)) continue;
             if (patchDisabled(path.join(dir, "cordis.patch.yml"), p.loaderId)) continue;
             found.push({ id: p.id, name: p.depName, client: p.client, profile: path.basename(dir) });
             break;

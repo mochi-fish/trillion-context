@@ -194,7 +194,7 @@ export function isPiEntry(entry: string, root: string): boolean {
 // Entries that load THIS package's pi plugin (billion-context proper).
 // Legacy `billion-context-pi` entries are deliberately excluded: that is a
 // separate older package — usually not installed, and it self-disables under
-// BILLION_CONTEXT_PROXY — so treating it as "installed" wrongly suppressed
+// TRILLION_CONTEXT_PROXY — so treating it as "installed" wrongly suppressed
 // the launcher's `-e` fallback and left pi with no plugin at all.
 export function isBiliPiEntry(entry: string, root: string): boolean {
     return entry === root
@@ -571,11 +571,11 @@ export function claudeNativeVertexBaseUrl(origin: string, env: NodeJS.ProcessEnv
 /** #1660: the wrapped base URL for an arbitrary live origin — the
  *  SessionStart hook's drift-repair path (the managed block must follow the
  *  lane's zone-drifted port). `upstream`, when given, overrides the default
- *  resolution (BILI_CLAUDE_UPSTREAM > https://api.anthropic.com) — pass the
+ *  resolution (TRILLION_CLAUDE_UPSTREAM > https://api.anthropic.com) — pass the
  *  UNWRAPPED value of the current settings URL to preserve a relay an
  *  earlier install baked in. */
 export function claudeNativeBaseUrlForOrigin(origin: string, upstream: string | undefined, env: NodeJS.ProcessEnv = process.env): string {
-    const relay = env.BILI_CLAUDE_UPSTREAM?.trim();
+    const relay = env.TRILLION_CLAUDE_UPSTREAM?.trim();
     const base = (upstream !== undefined && upstream.length > 0
         ? upstream
         : relay && relay.length > 0
@@ -592,13 +592,13 @@ export function unwrapBiliBaseUrl(value: string): string | undefined {
     return m ? m[1] : undefined;
 }
 
-/** #5369: upstream to bake at INSTALL time. An explicit BILI_CLAUDE_UPSTREAM
+/** #5369: upstream to bake at INSTALL time. An explicit TRILLION_CLAUDE_UPSTREAM
  *  override wins — return undefined so claudeNativeBaseUrlForOrigin's default
  *  resolution picks the env relay up (documented override semantics). Without
  *  the override, preserve what an earlier install or the user already pointed
  *  at: the relay wrapped into the current value, or a plain http(s) relay. */
 export function claudeInstallUpstream(existingBaseUrl: unknown, env: NodeJS.ProcessEnv = process.env): string | undefined {
-    const relay = env.BILI_CLAUDE_UPSTREAM?.trim();
+    const relay = env.TRILLION_CLAUDE_UPSTREAM?.trim();
     if (relay !== undefined && relay.length > 0) return undefined;
     const raw = typeof existingBaseUrl === "string" ? existingBaseUrl.trim() : undefined;
     if (!raw) return undefined;
@@ -608,7 +608,7 @@ export function claudeInstallUpstream(existingBaseUrl: unknown, env: NodeJS.Proc
 /** #1660: SessionStart drift-repair — repin the managed block's
  *  ANTHROPIC_BASE_URL to `origin` (the lane's live zone port, which the +1
  *  ladder may have drifted off the last install's baked port). The wrapped
- *  upstream is PRESERVED from the current value unless BILI_CLAUDE_UPSTREAM
+ *  upstream is PRESERVED from the current value unless TRILLION_CLAUDE_UPSTREAM
  *  overrides it; a foreign ANTHROPIC_BASE_URL is never touched (same rule as
  *  install). Also upserts the SessionStart hook, keeping a stale command
  *  fresh across upgrades. Returns the change notes for the hook's log;
@@ -651,7 +651,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
     const notes: string[] = [];
     const env = (data.env !== null && typeof data.env === "object" && !Array.isArray(data.env) ? data.env : {}) as Record<string, unknown>;
     const cur = env.ANTHROPIC_BASE_URL;
-    const relay = process.env.BILI_CLAUDE_UPSTREAM?.trim();
+    const relay = process.env.TRILLION_CLAUDE_UPSTREAM?.trim();
     const isRelayMatch = relay !== undefined && relay.length > 0 && typeof cur === "string" && cur.replace(/\/+$/, "") === relay.replace(/\/+$/, "");
     const isWrappingCur = typeof cur === "string" && unwrapBiliBaseUrl(opts.baseUrl) === cur.replace(/\/+$/, "");
     if (cur === undefined || cur === null || isBiliClaudeBaseUrl(cur) || isRelayMatch || isWrappingCur) {
@@ -660,7 +660,7 @@ export function applyClaudeManagedBlock(settings: Record<string, unknown>, opts:
             notes.push("env.ANTHROPIC_BASE_URL pinned to the trillion proxy");
         }
     } else {
-        notes.push(`env.ANTHROPIC_BASE_URL left untouched (foreign value ${JSON.stringify(cur)} — unset it or set BILI_CLAUDE_UPSTREAM, then reinstall)`);
+        notes.push(`env.ANTHROPIC_BASE_URL left untouched (foreign value ${JSON.stringify(cur)} — unset it or set TRILLION_CLAUDE_UPSTREAM, then reinstall)`);
     }
     // Vertex AI: same rules, second variable. Pinned only when the caller resolved
     // one (the lane is on Vertex); a foreign value is reported, never clobbered.
@@ -935,14 +935,15 @@ function claudeMcpFaceAction(entryJs: string, stableOrigin: string):
     const legacy = isNodeCommand && args.some((a) => /dist[\\/]mcp\.(?:js|mjs)$/.test(a));
     if (!ours && !legacy) return { kind: "foreign" };
     if (!ours) return { kind: "replace", reason: "migrated from dist/mcp.js" };
-    const pin = typeof entry.env === "object" && entry.env !== null ? (entry.env as Record<string, unknown>).BILI_MCP_PROXY : undefined;
-    if (pin === stableOrigin && args.includes(entryJs)) return { kind: "current" };
+    const pinEnv = typeof entry.env === "object" && entry.env !== null ? (entry.env as Record<string, unknown>) : undefined;
+    // both spellings must carry the pin: an entry written before the rename has only BILI_MCP_PROXY
+    if (pinEnv?.TRILLION_MCP_PROXY === stableOrigin && pinEnv?.BILI_MCP_PROXY === stableOrigin && args.includes(entryJs)) return { kind: "current" };
     return { kind: "replace", reason: "re-pinned" };
 }
 
 function claudeInstall(): string {
-    if (process.env.BILI_NATIVE_CLAUDE === "0") {
-        throw new Error("claude: install refused — BILI_NATIVE_CLAUDE=0 is set (clear it to install the native posture)");
+    if (process.env.TRILLION_NATIVE_CLAUDE === "0") {
+        throw new Error("claude: install refused — TRILLION_NATIVE_CLAUDE=0 is set (clear it to install the native posture)");
     }
     const root = selfPackageRoot();
     const mcpEntryJs = path.join(root, "dist", "claude-mcp-entry.js");
@@ -954,7 +955,7 @@ function claudeInstall(): string {
 
     // Managed block first: the static URL + bootstrap hook + compaction off.
     // #964/#1660: the baked URL uses the explicit override
-    // (BILI_CLAUDE_NATIVE_PORT / claude.nativePort) when set — which also
+    // (TRILLION_CLAUDE_NATIVE_PORT / claude.nativePort) when set — which also
     // makes every later hook launch strict-port — else the current zone
     // preference (sticky record > 18787 base). An explicit env-driven port
     // can no longer desync from the hook: both resolve through
@@ -988,7 +989,7 @@ function claudeInstall(): string {
     // an upgrade lands the self-heal without a manual reinstall dance.
     const stableOrigin = `http://127.0.0.1:${nativePort}`;
     const claude = resolveClaudeCli(process.env.CLAUDE?.trim() || "claude");
-    const mcpAdd = ["mcp", "add", "bili", "--scope", "user", "-e", `BILI_MCP_PROXY=${stableOrigin}`, "--", process.execPath, mcpEntryJs];
+    const mcpAdd = ["mcp", "add", "bili", "--scope", "user", "-e", `TRILLION_MCP_PROXY=${stableOrigin}`, "-e", `BILI_MCP_PROXY=${stableOrigin}`, "--", process.execPath, mcpEntryJs];
     let mcpNote: string;
     try {
         const action = claudeMcpFaceAction(mcpEntryJs, stableOrigin);
@@ -1120,7 +1121,7 @@ function codexBlock(): string {
     // #1660: no baked origin — the MCP shell discovers the live proxy at
     // startup (env > live instance file > 8787 user-zone default), so the
     // block never goes stale when the proxy's port drifts or the machine
-    // reboots. BILI_MCP_PROXY in the user's environment still wins.
+    // reboots. TRILLION_MCP_PROXY in the user's environment still wins.
     return `\n[mcp_servers.bili]\ncommand = ${JSON.stringify(process.execPath)}\nargs = [${JSON.stringify(path.join(selfPackageRoot(), "dist", "mcp.js"))}]\n`;
 }
 
@@ -1198,9 +1199,9 @@ const PLUGIN_KEYS = ["plugin", "plugins"] as const;
 const ocMajorCache = new Map<string, number>();
 
 /** Host major version via `<command> --version` (probe failure → 1). Same
- *  contract as the launcher's probe; honors the BILI_CLIENT_BIN override. */
+ *  contract as the launcher's probe; honors the TRILLION_CLIENT_BIN override. */
 export function detectOpencodeMajor(): number {
-    const command = process.env.BILI_CLIENT_BIN?.trim() || "opencode";
+    const command = process.env.TRILLION_CLIENT_BIN?.trim() || "opencode";
     const hit = ocMajorCache.get(command);
     if (hit !== undefined) return hit;
     let major = 1;
@@ -1451,11 +1452,11 @@ function opencodeInstall(withMcp = false): string {
 
     // #926: the native plugin below registers the bili tools itself (auto
     // session-bound), so opencode gets NO mcp.bili by default — a frozen
-    // BILI_MCP_PROXY there goes stale the moment the plugin's
+    // TRILLION_MCP_PROXY there goes stale the moment the plugin's
     // ephemeral-port proxy restarts. Default heals any entry an older
     // install froze in. --with-mcp opts in; the entry then carries no origin
     // pin (dist/mcp.js discovers the live proxy via the instance file at
-    // call time) unless BILI_MCP_PROXY is set for this install.
+    // call time) unless TRILLION_MCP_PROXY is set for this install.
     if (!withMcp) {
         const rawMcp = data.mcp;
         if (isPlainMcpObject(rawMcp) && "bili" in rawMcp) {
@@ -1475,26 +1476,27 @@ function opencodeInstall(withMcp = false): string {
                 notes.push('mcp.bili skipped ("mcp" is not an object)');
             } else {
                 const mcp = (rawMcp as Record<string, unknown> | undefined) ?? {};
-                const explicit = process.env.BILI_MCP_PROXY?.trim();
+                const explicit = process.env.TRILLION_MCP_PROXY?.trim();
                 const bili = mcp.bili;
                 if (bili !== null && typeof bili === "object" && !Array.isArray(bili)) {
                     const env = (bili as Record<string, unknown>).environment;
                     const envObj = env !== null && typeof env === "object" && !Array.isArray(env) ? (env as Record<string, unknown>) : undefined;
-                    if (envObj?.BILI_MCP_PROXY !== undefined && explicit === undefined) {
+                    if ((envObj?.TRILLION_MCP_PROXY !== undefined || envObj?.BILI_MCP_PROXY !== undefined) && explicit === undefined) {
+                        delete envObj.TRILLION_MCP_PROXY;
                         delete envObj.BILI_MCP_PROXY;
                         if (Object.keys(envObj).length === 0) delete (bili as Record<string, unknown>).environment;
                         touched.add("mcp");
-                        notes.push("mcp.bili present (stale BILI_MCP_PROXY pin removed — live discovery takes over)");
+                        notes.push("mcp.bili present (stale TRILLION_MCP_PROXY pin removed — live discovery takes over)");
                     } else {
                         notes.push("mcp.bili present");
                     }
                 } else {
                     const entry: Record<string, unknown> = { type: "local", command: [process.execPath, mcpJs], enabled: true };
-                    if (explicit !== undefined) entry.environment = { BILI_MCP_PROXY: explicit };
+                    if (explicit !== undefined) entry.environment = { TRILLION_MCP_PROXY: explicit, BILI_MCP_PROXY: explicit };
                     mcp.bili = entry;
                     data.mcp = mcp;
                     touched.add("mcp");
-                    notes.push(explicit !== undefined ? `mcp.bili written (BILI_MCP_PROXY=${explicit})` : "mcp.bili written (no origin pin — live discovery via instance file)");
+                    notes.push(explicit !== undefined ? `mcp.bili written (TRILLION_MCP_PROXY=${explicit})` : "mcp.bili written (no origin pin — live discovery via instance file)");
                 }
             }
         } catch (err) {

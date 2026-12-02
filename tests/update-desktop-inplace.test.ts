@@ -240,7 +240,7 @@ test("refreshDshProfileBundles skips the desktop profile without spawning the CL
         writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: `@dsh/profile-${name}`, dependencies: { "@mochi-fish/trillion-context": "^0.1.170" } }));
     }
     process.env.DSH_HOME = dshHome;
-    const env = { ...process.env, BILI_DSH_BIN: path.join(root, "no-such-dsh-binary") };
+    const env = { ...process.env, TRILLION_DSH_BIN: path.join(root, "no-such-dsh-binary") };
     const { lines, log } = captureLog();
     const result = await refreshDshProfileBundles("2.0.0", log, env);
     assert.deepEqual(result, { refreshed: 0, failed: 1 }); // web's CLI attempt fails (missing binary); desktop was never attempted

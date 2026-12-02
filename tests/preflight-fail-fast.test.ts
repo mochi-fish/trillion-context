@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // Fail fast on the very first 429 instead of the default 3 attempts with
 // exponential backoff — these tests are about the post-retry behavior.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 
 import { createCore, defaultConfig, type Config } from "acp-kernel";
 import { startServer } from "../src/server.ts";

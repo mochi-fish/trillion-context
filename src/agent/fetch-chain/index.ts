@@ -15,13 +15,13 @@ function isOwnChain(v: unknown): boolean {
     return typeof v === "function" && Object.prototype.hasOwnProperty.call(v, CHAIN_MARKER);
 }
 
-/** #1158 escape hatch: `BILI_RECLAIM_FETCH_PATCH=0` keeps the classic direct
+/** #1158 escape hatch: `TRILLION_RECLAIM_FETCH_PATCH=0` keeps the classic direct
  *  install — a third-party re-arm (dsh-http-proxy refresh) then wins and
  *  bili stops seeing model traffic (documented degradation, visible instead
  *  of silently healed) for setups that NEED the third-party chain on top
  *  (e.g. a socks egress bili's upstream proxying does not support). */
 function shouldReclaimFetchPatch(): boolean {
-    const raw = process.env.BILI_RECLAIM_FETCH_PATCH;
+    const raw = process.env.TRILLION_RECLAIM_FETCH_PATCH;
     if (raw === undefined) return true;
     return !/^(0|false|off|no)$/i.test(raw.trim());
 }
@@ -249,7 +249,7 @@ export function installFetchChain(makeDispatch: (send: typeof globalThis.fetch) 
         Object.defineProperty(globalThis, "fetch", accessor);
     } else {
         // Non-configurable host property or reclaim disabled
-        // (BILI_RECLAIM_FETCH_PATCH=0): keep the classic direct install
+        // (TRILLION_RECLAIM_FETCH_PATCH=0): keep the classic direct install
         // (no guard, the old behavior).
         globalThis.fetch = top;
     }

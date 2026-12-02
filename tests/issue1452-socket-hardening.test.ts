@@ -32,8 +32,8 @@ async function startProxy(upstream: http.Server | net.Server, debug: boolean): P
     const biliConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
     writeFileSync(biliConfig, "{}", "utf8");
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const upstreamPort = (upstream.address() as { port: number }).port;
     const opts: ProxyOptions = {
         proxyFallback: { explicitDirect: true, globalSource: "direct" },
@@ -72,7 +72,7 @@ async function startProxy(upstream: http.Server | net.Server, debug: boolean): P
         port,
         stop: async () => { await close(proxy); },
         cleanup: () => {
-            if (previous === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous;
+            if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous;
             rmrf(root);
         },
     };
@@ -244,7 +244,7 @@ test("lifecycle ledger + kat knob: idle keep-alive close classifies reason=idle-
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const restoreKat = withEnv("BILI_KEEP_ALIVE_TIMEOUT_MS", "300");
+    const restoreKat = withEnv("TRILLION_KEEP_ALIVE_TIMEOUT_MS", "300");
     let harness: Harness | null = null;
     let sock: net.Socket | null = null;
     try {
@@ -310,7 +310,7 @@ test("exposure telemetry: periodic info line with liveConns breakdown (#1452)", 
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const restoreExposure = withEnv("BILI_EXPOSURE_LOG_INTERVAL_MS", "100");
+    const restoreExposure = withEnv("TRILLION_EXPOSURE_LOG_INTERVAL_MS", "100");
     let harness: Harness | null = null;
     try {
         harness = await startProxy(upstream, false);
@@ -336,7 +336,7 @@ test("exposure telemetry: periodic info line with liveConns breakdown (#1452)", 
 
 test("retired stall guard: stale export ignored + named at startup; idle budget bounds the silence (#1706/#1714)", async () => {
     // First chunk then silence forever — the #1706 incident shape. The retired
-    // BILI_STREAM_STALL_MS=400 export must NOT cut this stream at ~400ms; only
+    // TRILLION_STREAM_STALL_MS=400 export must NOT cut this stream at ~400ms; only
     // the 3s idle budget may, and the stale value must be named at startup.
     const upstream = http.createServer((_req, res) => {
         res.writeHead(200, { "content-type": "text/event-stream", "connection": "close" });
@@ -344,14 +344,14 @@ test("retired stall guard: stale export ignored + named at startup; idle budget 
         res.write('data: {"choices":[{"delta":{"content":"chunk-1"}}]}\n\n');
     });
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
-    const restoreStall = withEnv("BILI_STREAM_STALL_MS", "400");
-    const restoreIdle = withEnv("BILI_UPSTREAM_TIMEOUT_MS", "3000");
+    const restoreStall = withEnv("TRILLION_STREAM_STALL_MS", "400");
+    const restoreIdle = withEnv("TRILLION_UPSTREAM_TIMEOUT_MS", "3000");
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
     let harness: Harness | null = null;
     try {
         harness = await startProxy(upstream, false);
-        const retireWarn = captured.find((c) => c.level === "warn" && c.msg.includes("BILI_STREAM_STALL_MS=400") && c.msg.includes("no longer read"));
+        const retireWarn = captured.find((c) => c.level === "warn" && c.msg.includes("TRILLION_STREAM_STALL_MS=400") && c.msg.includes("no longer read"));
         assert.ok(retireWarn, `expected startup notice naming the stale export, got: ${captured.map((c) => c.msg).join(" | ").slice(0, 400)}`);
         const ac = new AbortController();
         const guard = setTimeout(() => ac.abort(), 15_000);
@@ -370,7 +370,7 @@ test("retired stall guard: stale export ignored + named at startup; idle budget 
         assert.ok(body.includes("data: [DONE]"), "stream must terminate with the protocol terminal event");
         // >2s proves the stale 400ms export did not fire; <10s proves the 3s
         // idle budget (or its 2x watchdog) still bounds a dead stream.
-        assert.ok(elapsed > 2000, `stale BILI_STREAM_STALL_MS appears to have cut the stream early (${elapsed}ms)`);
+        assert.ok(elapsed > 2000, `stale TRILLION_STREAM_STALL_MS appears to have cut the stream early (${elapsed}ms)`);
         assert.ok(elapsed < 10_000, `idle budget took too long to fire (${elapsed}ms)`);
     } finally {
         restoreStall();
@@ -392,8 +392,8 @@ test("retired stall guard: mid-stream silence survives any short window even wit
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
     // The stale-export shape from #1706: the retired var is set, and the
     // stream still goes silent far past its old 400ms window — nothing may cut it.
-    const restoreStall = withEnv("BILI_STREAM_STALL_MS", "400");
-    const restoreIdle = withEnv("BILI_UPSTREAM_TIMEOUT_MS", "60000");
+    const restoreStall = withEnv("TRILLION_STREAM_STALL_MS", "400");
+    const restoreIdle = withEnv("TRILLION_UPSTREAM_TIMEOUT_MS", "60000");
     let harness: Harness | null = null;
     try {
         harness = await startProxy(upstream, false);
@@ -413,7 +413,7 @@ test("retired stall guard: mid-stream silence survives any short window even wit
         // wall-clock budget before the chunk lands. Ticks measure process-
         // relative progress (the frame the retired 400ms guard itself lives in):
         // a few ticks on healthy runners; a dead stream is bounded by the tick
-        // cap and by BILI_UPSTREAM_TIMEOUT_MS cutting it with an in-band frame.
+        // cap and by TRILLION_UPSTREAM_TIMEOUT_MS cutting it with an in-band frame.
         let tick = 0;
         while (seen.join("").length === 0 && tick < 500) {
             await new Promise((r) => setTimeout(r, 10));
@@ -450,7 +450,7 @@ test("clientError backstop: silent peer after drain-end is terminated, reason=cl
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const restoreBackstop = withEnv("BILI_CLIENT_ERROR_BACKSTOP_MS", "300");
+    const restoreBackstop = withEnv("TRILLION_CLIENT_ERROR_BACKSTOP_MS", "300");
     let harness: Harness | null = null;
     let sock: net.Socket | null = null;
     try {
@@ -499,8 +499,8 @@ test("clientError backstop: knob off restores hold-until-peer-FIN status quo (#1
     await new Promise<void>((r) => upstream.listen(0, "127.0.0.1", () => r()));
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
-    const restoreBackstop = withEnv("BILI_CLIENT_ERROR_BACKSTOP_MS", "0");
-    const restoreExposure = withEnv("BILI_EXPOSURE_LOG_INTERVAL_MS", "100");
+    const restoreBackstop = withEnv("TRILLION_CLIENT_ERROR_BACKSTOP_MS", "0");
+    const restoreExposure = withEnv("TRILLION_EXPOSURE_LOG_INTERVAL_MS", "100");
     let harness: Harness | null = null;
     let sock: net.Socket | null = null;
     try {
@@ -558,7 +558,7 @@ test("clientError backstop: knob parse — negative / non-numeric fall back to t
     const captured: { level: string; msg: string }[] = [];
     setLogCapture((level, msg) => captured.push({ level, msg }));
     const bootLine = async (value: string | undefined): Promise<string> => {
-        const restore = withEnv("BILI_CLIENT_ERROR_BACKSTOP_MS", value);
+        const restore = withEnv("TRILLION_CLIENT_ERROR_BACKSTOP_MS", value);
         try {
             const base = captured.length;
             const h = await startProxy(upstream, true);

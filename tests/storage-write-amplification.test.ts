@@ -37,12 +37,12 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
  * them flaky.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Hermeticity pin (same pattern as the other storage suites): pin BOTH tiers
 // so every leg controls its own mode explicitly (absent defaults to full, #3818).
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-wa-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 const DELTAS = 16;
@@ -141,13 +141,13 @@ const PAD_MESSAGES = 16;
 const PAD_TAIL_TOKENS = "10000000";
 
 async function runLeg(mode: "legacy" | "shadow" | "full-off", pad = false): Promise<LegResult> {
-    const prevUnified = process.env.BILI_STORAGE_UNIFIED;
-    const prevWriter = process.env.BILI_STORAGE_JSON_WRITER;
-    const prevTail = process.env.BILI_PERSIST_TAIL_TOKENS;
-    process.env.BILI_STORAGE_UNIFIED = mode === "full-off" ? "full" : mode;
-    if (mode === "full-off") process.env.BILI_STORAGE_JSON_WRITER = "off";
-    else delete process.env.BILI_STORAGE_JSON_WRITER;
-    if (pad) process.env.BILI_PERSIST_TAIL_TOKENS = PAD_TAIL_TOKENS;
+    const prevUnified = process.env.TRILLION_STORAGE_UNIFIED;
+    const prevWriter = process.env.TRILLION_STORAGE_JSON_WRITER;
+    const prevTail = process.env.TRILLION_PERSIST_TAIL_TOKENS;
+    process.env.TRILLION_STORAGE_UNIFIED = mode === "full-off" ? "full" : mode;
+    if (mode === "full-off") process.env.TRILLION_STORAGE_JSON_WRITER = "off";
+    else delete process.env.TRILLION_STORAGE_JSON_WRITER;
+    if (pad) process.env.TRILLION_PERSIST_TAIL_TOKENS = PAD_TAIL_TOKENS;
     const session = loadCorpusSession();
     const seedTail = session.lastMessages as NonNullable<typeof session.lastMessages>;
     // #3050 R3: after each successful save the store rebinds session.lastMessages
@@ -197,11 +197,11 @@ async function runLeg(mode: "legacy" | "shadow" | "full-off", pad = false): Prom
             store.closeQuietly();
         }
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = prevUnified;
-        if (prevWriter === undefined) delete process.env.BILI_STORAGE_JSON_WRITER;
-        else process.env.BILI_STORAGE_JSON_WRITER = prevWriter;
-        if (prevTail === undefined) delete process.env.BILI_PERSIST_TAIL_TOKENS;
-        else process.env.BILI_PERSIST_TAIL_TOKENS = prevTail;
+        process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
+        if (prevWriter === undefined) delete process.env.TRILLION_STORAGE_JSON_WRITER;
+        else process.env.TRILLION_STORAGE_JSON_WRITER = prevWriter;
+        if (prevTail === undefined) delete process.env.TRILLION_PERSIST_TAIL_TOKENS;
+        else process.env.TRILLION_PERSIST_TAIL_TOKENS = prevTail;
         rmBestEffort(dir);
     }
 }

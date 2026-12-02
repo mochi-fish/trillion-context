@@ -11,7 +11,7 @@ import { safePrefix } from "./text-safe.js";
 // bytes that were sent so the rejection can be explained byte-for-byte. The
 // standing body dump (ACP_DUMP_BODY=1) must be armed BEFORE the incident; this
 // one fires on the failure itself. Still off by default — conversation bodies
-// leak to disk (#276) — enable with BILI_DUMP_4XX=1 or diagnostics.dump4xx.
+// leak to disk (#276) — enable with TRILLION_DUMP_4XX=1 or diagnostics.dump4xx.
 // #4482: like every plaintext-body dump, each file starts with the standing
 // credentials warning banner (DUMP_PLAINTEXT_BANNER).
 
@@ -58,7 +58,7 @@ function capText(text: string, budget: number, escaped = false): string {
 }
 
 /** Write the rejected forwarded body to `<dumpDir>/err-<ts>-<sid>-<status>.json`
- *  when BILI_DUMP_4XX=1. Returns the file path, or null when disabled/skipped/failed. */
+ *  when TRILLION_DUMP_4XX=1. Returns the file path, or null when disabled/skipped/failed. */
 export function dumpRejectedBody(status: number, sessionId: string, body: string | Buffer): string | null {
     if (!knobDump4xxEnabled()) return null;
     const raw = typeof body === "string" ? body : body.toString("utf8");
@@ -86,7 +86,7 @@ export function dumpRejectedBody(status: number, sessionId: string, body: string
 
 // #1993: persist a rejected PREFLIGHT SUMMARY exchange — both sides of it, the
 // request bytes bili sent and the response bytes the upstream answered — when
-// BILI_DUMP_4XX=1. The summary call is built independently of the forwarded
+// TRILLION_DUMP_4XX=1. The summary call is built independently of the forwarded
 // wire body, so dumpRejectedBody's two main-path call sites never see it;
 // without this, "summarization failed: HTTP 400" could not be explained
 // byte-for-byte after the fact. Separate `summary-err-` prefix so a main-path

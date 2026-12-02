@@ -99,8 +99,8 @@ export function selfRegisterForSession(state: SubagentSelfRegState, opts: SelfRe
     if (opts.agent !== "pi") return "not-pi";
     // Kill switches mirror pi-native.ts planNativePi: a disabled native lane
     // must not leave required-extension residue behind. Launcher mode
-    // (BILI_PROVIDER_REWRITES) is NOT gated — launcher children benefit too.
-    if (opts.env.BILLION_CONTEXT_PLUGIN === "0" || opts.env.BILI_NATIVE_PI === "0") return "kill-switch";
+    // (TRILLION_PROVIDER_REWRITES) is NOT gated — launcher children benefit too.
+    if (opts.env.TRILLION_CONTEXT_PLUGIN === "0" || opts.env.TRILLION_NATIVE_PI === "0") return "kill-switch";
     if (!validSessionId(opts.sessionId)) return "no-session-id";
     if (!opts.filePath || typeof opts.filePath !== "string") return "no-entry-path";
     const entryPath = canonicalizeEntryPath(opts.filePath);

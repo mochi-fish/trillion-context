@@ -18,9 +18,9 @@ import { rmrf } from "./tmp-rm.ts";
 // repeated saves must collapse to the fast path, and a foreign envelope write
 // must still force the exact read.
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = mkdtempSync(join(tmpdir(), "bili-5805-hermetic-"));
-process.env.BILI_CONFIG_FILE = join(hermetic, "no-config.json");
+process.env.TRILLION_CONFIG_FILE = join(hermetic, "no-config.json");
 
 function makeSession(id: string, requests = 0): Session {
     return {
@@ -53,19 +53,19 @@ function envelopeFiles(dir: string): string[] {
 
 function withFullWriterOff(name: string, fn: (dir: string) => Promise<void>): Promise<void> {
     return test(name, { timeout: 120_000 }, async () => {
-        const prevMode = process.env.BILI_STORAGE_UNIFIED;
-        const prevOff = process.env.BILI_STORAGE_JSON_WRITER;
-        process.env.BILI_STORAGE_UNIFIED = "full";
-        process.env.BILI_STORAGE_JSON_WRITER = "off";
+        const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+        const prevOff = process.env.TRILLION_STORAGE_JSON_WRITER;
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_JSON_WRITER = "off";
         const dir = mkdtempSync(join(tmpdir(), "bili-5805-"));
         try {
             await fn(dir);
         } finally {
             rmrf(dir);
-            if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-            else process.env.BILI_STORAGE_UNIFIED = prevMode;
-            if (prevOff === undefined) delete process.env.BILI_STORAGE_JSON_WRITER;
-            else process.env.BILI_STORAGE_JSON_WRITER = prevOff;
+            if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+            else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
+            if (prevOff === undefined) delete process.env.TRILLION_STORAGE_JSON_WRITER;
+            else process.env.TRILLION_STORAGE_JSON_WRITER = prevOff;
         }
     }) as unknown as Promise<void>;
 }
@@ -101,8 +101,8 @@ await withFullWriterOff("issue5805: a foreign envelope write still forces the ex
         // where this session's envelope would live — the landed-write stamp no
         // longer exists in the index-only lane, so the stat comparison is the
         // only proof the file was untouched.
-        const prevMode = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         try {
             const sibling = new SessionStore({ dir: siblingDir, debounceMs: 1, enabled: true, log: () => {} });
             try {
@@ -111,7 +111,7 @@ await withFullWriterOff("issue5805: a foreign envelope write still forces the ex
                 sibling.closeQuietly();
             }
         } finally {
-            process.env.BILI_STORAGE_UNIFIED = prevMode;
+            process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         }
         const rel = relPathFor(s.id, s.meta.protocol, s.meta.upstreamOrigin);
         const planted = join(dir, rel);
@@ -148,14 +148,14 @@ await withFullWriterOff("issue5805: a same-size foreign rewrite landing sub-ms l
         // based key would treat as unchanged (same size, same rounded mtime)
         // and skip. NOTE: fs.utimesSync interprets NUMBER args as SECONDS —
         // pass M0/1000, not M0.
-        const prevMode = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         let sibling: SessionStore | undefined;
         try {
             sibling = new SessionStore({ dir: siblingDir, debounceMs: 1, enabled: true, log: () => {} });
             await sibling.writeNow(makeSession(s.id, 0));
         } finally {
-            process.env.BILI_STORAGE_UNIFIED = prevMode;
+            process.env.TRILLION_STORAGE_UNIFIED = prevMode;
             sibling?.closeQuietly();
         }
         const rel = relPathFor(s.id, s.meta.protocol, s.meta.upstreamOrigin);

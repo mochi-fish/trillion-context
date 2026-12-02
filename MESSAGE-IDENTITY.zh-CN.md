@@ -90,7 +90,7 @@ bili 的应对遵循上文的失败模式公理:**不猜** old→new 配对(猜�
 
 ## 快照渲染引擎:出站身份移到服务端(#3756)
 
-#3641 定论了「没有通道验证成功时怎么判」;#3756 则把依赖本身从出站路径上拆掉:灰度开关 `snapshotRender`(默认 0%,`BILI_ROLLOUT_SNAPSHOT_RENDER`)开启时,prepare 层不再**从客户端重发的字节**重建历史,而是**从服务端统一存储正史**渲染出站前缀(`src/server/snapshot-render.ts`):
+#3641 定论了「没有通道验证成功时怎么判」;#3756 则把依赖本身从出站路径上拆掉:灰度开关 `snapshotRender`(默认 0%,`TRILLION_ROLLOUT_SNAPSHOT_RENDER`)开启时,prepare 层不再**从客户端重发的字节**重建历史,而是**从服务端统一存储正史**渲染出站前缀(`src/server/snapshot-render.ts`):
 
 - **身份阶梯最终形态**:会话身份 = 会话绑定(宿主原生 session id 优先,凡有即用);会话内消息身份 = 服务端快照行(`seq`),永不重铸;内容 hash/签名降级为**仅作链回溯兜底证据**——定位「客户端逐字尾巴让位给服务端前缀」的分歧点(id 快路径 + `role|contentType|toolName|text`/图片长度签名兜底,即 #3642 的 canonical 形态——id 全部重铸仍可链接)。
 - **覆盖由引擎自拥**:被覆盖行按块的 seq/签名覆盖集抑制;`acp_summary_*` 锚从块状态原位重渲。引擎**不信任** reconcile 阶梯 re-key 后的块 id——reconcile 合法地把块 re-key 到客户端新铸 id(恰是 #3752 在 16384 锚封顶下把它们丢掉的失败形状)。

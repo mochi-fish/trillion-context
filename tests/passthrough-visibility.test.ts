@@ -20,8 +20,8 @@ test("passthroughState resolves env over file over default", () => {
     const root = path.join(tmpdir(), `bili-passthrough-state-${process.pid}-${Date.now()}`);
     const biliConfig = path.join(root, "billion-context.json");
     mkdirSync(root, { recursive: true });
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const previousEnv = process.env.ACP_PASSTHROUGH;
     delete process.env.ACP_PASSTHROUGH;
     try {
@@ -38,7 +38,7 @@ test("passthroughState resolves env over file over default", () => {
         assert.deepEqual(passthroughState(process.env), { enabled: false, source: "env" });
     } finally {
         if (previousEnv === undefined) delete process.env.ACP_PASSTHROUGH; else process.env.ACP_PASSTHROUGH = previousEnv;
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous;
         rmrf(root);
     }
 });
@@ -51,8 +51,8 @@ test("web config exposes and toggles passthrough (#405)", async () => {
     mkdirSync(root, { recursive: true });
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
 
-    const previous = { config: process.env.BILI_CONFIG_FILE, env: process.env.ACP_PASSTHROUGH };
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const previous = { config: process.env.TRILLION_CONFIG_FILE, env: process.env.ACP_PASSTHROUGH };
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     delete process.env.ACP_PASSTHROUGH;
     const opts: ProxyOptions = {
         port: 0,
@@ -134,7 +134,7 @@ test("web config exposes and toggles passthrough (#405)", async () => {
     } finally {
         await close(proxy);
         if (previous.env === undefined) delete process.env.ACP_PASSTHROUGH; else process.env.ACP_PASSTHROUGH = previous.env;
-        if (previous.config === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous.config;
+        if (previous.config === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous.config;
         rmrf(root);
     }
 });

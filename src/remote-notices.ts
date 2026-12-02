@@ -24,7 +24,7 @@ const SUPPORTED_VERSION = 1;
 const DEFAULT_TIMEOUT_MS = 8000;
 
 /** Explicit override wins verbatim (config `remoteAnnouncementsUrl` / env
- *  BILI_ANNOUNCEMENTS_URL — firewall installs point this at their own relay);
+ *  TRILLION_ANNOUNCEMENTS_URL — firewall installs point this at their own relay);
  *  absent = the official raw URL. */
 export function resolveAnnouncementsUrl(configured: string | undefined): string {
     const v = configured?.trim();

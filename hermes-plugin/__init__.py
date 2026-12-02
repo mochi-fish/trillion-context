@@ -44,9 +44,12 @@ logger = logging.getLogger("billion_context.hermes")
 
 # — trillion-context: environment names, directories, upstream proxies --------------------------
 # Mirrors src/env-compat.ts, src/paths.ts and src/upstream-coinstall.ts (trillion-context is a fork
-# of billion-context; the code keeps reading the inherited BILI_* / BILLION_CONTEXT_* names).
+# of billion-context). The code reads the TRILLION_* / TRILLION_CONTEXT_* names; the inherited
+# BILI_* / BILLION_CONTEXT_* names are copied onto unset trillion names once, at import, and are
+# never deleted (an upstream billion-context in the same host still reads them).
 
-ENV_COMPAT_MARKER = "BILI_ENV_COMPAT"
+ENV_COMPAT_MARKER = "TRILLION_ENV_COMPAT"
+OLD_ENV_COMPAT_MARKER = "BILI_ENV_COMPAT"  # the marker's name in an unreleased build; ignored
 DIR_NAME = "trillion-context"
 LEGACY_DIR_NAME = "billion-context"
 CONFIG_FILE_NAME = "trillion-context.json"
@@ -56,6 +59,8 @@ UPSTREAM_PACKAGE = "billion-context"
 
 def legacy_env_name(name: str) -> Optional[str]:
     """TRILLION_CONTEXT_<X> -> BILLION_CONTEXT_<X>, TRILLION_<X> -> BILI_<X>; None otherwise."""
+    if name == ENV_COMPAT_MARKER:
+        return None
     if name.startswith("TRILLION_CONTEXT_") and len(name) > len("TRILLION_CONTEXT_"):
         return "BILLION_CONTEXT_" + name[len("TRILLION_CONTEXT_"):]
     if name.startswith("TRILLION_") and len(name) > len("TRILLION_"):
@@ -64,6 +69,9 @@ def legacy_env_name(name: str) -> Optional[str]:
 
 
 def trillion_env_name(name: str) -> Optional[str]:
+    """BILLION_CONTEXT_<X> -> TRILLION_CONTEXT_<X>, BILI_<X> -> TRILLION_<X>; None otherwise."""
+    if name == OLD_ENV_COMPAT_MARKER:
+        return None
     if name.startswith("BILLION_CONTEXT_") and len(name) > len("BILLION_CONTEXT_"):
         return "TRILLION_CONTEXT_" + name[len("BILLION_CONTEXT_"):]
     if name.startswith("BILI_") and len(name) > len("BILI_"):
@@ -71,37 +79,51 @@ def trillion_env_name(name: str) -> Optional[str]:
     return None
 
 
-def apply_env_compat(env: Any) -> Tuple[List[Tuple[str, str, bool]], List[str]]:
-    """Fold TRILLION_* onto the legacy names in `env` (mutates it): the new name wins, the
-    TRILLION_* entry is deleted so a child inherits only the value decided here. Returns the folds
-    and the legacy names set without a trillion counterpart (empty when an ancestor already ran
-    the fold: the marker rides into children)."""
-    folded: List[Tuple[str, str, bool]] = []
-    covered = set()
-    for src in [k for k in list(env.keys()) if legacy_env_name(k) is not None]:
-        dst = legacy_env_name(src)
+def apply_env_compat(env: Any) -> Tuple[List[Tuple[str, str]], List[Tuple[str, str]], List[str]]:
+    """Copy legacy names onto unset trillion names in `env` (mutates it; the trillion name wins,
+    legacy entries stay). Returns (copied, shadowed, legacy_only): copied and shadowed are
+    (legacy, trillion) pairs, shadowed where both are set to different values. The last two are
+    empty when an ancestor already ran this (the marker rides into children)."""
+    copied: List[Tuple[str, str]] = []
+    shadowed: List[Tuple[str, str]] = []
+    for src in sorted(k for k in list(env.keys()) if trillion_env_name(k) is not None):
+        dst = trillion_env_name(src)
         value = env.get(src)
-        overrode = env.get(dst) is not None and env.get(dst) != value
-        if value is not None:
+        if value is None:
+            continue
+        if env.get(dst) is None:
             env[dst] = value
-        del env[src]
-        covered.add(dst)
-        folded.append((src, dst, overrode))
+            copied.append((src, dst))
+        elif env.get(dst) != value:
+            shadowed.append((src, dst))
     inherited = env.get(ENV_COMPAT_MARKER) == "1"
-    legacy_only: List[str] = [] if inherited else sorted(
-        k for k in env.keys() if k != ENV_COMPAT_MARKER and trillion_env_name(k) is not None and k not in covered)
     env[ENV_COMPAT_MARKER] = "1"
-    return folded, legacy_only
+    if inherited:
+        return copied, [], []
+    return copied, shadowed, [src for src, _ in copied]
 
 
-def _log_env_compat(folded: List[Tuple[str, str, bool]], legacy_only: List[str]) -> None:
+def set_own_env(env: Any, name: str, value: Optional[str]) -> None:
+    """Set one of our names and its legacy twin together (None removes both), so a child running
+    an older build reads the same value and a removed name is not copied back from a stale twin."""
+    legacy = legacy_env_name(name)
+    if value is None:
+        env.pop(name, None)
+        if legacy is not None:
+            env.pop(legacy, None)
+        return
+    env[name] = value
+    if legacy is not None:
+        env[legacy] = value
+
+
+def _log_env_compat(copied: List[Tuple[str, str]], shadowed: List[Tuple[str, str]], legacy_only: List[str]) -> None:
     if legacy_only:
         shown = ", ".join(legacy_only[:12]) + (f", … ({len(legacy_only)} total)" if len(legacy_only) > 12 else "")
         logger.info("trillion-context: environment: legacy billion-context names in use (%s); they keep working — "
                     "the documented names are TRILLION_* / TRILLION_CONTEXT_*", shown)
-    for src, dst, overrode in folded:
-        if overrode:
-            logger.info("trillion-context: environment: %s overrides %s", src, dst)
+    for src, dst in shadowed:
+        logger.info("trillion-context: environment: %s overrides %s", dst, src)
 
 
 _log_env_compat(*apply_env_compat(os.environ))
@@ -179,9 +201,9 @@ def upstream_origin(origin: str) -> bool:
 
 AGENT_NAME = "hermes"
 PLUGIN_ID = "billion-context"
-OPT_OUT_ENV = "BILI_NATIVE_HERMES"
-ATTACH_ENV = "BILLION_CONTEXT_ATTACH"
-ATTACH_EXTERNAL_ENV = "BILI_NATIVE_ATTACH_EXTERNAL"
+OPT_OUT_ENV = "TRILLION_NATIVE_HERMES"
+ATTACH_ENV = "TRILLION_CONTEXT_ATTACH"
+ATTACH_EXTERNAL_ENV = "TRILLION_NATIVE_ATTACH_EXTERNAL"
 MANIFEST_TIMEOUT_S = 5.0
 TOOL_TIMEOUT_S = 60.0
 RUNTIME_INFO_TIMEOUT_S = 5.0
@@ -349,15 +371,15 @@ def load_sidecar() -> Optional[Dict[str, str]]:
 
 def gated_off(env: Dict[str, str]) -> bool:
     """Mirror nativeBootstrapGate (src/agent/native-bootstrap.ts): an explicit owner of this
-    client's wire (launcher-set BILLION_CONTEXT_PROXY, provider rewrites) means someone else
+    client's wire (launcher-set TRILLION_CONTEXT_PROXY, provider rewrites) means someone else
     already does the routing — stand down."""
-    if env.get("BILLION_CONTEXT_PLUGIN", "") == "0":
+    if env.get("TRILLION_CONTEXT_PLUGIN", "") == "0":
         return True
     if env.get(OPT_OUT_ENV, "") == "0":
         return True
-    if (env.get("BILLION_CONTEXT_PROXY") or "").strip():
+    if (env.get("TRILLION_CONTEXT_PROXY") or "").strip():
         return True
-    if env.get("BILI_PROVIDER_REWRITES") is not None:
+    if env.get("TRILLION_PROVIDER_REWRITES") is not None:
         return True
     return False
 
@@ -406,10 +428,11 @@ def probe_proxy(origin: str) -> bool:
 
 
 def config_file_path() -> Path:
-    """Same file src/paths.ts configFile() reads: TRILLION_CONFIG_FILE / BILI_CONFIG_FILE override,
+    """Same file src/paths.ts configFile() reads: TRILLION_CONFIG_FILE (a legacy BILI_CONFIG_FILE is
+    copied onto it at import) overrides,
     else the config root (trillion-context, or an inherited billion-context) with the file name that
     follows the dir: trillion-context.json / billion-context.json."""
-    env = (os.environ.get("TRILLION_CONFIG_FILE", "") or os.environ.get("BILI_CONFIG_FILE", "")).strip()
+    env = os.environ.get("TRILLION_CONFIG_FILE", "").strip()
     if env:
         return Path(env).expanduser()
     raw = os.environ.get("XDG_CONFIG_HOME", "").strip()
@@ -419,7 +442,7 @@ def config_file_path() -> Path:
 
 
 def resolve_attach_external() -> bool:
-    """#1335/#1338 escape hatch: env BILI_NATIVE_ATTACH_EXTERNAL > bili config
+    """#1335/#1338 escape hatch: env TRILLION_NATIVE_ATTACH_EXTERNAL > trillion config
     native.attachExternal > False — mirrors resolveNativeAttachExternal (src/config.ts)."""
     val = (os.environ.get(ATTACH_EXTERNAL_ENV) or "").strip().lower()
     if val in ("1", "true"):
@@ -458,7 +481,7 @@ def resolve_attach_lane_priority() -> List[str]:
 
 def register_watcher(origin: str) -> None:
     """Register this host pid as a watchdog owner of a shared proxy (#1199). The spawner's
-    BILI_PARENT_PID watches only the FIRST session's process; without this, the shared proxy
+    TRILLION_PARENT_PID watches only the FIRST session's process; without this, the shared proxy
     exits when that session dies while this one still runs. Same policy as the TS launcher:
     409 = daemon proxy (no watchdog) → nothing to do; any other failure degrades to the
     single-owner watchdog and never blocks session start."""
@@ -700,7 +723,7 @@ def discover_instance(script: str, deadline: Optional[float] = None,
         user_zone = inst["lane"] is None and inst["launch_token"] is None
         if not attach_external and armed is not True and not user_zone:
             _refuse(origin, "it reports "
-                            + ("NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `trillion start`)"
+                            + ("NO session-lifecycle watchdog (started without TRILLION_PARENT_PID, e.g. manual `trillion start`)"
                                if armed is False
                                else "no watchdog state (older trillion build) — its lifecycle is unverifiable")
                             + " (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true "
@@ -1177,12 +1200,13 @@ def context_window_for(model: Any, base_url: Any = None) -> Optional[int]:
 def _spawn_child(sidecar: Dict[str, str], port: int, token: str) -> Optional[subprocess.Popen]:
     log_path = os.path.join(tempfile.gettempdir(), f"bili-proxy-{port}.log")
     env = {k: v for k, v in os.environ.items() if k not in _PROXY_ENV_KEYS}
-    env["BILI_LAUNCH_TOKEN"] = token
-    env["BILI_PARENT_PID"] = str(os.getpid())
-    env["BILI_LAUNCHER_LANE"] = AGENT_NAME
+    # both spellings (set_own_env): the proxy we start may be an older build that reads BILI_*
+    set_own_env(env, "TRILLION_LAUNCH_TOKEN", token)
+    set_own_env(env, "TRILLION_PARENT_PID", str(os.getpid()))
+    set_own_env(env, "TRILLION_LAUNCHER_LANE", AGENT_NAME)
     domains = mitm_domains_from_config()
     if domains:
-        env["BILI_MITM_DOMAINS"] = ",".join(domains)
+        set_own_env(env, "TRILLION_MITM_DOMAINS", ",".join(domains))
     argv = [sidecar["node"], sidecar["script"], "start", "--port", str(port)]
     try:
         log_fh = open(log_path, "ab")
@@ -1215,7 +1239,7 @@ def _reap_unready_child() -> None:
     """Terminate a proxy we spawned but never became healthy with: it has no watchdog owner yet
     (the plugin never registered as one), so nothing else would reap it. Once the process env
     routes through an origin, killing it would break traffic — such a child is left to the
-    watcher/watchdog protocol (it carries BILI_PARENT_PID and exits with the host)."""
+    watcher/watchdog protocol (it carries TRILLION_PARENT_PID and exits with the host)."""
     if _state.get("tools_ready") or _state.get("env_applied"):
         return
     child = _state.get("child")
@@ -1852,11 +1876,11 @@ def on_pre_api_request(*, session_id: str = "", model: str = "", max_tokens: Any
 
 def _command_origin() -> Optional[str]:
     """Proxy origin for command queries: our own attach/spawn target first, then an
-    explicit BILLION_CONTEXT_PROXY (a launcher-owned proxy we stood down from routing)."""
+    explicit TRILLION_CONTEXT_PROXY (a launcher-owned proxy we stood down from routing)."""
     origin = _state.get("origin")
     if isinstance(origin, str) and origin.strip():
         return origin.strip().rstrip("/")
-    raw = (os.environ.get("BILLION_CONTEXT_PROXY") or "").strip()
+    raw = (os.environ.get("TRILLION_CONTEXT_PROXY") or "").strip()
     if raw.startswith(("http://", "https://")):
         return raw.rstrip("/")
     return None

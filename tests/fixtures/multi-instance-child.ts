@@ -1,13 +1,13 @@
 // Child process for tests/multi-instance-live.test.ts — one bili proxy
-// instance. The parent spawns TWO of these over the same BILI_SESSIONS_DIR to
+// instance. The parent spawns TWO of these over the same TRILLION_SESSIONS_DIR to
 // reproduce the #394 two-live-instances shape hermetically (each child has its
 // own module-level session pool and its own SessionStore over the shared dir —
 // the part one-process tests cannot simulate, because the pool is a
 // module singleton).
 //
 // argv: <upstreamPort>
-// env: BILI_SESSIONS_DIR (shared sessions dir), XDG_STATE_HOME (shared state
-//      dir — registry lane + tee log), BILI_PERSIST_DEBOUNCE_MS=30 (fast
+// env: TRILLION_SESSIONS_DIR (shared sessions dir), XDG_STATE_HOME (shared state
+//      dir — registry lane + tee log), TRILLION_PERSIST_DEBOUNCE_MS=30 (fast
 //      settles).
 // stdout: "MI_READY <port>" once listening. Exits on SIGTERM (graceful close).
 

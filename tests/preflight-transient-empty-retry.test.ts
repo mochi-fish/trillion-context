@@ -4,9 +4,9 @@ import { once } from "node:events";
 import test from "node:test";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 // Zero backoff so the transient-retry legs run instantly.
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

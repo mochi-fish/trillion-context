@@ -280,7 +280,7 @@ session metadata). The kernel ledger's content-hash contract is untouched.
 
 #3641 classified verdicts when no channel verifies. #3756 removes the
 dependence itself for the outbound path: with the `snapshotRender` rollout
-feature on (default 0%, `BILI_ROLLOUT_SNAPSHOT_RENDER`), the prepare layer
+feature on (default 0%, `TRILLION_ROLLOUT_SNAPSHOT_RENDER`), the prepare layer
 no longer rebuilds history FROM the client's resent bytes — it renders the
 outbound prefix FROM the server's own unified-storage transcript
 (`src/server/snapshot-render.ts`):

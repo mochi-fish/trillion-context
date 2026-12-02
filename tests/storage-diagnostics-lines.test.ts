@@ -24,10 +24,10 @@ import { COOLDOWN_MS } from "../src/storage/engine-bootstrap.ts";
 // Same hermeticity contract as storage-engine-bootstrap.test.ts: a developer
 // machine's real config must not leak into these tests (own process per file).
 const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-diag-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "shadow";
-delete process.env.BILI_SQLITE_AUTO_DOWNLOAD;
-delete process.env.BILI_UPDATE_REGISTRY;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+delete process.env.TRILLION_SQLITE_AUTO_DOWNLOAD;
+delete process.env.TRILLION_UPDATE_REGISTRY;
 
 /** Fresh isolated XDG cache dir; returns cleanup. */
 function isolateCache(): string {

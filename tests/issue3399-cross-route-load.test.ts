@@ -275,10 +275,10 @@ test("#3399 CCR sidecar follows the restored source file (originals survive the 
 });
 
 test("#3399 legacy storage mode: same recovery on the explicit legacy lane", async () => {
-    const prevUnified = process.env.BILI_STORAGE_UNIFIED;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
-    delete process.env.BILI_CONFIG_FILE;
+    const prevUnified = process.env.TRILLION_STORAGE_UNIFIED;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+    delete process.env.TRILLION_CONFIG_FILE;
     const root = mkdtempSync(path.join(tmpdir(), "bili-3399-legacy-"));
     const dir = path.join(root, "sessions");
     let store: SessionStore | null = null;
@@ -294,8 +294,8 @@ test("#3399 legacy storage mode: same recovery on the explicit legacy lane", asy
         assert.equal(blockTextOf(reloaded), "intact A-era folded originals");
     } finally {
         teardown(store, root);
-        if (prevUnified === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prevUnified;
-        if (prevCfg !== undefined) process.env.BILI_CONFIG_FILE = prevCfg;
+        if (prevUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
+        if (prevCfg !== undefined) process.env.TRILLION_CONFIG_FILE = prevCfg;
     }
 });
 

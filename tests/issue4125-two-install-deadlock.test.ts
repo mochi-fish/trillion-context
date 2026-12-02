@@ -5,7 +5,7 @@
 // race behind it — model traffic goes direct uncompressed until someone
 // manually kills the holder. This suite pins both halves of the fix:
 //   P1 fingerprint parity — one bring-up carries ONE digest: the spawner's,
-//      passed down (BILI_SPAWN_FINGERPRINT) and honored over a re-hash
+//      passed down (TRILLION_SPAWN_FINGERPRINT) and honored over a re-hash
 //      (#1225 lesson: trust only well-formed values, never self-reports);
 //   P2 upward adoption — a resident that PROVES itself strictly NEWER through
 //      a live answered health probe is safe to ride; every other guard stays
@@ -311,7 +311,7 @@ test("ensureProxyRunning: own code fingerprint is passed to the child; ambient c
         assert.equal(spawnEnv?.[SPAWN_FINGERPRINT_ENV], FP_HASH, "own hash wins over the ambient stale one");
 
         // unknown fingerprint (script unreadable): nothing may cross — an
-        // ambient BILI_SPAWN_FINGERPRINT must be stripped like every other
+        // ambient TRILLION_SPAWN_FINGERPRINT must be stripped like every other
         // launcher→child channel (#2195).
         await ensureProxyRunning(
             { host: "127.0.0.1", port: 8788, passthrough: false, debug: false, lane: "codex" },

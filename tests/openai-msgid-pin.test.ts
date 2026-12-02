@@ -1,7 +1,7 @@
 // #5825/#4491 parity: the OPENAI wire pins message identity to client-supplied
 // ids exactly like the anthropic twin — biliMsgIds stripped from the real
 // upstream always, pinned onto canonical rows only while
-// BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY is on. Full-resend route
+// TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY is on. Full-resend route
 // (/v1/chat/completions) end-to-end against a fake upstream + sqlite rows.
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { setLogCapture } from "../src/logger.ts";
 
 const MODEL = "gpt-test";
-const ROLLOUT_ENV = "BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY";
+const ROLLOUT_ENV = "TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY";
 
 function listen(server: http.Server): Promise<void> {
     if (server.listening) return Promise.resolve();
@@ -48,7 +48,7 @@ test("openai wire: biliMsgIds never reach the upstream; rows carry client ids on
     const dir = mkdtempSync(join(tmpdir(), "openai-msgid-pin-"));
     test.after(() => rmSync(dir, { recursive: true, force: true }));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const savedRollout = process.env[ROLLOUT_ENV];
     process.env[ROLLOUT_ENV] = "1";
     try {

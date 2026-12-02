@@ -33,7 +33,7 @@ import { join } from "node:path";
 import { personaConversationOrder, resetSessionOrderForTest, resolveSessionOrder, type SessionOrderResolution } from "../src/session-resolve.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 const testRoot = mkdtempSync(join(tmpdir(), "bili-5686-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = testRoot;

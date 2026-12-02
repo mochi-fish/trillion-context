@@ -9,8 +9,8 @@ import type {Session} from '../src/session.ts';
 import {currentCalibrationFactor} from '../src/util.ts';
 import {rmrf} from './tmp-rm.ts';
 
-process.env.BILI_CONFIG_FILE = path.join(tmpdir(), 'calibration-model-no-config.json');
-process.env.BILI_PERSIST_ZSTD = '0';
+process.env.TRILLION_CONFIG_FILE = path.join(tmpdir(), 'calibration-model-no-config.json');
+process.env.TRILLION_PERSIST_ZSTD = '0';
 
 function session(id: string, model?: string): Session {
   return {id, meta:{protocol:'anthropic',upstreamOrigin:'http://synthetic.invalid'},
@@ -27,7 +27,7 @@ function session(id: string, model?: string): Session {
 for (const mode of ['legacy','full']) {
   for (const model of ['synthetic-model-a', undefined]) {
     test(`calibration provenance survives ${mode} cold load (${model ?? 'legacy unknown model'})`, async () => {
-      process.env.BILI_STORAGE_UNIFIED = mode;
+      process.env.TRILLION_STORAGE_UNIFIED = mode;
       const dir = mkdtempSync(path.join(tmpdir(),'bili-calibration-model-'));
       const original = session('calibration-roundtrip',model);
       let store = new SessionStore({dir,enabled:true,debounceMs:1});
@@ -51,7 +51,7 @@ for (const mode of ['legacy','full']) {
 
 for (const invalid of [123,'   ',{},null]) {
   test(`invalid persisted model provenance is rejected (${JSON.stringify(invalid)})`, async () => {
-    process.env.BILI_STORAGE_UNIFIED = 'legacy';
+    process.env.TRILLION_STORAGE_UNIFIED = 'legacy';
     const dir = mkdtempSync(path.join(tmpdir(),'bili-calibration-invalid-model-'));
     const original = session('invalid-provenance','synthetic-model-a');
     let store = new SessionStore({dir,enabled:true,debounceMs:1});

@@ -36,28 +36,28 @@ entries:
   - key: diagnostics.dump4xx
     type: boolean
     default: "false"
-    env: BILI_DUMP_4XX
+    env: TRILLION_DUMP_4XX
     group: diagnostics
     desc_en: "Persist upstream 4xx responses to disk for post-mortem inspection. Bodies are PLAINTEXT and may contain credentials — scrub before sharing (#4482)."
     desc_zh: "把上游 4xx 响应落盘以便事后检查。转储内容为明文，可能包含凭据——分享前必须清洗（#4482）。"
   - key: diagnostics.dump4xxMaxBytes
     type: number
     default: "2097152 (floor 1024)"
-    env: BILI_DUMP_4XX_MAX_BYTES
+    env: TRILLION_DUMP_4XX_MAX_BYTES
     group: diagnostics
     desc_en: "Size cap for a single 4xx dump file."
     desc_zh: "单个 4xx 转储文件的大小上限。"
   - key: diagnostics.maxTotalBytes
     type: number
     default: "unset (off)"
-    env: BILI_DUMP_MAX_TOTAL_BYTES
+    env: TRILLION_DUMP_MAX_TOTAL_BYTES
     group: diagnostics
     desc_en: "Total-size cap for debug dump dirs (dumps/, raw/, SSE dump dir); oldest files deleted first when exceeded (floor 1 MiB). Dumps have no rotation by default and can grow tens of GB/day under active capture (#2412)."
     desc_zh: "调试转储目录（dumps/、raw/、SSE dump 目录）的总大小上限；超限时按最旧优先删除（下限 1 MiB）。转储默认无任何轮转，持续捕获下每天可增长数十 GB（#2412）。"
   - key: diagnostics.maxAgeDays
     type: number
     default: "unset (off)"
-    env: BILI_DUMP_MAX_AGE_DAYS
+    env: TRILLION_DUMP_MAX_AGE_DAYS
     group: diagnostics
     desc_en: "Age cap in days for debug dump dirs; files older than this are deleted (floor 1 h). Off by default."
     desc_zh: "调试转储目录的保留天数上限；超过该天数的文件被删除（下限 1 小时）。默认关闭。"
@@ -71,10 +71,10 @@ entries:
   - key: diagnostics.invariantJudge
     type: boolean
     default: "true"
-    env: BILI_INVARIANT_JUDGE
+    env: TRILLION_INVARIANT_JUDGE
     group: diagnostics
-    desc_en: "Keep the I1/I2 outbound-invariant judge armed as an L1 advisory (#3938): every request's outbound bytes are reconciled against the client's inbound history; violations log at warn, clean verdicts at debug, traffic is never blocked. Set false or BILI_INVARIANT_JUDGE=0 to silence it."
-    desc_zh: "保持 I1/I2 出站不变量判官以 L1 advisory 形态开启（#3938）：每笔请求的出站字节都与客户端入站历史对账，违规以 warn 记录、干净判定以 debug 记录，绝不阻塞流量。设为 false 或 BILI_INVARIANT_JUDGE=0 可静默。"
+    desc_en: "Keep the I1/I2 outbound-invariant judge armed as an L1 advisory (#3938): every request's outbound bytes are reconciled against the client's inbound history; violations log at warn, clean verdicts at debug, traffic is never blocked. Set false or TRILLION_INVARIANT_JUDGE=0 to silence it."
+    desc_zh: "保持 I1/I2 出站不变量判官以 L1 advisory 形态开启（#3938）：每笔请求的出站字节都与客户端入站历史对账，违规以 warn 记录、干净判定以 debug 记录，绝不阻塞流量。设为 false 或 TRILLION_INVARIANT_JUDGE=0 可静默。"
   - key: diagnostics.noInjectTool
     type: boolean
     default: "false"
@@ -116,21 +116,21 @@ entries:
   - key: fakeCompletion.retries
     type: number
     default: "0 (opt-in)"
-    env: BILI_FAKE_COMPLETION_RETRIES
+    env: TRILLION_FAKE_COMPLETION_RETRIES
     group: diagnostics
     desc_en: "How many times a truncated final completion may be re-requested; 0 disables the loop."
     desc_zh: "被截断的末块完成可被重新请求的次数；0 禁用该重试环。"
   - key: fakeCompletion.bufCapBytes
     type: number
     default: "16777216"
-    env: BILI_FAKE_BUF_CAP
+    env: TRILLION_FAKE_BUF_CAP
     group: diagnostics
     desc_en: "Buffer size cap for the retry loop's accumulated stream."
     desc_zh: "重试环累积流缓冲的大小上限。"
   - key: codexCompact
     type: "\"intercept\" | \"pass\""
     default: "\"intercept\""
-    env: BILI_CODEX_COMPACT
+    env: TRILLION_CODEX_COMPACT
     group: diagnostics
     id: tt.ccx
     site_group: adv
@@ -141,7 +141,7 @@ entries:
   - key: ccrRetrievalTtlMs
     type: number
     default: "600000 (0 disables retrieval)"
-    env: BILI_CCR_RETRIEVAL_TTL_MS
+    env: TRILLION_CCR_RETRIEVAL_TTL_MS
     group: diagnostics
     id: ttl.ttl
     site_group: adv
@@ -152,7 +152,7 @@ entries:
   - key: decompressTmpCap
     type: number
     default: "50"
-    env: BILI_DECOMPRESS_TMP_CAP
+    env: TRILLION_DECOMPRESS_TMP_CAP
     group: diagnostics
     id: ttl.tmp
     site_group: adv

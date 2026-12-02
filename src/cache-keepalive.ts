@@ -97,7 +97,7 @@ export function resolveCacheKeepalive(routes: ProviderRoutes | undefined, upstre
     const lvl = <K extends keyof CacheKeepaliveSettings>(k: K): CacheKeepaliveSettings[K] => (m[k] !== undefined ? m[k] : p[k] !== undefined ? p[k] : g[k]);
 
     let assumeTtl: "5m" | "1h" | undefined;
-    const assumeEnv = process.env["BILI_CACHE_KEEPALIVE_ASSUME_TTL"];
+    const assumeEnv = process.env["TRILLION_CACHE_KEEPALIVE_ASSUME_TTL"];
     if (assumeEnv === "5m" || assumeEnv === "1h") assumeTtl = assumeEnv;
     else {
         const l = lvl("assumeTtl");
@@ -105,13 +105,13 @@ export function resolveCacheKeepalive(routes: ProviderRoutes | undefined, upstre
     }
 
     return {
-        enabled: envBool("BILI_CACHE_KEEPALIVE") ?? lvl("enabled") === true,
-        ttlFactor: pickMs("BILI_CACHE_KEEPALIVE_TTL_FACTOR", lvl("ttlFactor"), (n) => n > 0 && n <= 1, KEEPALIVE_DEFAULT_TTL_FACTOR) ?? KEEPALIVE_DEFAULT_TTL_FACTOR,
-        maxDurationMs: pickMs("BILI_CACHE_KEEPALIVE_MAX_DURATION_MS", lvl("maxDurationMs"), (n) => Number.isInteger(n) && n > 0, KEEPALIVE_DEFAULT_MAX_DURATION_MS) ?? KEEPALIVE_DEFAULT_MAX_DURATION_MS,
-        maxConcurrentPings: pickMs("BILI_CACHE_KEEPALIVE_MAX_PINGS", lvl("maxConcurrentPings"), (n) => Number.isInteger(n) && n >= 1, KEEPALIVE_DEFAULT_MAX_PINGS) ?? KEEPALIVE_DEFAULT_MAX_PINGS,
+        enabled: envBool("TRILLION_CACHE_KEEPALIVE") ?? lvl("enabled") === true,
+        ttlFactor: pickMs("TRILLION_CACHE_KEEPALIVE_TTL_FACTOR", lvl("ttlFactor"), (n) => n > 0 && n <= 1, KEEPALIVE_DEFAULT_TTL_FACTOR) ?? KEEPALIVE_DEFAULT_TTL_FACTOR,
+        maxDurationMs: pickMs("TRILLION_CACHE_KEEPALIVE_MAX_DURATION_MS", lvl("maxDurationMs"), (n) => Number.isInteger(n) && n > 0, KEEPALIVE_DEFAULT_MAX_DURATION_MS) ?? KEEPALIVE_DEFAULT_MAX_DURATION_MS,
+        maxConcurrentPings: pickMs("TRILLION_CACHE_KEEPALIVE_MAX_PINGS", lvl("maxConcurrentPings"), (n) => Number.isInteger(n) && n >= 1, KEEPALIVE_DEFAULT_MAX_PINGS) ?? KEEPALIVE_DEFAULT_MAX_PINGS,
         assumeTtl,
-        armWithoutBreakpoints: envBool("BILI_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS") ?? lvl("armWithoutBreakpoints") === true,
-        intervalMs: pickMs("BILI_CACHE_KEEPALIVE_INTERVAL_MS", lvl("intervalMs"), (n) => Number.isInteger(n) && n > 0, undefined),
+        armWithoutBreakpoints: envBool("TRILLION_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS") ?? lvl("armWithoutBreakpoints") === true,
+        intervalMs: pickMs("TRILLION_CACHE_KEEPALIVE_INTERVAL_MS", lvl("intervalMs"), (n) => Number.isInteger(n) && n > 0, undefined),
     };
 }
 

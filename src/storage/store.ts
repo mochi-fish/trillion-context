@@ -494,7 +494,7 @@ export class UnifiedStore {
         // exactly in place; owner chain 2026-10-30 final form). Only PASS
         // verdicts are cached (rescan skip); FAILs are never persisted, so a
         // stale FAIL left behind by an older version is treated as a miss and
-        // re-scanned fresh. BILI_STORAGE_QUICK_CHECK=0 opts out of all
+        // re-scanned fresh. TRILLION_STORAGE_QUICK_CHECK=0 opts out of all
         // of it (no check, no cache IO).
         let integrityOk = false;
         const mode = integrityModeFor(path);

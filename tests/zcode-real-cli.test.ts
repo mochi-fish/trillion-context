@@ -31,13 +31,13 @@ const ENTRY = path.join(ROOT, "dist", "zcode", "mcp-entry.js");
 function sandboxEnv(sandbox: string, home: string, extra: Record<string, string> = {}): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env };
     for (const key of [
-        "BILLION_CONTEXT_PROXY",
-        "BILLION_CONTEXT_ATTACH",
-        "BILLION_CONTEXT_PLUGIN",
-        "BILI_MCP_PROXY",
-        "BILI_PROVIDER_REWRITES",
-        "BILI_MITM_HOSTS",
-        "BILI_ZCODE_ROUTE",
+        "TRILLION_CONTEXT_PROXY",
+        "TRILLION_CONTEXT_ATTACH",
+        "TRILLION_CONTEXT_PLUGIN",
+        "TRILLION_MCP_PROXY",
+        "TRILLION_PROVIDER_REWRITES",
+        "TRILLION_MITM_HOSTS",
+        "TRILLION_ZCODE_ROUTE",
         "NODE_TEST_CONTEXT",
     ]) {
         delete env[key];

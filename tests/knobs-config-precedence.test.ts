@@ -20,10 +20,10 @@ let previousConfigFile: string | undefined;
 
 function setConfig(obj: unknown): void {
     writeFileSync(cfgFile, JSON.stringify(obj, null, 2), "utf8");
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
 }
 function clearConfig(): void {
-    process.env.BILI_CONFIG_FILE = "/nonexistent/bili-knobs-test-config.json";
+    process.env.TRILLION_CONFIG_FILE = "/nonexistent/bili-knobs-test-config.json";
 }
 
 function withEnv(vars: Record<string, string>, fn: () => void): void {
@@ -34,8 +34,8 @@ function withEnv(vars: Record<string, string>, fn: () => void): void {
     }
 }
 
-previousConfigFile = process.env.BILI_CONFIG_FILE;
-process.env.BILI_CONFIG_FILE = cfgFile;
+previousConfigFile = process.env.TRILLION_CONFIG_FILE;
+process.env.TRILLION_CONFIG_FILE = cfgFile;
 
 const knobs = await import("../src/knobs.js");
 const { UPSTREAM_TIMEOUT_MS, REPLAY_MAX_ATTEMPTS, REPLAY_BASE_DELAY_MS } = await import("../src/fetch-util.js");
@@ -52,7 +52,7 @@ test("#3128 limits: defaults 5/10/5 GiB, file tier, env precedence, garbage fall
     assert.equal(knobs.limitsDecodedBytes(), 222);
     assert.equal(knobs.limitsOutboundBytes(), 333);
 
-    withEnv({ BILI_RECEIVE_BODY_BYTES: "999", BILI_DECODED_BODY_BYTES: "888", BILI_OUTBOUND_BODY_BYTES: "777" }, () => {
+    withEnv({ TRILLION_RECEIVE_BODY_BYTES: "999", TRILLION_DECODED_BODY_BYTES: "888", TRILLION_OUTBOUND_BODY_BYTES: "777" }, () => {
         assert.equal(knobs.limitsReceiveBytes(), 999);
         assert.equal(knobs.limitsDecodedBytes(), 888);
         assert.equal(knobs.limitsOutboundBytes(), 777);
@@ -63,7 +63,7 @@ test("#3128 limits: defaults 5/10/5 GiB, file tier, env precedence, garbage fall
     assert.equal(knobs.limitsReceiveBytes(), 5 * 1024 * 1024 * 1024);
     assert.equal(knobs.limitsDecodedBytes(), 10 * 1024 * 1024 * 1024);
     assert.equal(knobs.limitsOutboundBytes(), 5 * 1024 * 1024 * 1024);
-    withEnv({ BILI_RECEIVE_BODY_BYTES: "junk" }, () => {
+    withEnv({ TRILLION_RECEIVE_BODY_BYTES: "junk" }, () => {
         assert.equal(knobs.limitsReceiveBytes(), 5 * 1024 * 1024 * 1024);
     });
     clearConfig();
@@ -196,10 +196,10 @@ test("file tier: every migrated block resolves from the config file", () => {
 test("env tier always wins over the file (live test seams)", () => {
     setConfig({ network: { upstreamTimeoutMs: 60000, replayRetryMax: 5, postResponseLingerMs: 12345 }, persist: { enabled: false }, diagnostics: { renderNone: true, compressProtocol: "text" } });
     withEnv({
-        BILI_UPSTREAM_TIMEOUT_MS: "999",
-        BILI_REPLAY_RETRY_MAX: "2",
-        BILI_POST_RESPONSE_LINGER_MS: "777",
-        BILI_PERSIST: "1",
+        TRILLION_UPSTREAM_TIMEOUT_MS: "999",
+        TRILLION_REPLAY_RETRY_MAX: "2",
+        TRILLION_POST_RESPONSE_LINGER_MS: "777",
+        TRILLION_PERSIST: "1",
         ACP_RENDER_NONE: "",
         ACP_COMPRESS_PROTOCOL: "tools",
     }, () => {
@@ -214,7 +214,7 @@ test("env tier always wins over the file (live test seams)", () => {
         // "tools" !== "text" → false; the file's "text" is likewise ignored
         assert.equal(knobs.forceTextProtocol(), false);
     });
-    withEnv({ BILI_PERSIST: "false" }, () => {
+    withEnv({ TRILLION_PERSIST: "false" }, () => {
         assert.equal(knobs.persistEnabled(), false);
     });
 });
@@ -223,11 +223,11 @@ test("set env owns the knob: garbage env resolves exactly as pre-migration", () 
     setConfig({ network: { upstreamTimeoutMs: 60000, replayRetryBaseMs: 250, proxyKeepAliveMaxMs: 60000 }, persist: { debounceMs: 900 } });
     setConfig({ plugin: { snapshotCapBytes: 999 } });
     withEnv({
-        BILI_UPSTREAM_TIMEOUT_MS: "abc",
-        BILI_REPLAY_RETRY_BASE_MS: "xyz",
-        BILI_PROXY_KEEPALIVE_MAX_MS: "junk",
-        BILI_PERSIST_DEBOUNCE_MS: "soon",
-        BILI_PUBLIC_SNAPSHOT_CAP_BYTES: "junk",
+        TRILLION_UPSTREAM_TIMEOUT_MS: "abc",
+        TRILLION_REPLAY_RETRY_BASE_MS: "xyz",
+        TRILLION_PROXY_KEEPALIVE_MAX_MS: "junk",
+        TRILLION_PERSIST_DEBOUNCE_MS: "soon",
+        TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES: "junk",
     }, () => {
         // each parses exactly as it did before the migration: garbage → default;
         // the file tier is untouched by a stale export
@@ -239,25 +239,25 @@ test("set env owns the knob: garbage env resolves exactly as pre-migration", () 
     });
     // the plugin cap's pre-migration parser (Number(env)) treated "" as 0 —
     // "disables retention" — and that quirk survives byte-exact
-    withEnv({ BILI_PUBLIC_SNAPSHOT_CAP_BYTES: "" }, () => {
+    withEnv({ TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES: "" }, () => {
         assert.equal(knobs.publicSnapshotCapBytes(), 0);
     });
     // loose parsers historically guarded with `if (!raw)`: empty env = unset,
     // so the file tier applies where no value was really given
     setConfig({ network: { requestWatchdogMs: 90000 } });
-    withEnv({ BILI_REQUEST_WATCHDOG_MS: "" }, () => {
+    withEnv({ TRILLION_REQUEST_WATCHDOG_MS: "" }, () => {
         assert.equal(knobs.requestWatchdogBudgetMs(), 90000);
     });
 });
 
 test("post-response linger: strict parseInt tier — set-but-empty/garbage env never consults the file (#1982)", () => {
     setConfig({ network: { postResponseLingerMs: 12345 } });
-    withEnv({ BILI_POST_RESPONSE_LINGER_MS: "junk" }, () => {
+    withEnv({ TRILLION_POST_RESPONSE_LINGER_MS: "junk" }, () => {
         assert.equal(knobs.postResponseLingerMs(), 5_000);
     });
     // pre-migration parser was Number.parseInt(env ?? ""): an EMPTY export parsed
     // to NaN → default, unlike the tIntLoose family where empty means unset
-    withEnv({ BILI_POST_RESPONSE_LINGER_MS: "" }, () => {
+    withEnv({ TRILLION_POST_RESPONSE_LINGER_MS: "" }, () => {
         assert.equal(knobs.postResponseLingerMs(), 5_000);
     });
 });
@@ -272,8 +272,8 @@ test("garbage file values fall back to defaults, never throw", () => {
 
 test("historical parsing quirks survive migration", () => {
     clearConfig();
-    // BILI_NO_CACHE_CONTROL is a TRUTHY string check: even "0" disables caching
-    withEnv({ BILI_NO_CACHE_CONTROL: "0" }, () => {
+    // TRILLION_NO_CACHE_CONTROL is a TRUTHY string check: even "0" disables caching
+    withEnv({ TRILLION_NO_CACHE_CONTROL: "0" }, () => {
         assert.equal(knobs.noCacheControl(), true);
     });
     // ACP_KEEP_RESPONSE_ID only "1" preserves
@@ -284,30 +284,30 @@ test("historical parsing quirks survive migration", () => {
         assert.equal(knobs.keepResponseId(), true);
     });
     // requestWatchdog: finite-but-negative passes through (operator opt-out)
-    withEnv({ BILI_REQUEST_WATCHDOG_MS: "-5" }, () => {
+    withEnv({ TRILLION_REQUEST_WATCHDOG_MS: "-5" }, () => {
         assert.equal(knobs.requestWatchdogBudgetMs(), -5);
     });
     // proxyKeepAliveMax: 0 = disable, negative = default
-    withEnv({ BILI_PROXY_KEEPALIVE_MAX_MS: "0" }, () => {
+    withEnv({ TRILLION_PROXY_KEEPALIVE_MAX_MS: "0" }, () => {
         assert.equal(knobs.proxyKeepAliveMaxMs(), 0);
     });
-    withEnv({ BILI_PROXY_KEEPALIVE_MAX_MS: "-1" }, () => {
+    withEnv({ TRILLION_PROXY_KEEPALIVE_MAX_MS: "-1" }, () => {
         assert.equal(knobs.proxyKeepAliveMaxMs(), PROXY_KEEPALIVE_MAX_MS);
     });
     // gc enable words
-    withEnv({ BILI_SESSION_GC: "on" }, () => {
+    withEnv({ TRILLION_SESSION_GC: "on" }, () => {
         assert.equal(knobs.gcSettings().enabled, true);
     });
     // codex compact mode normalization
-    withEnv({ BILI_CODEX_COMPACT: "PASS" }, () => {
+    withEnv({ TRILLION_CODEX_COMPACT: "PASS" }, () => {
         assert.equal(knobs.codexCompactMode(), "pass");
     });
     // dump4xx cap floor is 1 KiB
-    withEnv({ BILI_DUMP_4XX: "1", BILI_DUMP_4XX_MAX_BYTES: "10" }, () => {
+    withEnv({ TRILLION_DUMP_4XX: "1", TRILLION_DUMP_4XX_MAX_BYTES: "10" }, () => {
         assert.equal(knobs.dump4xxMaxBytes(), 1024);
     });
     // maxShrink range (0,1]
-    withEnv({ BILI_MAX_SHRINK_PER_COMPRESS: "1.5" }, () => {
+    withEnv({ TRILLION_MAX_SHRINK_PER_COMPRESS: "1.5" }, () => {
         assert.equal(knobs.maxShrinkPerCompress(), undefined);
     });
 });
@@ -342,17 +342,17 @@ test("dump GC caps: default off, floors, explicit-off env wins (#2412)", () => {
 
     // a SET env var always wins over the file tier — including explicit off
     setConfig({ diagnostics: { maxTotalBytes: 8 * 1024 * 1024, maxAgeDays: 7 } });
-    withEnv({ BILI_DUMP_MAX_TOTAL_BYTES: "16777216", BILI_DUMP_MAX_AGE_DAYS: "3" }, () => {
+    withEnv({ TRILLION_DUMP_MAX_TOTAL_BYTES: "16777216", TRILLION_DUMP_MAX_AGE_DAYS: "3" }, () => {
         assert.equal(knobs.dumpGcMaxTotalBytes(), 16777216);
         assert.equal(knobs.dumpGcMaxAgeMs(), 3 * 86_400_000);
     });
-    withEnv({ BILI_DUMP_MAX_TOTAL_BYTES: "0" }, () => {
+    withEnv({ TRILLION_DUMP_MAX_TOTAL_BYTES: "0" }, () => {
         assert.equal(knobs.dumpGcMaxTotalBytes(), null);
     });
-    withEnv({ BILI_DUMP_MAX_TOTAL_BYTES: "garbage" }, () => {
+    withEnv({ TRILLION_DUMP_MAX_TOTAL_BYTES: "garbage" }, () => {
         assert.equal(knobs.dumpGcMaxTotalBytes(), null);
     });
-    withEnv({ BILI_DUMP_MAX_AGE_DAYS: "-1" }, () => {
+    withEnv({ TRILLION_DUMP_MAX_AGE_DAYS: "-1" }, () => {
         assert.equal(knobs.dumpGcMaxAgeMs(), null);
     });
     clearConfig();
@@ -382,12 +382,12 @@ test("sessions warm/resident budgets: file tier + env precedence (#2803)", () =>
     assert.equal(knobs.sessionWarmMaxBytes(), 64 * 1024 * 1024);
     assert.equal(knobs.sessionResidentMaxBytes(), 4 * 1024 * 1024 * 1024);
 
-    withEnv({ BILI_SESSION_WARM_MAX: "5", BILI_SESSION_WARM_MAX_BYTES: "999", BILI_SESSION_RESIDENT_MAX_BYTES: "42" }, () => {
+    withEnv({ TRILLION_SESSION_WARM_MAX: "5", TRILLION_SESSION_WARM_MAX_BYTES: "999", TRILLION_SESSION_RESIDENT_MAX_BYTES: "42" }, () => {
         assert.equal(knobs.sessionWarmMax(), 5);
         assert.equal(knobs.sessionWarmMaxBytes(), 999);
         assert.equal(knobs.sessionResidentMaxBytes(), 42);
     });
-    withEnv({ BILI_SESSION_WARM_MAX: "garbage" }, () => {
+    withEnv({ TRILLION_SESSION_WARM_MAX: "garbage" }, () => {
         assert.equal(knobs.sessionWarmMax(), 0);
     });
     clearConfig();
@@ -398,14 +398,14 @@ test("#2984 allowPrivateHttpProviders: positive env judgment, file tier, env win
     assert.equal(knobs.allowPrivateHttpProviders(), false, "default off");
     setConfig({ network: { allowPrivateHttpProviders: true } });
     assert.equal(knobs.allowPrivateHttpProviders(), true, "file tier");
-    withEnv({ BILI_ALLOW_PRIVATE_HTTP_PROVIDERS: "0" }, () => {
+    withEnv({ TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS: "0" }, () => {
         assert.equal(knobs.allowPrivateHttpProviders(), false, "set env owns the knob: explicit off beats file on");
     });
-    withEnv({ BILI_ALLOW_PRIVATE_HTTP_PROVIDERS: "true" }, () => {
+    withEnv({ TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS: "true" }, () => {
         assert.equal(knobs.allowPrivateHttpProviders(), true);
     });
     setConfig({});
-    withEnv({ BILI_ALLOW_PRIVATE_HTTP_PROVIDERS: "yes" }, () => {
+    withEnv({ TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS: "yes" }, () => {
         assert.equal(knobs.allowPrivateHttpProviders(), false, "only 1/true enable — garbage env is off");
     });
     clearConfig();
@@ -422,16 +422,16 @@ test("#3331 guardrail knobs: bash-timeout default 60 (#3066 anti-hang), file tie
     assert.equal(knobs.guardrailMaxOutputBytes(), 12345, "file tier");
     assert.equal(knobs.guardrailRepetition(), false, "file tier");
 
-    withEnv({ BILI_GUARDRAIL_BASH_TIMEOUT: "120" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_BASH_TIMEOUT: "120" }, () => {
         assert.equal(knobs.guardrailBashTimeout(), 120, "env wins");
     });
-    withEnv({ BILI_GUARDRAIL_BASH_TIMEOUT: "0" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_BASH_TIMEOUT: "0" }, () => {
         assert.equal(knobs.guardrailBashTimeout(), undefined, "0 = off (pi-native), even with the file tier on");
     });
-    withEnv({ BILI_GUARDRAIL_MAX_OUTPUT_BYTES: "0" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_MAX_OUTPUT_BYTES: "0" }, () => {
         assert.equal(knobs.guardrailMaxOutputBytes(), undefined, "0 disables the cap");
     });
-    withEnv({ BILI_GUARDRAIL_REPETITION: "0" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_REPETITION: "0" }, () => {
         assert.equal(knobs.guardrailRepetition(), false, "env off beats file off/on alike");
     });
     clearConfig();
@@ -445,19 +445,19 @@ test("#3406 text-run threshold knob: default 200 (#3260 parity), file tier, env 
     setConfig({ guardrails: { textRunThreshold: 500 } });
     assert.equal(knobs.guardrailTextRunThreshold(), 500, "file tier");
 
-    withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "1000" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "1000" }, () => {
         assert.equal(knobs.guardrailTextRunThreshold(), 1000, "env wins over the file tier");
     });
-    withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "250.9" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "250.9" }, () => {
         assert.equal(knobs.guardrailTextRunThreshold(), 250, "fractional floors");
     });
-    withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, () => {
         assert.equal(knobs.guardrailTextRunThreshold(), 0, "0 = lane off, even with the file tier set");
     });
-    withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "-5" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "-5" }, () => {
         assert.equal(knobs.guardrailTextRunThreshold(), 0, "negative = off (same convention as bashTimeout)");
     });
-    withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "garbage" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "garbage" }, () => {
         assert.equal(knobs.guardrailTextRunThreshold(), 200, "garbage env falls back to the default, not off");
     });
     setConfig({ guardrails: { textRunThreshold: 0 } });
@@ -483,10 +483,10 @@ test("#3619 stagger knobs: undefined default (caller composes), ms file tier, du
     setConfig({ update: { staggerMinDelayMs: "1d12h", staggerMaxDelayMs: "2d" } });
     assert.equal(knobs.updateStaggerMinDelayMs(), 129_600_000, "combined segments");
 
-    withEnv({ BILI_UPDATE_STAGGER_MIN_MS: "0" }, () => {
+    withEnv({ TRILLION_UPDATE_STAGGER_MIN_MS: "0" }, () => {
         assert.equal(knobs.updateStaggerMinDelayMs(), 0, "env 0 wins over the file tier (legacy immediate)");
     });
-    withEnv({ BILI_UPDATE_STAGGER_MIN_MS: "not-a-number" }, () => {
+    withEnv({ TRILLION_UPDATE_STAGGER_MIN_MS: "not-a-number" }, () => {
         assert.equal(knobs.updateStaggerMinDelayMs(), undefined, "garbage env = not set (env tier stays raw ms)");
     });
     setConfig({ update: { staggerMinDelayMs: "garbage" } });
@@ -497,7 +497,7 @@ test("#3619 stagger knobs: undefined default (caller composes), ms file tier, du
 });
 
 test("teardown", () => {
-    if (previousConfigFile === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = previousConfigFile;
+    if (previousConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = previousConfigFile;
     rmSync(root, { recursive: true, force: true });
 });

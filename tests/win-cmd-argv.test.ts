@@ -127,7 +127,7 @@ for (const [label, args] of [
         assert.throws(
             () => planClientSpawn(String.raw`C:\npm\codex.cmd`, [...args], WIN_ENV, "win32"),
             (err: Error) => {
-                assert.ok(err.message.includes("BILI_CLIENT_BIN"), `hint missing: ${err.message}`);
+                assert.ok(err.message.includes("TRILLION_CLIENT_BIN"), `hint missing: ${err.message}`);
                 return true;
             },
         );
@@ -165,7 +165,7 @@ test("runClient win32: the issue repro refuses before any spawn happens", async 
         threw = err;
     }
     assert.ok(threw instanceof Error, "must throw/reject");
-    assert.ok((threw as Error).message.includes("BILI_CLIENT_BIN"));
+    assert.ok((threw as Error).message.includes("TRILLION_CLIENT_BIN"));
     assert.equal(captured.cmd, undefined, "spawn must never be reached");
 });
 
@@ -181,7 +181,7 @@ test("planDshSpawn win32: safe profile args keep the #679 plan", () => {
 test("planDshSpawn win32: a metacharacter-laden profile name is refused, not mangled", () => {
     assert.throws(
         () => planDshSpawn(String.raw`C:\tools\dsh.cmd`, ["plugin", "--profile", "p&q", "add", "billion-context"], WIN_ENV, "win32"),
-        (err: Error) => err.message.includes("BILI_DSH_BIN"),
+        (err: Error) => err.message.includes("TRILLION_DSH_BIN"),
     );
 });
 
@@ -336,12 +336,12 @@ test("resolveClientCommand codex win32: no codex anywhere falls through to the b
     }
 });
 
-test("resolveClientCommand: BILI_CLIENT_BIN override still wins over the codex branch", () => {
+test("resolveClientCommand: TRILLION_CLIENT_BIN override still wins over the codex branch", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-2196-resolve-"));
     try {
         const { entry } = makeNpmLayout(root);
         const env = makePathEnv([path.dirname(path.join(root, "npm-global", "codex.cmd"))]);
-        env.BILI_CLIENT_BIN = "my-codex";
+        env.TRILLION_CLIENT_BIN = "my-codex";
         const resolved = resolveClientCommand("codex", env, "win32");
         assert.equal(resolved.command, "my-codex");
         assert.deepEqual(resolved.prefixArgs, []);

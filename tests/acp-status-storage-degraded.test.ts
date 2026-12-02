@@ -32,19 +32,19 @@ function makeCtx(): { core: CompressionCore; config: Config; messages: CoreMessa
     return { core: createCore(), config: defaultConfig(200000), messages: [], session };
 }
 
-const ENV_KEYS = ["BILI_SESSIONS_DIR", "BILI_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BILI_STORAGE_UNIFIED", "BILI_ENCRYPTION_KEY"] as const;
+const ENV_KEYS = ["TRILLION_SESSIONS_DIR", "TRILLION_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TRILLION_STORAGE_UNIFIED", "TRILLION_ENCRYPTION_KEY"] as const;
 
 function isolate(base: string): Record<string, string | undefined> {
     const snap: Record<string, string | undefined> = {};
     for (const k of ENV_KEYS) snap[k] = process.env[k];
     const sessions = path.join(base, "sessions");
     mkdtempSync(sessions); // replace mkdirSync recursive — sessions parent exists
-    process.env.BILI_SESSIONS_DIR = sessions;
-    process.env.BILI_CONFIG_FILE = path.join(base, "absent-config.json");
+    process.env.TRILLION_SESSIONS_DIR = sessions;
+    process.env.TRILLION_CONFIG_FILE = path.join(base, "absent-config.json");
     process.env.XDG_CACHE_HOME = path.join(base, "cache");
     process.env.XDG_STATE_HOME = path.join(base, "state");
-    delete process.env.BILI_STORAGE_UNIFIED;
-    delete process.env.BILI_ENCRYPTION_KEY;
+    delete process.env.TRILLION_STORAGE_UNIFIED;
+    delete process.env.TRILLION_ENCRYPTION_KEY;
     return snap;
 }
 
@@ -67,7 +67,7 @@ test("#3385: acp_status STORAGE section surfaces the degrade reason so the model
         // facet pins the SURFACE by driving the same recording seam shadow.ts
         // calls before its rethrow. A real (healthy) store keeps
         // ccrLoopConfig from rebuilding over the recorded state.
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         recordSidecarOpenFailure("no SQLite engine available");
 
@@ -101,7 +101,7 @@ test("#3385: healthy storage stays quiet — no degrade line", () => {
     let store: SessionStore | null = null;
     try {
         _resetStorageRuntimeStatusForTest();
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         const out = handleAcpStatus({}, makeCtx());
         const text = out.text ?? "";
@@ -127,7 +127,7 @@ test("#3894: an unsupported Node surfaces the artifact-table reason, not generic
     try {
         _resetStorageRuntimeStatusForTest();
         recordEngineBootstrap({ status: "unsupported-node", detail: "no pinned SQLite engine runs on Node.js 21.7.3 (ABI 120)" });
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         recordSidecarOpenFailure("no self-downloaded SQLite engine supports this Node.js 21.7.3 (ABI 120)");
 
@@ -161,7 +161,7 @@ test("#4444: an unsupported Node surfaces the Node.js upgrade lever on the degra
     try {
         _resetStorageRuntimeStatusForTest();
         recordEngineBootstrap({ status: "unsupported-node", detail: "no pinned SQLite engine runs on Node.js 21.6.1 (ABI 120)" });
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         recordSidecarOpenFailure("no self-downloaded SQLite engine supports this Node.js 21.6.1 (ABI 120)");
 

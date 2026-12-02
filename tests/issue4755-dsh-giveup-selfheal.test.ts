@@ -26,8 +26,8 @@ import http from "node:http";
 import { apply, _resetRegisterForTest, _setSpawnForTest, _settleNativeForTest, _stateOnGiveUpForTest, _nativeStateForTest, _registerStateForTest } from "../src/agent/dsh-native.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 afterEach(() => { void _settleNativeForTest(); });
 
@@ -124,12 +124,12 @@ test("#4755 a given-up register (base-less + tools-ready) self-heals through the
     try {
         await withEnv({
             DSH_HOME: home,
-            BILLION_CONTEXT_PROXY: proxy1.origin,
-            BILI_DSH_RECOVERY_INTERVAL_MS: "20",
-            BILI_DSH_RETRY_INTERVAL_MS: "20",
+            TRILLION_CONTEXT_PROXY: proxy1.origin,
+            TRILLION_DSH_RECOVERY_INTERVAL_MS: "20",
+            TRILLION_DSH_RETRY_INTERVAL_MS: "20",
             // the verifyAttachAndRecover tail waits this long for routed-traffic
             // evidence before taking its spawn fallback — keep the test snappy
-            BILI_ATTACH_EVIDENCE_GRACE_MS: "20",
+            TRILLION_ATTACH_EVIDENCE_GRACE_MS: "20",
         }, async () => {
             _resetRegisterForTest(proxy1.origin);
 
@@ -157,7 +157,7 @@ test("#4755 a given-up register (base-less + tools-ready) self-heals through the
             // verifyAttachAndRecover takes its spawn-fallback tail, which honors
             // the stubbed spawn. Zero model traffic from here on: only the
             // recovery timer may heal.
-            delete process.env.BILLION_CONTEXT_PROXY;
+            delete process.env.TRILLION_CONTEXT_PROXY;
             let attempts = 0;
             _setSpawnForTest(() => {
                 attempts += 1;

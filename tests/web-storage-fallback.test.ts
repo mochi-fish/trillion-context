@@ -10,10 +10,10 @@ import { UnifiedStore } from "../src/storage/store.ts";
 import { planIngest, toLegacyLike } from "../src/storage/ingest.ts";
 import { _resetDiskCacheForTest, buildMessageContent, buildSessionDetail } from "../src/web/sessions-data.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-web-fallback-sess-"));
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-web-fallback-cfg-")), "no-config.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_SESSIONS_DIR = mkdtempSync(path.join(tmpdir(), "bili-web-fallback-sess-"));
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-web-fallback-cfg-")), "no-config.json");
 
 function mkBlock(blockId: string, direct: string[], effective: string[]): CompressionBlock {
     return {
@@ -50,7 +50,7 @@ test("#4738: messages pruned from the resident window hydrate previews + full te
     // Seed the unified index exactly the way a save would have. Then the live
     // session forgets the bytes — the same observable state as host-side native
     // compaction pruning `lastMessages` client-side (rm3 was never stored).
-    const dbPath = path.join(process.env.BILI_SESSIONS_DIR!, "index.db");
+    const dbPath = path.join(process.env.TRILLION_SESSIONS_DIR!, "index.db");
     const seed = UnifiedStore.open(dbPath);
     try {
         seed.ingestSession(planIngest(toLegacyLike(s)));
@@ -88,7 +88,7 @@ test("#4738: messages pruned from the resident window hydrate previews + full te
 });
 
 test("#4738 fail-open: with no unified store the pruned leaf stays an honest miss", async () => {
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     _resetSessionsForTest();
     const s = getSession("fallback-miss", { protocol: "openai" });
     s.state = createInitialState();
@@ -103,7 +103,7 @@ test("#4738 fail-open: with no unified store the pruned leaf stays an honest mis
         assert.deepEqual(d.blockDetails[0].directMessages, [{ ref: "m00001", missing: true }]);
         assert.deepEqual(await buildMessageContent("fallback-miss", "m00001"), { ok: false, reason: "unknown-message" });
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         _resetDiskCacheForTest();
     }
 });

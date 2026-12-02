@@ -52,6 +52,7 @@ import { listResolvedPacks } from "./compress-settings.js";
 import { renderJson, renderText, runDiff } from "./acp-cache-diff.js";
 import { fixDshLedgers, renderDoctorReport, renderLedgerFixReport, runDoctor } from "./doctor.js";
 import { VERSION, PACKAGE_NAME, BUILD_COMMIT } from "./version.js";
+import { setOwnEnv } from "./env-compat.js";
 
 const HELP = `trillion ${VERSION} — trillion-context proxy (a fork of billion-context)
 
@@ -59,8 +60,8 @@ Usage:
   trillion [start] [options]       start the proxy (default: reads ${defaultConfigFile()})
   trillion pi [opts --] [args]     start a proxy + launch pi against it (cert-MITM)
   trillion pi-test [opts --] [args]  like trillion pi but injects --no-extensions (clean test)
-  trillion pi-inline [opts --] [args]  launch pi on the in-process engine — no proxy at all (BILI_PI_INLINE)
-  trillion opencode-inline [opts --] [args]  launch opencode on the in-process engine — no proxy at all (BILI_OPENCODE_INLINE)
+  trillion pi-inline [opts --] [args]  launch pi on the in-process engine — no proxy at all (TRILLION_PI_INLINE)
+  trillion opencode-inline [opts --] [args]  launch opencode on the in-process engine — no proxy at all (TRILLION_OPENCODE_INLINE)
   trillion codex [opts --] [args]  start a proxy + launch codex against it (cert-MITM)
   trillion claude [opts --] [args]  start a proxy + launch claude against it (cert-MITM)
   trillion omp [opts --] [args]    start a proxy + launch omp against it (cert-MITM)
@@ -184,7 +185,7 @@ Options (override config file / env):
   -i, --inline                     run the client's compression IN-PROCESS (pi/opencode;
                                    same as "trillion pi-inline"; must precede the client name)
   -s, --server                     force the proxy posture — spawn/attach, never inline
-                                   (pi/opencode; overrides an inherited BILI_PI_INLINE=1)
+                                   (pi/opencode; overrides an inherited TRILLION_PI_INLINE=1)
   -F <url>                         upstream proxy to forward through (gost-style;
                                    http://host:port; must precede the client name)
   --port <N>                       listen port (start: 8787; launcher default: random free port)
@@ -199,7 +200,7 @@ Options (override config file / env):
 
 Config: ${defaultConfigFile()}
   Set port/host/debug/providers/compress/autoUpdate there. See README §Configuration.
-  Env vars (ACP_*, BILI_*) also work and override the file; CLI flags win.
+  Env vars (ACP_*, TRILLION_*; the legacy BILI_* / BILLION_CONTEXT_* names too) also work and override the file; CLI flags win.
 
 Docs: https://github.com/mochi-fish/trillion-context (fork of https://github.com/ranxianglei/billion-context)
 `;
@@ -446,11 +447,11 @@ export function parseArgs(argv: string[]): Parsed {
                 }
                 if (a === "--port") overrides.ACP_PORT = val;
                 else if (a === "--host") overrides.ACP_HOST = val;
-                else if (a === "--config") overrides.BILI_CONFIG_FILE = val;
-                else if (a === "--origin") overrides.BILI_MCP_PROXY = val;
-                else if (a === "--bin") process.env.BILI_CLIENT_BIN = val;
-                else if (a === "-F") overrides.BILI_UPSTREAM_PROXY = val;
-                else overrides.BILI_PLUGIN_AGENT = val;
+                else if (a === "--config") overrides.TRILLION_CONFIG_FILE = val;
+                else if (a === "--origin") overrides.TRILLION_MCP_PROXY = val;
+                else if (a === "--bin") setOwnEnv(process.env, "TRILLION_CLIENT_BIN", val);
+                else if (a === "-F") overrides.TRILLION_UPSTREAM_PROXY = val;
+                else overrides.TRILLION_PLUGIN_AGENT = val;
                 break;
             }
             default:
@@ -576,8 +577,8 @@ export function parseArgs(argv: string[]): Parsed {
 
     // -i/-s posture flags (#5428): translate onto the existing lanes so the
     // launcher needs no new plumbing — `-i pi` IS `bili pi-inline` (env scrub
-    // + extension preflight + BILI_PI_INLINE=1, no proxy spawned), and
-    // `-s pi` pins BILI_PI_INLINE=0 on the child so an inherited/ambient
+    // + extension preflight + TRILLION_PI_INLINE=1, no proxy spawned), and
+    // `-s pi` pins TRILLION_PI_INLINE=0 on the child so an inherited/ambient
     // inline env can't flip it while the launcher proxy runs.
     if (posture !== undefined) {
         if (!client) {
@@ -595,8 +596,8 @@ export function parseArgs(argv: string[]): Parsed {
             console.error(`trillion: ${client} IS the inline lane — use \`trillion -s ${inlineVariant === "pi-inline" ? "pi" : "opencode"}\``);
             process.exit(2);
         } else {
-            if (inlineVariant === "pi-inline") overrides.BILI_PI_INLINE = "0";
-            else overrides.BILI_OPENCODE_INLINE = "0";
+            if (inlineVariant === "pi-inline") overrides.TRILLION_PI_INLINE = "0";
+            else overrides.TRILLION_OPENCODE_INLINE = "0";
         }
     }
 
@@ -640,8 +641,8 @@ export async function main(): Promise<void> {
             console.error('trillion plugin-register: conversation id is required (e.g. trillion plugin-register "$CLAUDE_SESSION_ID" --origin http://127.0.0.1:8787 --agent claude)');
             process.exit(2);
         }
-        const agent = (overrides.BILI_PLUGIN_AGENT ?? process.env.BILI_PLUGIN_AGENT ?? "claude").trim() || "claude";
-        const origin = (overrides.BILI_MCP_PROXY ?? process.env.BILI_MCP_PROXY ?? "http://127.0.0.1:8787").replace(/\/$/, "");
+        const agent = (overrides.TRILLION_PLUGIN_AGENT ?? process.env.TRILLION_PLUGIN_AGENT ?? "claude").trim() || "claude";
+        const origin = (overrides.TRILLION_MCP_PROXY ?? process.env.TRILLION_MCP_PROXY ?? "http://127.0.0.1:8787").replace(/\/$/, "");
         try {
             const res = await fetch(`${origin}/__bili/plugin/register`, {
                 method: "POST",
@@ -667,7 +668,7 @@ export async function main(): Promise<void> {
         // merge further down runs only on the server path, which this
         // branch returns ahead of — without this, a stale ~/.bili/
         // proxy-origin discovery file would silently win over the flag.
-        if (overrides.BILI_MCP_PROXY !== undefined) process.env.BILI_MCP_PROXY = overrides.BILI_MCP_PROXY;
+        if (overrides.TRILLION_MCP_PROXY !== undefined) setOwnEnv(process.env, "TRILLION_MCP_PROXY", overrides.TRILLION_MCP_PROXY);
         if (pluginAction === "list") {
             process.stdout.write(renderPluginList(pluginStatusAll()));
             return;

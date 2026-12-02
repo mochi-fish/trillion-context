@@ -5,7 +5,7 @@
 //   (b) narrow-read reconstruction — after a drop, re-materialized
 //       blockContents/metadata deepEqual the pre-drop reference (disk is the
 //       authority);
-//   (c) per-session hard cap — BILI_SESSION_RESIDENT_HARD_MAX_BYTES still
+//   (c) per-session hard cap — TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES still
 //       fires under sustained activity (in-flight turns skip, boundaries drop,
 //       warn throttled to 60 s), default equals the pool soft cap;
 //   (d) index-only routing parity — an envelope-frozen session saves through
@@ -37,18 +37,18 @@ import { rmrf } from "./tmp-rm.ts";
 // Hermetic baseline (mirrors memory-blockcontent-lazy.test.ts): no zstd, no
 // developer config, legacy storage for tests (a)-(c). Test (d) switches one
 // store to unified-full and restores this value in its finally.
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-bc-4788-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_PERSIST_TAIL_TOKENS = "600";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_PERSIST_TAIL_TOKENS = "600";
 // Tiny cap so the D1-A warn path triggers in milliseconds. The cap only
 // gates the CALL-OUT (warn + forced discharge identity): safe drops already
 // run at every landed-save boundary regardless (item B), which is what
 // tests (a)-(d) assert behaviorally.
-process.env.BILI_SESSION_RESIDENT_HARD_MAX_BYTES = "4096";
+process.env.TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES = "4096";
 
 function rawTail(n: number): CoreMessage[] {
     const out: CoreMessage[] = [];
@@ -134,7 +134,7 @@ test("(a) between-turns drop: every landed request-end boundary discharges dropp
         assert.ok(isDroppedMetadata(s.metadata));
     } finally {
         // #4739/#5140 family: the suite arms a real SessionStorage under
-        // BILI_STORAGE_UNIFIED=full, so the sidecar handle is still open here.
+        // TRILLION_STORAGE_UNIFIED=full, so the sidecar handle is still open here.
         // cancelAll() clears timers and the build map but never closes the
         // shadow; Windows then refuses to unlink the directory (EBUSY/EPERM).
         // Close the short-lived store first: cancel, then close.
@@ -184,7 +184,7 @@ test("(c) hard cap under sustained activity: boundaries drop, in-flight skips, w
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true, log: (_l, m) => lines.push(m) });
     try {
         const s = makeHeavy("rt-c", 40);
-        assert.ok(sessionWeight(s) > Number(process.env.BILI_SESSION_RESIDENT_HARD_MAX_BYTES), "session must exceed the (tiny) cap");
+        assert.ok(sessionWeight(s) > Number(process.env.TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES), "session must exceed the (tiny) cap");
 
         // Three consecutive busy turns: mid-flight the spill must NOT run…
         for (let t = 1; t <= 3; t++) {
@@ -203,13 +203,13 @@ test("(c) hard cap under sustained activity: boundaries drop, in-flight skips, w
         assert.equal(warns.length, 1, `expected one throttled cap warning, got ${warns.length}: ${lines.join(" | ")}`);
 
         // Default without env: the hard cap falls back to the pool soft cap.
-        const saved = process.env.BILI_SESSION_RESIDENT_HARD_MAX_BYTES;
-        delete process.env.BILI_SESSION_RESIDENT_HARD_MAX_BYTES;
+        const saved = process.env.TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES;
+        delete process.env.TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES;
         try {
             assert.equal(sessionResidentHardMaxBytes(), sessionResidentMaxBytes(), "default = pool soft cap");
             assert.equal(sessionResidentHardMaxBytes(), 4_294_967_296);
         } finally {
-            process.env.BILI_SESSION_RESIDENT_HARD_MAX_BYTES = saved;
+            process.env.TRILLION_SESSION_RESIDENT_HARD_MAX_BYTES = saved;
         }
     } finally {
         store.closeQuietly();
@@ -218,7 +218,7 @@ test("(c) hard cap under sustained activity: boundaries drop, in-flight skips, w
 });
 
 test("(d) envelope-frozen routing is unchanged AND gets equivalent drops", async () => {
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = mkdtempSync(path.join(tmpdir(), "bili-bc-4788-d-"));
     const store = new SessionStore({ dir, debounceMs: 50, enabled: true });
     try {
@@ -254,7 +254,7 @@ test("(d) envelope-frozen routing is unchanged AND gets equivalent drops", async
         assert.equal((s.blockContents.get("bx")?.full.text as string | undefined)?.includes("frozen-era content bx"), true, "narrow read serves the freshest copy from the index");
         assert.equal(s.blockContents.size, 21, "all entries resident again after reconstruction");
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         store.closeQuietly();
         rmrf(dir);
     }

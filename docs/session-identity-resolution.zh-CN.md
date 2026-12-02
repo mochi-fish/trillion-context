@@ -85,7 +85,7 @@ billion-context 如何判定它属于**哪一个对话**。姊妹页：仓库根
 | 层 | 机制 | 合并后默认 |
 |---|---|---|
 | 会话 ID 认名（含新增 `x-conversation-id`、`agent-session-id`） | 不灰度；值是客户端发来的，只作本地键用，绝不转发 | 对全部安装生效 |
-| 消息 ID 采集（代理读客户端本地转录/sqlite：claude-code、codebuddy、mcode、goose、qwen-code） | `env BILI_IDENTITY_HARVEST` **或**灰度键 `rollout.features.identityChannelHarvest`（任其一即可使能）× 仅回环来源 | 全量**关**，直到显式开启 |
+| 消息 ID 采集（代理读客户端本地转录/sqlite：claude-code、codebuddy、mcode、goose、qwen-code） | `env TRILLION_IDENTITY_HARVEST` **或**灰度键 `rollout.features.identityChannelHarvest`（任其一即可使能）× 仅回环来源 | 全量**关**，直到显式开启 |
 | 行钉住（盖章/采集来的 ID 写入存储行身份，两条 wire 均覆盖） | 既有灰度键 `pluginLaneServerHistory` | 0%（未动） |
 | 内部 ID 字段/头的出站剥除 | 无条件 | 中性（这些字段本就不该出代理） |
 

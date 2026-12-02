@@ -41,8 +41,8 @@ function isolatedHome(): { home: string; cfgDir: string; env: Record<string, str
             XDG_STATE_HOME: path.join(home, ".state"),
             XDG_CACHE_HOME: path.join(home, ".cache"),
             OPENCODE_CONFIG: undefined,
-            BILI_CLIENT_BIN: undefined,
-            BILI_MCP_PROXY: "http://127.0.0.1:8787",
+            TRILLION_CLIENT_BIN: undefined,
+            TRILLION_MCP_PROXY: "http://127.0.0.1:8787",
         },
     };
 }
@@ -106,7 +106,7 @@ test("map-form plugins survive install and remove with their options (#1002)", a
     fs.mkdirSync(cfgDir, { recursive: true });
     fs.writeFileSync(file, JSON.stringify({ [ocKey]: { "@org/x": { options: { z: 1 } }, "plain-y": true } }, null, 2));
     try {
-        await withEnv({ ...env, BILI_CLIENT_BIN: undefined }, async () => {
+        await withEnv({ ...env, TRILLION_CLIENT_BIN: undefined }, async () => {
             const msg = pluginInstall("opencode");
             assert.match(msg, /installed -> /);
             const shim = path.join(cfgDir, "plugins", "billion-context");

@@ -11,7 +11,7 @@
  *   4. large store (threshold overridden to 1 byte): open returns without
  *      blocking; a worker-thread check completes in the background, writes
  *      the cache, and the counter reaches 1.
- *   5. BILI_STORAGE_QUICK_CHECK=0: no check, no cache IO.
+ *   5. TRILLION_STORAGE_QUICK_CHECK=0: no check, no cache IO.
  *   6. corrupt small store still throws synchronously (cache or no cache).
  */
 import test from "node:test";
@@ -136,12 +136,12 @@ test("a large store (threshold overridden) checks in the background without bloc
     }
 });
 
-test("BILI_STORAGE_QUICK_CHECK=0 skips the check and all cache IO", () => {
+test("TRILLION_STORAGE_QUICK_CHECK=0 skips the check and all cache IO", () => {
     resetIntegrityCheckStateForTests();
     setIntegritySyncThresholdForTests(null);
     const dir = tmpDir();
-    const prev = process.env.BILI_STORAGE_QUICK_CHECK;
-    process.env.BILI_STORAGE_QUICK_CHECK = "0";
+    const prev = process.env.TRILLION_STORAGE_QUICK_CHECK;
+    process.env.TRILLION_STORAGE_QUICK_CHECK = "0";
     try {
         const dbPath = join(dir, "index.db");
         const store = UnifiedStore.open(dbPath);
@@ -150,8 +150,8 @@ test("BILI_STORAGE_QUICK_CHECK=0 skips the check and all cache IO", () => {
         store.close();
         assert.ok(!existsSync(integrityCachePath(dbPath)), "close wrote no cache under the opt-out");
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_QUICK_CHECK;
-        else process.env.BILI_STORAGE_QUICK_CHECK = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_QUICK_CHECK;
+        else process.env.TRILLION_STORAGE_QUICK_CHECK = prev;
         rmSync(dir, { recursive: true, force: true });
     }
 });

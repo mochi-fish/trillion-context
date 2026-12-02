@@ -118,7 +118,7 @@ test("#2455 opencode-v2 lane: non-ASCII model id skips the header, ASCII still s
     const sink = await startSinkProxy();
     const fake = makeFakeCtx();
     try {
-        await withEnv({ BILLION_CONTEXT_PROXY: sink.origin, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: sink.origin, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             const cleanup = await createOpencodeV2Setup({})(fake.ctx as never);
             try {
                 const rCjk = await fake.fireModelRequest({

@@ -53,7 +53,7 @@ describe("zcode bootstrap-hook entry contract (#2943)", () => {
         const hookPath = here("../src/zcode/bootstrap-hook.ts");
         const env = { ...process.env };
         delete env.NODE_TEST_CONTEXT; // let main() actually run (read stdin, plan, fail open)
-        env.BILI_NATIVE_ZCODE = "0";   // planNativeZcode -> mode "off": earliest safe return, no proxy/config side effects
+        env.TRILLION_NATIVE_ZCODE = "0";   // planNativeZcode -> mode "off": earliest safe return, no proxy/config side effects
         const child = spawn(process.execPath, ["--import", "tsx", hookPath], { env, stdio: ["pipe", "pipe", "pipe"] });
         const stderr: string[] = [];
         child.stderr.on("data", (d) => stderr.push(String(d)));

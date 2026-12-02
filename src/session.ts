@@ -799,7 +799,7 @@ export function storeEffectiveConfig(session: Session, config: Config): void {
     session.metadata["effectiveConfig"] = cloneSafe;
     // #2960⑥: identity of the config source this snapshot was resolved from.
     // effectiveConfig() refuses the snapshot when the source has moved on
-    // (file edited, different BILI_CONFIG_FILE lane) — see the reader below.
+    // (file edited, different TRILLION_CONFIG_FILE lane) — see the reader below.
     session.metadata["effectiveConfigEpoch"] = configFileEpoch();
 }
 
@@ -1390,7 +1390,7 @@ function adoptOrCreate(id: string, meta: SessionMeta | undefined, reloaded: Sess
         // here or evict-then-revisit grows the pool past MAX_SESSIONS (#1064).
         makeResidentRoom(sessionWeight(reloaded));
         if (sessionWeight(reloaded) > MAX_RESIDENT_BYTES) {
-            loggerLog("warn", `[session] ${id} live weight ${sessionWeight(reloaded)} bytes exceeds the WHOLE resident pool budget (${MAX_RESIDENT_BYTES} bytes) — the pool cannot hold it alongside peers; raise sessions.residentMaxBytes (env BILI_SESSION_RESIDENT_MAX_BYTES) toward your working-set total or close large sessions (#5782)`);
+            loggerLog("warn", `[session] ${id} live weight ${sessionWeight(reloaded)} bytes exceeds the WHOLE resident pool budget (${MAX_RESIDENT_BYTES} bytes) — the pool cannot hold it alongside peers; raise sessions.residentMaxBytes (env TRILLION_SESSION_RESIDENT_MAX_BYTES) toward your working-set total or close large sessions (#5782)`);
         }
         sessions.set(id, reloaded);
         return reloaded;

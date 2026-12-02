@@ -15,7 +15,7 @@ test("prewarm generate:false must not disable a real continuation (#2966)", () =
     const expanded = history.expand({
         type: "response.create",
         previous_response_id: "resp_prewarm",
-        input: [userMsg("Reply exactly BILI_REPRO_OK.")],
+        input: [userMsg("Reply exactly TRILLION_REPRO_OK.")],
     });
 
     assert.notEqual(expanded.generate, false, "Prewarm generate:false leaked into a real continuation");

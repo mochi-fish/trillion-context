@@ -12,8 +12,10 @@
 // and the default's own semantics are covered by the resolveStorageMode
 // matrices plus the shadow/full engine proofs.
 //
-// ??= keeps an explicit shell/CI env authoritative for ad-hoc experiments.
-process.env.BILI_STORAGE_UNIFIED ??= "legacy";
+// ??= keeps an explicit shell/CI env authoritative for ad-hoc experiments (either
+// spelling: the legacy BILI_STORAGE_UNIFIED too). tests/preload-test-env.mjs, loaded
+// next, clears every other TRILLION_* / BILI_* name but keeps this one.
+process.env.TRILLION_STORAGE_UNIFIED ??= process.env.BILI_STORAGE_UNIFIED ?? "legacy";
 
 // Default-dir sandbox. Suites that build stores/servers WITHOUT pinning a
 // directory resolve through the XDG defaults into the developer's REAL

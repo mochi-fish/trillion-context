@@ -409,8 +409,8 @@ async function freePort(): Promise<number> {
 
 /** tests/web-storage-banner.test.ts #3040 scenario: argv = [base] — the
  *  parent created the temp base and points the child's env at it
- *  (BILI_SESSIONS_DIR=<base>/sessions, absent config, isolated XDG roots,
- *  BILI_STORAGE_UNIFIED/BILI_ENCRYPTION_KEY unset — requested resolves to the
+ *  (TRILLION_SESSIONS_DIR=<base>/sessions, absent config, isolated XDG roots,
+ *  TRILLION_STORAGE_UNIFIED/TRILLION_ENCRYPTION_KEY unset — requested resolves to the
  *  full default, src/knobs.ts resolveStorageMode). */
 async function bannerScenario(argv: string[], run: CheckRun): Promise<void> {
     const [base] = argv;

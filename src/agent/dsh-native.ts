@@ -3,7 +3,7 @@
 // installed via `bili plugin install dsh` (cordis.patch.yml entry) or
 // injected by the `bili dsh` launcher through the same --patch overlay that
 // used to carry dsh-acp.ts. Architecture mirrors pi-native.ts:
-//   1. plan: attach (BILLION_CONTEXT_ATTACH ?? BILLION_CONTEXT_PROXY — the
+//   1. plan: attach (TRILLION_CONTEXT_ATTACH ?? TRILLION_CONTEXT_PROXY — the
 //      launcher preset, or a user-supplied external proxy; #983: the preset
 //      is probed and a dead one falls back to spawn; #1130: runtime death of
 //      the shared proxy re-runs the same probe+fallback) or spawn the
@@ -75,6 +75,7 @@ import { maskUrlForDiagnostics } from "../log-mask.js";
 import { mediaBytesOfWireBody } from "./media-bytes.js";
 import { conversationRecallStats, learnConversation, recallBoundaryOfMessages, recallConversation, recallHistoryFingerprints, recallLaneHasEntries, recallLaneKey } from "./conversation-recall.js";
 import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
+import { unsetOwnEnv } from "../env-compat.js";
 export { sideShapedBody } from "./fork-adopt.js";
 export { mediaBytesOfWireBody } from "./media-bytes.js";
 
@@ -82,10 +83,10 @@ export const name = "trillion-context";
 export const inject = ["tools", "commands", "agents"];
 
 const RETRY_INTERVAL_MS = 10000;
-/** #2082: BILI_DSH_RETRY_INTERVAL_MS — test/ops knob to shrink the retry
- *  wall without wall-clock waits (same pattern as BILI_MODEL_INFO_RETRY_MS). */
+/** #2082: TRILLION_DSH_RETRY_INTERVAL_MS — test/ops knob to shrink the retry
+ *  wall without wall-clock waits (same pattern as TRILLION_MODEL_INFO_RETRY_MS). */
 function retryIntervalMs(): number {
-    const raw = process.env.BILI_DSH_RETRY_INTERVAL_MS;
+    const raw = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
     const parsed = raw === undefined ? Number.NaN : Number(raw);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : RETRY_INTERVAL_MS;
 }
@@ -197,19 +198,19 @@ export type PluginContext = {
 
 /** Decides whether the native bootstrap should run in this process. */
 export function shouldBootstrapNativeDsh(env: NodeJS.ProcessEnv): boolean {
-    return nativeBootstrapGate(env, "BILI_NATIVE_DSH");
+    return nativeBootstrapGate(env, "TRILLION_NATIVE_DSH");
 }
 
 /** Native posture (#809 precedence, opencode plan shape): kill-switches >
- *  attach (BILLION_CONTEXT_ATTACH ?? BILLION_CONTEXT_PROXY) > spawn. A preset
- *  BILLION_CONTEXT_PROXY is the `bili dsh` launcher (or a user attach):
+ *  attach (TRILLION_CONTEXT_ATTACH ?? TRILLION_CONTEXT_PROXY) > spawn. A preset
+ *  TRILLION_CONTEXT_PROXY is the `bili dsh` launcher (or a user attach):
  *  routing is already owned (proxy envs / settings overlay), so we attach —
  *  probe first (#983), stamp plugin headers, rewrite raw model URLs like
  *  spawn mode, and fall back to spawning when the attach target is dead
  *  (at startup, #983, or at runtime, #1130). */
 export function planNativeDsh(env: NodeJS.ProcessEnv): { mode: "off" | "attach" | "spawn"; attachOrigin?: string } {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_DSH === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_DSH === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
     const attachOrigin = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     if (attachOrigin !== undefined) return { mode: "attach", attachOrigin };
     return { mode: "spawn" };
@@ -359,7 +360,7 @@ function gateCoverageSuffix(): string {
  *  once bound (attach synchronously, spawn after bootstrap), else the preset
  *  env origin. Shared by the index-inject row and the live /bili/origin route. */
 function currentOrigin(): string | undefined {
-    const envOrigin = process.env.BILLION_CONTEXT_PROXY?.trim();
+    const envOrigin = process.env.TRILLION_CONTEXT_PROXY?.trim();
     return register.base ?? (envOrigin !== undefined && envOrigin.length > 0 ? envOrigin : undefined);
 }
 
@@ -577,8 +578,8 @@ const MODEL_INFO_CACHE_CAP = 32;
 // cooldown instead of latching.
 const MODEL_INFO_RETRY_COOLDOWN_MS = 30_000;
 function modelInfoRetryCooldownMs(): number {
-    // BILI_MODEL_INFO_RETRY_MS: test hook to exercise the retry cadence without wall-clock waits.
-    const raw = process.env.BILI_MODEL_INFO_RETRY_MS;
+    // TRILLION_MODEL_INFO_RETRY_MS: test hook to exercise the retry cadence without wall-clock waits.
+    const raw = process.env.TRILLION_MODEL_INFO_RETRY_MS;
     const parsed = raw === undefined ? Number.NaN : Number(raw);
     return Number.isFinite(parsed) && parsed >= 0 ? parsed : MODEL_INFO_RETRY_COOLDOWN_MS;
 }
@@ -767,7 +768,7 @@ async function bootstrap(): Promise<string | undefined> {
         if (gen !== originGen) return handle.origin;
         state.origin = handle.origin;
         register.base = handle.origin;
-        // #983: do NOT write BILLION_CONTEXT_PROXY — dsh has no reader for it
+        // #983: do NOT write TRILLION_CONTEXT_PROXY — dsh has no reader for it
         // here (tools use register.base, /acp uses it too), and a frozen env
         // turns a later same-process re-apply (cordis deactivate/reactivate)
         // into an unverified attach to a possibly-dead origin. Reuse across
@@ -805,10 +806,10 @@ export function _setSpawnForTest(fn?: () => Promise<string | undefined>): void {
  *  as planned. DEAD + routed-channel evidence (#1365: /bili/-baked model
  *  traffic was observed at some origin) → the session's context lives at
  *  THAT origin, so wait for the pinned target to come back (bounded by
- *  BILI_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
+ *  TRILLION_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
  *  would serve tools while the model channel stays pinned elsewhere and
  *  every bili tool call 404s against it (unrecoverable split). DEAD with no
- *  evidence after the grace window (BILI_ATTACH_EVIDENCE_GRACE_MS) → unfreeze
+ *  evidence after the grace window (TRILLION_ATTACH_EVIDENCE_GRACE_MS) → unfreeze
  *  the preset env and fall back to spawning our own proxy (instance
  *  discovery may find another healthy one first). Resolves to the origin the
  *  plugin should use — the (recovered) attach origin, the fallback origin,
@@ -824,7 +825,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
     const gen = originGen;
     // #1365: routed evidence outranks the planned origin — probe where the
     // model channel actually points, not where the env says it should. An
-    // EXPLICIT BILLION_CONTEXT_ATTACH outranks both: it names the plugin API
+    // EXPLICIT TRILLION_CONTEXT_ATTACH outranks both: it names the plugin API
     // endpoint directly, and a routed model origin may be a plain model-only
     // path (e.g. an admin-gated port) that never exposes the plugin manifest.
     const explicitAttachOrigin = nativeAttachOrigin(process.env);
@@ -896,9 +897,9 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
  *  that world was superseded mid-spawn. */
 async function spawnFallback(attachOrigin: string, note: string, gen: number): Promise<string | undefined> {
     persistClientEvent(note);
-    // Unfreeze: only the preset (BILLION_CONTEXT_PROXY) freezes future
-    // plans; an explicit BILLION_CONTEXT_ATTACH never touches the preset.
-    delete process.env.BILLION_CONTEXT_PROXY;
+    // Unfreeze: only the preset (TRILLION_CONTEXT_PROXY) freezes future
+    // plans; an explicit TRILLION_CONTEXT_ATTACH never touches the preset.
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     state.attach = false;
     if (state.origin === attachOrigin) state.origin = undefined;
     markNativeHost(process.env, "dsh");
@@ -1105,7 +1106,7 @@ async function registerTools(ctx: PluginContext): Promise<void> {
 // re-arms them, so a proxy that recovered in the meantime sits unused until
 // the next request. A detached repeating timer keeps the loop running while
 // the tools are down and clears itself on the first healthy (or dead) tick.
-// BILI_DSH_RECOVERY_INTERVAL_MS: test hook to shrink the cadence (also an
+// TRILLION_DSH_RECOVERY_INTERVAL_MS: test hook to shrink the cadence (also an
 // ops knob); absent it tracks RETRY_INTERVAL_MS. Tests that do not opt in
 // never start a timer at all (NODE_TEST_CONTEXT guard keeps suites quiet).
 let recoveryTimer: NodeJS.Timeout | undefined;
@@ -1118,13 +1119,13 @@ let recoveryTimer: NodeJS.Timeout | undefined;
 // this fix removes.
 let activeCtx: PluginContext | undefined;
 function recoveryIntervalMs(): number {
-    const raw = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
+    const raw = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
     const parsed = raw === undefined ? Number.NaN : Number(raw);
     return Number.isFinite(parsed) && parsed > 0 ? parsed : RETRY_INTERVAL_MS;
 }
 function armRecoveryTimer(): void {
     if (recoveryTimer !== undefined) return;
-    if (process.env.NODE_TEST_CONTEXT !== undefined && process.env.BILI_DSH_RECOVERY_INTERVAL_MS === undefined) return;
+    if (process.env.NODE_TEST_CONTEXT !== undefined && process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS === undefined) return;
     recoveryTimer = setInterval(() => {
         // #4755: a given-up register is base-less while toolsReady stays true
         // (#3380: tool registrations survive proxy death) — clearing on
@@ -2513,13 +2514,13 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // Authorization header, passed in as inboundAk); substituting another pool
     // account would collapse a multi-account pool to one credential and break
     // off-account models (#3106), so first-resolvable-in-pool-order is only the
-    // fallback when no account matches. BILI_CODEARTS_REF
+    // fallback when no account matches. TRILLION_CODEARTS_REF
     // pins a specific credential ref instead. The loopback markers carry
     // ak/sk/token to the proxy, which re-signs every egress body it produces
     // (src/apig-resign.ts). Credential refresh stays the plugin's job: when
     // a credential expires the upstream 401 is visible and the plugin's next
     // successful refresh re-arms through this same resolver. The pinned ref
-    // comes from resolveResignSettings(): env BILI_CODEARTS_REF wins over the
+    // comes from resolveResignSettings(): env TRILLION_CODEARTS_REF wins over the
     // config file's "resign": {"credentialRef": …}.
     let credentialsService: { resolve?: (ref: string) => Promise<{ value?: string } | undefined> } | undefined;
     if (typeof ctx.inject === "function") {
@@ -3141,7 +3142,7 @@ export function _resetDshNewerBuildNoteForTest(): void {
  *  settle-retry exhausted STILL threw, the gate stops re-settling (a disposed
  *  ctx stays disposed for the host's lifetime, #3578). The hook exists so
  *  tests exercise the cadence without wall-clock waits (same discipline as
- *  BILI_MODEL_INFO_RETRY_MS). */
+ *  TRILLION_MODEL_INFO_RETRY_MS). */
 const DEFAULT_THREW_RETRY = { attempts: 3, delayMs: 250, giveUpStreak: 3 };
 let threwRetry = { ...DEFAULT_THREW_RETRY };
 

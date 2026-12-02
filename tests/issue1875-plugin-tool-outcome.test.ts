@@ -156,11 +156,11 @@ describe("#1875: MCP shim maps failure/refusal receipts to isError", () => {
         const addr = server.address();
         const port = typeof addr === "object" && addr ? addr.port : 0;
         origin = `http://127.0.0.1:${port}`;
-        process.env.BILI_MCP_PROXY = origin;
+        process.env.TRILLION_MCP_PROXY = origin;
     });
 
     afterEach(async () => {
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
         if (server) await new Promise<void>((r) => server!.close(() => r()));
         server = null;
     });

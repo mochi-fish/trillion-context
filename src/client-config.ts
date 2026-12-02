@@ -2141,7 +2141,7 @@ export function collectModelWindows(config: ClientConfig, scope?: ModelWindowSco
 
 /** Configured max output per model id (#971): the same sources as
  *  collectModelWindows, reduced to the id → maxOutput map the launcher hands
- *  the proxy via BILI_LAUNCHER_MODEL_MAX_OUTPUTS. */
+ *  the proxy via TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS. */
 export function collectModelMaxOutputs(config: ClientConfig, scope?: ModelWindowScope): Record<string, number> {
     const out: Record<string, number> = {};
     const add = (wins: ModelWindow[] | undefined): void => {

@@ -29,34 +29,34 @@ function withEnv(env: Record<string, string | undefined>, fn: () => void): void 
 const HERMETIC_CONFIG = `/tmp/bili-mode-label-hermetic-${process.pid}.json`;
 
 function withHermeticConfig(fn: () => void): void {
-    withEnv({ BILI_CONFIG_FILE: HERMETIC_CONFIG }, fn);
+    withEnv({ TRILLION_CONFIG_FILE: HERMETIC_CONFIG }, fn);
 }
 
 test("storage mode label: env matrix matches the store's effective resolution", () => {
     withHermeticConfig(() => {
-    withEnv({ BILI_STORAGE_UNIFIED: undefined, BILI_ENCRYPTION_KEY: undefined }, () => {
+    withEnv({ TRILLION_STORAGE_UNIFIED: undefined, TRILLION_ENCRYPTION_KEY: undefined }, () => {
         // absent everywhere now resolves to the FULL default (#3818 flip of
         // the #2815 rollout) — the label must say so; explicit shadow stays
         // reachable in the rows below
         assert.equal(storageStatusLabel(), "storage: full (unified-first reads, dual-write)");
     });
     for (const v of ["1", "true", "shadow"]) {
-        withEnv({ BILI_STORAGE_UNIFIED: v, BILI_ENCRYPTION_KEY: undefined }, () => {
-            assert.equal(storageStatusLabel(), "storage: shadow (dual-write dry-run → index.db)", `BILI_STORAGE_UNIFIED=${v}`);
+        withEnv({ TRILLION_STORAGE_UNIFIED: v, TRILLION_ENCRYPTION_KEY: undefined }, () => {
+            assert.equal(storageStatusLabel(), "storage: shadow (dual-write dry-run → index.db)", `TRILLION_STORAGE_UNIFIED=${v}`);
         });
     }
-    withEnv({ BILI_STORAGE_UNIFIED: "full", BILI_ENCRYPTION_KEY: undefined }, () => {
+    withEnv({ TRILLION_STORAGE_UNIFIED: "full", TRILLION_ENCRYPTION_KEY: undefined }, () => {
         assert.equal(storageStatusLabel(), "storage: full (unified-first reads, dual-write)");
     });
     for (const v of ["full", "unified"]) {
-        withEnv({ BILI_STORAGE_UNIFIED: v, BILI_ENCRYPTION_KEY: undefined }, () => {
-            assert.equal(storageStatusLabel(), "storage: full (unified-first reads, dual-write)", `BILI_STORAGE_UNIFIED=${v}`);
+        withEnv({ TRILLION_STORAGE_UNIFIED: v, TRILLION_ENCRYPTION_KEY: undefined }, () => {
+            assert.equal(storageStatusLabel(), "storage: full (unified-first reads, dual-write)", `TRILLION_STORAGE_UNIFIED=${v}`);
         });
     }
     // encryption is a hard opt-out: the label must show the downgrade, never
     // claim the mode the sidecar refused to open in
-    withEnv({ BILI_STORAGE_UNIFIED: "full", BILI_ENCRYPTION_KEY: "00".repeat(32) }, () => {
-        assert.equal(storageStatusLabel(), "storage: full requested — blocked by BILI_ENCRYPTION_KEY, running legacy-only");
+    withEnv({ TRILLION_STORAGE_UNIFIED: "full", TRILLION_ENCRYPTION_KEY: "00".repeat(32) }, () => {
+        assert.equal(storageStatusLabel(), "storage: full requested — blocked by TRILLION_ENCRYPTION_KEY, running legacy-only");
     });
     });
 });

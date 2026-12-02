@@ -152,7 +152,7 @@ test("#5782: a session heavier than the WHOLE budget warns once per cold load wi
         assert.deepEqual(poolIds(), [], "ungraced heavy session evicted like before");
         const reloaded = getSession("heavy"); // reload → grace + warn
         assert.ok(reloaded.coldLoadedAt !== undefined);
-        assert.ok(warns.some(w => w.includes("exceeds the WHOLE resident pool budget") && w.includes("BILI_SESSION_RESIDENT_MAX_BYTES")), `actionable warn emitted: ${JSON.stringify(warns)}`);
+        assert.ok(warns.some(w => w.includes("exceeds the WHOLE resident pool budget") && w.includes("TRILLION_SESSION_RESIDENT_MAX_BYTES")), `actionable warn emitted: ${JSON.stringify(warns)}`);
         const small = getSession("small-sess"); // a normal small reload must NOT warn
         small.metadata.blob = "s".repeat(1_000);
         markDirty(small);

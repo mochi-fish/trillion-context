@@ -74,16 +74,16 @@ async function withUnhealthyOrigin<T>(fn: (origin: string) => Promise<T>): Promi
 
 test("planNativeZcode resolves kill-switches > attach > spawn", () => {
     assert.deepEqual(planNativeZcode({}), { mode: "spawn" });
-    assert.deepEqual(planNativeZcode({ BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeZcode({ BILI_NATIVE_ZCODE: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeZcode({ BILI_PROVIDER_REWRITES: "" }), { mode: "off" });
-    assert.deepEqual(planNativeZcode({ BILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:9999" });
-    assert.deepEqual(planNativeZcode({ BILLION_CONTEXT_PROXY: "https://127.0.0.1:8787" }), { mode: "attach", attachOrigin: "https://127.0.0.1:8787" });
+    assert.deepEqual(planNativeZcode({ TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeZcode({ TRILLION_NATIVE_ZCODE: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeZcode({ TRILLION_PROVIDER_REWRITES: "" }), { mode: "off" });
+    assert.deepEqual(planNativeZcode({ TRILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:9999" });
+    assert.deepEqual(planNativeZcode({ TRILLION_CONTEXT_PROXY: "https://127.0.0.1:8787" }), { mode: "attach", attachOrigin: "https://127.0.0.1:8787" });
     assert.deepEqual(
-        planNativeZcode({ BILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999", BILLION_CONTEXT_PROXY: "https://127.0.0.1:8787" }),
+        planNativeZcode({ TRILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999", TRILLION_CONTEXT_PROXY: "https://127.0.0.1:8787" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:9999" },
     );
-    assert.deepEqual(planNativeZcode({ BILLION_CONTEXT_ATTACH: "not-a-url" }), { mode: "spawn" });
+    assert.deepEqual(planNativeZcode({ TRILLION_CONTEXT_ATTACH: "not-a-url" }), { mode: "spawn" });
 });
 
 test("probeProxyHealth accepts any live proxy answer and rejects failures", async () => {
@@ -199,7 +199,7 @@ test("bootstrapZcodeNative honors the off plan without touching the proxy", asyn
     try {
         let called = false;
         const out = await bootstrapZcodeNative({
-            env: { BILI_NATIVE_ZCODE: "0" },
+            env: { TRILLION_NATIVE_ZCODE: "0" },
             dataDir: dir,
             ensureProxy: async () => {
                 called = true;
@@ -217,7 +217,7 @@ test("bootstrapZcodeNative attaches to a healthy proxy and routes", async () => 
     const dir = dataDir();
     try {
         await withHealthServer(async (origin) => {
-            const out = await bootstrapZcodeNative({ env: { BILLION_CONTEXT_ATTACH: origin }, dataDir: dir, log: () => {} });
+            const out = await bootstrapZcodeNative({ env: { TRILLION_CONTEXT_ATTACH: origin }, dataDir: dir, log: () => {} });
             assert.equal(out.mode, "active");
             if (out.mode !== "active") return;
             assert.equal(out.attached, true);
@@ -235,7 +235,7 @@ test("bootstrapZcodeNative fails closed on an unhealthy attach target", async ()
     try {
         await withUnhealthyOrigin(async (origin) => {
             await assert.rejects(
-                bootstrapZcodeNative({ env: { BILLION_CONTEXT_ATTACH: origin }, dataDir: dir, log: () => {}, healthDeadlineMs: 300 }),
+                bootstrapZcodeNative({ env: { TRILLION_CONTEXT_ATTACH: origin }, dataDir: dir, log: () => {}, healthDeadlineMs: 300 }),
                 /not healthy/,
             );
         });
@@ -353,7 +353,7 @@ test("bootstrapZcodeNative degrades (no proxy bring-up) on the v3.14+ signing st
         const out = await bootstrapZcodeNative({
             // route:"plans" is the scope where the signing wall still blocks
             // the whole store (#1622): plan accounts ARE the signing accounts.
-            env: { BILI_ZCODE_ROUTE: "plans" },
+            env: { TRILLION_ZCODE_ROUTE: "plans" },
             dataDir: dir,
             log: (m) => logs.push(m),
             ensureProxy: async () => {
@@ -495,7 +495,7 @@ test('bootstrapZcodeNative respects zcode route:"none" without proxy bring-up (#
         let proxyTouched = false;
         const logs: string[] = [];
         const out = await bootstrapZcodeNative({
-            env: { BILI_ZCODE_ROUTE: "none" },
+            env: { TRILLION_ZCODE_ROUTE: "none" },
             dataDir: dir,
             log: (m) => logs.push(m),
             ensureProxy: async () => {
@@ -514,9 +514,9 @@ test('bootstrapZcodeNative respects zcode route:"none" without proxy bring-up (#
 
 test("resolveZcodeNativePort: env-only explicit override, undefined without one (#1622/#1660)", async () => {
     const { resolveZcodeNativePort, zcodeDirectPrefixes } = await import("../src/config.ts");
-    assert.equal(resolveZcodeNativePort({ BILI_ZCODE_PORT: "41234" }), 41234);
-    assert.equal(resolveZcodeNativePort({ BILI_ZCODE_PORT: "not-a-port" }), undefined);
-    assert.equal(resolveZcodeNativePort({ BILI_ZCODE_PORT: "70000" }), undefined);
+    assert.equal(resolveZcodeNativePort({ TRILLION_ZCODE_PORT: "41234" }), 41234);
+    assert.equal(resolveZcodeNativePort({ TRILLION_ZCODE_PORT: "not-a-port" }), undefined);
+    assert.equal(resolveZcodeNativePort({ TRILLION_ZCODE_PORT: "70000" }), undefined);
     assert.equal(resolveZcodeNativePort({}), undefined, "#1660: no default — the zcode lane rides the zone preference");
     const dir = mkdtempSync(path.join(tmpdir(), "zcode-native-config-"));
     const cfg = path.join(dir, "providers.json");
@@ -823,7 +823,7 @@ test("planZcodeRouting classifies the no-route world before any bring-up (#1892)
     try {
         const logs: string[] = [];
         assert.deepEqual(
-            planZcodeRouting({ env: { BILI_ZCODE_ROUTE: "plans" }, dataDir: dir, log: (m) => logs.push(m) }),
+            planZcodeRouting({ env: { TRILLION_ZCODE_ROUTE: "plans" }, dataDir: dir, log: (m) => logs.push(m) }),
             { routable: false, reason: "signing" },
         );
         assert.match(logs.join(" "), /client[- ]signing/);

@@ -97,8 +97,8 @@ test("/__trillion/ and /trillion/ reach the same handlers as /__bili/ and /bili/
     mkdirSync(root, { recursive: true });
     const cfg = path.join(root, "trillion-context.json");
     writeFileSync(cfg, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfg;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfg;
 
     const up = await startMockUpstream();
     const proxy = await makeProxy(up.origin);
@@ -139,8 +139,8 @@ test("/__trillion/ and /trillion/ reach the same handlers as /__bili/ and /bili/
             assert.ok(up.hits.slice(n).includes("POST /v1/messages"), `/${seg}/ tunnels to the embedded upstream: ${JSON.stringify(up.hits.slice(n))}`);
         }
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         await up.close();

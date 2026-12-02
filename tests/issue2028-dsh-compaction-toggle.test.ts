@@ -41,19 +41,19 @@ function captureLogs(): { captured: Captured[]; stop: () => void } {
     return { captured, stop: () => setLogCapture(null) };
 }
 
-/** Point BILI_CONFIG_FILE at a temp file (or a missing path when body is
+/** Point TRILLION_CONFIG_FILE at a temp file (or a missing path when body is
  *  null) for the duration of fn, restoring the previous value afterwards. */
 function withConfig(body: string | null, fn: () => void): void {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-issue2028-"));
     const file = path.join(dir, "billion-context.json");
     if (body !== null) writeFileSync(file, body, "utf8");
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = file;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         fn();
     } finally {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
         rmrf(dir);
     }
 }
@@ -102,14 +102,14 @@ test("#3666: legacy top-level allowDshCompaction gets its own warning, not the g
     }
 });
 
-test("#3666: stale BILI_ALLOW_DSH_COMPACTION env warns once per process and changes nothing", () => {
+test("#3666: stale TRILLION_ALLOW_DSH_COMPACTION env warns once per process and changes nothing", () => {
     const { captured, stop } = captureLogs();
     try {
-        loadOptions({ BILI_ALLOW_DSH_COMPACTION: "1" });
+        loadOptions({ TRILLION_ALLOW_DSH_COMPACTION: "1" });
         let warns = removedWarns(captured);
         assert.equal(warns.length, 1, `expected 1 env removal warning, got: ${captured.map((e) => e.msg).join(" | ")}`);
-        assert.ok(warns[0].msg.includes("BILI_ALLOW_DSH_COMPACTION"), warns[0].msg);
-        loadOptions({ BILI_ALLOW_DSH_COMPACTION: "1" });
+        assert.ok(warns[0].msg.includes("TRILLION_ALLOW_DSH_COMPACTION"), warns[0].msg);
+        loadOptions({ TRILLION_ALLOW_DSH_COMPACTION: "1" });
         warns = removedWarns(captured);
         assert.equal(warns.length, 1, "env warning is once per process");
         assert.ok(!("allowDshCompaction" in loadOptions({})), "the option itself is gone from ProxyOptions");
@@ -122,7 +122,7 @@ test("#3666: refusal message states the unconditional contract (dead opt-in poin
     const body = dshCompactionRefusal("openai").body as { error: { message: string } };
     assert.ok(!body.error.message.includes("standard-bili-auto-off"), "stale preset reference must be gone");
     assert.ok(body.error.message.includes("unconditional") && body.error.message.includes("#3651"), body.error.message);
-    assert.ok(!body.error.message.includes("BILI_ALLOW_DSH_COMPACTION"), "dead env pointer must be gone");
+    assert.ok(!body.error.message.includes("TRILLION_ALLOW_DSH_COMPACTION"), "dead env pointer must be gone");
 });
 
 // ---------------------------------------------------------------------------
@@ -191,8 +191,8 @@ test("#3666: web API no longer exposes or accepts the switch; the guard refuses 
     mkdirSync(root, { recursive: true });
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
 
     const received: string[] = [];
     const mock = http.createServer((req, res) => {
@@ -275,8 +275,8 @@ test("#3666: web API no longer exposes or accepts the switch; the guard refuses 
         assert.equal(r.status, 400);
         assert.match(r.body, /expected providers/);
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
         await closeServer(bili);
         await closeServer(mock);
         rmrf(root);

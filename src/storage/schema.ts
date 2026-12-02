@@ -94,7 +94,7 @@ export const STORAGE_SCHEMA_VERSION = 11;
  *  disk use and crash-recovery replay bounded. Per-connection setting: each
  *  process that opens the shared index applies its own copy (#2671 topology).
  *  Tunable since #3250 via storage.walJournalSizeLimitBytes /
- *  BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (resolved by src/knobs.ts). */
+ *  TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (resolved by src/knobs.ts). */
 export const WAL_JOURNAL_SIZE_LIMIT = 8 * 1024 * 1024;
 
 /** Connection pragmas for every index.db opener. The journal cap is

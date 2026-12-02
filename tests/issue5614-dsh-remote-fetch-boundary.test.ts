@@ -29,9 +29,9 @@ import test from "node:test";
 
 // Hermetic posture (same as the sibling dsh tests): nothing here may depend on
 // this machine's real proxy/env wiring.
-delete process.env.BILI_PROVIDER_REWRITES;
-delete process.env.BILI_NATIVE_DSH;
-delete process.env.BILLION_CONTEXT_PLUGIN;
+delete process.env.TRILLION_PROVIDER_REWRITES;
+delete process.env.TRILLION_NATIVE_DSH;
+delete process.env.TRILLION_CONTEXT_PLUGIN;
 
 import {
     apply,
@@ -138,11 +138,11 @@ async function withSetup(fn: (handle: CtxHandle) => Promise<void>): Promise<void
     __resetConversationRecallForTests();
     const home = mkdtempSync(join(tmpdir(), "dsh-fetch-boundary-"));
     const saved: Record<string, string | undefined> = {};
-    for (const key of ["BILLION_CONTEXT_PROXY", "DSH_HOME", "BILLION_CONTEXT_PLUGIN", "BILI_NATIVE_DSH", "BILI_PROVIDER_REWRITES"]) {
+    for (const key of ["TRILLION_CONTEXT_PROXY", "DSH_HOME", "TRILLION_CONTEXT_PLUGIN", "TRILLION_NATIVE_DSH", "TRILLION_PROVIDER_REWRITES"]) {
         saved[key] = process.env[key];
     }
     const proxy = await startMockProxy();
-    process.env.BILLION_CONTEXT_PROXY = proxy.origin;
+    process.env.TRILLION_CONTEXT_PROXY = proxy.origin;
     process.env.DSH_HOME = home;
     _resetRegisterForTest(proxy.origin);
     const handle = makeCtx();
@@ -209,7 +209,7 @@ test("#5614 dsh remote: a new model op from a stale transport context still comp
             return send(input, init);
         });
         try {
-            const proxyOrigin = process.env.BILLION_CONTEXT_PROXY as string;
+            const proxyOrigin = process.env.TRILLION_CONTEXT_PROXY as string;
             const hostContext = new AsyncLocalStorage<{ tag?: string }>();
             const firedStages: string[] = [];
             const sids: Array<string | undefined> = [];
@@ -300,7 +300,7 @@ test("#5614 dsh remote: concurrent model ops keep their own scope (no cross-talk
             return send(input, init);
         });
         try {
-            const proxyOrigin = process.env.BILLION_CONTEXT_PROXY as string;
+            const proxyOrigin = process.env.TRILLION_CONTEXT_PROXY as string;
             await globalThis.fetch(`${proxyOrigin}/v1/seed`);
             assert.ok(capturedStale);
             const seen: Array<string | undefined> = [];

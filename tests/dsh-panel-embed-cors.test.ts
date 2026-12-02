@@ -56,8 +56,8 @@ test("embed face echoes access-control-allow-origin for cross-origin pane probes
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     const port = 8033 + (process.pid % 500);
     const opts: ProxyOptions = {
@@ -129,7 +129,7 @@ test("embed face echoes access-control-allow-origin for cross-origin pane probes
         const fileLike = await request(actualPort, { host: trusted, origin: "file://" });
         assert.equal(fileLike.status, 403, "other non-http schemes stay rejected");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }

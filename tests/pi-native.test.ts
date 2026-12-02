@@ -12,20 +12,20 @@ import { ensureProxyRunning, type SpawnChild, type SpawnFn } from "../src/launch
 
 // #1135 wiring tests drive verifyAttachAndRecover against a dead target — cap
 // the routed-evidence grace so the probe fails fast instead of paying the 5s default.
-process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "30";
+process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "30";
 
 // #3501: a dev shell running pi through a launcher exports a live attach
-// target; verifyAttachAndRecover reads BILLION_CONTEXT_ATTACH explicitly, so
+// target; verifyAttachAndRecover reads TRILLION_CONTEXT_ATTACH explicitly, so
 // every suite below must start from a clean slate or it silently binds to the
 // real proxy instead of the mock it set up.
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 // #820 coexistence: standalone billion-context-pi checks env at load time, so
 // the marker must be set synchronously during module evaluation (before our
-// async bootstrap writes BILLION_CONTEXT_PROXY) for its action-time back-off.
+// async bootstrap writes TRILLION_CONTEXT_PROXY) for its action-time back-off.
 test("module evaluation marks the process as a native pi host", () => {
-    assert.equal(process.env.BILLION_CONTEXT_NATIVE, "pi");
+    assert.equal(process.env.TRILLION_CONTEXT_NATIVE, "pi");
 });
 
 test("shouldBootstrapNative: true in a bare host with no bili env", () => {
@@ -33,14 +33,14 @@ test("shouldBootstrapNative: true in a bare host with no bili env", () => {
 });
 
 test("shouldBootstrapNative: false when the plugin or native mode is opted out", () => {
-    assert.equal(shouldBootstrapNative({ BILLION_CONTEXT_PLUGIN: "0" }), false);
-    assert.equal(shouldBootstrapNative({ BILI_NATIVE_PI: "0" }), false);
+    assert.equal(shouldBootstrapNative({ TRILLION_CONTEXT_PLUGIN: "0" }), false);
+    assert.equal(shouldBootstrapNative({ TRILLION_NATIVE_PI: "0" }), false);
 });
 
 test("shouldBootstrapNative: false when a bili launch already owns a proxy", () => {
-    assert.equal(shouldBootstrapNative({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }), false);
-    assert.equal(shouldBootstrapNative({ BILLION_CONTEXT_PROXY: "  " }), true);
-    assert.equal(shouldBootstrapNative({ BILI_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), false);
+    assert.equal(shouldBootstrapNative({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }), false);
+    assert.equal(shouldBootstrapNative({ TRILLION_CONTEXT_PROXY: "  " }), true);
+    assert.equal(shouldBootstrapNative({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), false);
 });
 
 test("nativeProxyScriptPath: dist/agent/pi-native.js resolves to the package bin", () => {
@@ -94,7 +94,7 @@ test("ensureProxyRunning: deps.scriptPath overrides process.argv[1] for the spaw
 
 // #939 co-residence net: a legacy billion-context-pi entry that survived the
 // installer (project scope, or installed after `bili plugin install pi`)
-// double-compresses silently — 0.1.71's BILLION_CONTEXT_PROXY check runs at
+// double-compresses silently — 0.1.71's TRILLION_CONTEXT_PROXY check runs at
 // factory time, before this entry's async bootstrap writes it, and the
 // fetch-layer rewrite keeps the baseUrl clean. The scan is the only voice in
 // that window, so its matcher must catch every legacy form and nothing else.
@@ -140,62 +140,62 @@ test("planNativePi: default is the in-process inline lane (#5428 restores the #4
     // Explicit opt-out (env off / file false) plans the spawned server, and
     // an ANNOUNCED attach target still beats the default (see next test).
     assert.deepEqual(planNativePi({}), { mode: "inline" }, "default is inline (#5428 default flip)");
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "" }), { mode: "inline" }, "blank env folds to unset → default inline");
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "0" }), { mode: "spawn" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "" }), { mode: "inline" }, "blank env folds to unset → default inline");
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "0" }), { mode: "spawn" });
     assert.deepEqual(planNativePi({}, false), { mode: "spawn" });
     assert.deepEqual(planNativePi({}, true), { mode: "inline" });
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_NATIVE_PI: "0" }), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_NATIVE_PI: "0" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), { mode: "off" });
 });
 
-test("planNativePi: a preset BILLION_CONTEXT_PROXY is an attach target, not a stand-down", () => {
+test("planNativePi: a preset TRILLION_CONTEXT_PROXY is an attach target, not a stand-down", () => {
     // #1795 regression: the pseudo-attach hole used to resolve a preset proxy
     // to "off" (gate closed), disarming the fetch intercept entirely so every
     // model request went direct and uncompressed.
     assert.deepEqual(
-        planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
+        planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:36485" },
     );
     assert.deepEqual(
-        planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485/" }),
+        planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485/" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:36485" },
     );
     // kill switches and a /bili/ launch still win over the preset
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILI_PROVIDER_REWRITES: "{}" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_PROVIDER_REWRITES: "{}" }), { mode: "off" });
     // a garbage / blank preset is no attach origin at all — the #5428 inline
     // DEFAULT arms, never dead-off
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PROXY: "garbage" }), { mode: "inline" });
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PROXY: "  " }), { mode: "inline" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PROXY: "garbage" }), { mode: "inline" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PROXY: "  " }), { mode: "inline" });
 });
 
-test("planNativePi: explicit BILLION_CONTEXT_ATTACH wins over the env preset", () => {
+test("planNativePi: explicit TRILLION_CONTEXT_ATTACH wins over the env preset", () => {
     assert.deepEqual(
-        planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
+        planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
         { mode: "attach", attachOrigin: "http://10.0.0.5:9000" },
     );
 });
 
-test("#3278: BILI_PI_INLINE plans the no-server lane and outranks ambient attach envs", () => {
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "1" }), { mode: "inline" });
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "true" }), { mode: "inline" });
+test("#3278: TRILLION_PI_INLINE plans the no-server lane and outranks ambient attach envs", () => {
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "1" }), { mode: "inline" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "true" }), { mode: "inline" });
     // explicit opt-in beats a preset proxy / explicit attach — it decides WHERE
     // compression runs, not which proxy to use
     assert.deepEqual(
-        planNativePi({ BILI_PI_INLINE: "1", BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
+        planNativePi({ TRILLION_PI_INLINE: "1", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
         { mode: "inline" },
     );
     assert.deepEqual(
-        planNativePi({ BILI_PI_INLINE: "1", BILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
+        planNativePi({ TRILLION_PI_INLINE: "1", TRILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
         { mode: "inline" },
     );
     // kill switches and /bili/ launches still win over everything
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "1", BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "1", BILI_NATIVE_PI: "0" }), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "1", BILI_PROVIDER_REWRITES: "{}" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "1", TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "1", TRILLION_NATIVE_PI: "0" }), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "1", TRILLION_PROVIDER_REWRITES: "{}" }), { mode: "off" });
     // unset / off values: unset = the #5428 inline default; explicit off = spawn
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "0" }), { mode: "spawn" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "0" }), { mode: "spawn" });
     assert.deepEqual(planNativePi({}), { mode: "inline" }, "default is inline (#5428 default flip)");
 });
 
@@ -203,40 +203,40 @@ test("#3278: pi.inline (config file) enables the lane; env resolves over it", ()
     // file value alone enables; it also outranks ambient attach envs like the env does
     assert.deepEqual(planNativePi({}, true), { mode: "inline" });
     assert.deepEqual(
-        planNativePi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }, true),
+        planNativePi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }, true),
         { mode: "inline" },
     );
     // explicit env off disables over the file
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "0" }, true), { mode: "spawn" });
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "false" }, true), { mode: "spawn" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "0" }, true), { mode: "spawn" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "false" }, true), { mode: "spawn" });
     // explicit env on enables over a false file value
-    assert.deepEqual(planNativePi({ BILI_PI_INLINE: "1" }, false), { mode: "inline" });
+    assert.deepEqual(planNativePi({ TRILLION_PI_INLINE: "1" }, false), { mode: "inline" });
     assert.deepEqual(planNativePi({}, false), { mode: "spawn" }, "explicit file false opts out of the #5428 inline default");
     // kill switches and /bili/ launches still win over the file
-    assert.deepEqual(planNativePi({ BILLION_CONTEXT_PLUGIN: "0" }, true), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_NATIVE_PI: "0" }, true), { mode: "off" });
-    assert.deepEqual(planNativePi({ BILI_PROVIDER_REWRITES: "{}" }, true), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_CONTEXT_PLUGIN: "0" }, true), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_NATIVE_PI: "0" }, true), { mode: "off" });
+    assert.deepEqual(planNativePi({ TRILLION_PROVIDER_REWRITES: "{}" }, true), { mode: "off" });
 });
 
 test("#3278: armNativePi(inline) freezes the pseudo-origin synchronously without spawning", () => {
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     try {
         _resetNativeStateForTest();
         armNativePi({ mode: "inline" });
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, INLINE_ORIGIN);
-        assert.equal(process.env.BILLION_CONTEXT_NATIVE, "pi");
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, INLINE_ORIGIN);
+        assert.equal(process.env.TRILLION_CONTEXT_NATIVE, "pi");
         // armed but LAZY under NODE_TEST_CONTEXT — invoking it here would
         // bootstrap a real engine against the ambient XDG dirs
         assert.equal(typeof _stateRespawnForTest(), "function", "respawn seam armed");
     } finally {
         _resetNativeStateForTest();
-        if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
     }
 });
 
 test("#1135 wiring: a dead attach target falls back to a spawned proxy", async () => {
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     try {
         _resetNativeStateForTest();
         let spawned = 0;
@@ -251,16 +251,16 @@ test("#1135 wiring: a dead attach target falls back to a spawned proxy", async (
         const landed = await _stateRespawnForTest()!();
         assert.equal(landed, "http://127.0.0.1:7777");
         assert.ok(spawned >= 1);
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:7777");
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:7777");
     } finally {
-        if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
         _resetNativeStateForTest();
     }
 });
 
 test("#1135 wiring: a healthy attach target stays attached (no migration, no spawn)", async () => {
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     const server = createServer((req, res) => {
         if (req.url === "/__bili/plugin/manifest") {
             res.setHeader("content-type", "application/json");
@@ -283,11 +283,11 @@ test("#1135 wiring: a healthy attach target stays attached (no migration, no spa
         const landed = await _stateRespawnForTest()!();
         assert.equal(landed, `http://127.0.0.1:${port}`, "healthy target resolves to itself");
         assert.equal(spawned, 0, "no fallback spawn for a healthy target");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, `http://127.0.0.1:${port}`);
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, `http://127.0.0.1:${port}`);
     } finally {
         server.close();
-        if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
         _resetNativeStateForTest();
     }
 });
@@ -326,7 +326,7 @@ test("#3501 wiring: pre-planted routed evidence from an admin-gated origin does 
     const model = await startGatedModelOrigin();
     try {
         _resetNativeStateForTest();
-        process.env.BILLION_CONTEXT_ATTACH = attachOrigin;
+        process.env.TRILLION_CONTEXT_ATTACH = attachOrigin;
         _noteRoutedForTest(`${model.origin}/bili/${R3501_UPSTREAM}`);
         let spawned = 0;
         _setSpawnForTest(async () => {
@@ -338,13 +338,13 @@ test("#3501 wiring: pre-planted routed evidence from an admin-gated origin does 
         assert.equal(landed, attachOrigin, "recovery probes the explicit plugin endpoint, not the model-only origin");
         assert.equal(spawned, 0, "a second proxy must not be spawned for an API-only model route");
         assert.equal(model.manifestHits(), 0, "pre-existing model-route evidence must not override explicit attach");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, attachOrigin);
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, attachOrigin);
     } finally {
         attach.closeAllConnections?.();
         attach.close();
         model.close();
-        delete process.env.BILLION_CONTEXT_ATTACH;
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_ATTACH;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         _setSpawnForTest(undefined);
         _resetNativeStateForTest();
     }
@@ -365,7 +365,7 @@ test("#3501 wiring: late routed evidence from an admin-gated origin does not reb
     const model = await startGatedModelOrigin();
     try {
         _resetNativeStateForTest();
-        process.env.BILLION_CONTEXT_ATTACH = attachOrigin;
+        process.env.TRILLION_CONTEXT_ATTACH = attachOrigin;
         let spawned = 0;
         _setSpawnForTest(async () => {
             spawned++;
@@ -380,14 +380,14 @@ test("#3501 wiring: late routed evidence from an admin-gated origin does not reb
             await new Promise((r) => setTimeout(r, 10));
         }
         assert.equal(model.manifestHits(), 1, "the hook liveness-probes the late routed origin exactly once");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, attachOrigin, "a failing probe must not rebind off the healthy explicit endpoint");
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, attachOrigin, "a failing probe must not rebind off the healthy explicit endpoint");
         assert.equal(spawned, 0);
     } finally {
         attach.closeAllConnections?.();
         attach.close();
         model.close();
-        delete process.env.BILLION_CONTEXT_ATTACH;
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_ATTACH;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         _setSpawnForTest(undefined);
         _resetNativeStateForTest();
     }

@@ -104,7 +104,7 @@ keep as-is):
 | Layer | Mechanism | Default after merge |
 |---|---|---|
 | Session-id recognition (incl. new names `x-conversation-id`, `agent-session-id`) | ungated; value is client-supplied, used as a local key only, never forwarded | active for all installs |
-| Message-id harvesting (proxy reads client-local transcripts/sqlite: claude-code, codebuddy, mcode, goose, qwen-code) | `env BILI_IDENTITY_HARVEST` **or** cohort `rollout.features.identityChannelHarvest` (either alone enables) × loopback source only | **off** everywhere until opted in |
+| Message-id harvesting (proxy reads client-local transcripts/sqlite: claude-code, codebuddy, mcode, goose, qwen-code) | `env TRILLION_IDENTITY_HARVEST` **or** cohort `rollout.features.identityChannelHarvest` (either alone enables) × loopback source only | **off** everywhere until opted in |
 | Row pinning (stamped/harvested ids written into stored-row identity, both wires) | pre-existing cohort `pluginLaneServerHistory` | 0% (unchanged) |
 | Strip-before-upstream of internal id fields/headers | unconditional | neutral (fields were never supposed to leave) |
 

@@ -11,9 +11,9 @@ import type { UnifiedStore } from "../src/storage/store.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 const ROOT = mkdtempSync(path.join(tmpdir(), "bili-lazy-narrow-"));
-process.env.BILI_CONFIG_FILE = path.join(ROOT, "no-config.json");
-process.env.BILI_PERSIST_ZSTD = "0";
-delete process.env.BILI_STORAGE_JSON_WRITER;
+process.env.TRILLION_CONFIG_FILE = path.join(ROOT, "no-config.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+delete process.env.TRILLION_STORAGE_JSON_WRITER;
 test.after(() => rmrf(ROOT));
 
 type SavedFields = { metadata: Record<string, unknown>; blockContents: Record<string, BlockContent> };
@@ -47,7 +47,7 @@ function makeSession(id: string, source: string): Session {
 }
 
 function fixture(t: TestContext, mode: "full" | "legacy"): { store: SessionStore; dir: string } {
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     const dir = mkdtempSync(path.join(ROOT, `${mode}-`));
     const store = new SessionStore({ dir, enabled: true, debounceMs: 60_000 });
     t.after(() => store.closeQuietly());

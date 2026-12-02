@@ -110,19 +110,19 @@ test("buildKiroEnv: HTTPS_PROXY + combined CA on SSL_CERT_FILE and NODE_EXTRA_CA
     assert.equal(env.HTTP_PROXY, undefined);
     assert.equal(env.SSL_CERT_FILE, "/ca/combined-ca.pem");
     assert.equal(env.NODE_EXTRA_CA_CERTS, "/ca/combined-ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:18787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:18787");
     assert.equal(env.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(env.no_proxy, "localhost,127.0.0.1,::1");
     assert.equal(env.KEEP, "1");
     assert.equal(env.PATH, "/usr/bin");
 });
 
-test("resolveClientCommand: kiro launches kiro-cli (PATH, else ~/.local/bin/kiro-cli; BILI_CLIENT_BIN wins)", () => {
+test("resolveClientCommand: kiro launches kiro-cli (PATH, else ~/.local/bin/kiro-cli; TRILLION_CLIENT_BIN wins)", () => {
     const noPath = { PATH: path.join(os.tmpdir(), "bili-kiro-empty-path") };
     if (process.platform !== "win32") {
         assert.equal(resolveClientCommand("kiro", noPath, "darwin").command, path.join(os.homedir(), ".local", "bin", "kiro-cli"));
     }
-    assert.equal(resolveClientCommand("kiro", { ...noPath, BILI_CLIENT_BIN: "/opt/kiro/kiro-cli" }).command, "/opt/kiro/kiro-cli");
+    assert.equal(resolveClientCommand("kiro", { ...noPath, TRILLION_CLIENT_BIN: "/opt/kiro/kiro-cli" }).command, "/opt/kiro/kiro-cli");
 });
 
 test("judge role restore: only built-in re-voicings, overridable by config, applied to a copy", async () => {

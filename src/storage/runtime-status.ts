@@ -18,7 +18,7 @@
  *                    SessionStore constructor is the single mode-resolution
  *                    seam, so it also owns the requested-mode record.
  *
- * The BILI_ENCRYPTION_KEY opt-out is INTENTIONAL legacy-only (index.db would
+ * The TRILLION_ENCRYPTION_KEY opt-out is INTENTIONAL legacy-only (index.db would
  * hold cleartext payloads); it is reported as intentionalOptOut and must NOT
  * raise the degraded warning.
  */
@@ -42,7 +42,7 @@ interface RuntimeState {
     /** Recorded by the SessionStore constructor; null only before first store build. */
     requested: StorageMode | null;
     encryptionBlocked: boolean;
-    /** #3135 ②/#3818: persistence disabled (BILI_PERSIST=0 / enabled:false) — intentional legacy-only, never warns. */
+    /** #3135 ②/#3818: persistence disabled (TRILLION_PERSIST=0 / enabled:false) — intentional legacy-only, never warns. */
     persistDisabled: boolean;
     sidecar: UnifiedShadow | null;
     sidecarOpenError: string | null;
@@ -269,7 +269,7 @@ interface StorageRuntimeStatus {
     effective: "legacy" | "shadow" | "full";
     /** Requested a unified mode but the sidecar is not carrying data. */
     degraded: boolean;
-    /** BILI_ENCRYPTION_KEY opt-out or disabled persistence — intentional legacy-only, never warns. */
+    /** TRILLION_ENCRYPTION_KEY opt-out or disabled persistence — intentional legacy-only, never warns. */
     intentionalOptOut: boolean;
     /** Human-readable degrade cause (set iff degraded). */
     reason: string | null;
@@ -436,7 +436,7 @@ export function storageDiagnosticsLines(ctx: { sessions: number; storageLogLines
     const lines: string[] = [
         "--- storage ---",
         `requested mode: ${st.requested}`,
-        `effective mode: ${st.effective}${st.intentionalOptOut ? " (BILI_ENCRYPTION_KEY opt-out — intentional)" : ""}`,
+        `effective mode: ${st.effective}${st.intentionalOptOut ? " (TRILLION_ENCRYPTION_KEY opt-out — intentional)" : ""}`,
         ...(st.degraded && st.reason ? [`degrade reason: ${st.reason}`] : []),
         `engine: ${st.engine ? `${st.engine.name}/${st.engine.source}${state.sidecarOpenError !== null && !isNoEngineError(state.sidecarOpenError) ? " (resolved, but index.db open failed — see degrade reason)" : ""}` : "none"}`,
         `engine bootstrap: ${st.bootstrap ?? "not run"}`,
@@ -444,15 +444,15 @@ export function storageDiagnosticsLines(ctx: { sessions: number; storageLogLines
             `bootstrap failure marker: at=${new Date(st.bootstrapFailure.atMs).toISOString()} reason="${st.bootstrapFailure.reason}"${st.cooldownRemainingMs ? ` (cooldown ~${Math.round(st.cooldownRemainingMs / 60_000)}m remaining, until ${new Date(st.bootstrapFailure.atMs + COOLDOWN_MS).toISOString()})` : ""}`,
             `force immediate retry: delete ${bootstrapFailureMarkerPath()} and restart`,
         ] : []),
-        `BILI_STORAGE_UNIFIED: ${env.BILI_STORAGE_UNIFIED ?? "(unset)"}`,
+        `TRILLION_STORAGE_UNIFIED: ${env.TRILLION_STORAGE_UNIFIED ?? "(unset)"}`,
         `storage.unified (config file): ${fileUnified ?? "(unset)"}`,
-        `BILI_STORAGE_JSON_WRITER: ${env.BILI_STORAGE_JSON_WRITER ?? "(unset)"}`,
+        `TRILLION_STORAGE_JSON_WRITER: ${env.TRILLION_STORAGE_JSON_WRITER ?? "(unset)"}`,
         `storage.jsonWriter (config file): ${fileJsonWriter ?? "(unset)"}`,
-        `BILI_SQLITE_AUTO_DOWNLOAD: ${env.BILI_SQLITE_AUTO_DOWNLOAD ?? "(unset)"}`,
+        `TRILLION_SQLITE_AUTO_DOWNLOAD: ${env.TRILLION_SQLITE_AUTO_DOWNLOAD ?? "(unset)"}`,
         `storage.sqliteAutoDownload (config file): ${fileAutoDownload ?? "(unset)"}`,
-        `BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: ${env.BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES ?? "(unset)"}`,
+        `TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: ${env.TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES ?? "(unset)"}`,
         `storage.walJournalSizeLimitBytes (config file): ${fileWalLimit ?? "(unset)"}`,
-        `BILI_ENCRYPTION_KEY set: ${env.BILI_ENCRYPTION_KEY !== undefined && env.BILI_ENCRYPTION_KEY !== "" ? "yes" : "no"}`,
+        `TRILLION_ENCRYPTION_KEY set: ${env.TRILLION_ENCRYPTION_KEY !== undefined && env.TRILLION_ENCRYPTION_KEY !== "" ? "yes" : "no"}`,
         `sessions on disk: ${ctx.sessions}`,
         // #5408: name the frozen sessions in the diagnostics blob — before
         // this the only trace of an hours-long freeze was old drift lines.

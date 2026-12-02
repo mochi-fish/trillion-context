@@ -5,7 +5,7 @@
 // the storage report now passes the same unconditional publish-boundary net as
 // the rest: credential shapes scrubbed, non-public URL hosts masked, and user-
 // identifying $HOME prefixes rewritten to ~ — regardless of the local
-// BILI_LOG_MASK_HOSTS preference, and equivalently in the copied blob AND the
+// TRILLION_LOG_MASK_HOSTS preference, and equivalently in the copied blob AND the
 // prefilled issue body.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ import { buildDiagnostics } from "../src/web/diagnostics.js";
 import { isMaskHostsEnabled, maskPathsForPublish, redactForPublish, setMaskHostsEnabled } from "../src/log-mask.js";
 import { bootstrapFailureMarkerPath } from "../src/storage/engine-bootstrap.js";
 
-const ENV_KEYS = ["BILI_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
+const ENV_KEYS = ["TRILLION_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
 type EnvSnap = Record<string, string | undefined>;
 
 function saveEnv(): EnvSnap {
@@ -100,7 +100,7 @@ test("#4427 storage-legacy-only blob leaks no credentials, private hosts, or hom
         longLine,
         "[storage] index.db healthy (sqlite unified)",
     ].join("\n") + "\n");
-    const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: stateHome, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, BILI_CONFIG_FILE: path.join(root, "absent.json") };
+    const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: stateHome, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, TRILLION_CONFIG_FILE: path.join(root, "absent.json") };
     try {
         const rep = withEnv(home, env, () => buildDiagnostics("storage-legacy-only"));
         const blob = rep.blob;
@@ -135,7 +135,7 @@ test("#4427 publish redaction holds even when local host-masking is disabled", (
     mkdirSync(path.join(stateHome, "billion-context"), { recursive: true });
     writeFileSync(path.join(stateHome, "billion-context", "bili.log"),
         "[storage] routed call identified via https://corp-relay.internal.corp/v1/model (ECONNRESET)\n");
-    const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: stateHome, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, BILI_CONFIG_FILE: path.join(root, "absent.json") };
+    const env = { DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: stateHome, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, TRILLION_CONFIG_FILE: path.join(root, "absent.json") };
     const prev = isMaskHostsEnabled();
     try {
         setMaskHostsEnabled(false); // operator opted out of LOCAL log host-masking

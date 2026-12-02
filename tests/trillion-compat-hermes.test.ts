@@ -51,6 +51,12 @@ if scenario == "env":
     keys = sorted(k for k in os.environ if k.startswith(("TRILLION_", "BILI_", "BILLION_CONTEXT_")))
     out["env"] = {k: os.environ[k] for k in keys}
     out["log"] = [m for _, m in messages if "environment:" in m]
+    own = {"BILI_X": "old", "BILI_LAUNCH_TOKEN": "stale"}
+    mod.set_own_env(own, "TRILLION_LAUNCH_TOKEN", "t")
+    mod.set_own_env(own, "TRILLION_CONTEXT_PROXY", "http://p")
+    out["own_set"] = dict(own)
+    mod.set_own_env(own, "TRILLION_CONTEXT_PROXY", None)
+    out["own_unset"] = dict(own)
 elif scenario == "roots":
     def case(name, make):
         b = base / name
@@ -76,7 +82,7 @@ elif scenario == "roots":
     case("old-only", old_with_data)
     case("neither", lambda b: None)
     case("new-empty", lambda b: ((b / "trillion-context").mkdir(), old_with_data(b)))
-    # the config file follows its dir; TRILLION_CONFIG_FILE / BILI_CONFIG_FILE win
+    # the config file follows its dir; TRILLION_CONFIG_FILE wins (a legacy BILI_CONFIG_FILE is copied onto it at import)
     cfg = base / "cfg"
     (cfg / "billion-context").mkdir(parents=True)
     os.environ["XDG_CONFIG_HOME"] = str(cfg)
@@ -90,6 +96,7 @@ elif scenario == "roots":
     mod._root_choices.clear()
     out["config_fresh"] = str(mod.config_file_path().relative_to(cfg2))
     os.environ["BILI_CONFIG_FILE"] = str(base / "legacy.json")
+    mod.apply_env_compat(os.environ)
     out["config_bili_env"] = mod.config_file_path().name
     os.environ["TRILLION_CONFIG_FILE"] = str(base / "new.json")
     out["config_trillion_env"] = mod.config_file_path().name
@@ -139,17 +146,38 @@ function run(scenario: string, extraEnv: Record<string, string> = {}): Record<st
 }
 
 describe("hermes python plugin: migration rules", { skip: PY === null && "no python3/python interpreter" }, () => {
-    test("env fold at import: new name wins, TRILLION_* removed, legacy-only names logged", () => {
+    test("env at import: legacy names copied onto unset TRILLION_* (new name wins), legacy kept, legacy-only names logged", () => {
         const out = run("env", { TRILLION_SESSIONS_DIR: "/a", BILI_SESSIONS_DIR: "/b", BILI_FOO: "c", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:9" });
-        assert.deepEqual(out.env, { BILI_ENV_COMPAT: "1", BILI_FOO: "c", BILI_SESSIONS_DIR: "/a", BILLION_CONTEXT_PROXY: "http://127.0.0.1:9" });
+        assert.deepEqual(out.env, {
+            BILI_FOO: "c",
+            BILI_SESSIONS_DIR: "/b",
+            TRILLION_CONTEXT_PROXY: "http://127.0.0.1:9",
+            TRILLION_ENV_COMPAT: "1",
+            TRILLION_FOO: "c",
+            TRILLION_SESSIONS_DIR: "/a",
+        });
         const log = out.log as string[];
         assert.ok(log.some((m) => m.includes("legacy billion-context names in use (BILI_FOO)")), JSON.stringify(log));
         assert.ok(log.some((m) => m.includes("TRILLION_SESSIONS_DIR overrides BILI_SESSIONS_DIR")), JSON.stringify(log));
     });
 
-    test("env fold: a child that inherits the marker does not report the parent's names again", () => {
-        const out = run("env", { BILI_ENV_COMPAT: "1", BILI_FOO: "c" });
+    test("env: a child that inherits the marker copies but does not report the parent's names again", () => {
+        const out = run("env", { TRILLION_ENV_COMPAT: "1", BILI_FOO: "c" });
         assert.deepEqual(out.log, []);
+        assert.equal((out.env as Record<string, string>).TRILLION_FOO, "c");
+    });
+
+    test("env: the marker of the unreleased stage-1 build (BILI_ENV_COMPAT) is not taken for ours", () => {
+        const out = run("env", { BILI_ENV_COMPAT: "1", BILI_FOO: "c" });
+        const log = out.log as string[];
+        assert.ok(log.some((m) => m.includes("legacy billion-context names in use (BILI_FOO)")), JSON.stringify(log));
+        assert.equal((out.env as Record<string, string>).TRILLION_ENV_COMPAT, "1");
+    });
+
+    test("env: set_own_env writes and removes our names under both spellings", () => {
+        const out = run("env");
+        assert.deepEqual(out.own_set, { BILI_X: "old", BILI_LAUNCH_TOKEN: "t", TRILLION_LAUNCH_TOKEN: "t", TRILLION_CONTEXT_PROXY: "http://p", BILLION_CONTEXT_PROXY: "http://p" });
+        assert.deepEqual(out.own_unset, { BILI_X: "old", BILI_LAUNCH_TOKEN: "t", TRILLION_LAUNCH_TOKEN: "t" });
     });
 
     test("roots: new / old-only / neither / new-empty, decided once, nothing moved; config and state follow the dir", () => {

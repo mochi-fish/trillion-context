@@ -19,8 +19,8 @@ import http from "node:http";
 import { apply, maybeRetryForTest, _resetRegisterForTest, _setSpawnForTest, _settleNativeForTest, _stateHeadersForTest, _stateRespawnForTest } from "../src/agent/dsh-native.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 afterEach(() => { void _settleNativeForTest(); });
 
@@ -125,10 +125,10 @@ async function waitFor(cond: () => boolean, what: string): Promise<void> {
 test("#2082 maybeRetry arms a fallback respawn when state.respawn was never armed, and the recovery timer drives retries with zero model traffic (#2082)", async () => {
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-fallback-"));
-    const savedInterval = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
-    const savedRetry = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RECOVERY_INTERVAL_MS = "20";
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
+    const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
         await withEnv({ DSH_HOME: home }, async () => {
             _resetRegisterForTest(undefined); // base-less
@@ -156,7 +156,7 @@ test("#2082 maybeRetry arms a fallback respawn when state.respawn was never arme
             }
         });
     } finally {
-        for (const [k, v] of [["BILI_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["BILI_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
+        for (const [k, v] of [["TRILLION_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["TRILLION_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }
@@ -170,7 +170,7 @@ test("#2082 apply() clears register.dead: a re-activated context recovers after 
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-dead-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             // phase 1: the context is inactive during teardown — registration
             // throws cordis's inactive-context error and the register dies
@@ -201,12 +201,12 @@ test("#2082 apply() clears register.dead: a re-activated context recovers after 
 test("#2082 recovery timer retries through the LATEST context after re-activation — a stale capture would re-poison dead", async () => {
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-staletimer-"));
-    const savedInterval = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
-    const savedRetry = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RECOVERY_INTERVAL_MS = "20";
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
+    const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
 
             // phase 1: ctx1 fails with a TRANSIENT error (not inactive-context)
@@ -245,7 +245,7 @@ test("#2082 recovery timer retries through the LATEST context after re-activatio
             assert.equal(ctx1.registeredTools.length, 0, "nothing registered into the deactivated context");
         });
     } finally {
-        for (const [k, v] of [["BILI_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["BILI_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
+        for (const [k, v] of [["TRILLION_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["TRILLION_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }
@@ -259,7 +259,7 @@ test("#2082 an in-flight registration lands on the LATEST context after a mid-fe
     const proxy = await startMockProxy(300);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2082-inflight-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
 
             // ctx1 starts a registration whose manifest fetch is still in

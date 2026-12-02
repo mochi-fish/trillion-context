@@ -12,7 +12,7 @@ import { rmrf } from "./tmp-rm.ts";
 process.env.NODE_ENV = "test";
 
 // A developer machine may leak ambient bili state into these tests:
-//  - BILLION_CONTEXT_PROXY (any shell launched THROUGH bili) — detectProxyBase
+//  - TRILLION_CONTEXT_PROXY (any shell launched THROUGH bili) — detectProxyBase
 //    would resolve it, the "inert host" tests would fetch a REAL manifest
 //    from the live proxy and register tools (CI has none, local runs broke);
 //  - ~/.pi/acp.json / billion-context.json delegate config — kept inert by
@@ -20,13 +20,13 @@ process.env.NODE_ENV = "test";
 // Strip both for the whole file (restored on exit). The manifest-fetch paths
 // are exercised against the file's own fake servers, exactly like CI.
 const realHome = process.env.HOME;
-const realProxyEnv = process.env.BILLION_CONTEXT_PROXY;
+const realProxyEnv = process.env.TRILLION_CONTEXT_PROXY;
 process.env.HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bc-plugin-agent-"));
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_PROXY;
 process.on("exit", () => {
     try { fs.rmSync(process.env.HOME!, { recursive: true, force: true }); } catch { /* best effort */ }
     process.env.HOME = realHome;
-    if (realProxyEnv !== undefined) process.env.BILLION_CONTEXT_PROXY = realProxyEnv;
+    if (realProxyEnv !== undefined) process.env.TRILLION_CONTEXT_PROXY = realProxyEnv;
 });
 
 import { proxyBaseFromUrl, proxyBaseFromEnv, detectProxyBase, fetchManifest, forwardTool, fetchStatus, destinationRoutedThroughProxy } from "../src/agent/shared.ts";
@@ -61,16 +61,16 @@ test("proxyBaseFromUrl detects /bili/ prefix and returns origin", () => {
     assert.equal(proxyBaseFromUrl("http://x/bili/ftp://y"), undefined);
 });
 
-test("proxyBaseFromEnv accepts BILLION_CONTEXT_PROXY, detectProxyBase honors kill switch", async () => {
-    await withEnv({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8790/", BILLION_CONTEXT_PLUGIN: undefined }, () => {
+test("proxyBaseFromEnv accepts TRILLION_CONTEXT_PROXY, detectProxyBase honors kill switch", async () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8790/", TRILLION_CONTEXT_PLUGIN: undefined }, () => {
         assert.equal(proxyBaseFromEnv(), "http://127.0.0.1:8790");
         assert.equal(detectProxyBase("https://api.example.com/v1"), "http://127.0.0.1:8790");
         assert.equal(detectProxyBase("http://x/bili/https://y"), "http://x");
     });
-    await withEnv({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8790/", BILLION_CONTEXT_PLUGIN: "0" }, () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8790/", TRILLION_CONTEXT_PLUGIN: "0" }, () => {
         assert.equal(detectProxyBase("http://x/bili/https://y"), undefined);
     });
-    await withEnv({ BILLION_CONTEXT_PROXY: "ftp://bad" }, () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: "ftp://bad" }, () => {
         assert.equal(proxyBaseFromEnv(), undefined);
     });
 });
@@ -301,8 +301,8 @@ async function waitForTools(pi: FakePi, count: number, timeoutMs = 15000): Promi
 }
 
 test("#535: provider URL rewrites from env manifest applied at load", () => {
-    const prevRewrites = process.env.BILI_PROVIDER_REWRITES;
-    process.env.BILI_PROVIDER_REWRITES = JSON.stringify({
+    const prevRewrites = process.env.TRILLION_PROVIDER_REWRITES;
+    process.env.TRILLION_PROVIDER_REWRITES = JSON.stringify({
         glm: "http://127.0.0.1:8787/bili/http://127.0.0.1:8199/v1",
         other: "http://127.0.0.1:8787/bili/http://example.com",
     });
@@ -314,40 +314,40 @@ test("#535: provider URL rewrites from env manifest applied at load", () => {
             other: "http://127.0.0.1:8787/bili/http://example.com",
         });
     } finally {
-        if (prevRewrites === undefined) delete process.env.BILI_PROVIDER_REWRITES;
-        else process.env.BILI_PROVIDER_REWRITES = prevRewrites;
+        if (prevRewrites === undefined) delete process.env.TRILLION_PROVIDER_REWRITES;
+        else process.env.TRILLION_PROVIDER_REWRITES = prevRewrites;
     }
 });
 
-test("#535: invalid BILI_PROVIDER_REWRITES JSON → no rewrites applied", () => {
-    const prevRewrites = process.env.BILI_PROVIDER_REWRITES;
-    process.env.BILI_PROVIDER_REWRITES = "{not json";
+test("#535: invalid TRILLION_PROVIDER_REWRITES JSON → no rewrites applied", () => {
+    const prevRewrites = process.env.TRILLION_PROVIDER_REWRITES;
+    process.env.TRILLION_PROVIDER_REWRITES = "{not json";
     try {
         const pi = makeFakePi();
         createBiliPlugin()(pi as never);
         assert.equal(pi.providers.size, 0);
     } finally {
-        if (prevRewrites === undefined) delete process.env.BILI_PROVIDER_REWRITES;
-        else process.env.BILI_PROVIDER_REWRITES = prevRewrites;
+        if (prevRewrites === undefined) delete process.env.TRILLION_PROVIDER_REWRITES;
+        else process.env.TRILLION_PROVIDER_REWRITES = prevRewrites;
     }
 });
 
 test("#535: non-http(s) manifest entries are dropped", () => {
-    const prevRewrites = process.env.BILI_PROVIDER_REWRITES;
-    process.env.BILI_PROVIDER_REWRITES = JSON.stringify({ good: "http://x.example/v1", bad: "ftp://x.example", bad2: "not-a-url" });
+    const prevRewrites = process.env.TRILLION_PROVIDER_REWRITES;
+    process.env.TRILLION_PROVIDER_REWRITES = JSON.stringify({ good: "http://x.example/v1", bad: "ftp://x.example", bad2: "not-a-url" });
     try {
         const pi = makeFakePi();
         createBiliPlugin()(pi as never);
         assert.deepEqual(Object.fromEntries(pi.providers), { good: "http://x.example/v1" });
     } finally {
-        if (prevRewrites === undefined) delete process.env.BILI_PROVIDER_REWRITES;
-        else process.env.BILI_PROVIDER_REWRITES = prevRewrites;
+        if (prevRewrites === undefined) delete process.env.TRILLION_PROVIDER_REWRITES;
+        else process.env.TRILLION_PROVIDER_REWRITES = prevRewrites;
     }
 });
 
 test("#535/#851: session_before_compact cancels only auto compaction under bili launch", async () => {
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
     try {
         const pi = makeFakePi();
         createBiliPlugin("pi")(pi as never);
@@ -377,37 +377,37 @@ test("#535/#851: session_before_compact cancels only auto compaction under bili 
         ompEnd({}, undefined);
         assert.equal(await ompHandler({}, undefined), undefined, "aborted auto pass (end before hook) leaves manual unblocked");
     } finally {
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });
 
 test("#535/#519: no proxy at factory time → cancel inert until a proxy appears", async () => {
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    delete process.env.TRILLION_CONTEXT_PROXY;
     try {
         const pi = makeFakePi();
         createBiliPlugin("pi")(pi as never);
         const handler = pi.events.get("session_before_compact");
         assert.ok(handler, "handler registered; arming decided at event time");
         assert.equal(await handler({ reason: "threshold" }, undefined), undefined, "no proxy → native compaction untouched");
-        // native mode (#519): BILLION_CONTEXT_PROXY lands only AFTER the factory ran
-        process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+        // native mode (#519): TRILLION_CONTEXT_PROXY lands only AFTER the factory ran
+        process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
         assert.deepEqual(await handler({ reason: "threshold" }, undefined), { cancel: true });
         assert.deepEqual(await handler({ reason: "overflow" }, undefined), { cancel: true });
         assert.equal(await handler({ reason: "manual" }, undefined), undefined, "manual /compact stays user-owned");
         // /bili/ baseUrl routing (no env at all) arms the cancel too
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         const biliCtx = { model: { baseUrl: "http://127.0.0.1:8787/bili/https://api.example.com/v1" } };
         assert.deepEqual(await handler({ reason: "threshold" }, biliCtx), { cancel: true });
     } finally {
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });
 
 test("#1382: compaction cancel requires evidence the proxy carries this conversation", async () => {
-    // Native mode sets BILLION_CONTEXT_PROXY for the whole process, but a
+    // Native mode sets TRILLION_CONTEXT_PROXY for the whole process, but a
     // provider like pi-claude-bridge runs its own child process against
     // upstream directly (model.baseUrl = literal "claude-bridge") — the proxy
     // never saw this conversation. Cancelling there killed ALL compaction:
@@ -430,7 +430,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     try {
         // (A) The reported repro: non-http(s) provider AND the proxy has no
         // such conversation → threshold/overflow must NOT be cancelled.
-        await withEnv({ BILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -442,7 +442,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // (B) The veto alone: even if the proxy CONFIRMS the conversation id
         // (stale state from an earlier proxied phase of the same session), a
         // non-http(s) baseUrl means this turn's traffic cannot reach it.
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -451,7 +451,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
 
         // (C) Positive evidence via the proxy: http provider, fresh instance
         // (no local stamp), proxy confirms it carries the conversation → cancel.
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -461,7 +461,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
         // (D) http provider whose traffic bypasses the proxy (e.g. a custom
         // provider added after launch, never routed through it): no local
         // stamp, proxy has no such conversation → native compaction proceeds.
-        await withEnv({ BILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -478,7 +478,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     // proxy reports the conversation unknown.
     const stampedProxy = await startFakeProxy({ statusOk: false });
     try {
-        await withEnv({ BILLION_CONTEXT_PROXY: stampedProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: stampedProxy.origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const ctx = fakeCtx(stampedProxy, "sess-stamped");
@@ -504,7 +504,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
             s.close(() => resolve(port));
         });
     });
-    await withEnv({ BILLION_CONTEXT_PROXY: `http://127.0.0.1:${probePort}` }, async () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: `http://127.0.0.1:${probePort}` }, async () => {
         const pi = makeFakePi();
         createBiliPlugin("pi")(pi as never);
         const handler = pi.events.get("session_before_compact")!;
@@ -516,7 +516,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     const runOmpCase = async (statusOk: boolean, expectCancel: boolean, label: string): Promise<void> => {
         const proxy = await startFakeProxy({ statusOk });
         try {
-            await withEnv({ BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+            await withEnv({ TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
                 const omp = makeFakePi();
                 createBiliPlugin("omp")(omp as never);
                 const handler = omp.events.get("session_before_compact")!;
@@ -535,7 +535,7 @@ test("#1382: compaction cancel requires evidence the proxy carries this conversa
     // evidence — the cancel holds even though the proxy reports unknown.
     const identityProxy = await startFakeProxy({ statusOk: false });
     try {
-        await withEnv({ BILLION_CONTEXT_PROXY: identityProxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: identityProxy.origin }, async () => {
             const omp = makeFakePi();
             createBiliPlugin("omp")(omp as never);
             // #1403: pck stamping (the identity signal) only fires for
@@ -555,7 +555,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
     // #1383's stopgap vetoed ALL non-http(s) baseUrls (e.g. pi-claude-bridge's literal
     // "claude-bridge"), so a proxy's mere existence could never claim compaction for
     // traffic that bypasses it. #1392 narrows that veto: an explicitly opted-in provider
-    // (BILI_NON_HTTP_PROVIDERS) falls through to the SAME carriage-evidence gate. Opt-in
+    // (TRILLION_NON_HTTP_PROVIDERS) falls through to the SAME carriage-evidence gate. Opt-in
     // widens the candidate set only — unrouted traffic still never cancels (#1382 invariant).
     const bridgeCtx = {
         sessionManager: { getSessionId: () => "sess-optin" },
@@ -567,7 +567,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
     try {
         // (A) Unopted-in: byte-for-byte the #1382/stopgap behavior — even though the proxy
         // confirms carriage here, no opt-in means the non-http(s) veto still holds.
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin, BILI_NON_HTTP_PROVIDERS: undefined }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: undefined }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -576,7 +576,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
 
         // (B) Opted-in but UNROUTED: the veto lifts, yet there is no carriage evidence (no
         // local stamp + proxy reports unknown) → still no cancel. This IS the safety property.
-        await withEnv({ BILLION_CONTEXT_PROXY: unknownProxy.origin, BILI_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: unknownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -585,7 +585,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
 
         // (C) Opted-in AND routed: the proxy confirms it carries this conversation → the
         // cancel now correctly fires (the whole point of the opt-in).
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin, BILI_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -594,7 +594,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
 
         // (D) Mismatched allowlist id: opting in a DIFFERENT provider does not lift the veto
         // for this one — ids match exactly, so a typo cannot accidentally opt a provider in.
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin, BILI_NON_HTTP_PROVIDERS: "some-other-provider" }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "some-other-provider" }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const handler = pi.events.get("session_before_compact")!;
@@ -604,9 +604,9 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
         // (E) [#1392 Phase A guard] Opt-in widens ONLY the compaction-ownership candidate
         // set — it must never widen wire-side routing: a non-http baseUrl stays outside
         // destinationRoutedThroughProxy (no /bili/ rewrites, no stamped cache keys, no MITM
-        // candidacy), whatever BILI_NON_HTTP_PROVIDERS says. Guards Phase B against
+        // candidacy), whatever TRILLION_NON_HTTP_PROVIDERS says. Guards Phase B against
         // accidentally wiring the flag into stamp eligibility.
-        await withEnv({ BILLION_CONTEXT_PROXY: knownProxy.origin, BILI_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_NON_HTTP_PROVIDERS: "claude-bridge" }, async () => {
             assert.equal(destinationRoutedThroughProxy("claude-bridge"), false, "opt-in must not route a non-http baseUrl through the proxy wire surface");
             assert.equal(destinationRoutedThroughProxy("claude-bridge://x"), false, "opaque scheme never parses as routable");
         });
@@ -619,7 +619,7 @@ test("#1392: non-http(s) provider rides bili only when opted in AND carried", as
 test("#1961: virtual-model selection resolves compaction ownership from the physical route", async () => {
     // pi 0.99+ virtual models (router/auto, api "pi-virtual") carry an empty
     // baseUrl — the selection names a router, not a destination. With no
-    // BILLION_CONTEXT_PROXY in env (manual /bili/-wrapped models.json routing),
+    // TRILLION_CONTEXT_PROXY in env (manual /bili/-wrapped models.json routing),
     // detectProxyBase("") had nothing to read, so ownsCompaction bailed even
     // though the physical requests reached the proxy → double compression.
     // Ownership now resolves from where the traffic actually went: the latest
@@ -656,7 +656,7 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
         // non-existent method once let this tier pass tests as dead code on
         // the live host (#1943 lesson, restated for #1961).
         const wrappedRegistry = (origin: string) => ({ find: (provider: string, modelId: string) => (provider === "anthropic" && modelId === "claude-x" ? { baseUrl: `${origin}/bili/https://api.anthropic.com/v1` } : undefined) });
-        const noProxyEnv = { BILLION_CONTEXT_PROXY: undefined, BILI_PROVIDER_REWRITES: undefined };
+        const noProxyEnv = { TRILLION_CONTEXT_PROXY: undefined, TRILLION_PROVIDER_REWRITES: undefined };
 
         // (A) The reported repro: no env, the registry holds the physically
         // routed (manually /bili/-wrapped) baseUrl of the model that answered
@@ -679,7 +679,7 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
         // event: falls back to ctx.sessionManager.getBranch(), then to the
         // launcher rewrites manifest for the answering provider.
         assert.deepEqual(
-            await run({ BILLION_CONTEXT_PROXY: undefined, BILI_PROVIDER_REWRITES: JSON.stringify({ anthropic: `${knownProxy.origin}/bili/https://api.anthropic.com/v1` }) }, virtualCtx([assistantEntry("anthropic", "claude-x")])),
+            await run({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_PROVIDER_REWRITES: JSON.stringify({ anthropic: `${knownProxy.origin}/bili/https://api.anthropic.com/v1` }) }, virtualCtx([assistantEntry("anthropic", "claude-x")])),
             { cancel: true },
             "getBranch + manifest rewrite resolve the proxy",
         );
@@ -703,7 +703,7 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
         // (F) Fresh session (nothing answered yet): degrades to the env
         // fallback — no candidate without env; old behavior holds with env set.
         assert.equal(await run(noProxyEnv, virtualCtx([])), undefined, "no responses and no env → native compaction proceeds");
-        assert.deepEqual(await run({ BILLION_CONTEXT_PROXY: knownProxy.origin, BILI_PROVIDER_REWRITES: undefined }, virtualCtx([])), { cancel: true }, "env fallback still arms when env is set");
+        assert.deepEqual(await run({ TRILLION_CONTEXT_PROXY: knownProxy.origin, TRILLION_PROVIDER_REWRITES: undefined }, virtualCtx([])), { cancel: true }, "env fallback still arms when env is set");
 
         // (G) Local-stamp fast path is reachable for virtual sessions too:
         // before_provider_headers resolves the same way, stamps the sid, and
@@ -738,9 +738,9 @@ test("#1961: virtual-model selection resolves compaction ownership from the phys
 
         // (I) Kill switch wins over every virtual-model candidate.
         assert.equal(
-            await run({ BILLION_CONTEXT_PLUGIN: "0", BILLION_CONTEXT_PROXY: undefined, BILI_PROVIDER_REWRITES: undefined }, virtualCtx([assistantEntry("anthropic", "claude-x")], { modelRegistry: wrappedRegistry(knownProxy.origin) }), [assistantEntry("anthropic", "claude-x")]),
+            await run({ TRILLION_CONTEXT_PLUGIN: "0", TRILLION_CONTEXT_PROXY: undefined, TRILLION_PROVIDER_REWRITES: undefined }, virtualCtx([assistantEntry("anthropic", "claude-x")], { modelRegistry: wrappedRegistry(knownProxy.origin) }), [assistantEntry("anthropic", "claude-x")]),
             undefined,
-            "BILLION_CONTEXT_PLUGIN=0 disables ownership even for virtual routes",
+            "TRILLION_CONTEXT_PLUGIN=0 disables ownership even for virtual routes",
         );
     } finally {
         await unknownProxy.close();
@@ -805,11 +805,11 @@ test("#2204: a business-failure receipt (ok:true + outcome:failure) reaches the 
 test("#2416: registered tools track the respawned proxy origin — live re-read per call, no restart", async () => {
     const oldProxy = await startFakeProxy();
     const newProxy = await startFakeProxy();
-    const prevEnv = process.env.BILLION_CONTEXT_PROXY;
+    const prevEnv = process.env.TRILLION_CONTEXT_PROXY;
     // Native-mode shape: the model baseUrl is the REAL upstream (no /bili/
-    // prefix), so the proxy origin lives ONLY in BILLION_CONTEXT_PROXY — the
+    // prefix), so the proxy origin lives ONLY in TRILLION_CONTEXT_PROXY — the
     // channel the interceptor rewrites when it respawns the proxy mid-session
-    // (pi-native.ts writes process.env.BILLION_CONTEXT_PROXY on
+    // (pi-native.ts writes process.env.TRILLION_CONTEXT_PROXY on
     // (re-)establishment). The captured-at-registration base must not outlive
     // the origin it names.
     const ctx = {
@@ -817,7 +817,7 @@ test("#2416: registered tools track the respawned proxy origin — live re-read 
         model: { contextWindow: 1000000, baseUrl: "https://api.example.com/v1" },
         cwd: "/tmp",
     };
-    process.env.BILLION_CONTEXT_PROXY = oldProxy.origin;
+    process.env.TRILLION_CONTEXT_PROXY = oldProxy.origin;
     try {
         const pi = makeFakePi();
         biliPlugin(pi as never);
@@ -830,15 +830,15 @@ test("#2416: registered tools track the respawned proxy origin — live re-read 
         // Respawn: the old proxy dies and the interceptor publishes the new
         // origin through the env channel. No host restart, no re-registration.
         await oldProxy.close();
-        process.env.BILLION_CONTEXT_PROXY = newProxy.origin;
+        process.env.TRILLION_CONTEXT_PROXY = newProxy.origin;
         out = await pi.tools[0]!.execute("call-2", { content: [] }, undefined, undefined, ctx);
         assert.equal(out.isError, undefined, "the tool must reach the respawned proxy, not keep firing at the dead port");
         assert.match(out.content[0]!.text, /\[Compressed/);
         assert.deepEqual(newProxy.toolCalls, [{ conversationId: "sess-42", tool: "compress", args: { content: [] }, nativeCaller: true, toolCallId: "call-2" }]);
         assert.equal(oldProxy.toolCalls.length, 1, "nothing further may hit the dead origin");
     } finally {
-        if (prevEnv === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevEnv;
         await Promise.allSettled([oldProxy.close(), newProxy.close()]);
     }
 });
@@ -1130,7 +1130,7 @@ test("#1217: launcher-mode manifest fetch is primed at extension load time", asy
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
         const ctx = { sessionManager: { getSessionId: () => "sess-42" }, model: { contextWindow: 1000000, baseUrl: "https://api.example.com/v1" } };
-        await withEnv({ BILLION_CONTEXT_PROXY: origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const deadline = Date.now() + 5000;
@@ -1180,7 +1180,7 @@ test("#1217: a failed manifest prime falls back to the event-time fetch and retr
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
         const ctx = { sessionManager: { getSessionId: () => "sess-42" }, model: { contextWindow: 1000000, baseUrl: "https://api.example.com/v1" } };
-        await withEnv({ BILLION_CONTEXT_PROXY: origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: origin }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi", { retryIntervalMs: 500 })(pi as never);
             // Request #1 = the failed load-time prime; request #2 = the
@@ -1234,11 +1234,11 @@ test("#1217: kill switch suppresses the load-time manifest prime", async () => {
     await once(server, "listening");
     const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
-        await withEnv({ BILLION_CONTEXT_PROXY: origin, BILLION_CONTEXT_PLUGIN: "0" }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: origin, TRILLION_CONTEXT_PLUGIN: "0" }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             await sleep(50);
-            assert.equal(manifestHits, 0, "BILLION_CONTEXT_PLUGIN=0 must keep the plugin fully inert at load time");
+            assert.equal(manifestHits, 0, "TRILLION_CONTEXT_PLUGIN=0 must keep the plugin fully inert at load time");
         });
     } finally {
         server.close();
@@ -1365,7 +1365,7 @@ test("/acp command is registered and renders proxy status", async () => {
 });
 
 test("/acp command warns when no proxy is detected", async () => {
-    await withEnv({ BILLION_CONTEXT_PROXY: undefined }, async () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
         const pi = makeFakePi();
         biliPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
@@ -1388,7 +1388,7 @@ test("/acp command warns when no proxy is detected", async () => {
 });
 
 test("/acp no-proxy warning offers the remove exit for omp without billion-context-pi mention", async () => {
-    await withEnv({ BILLION_CONTEXT_PROXY: undefined }, async () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
         const pi = makeFakePi();
         ompPlugin(pi as never);
         const cmd = pi.commands.get("acp")!;
@@ -1702,7 +1702,7 @@ test("/acp-cache falls back to raw-text notify when the host has no sendMessage 
 });
 
 test("/acp-cache warns when no proxy is detected (#800)", async () => {
-    await withEnv({ BILLION_CONTEXT_PROXY: undefined }, async () => {
+    await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
         const pi = makeFakePi();
         createBiliPlugin()(pi as never);
         const cmd = pi.commands.get("acp-cache")!;
@@ -1946,7 +1946,7 @@ test("/acp-rule `clear <text>` records the text instead of wiping (#1399)", asyn
 test("omp entry reports x-bili-plugin: omp without env vars", async () => {
     const proxy = await startFakeProxy();
     try {
-        await withEnv({ BILLION_CONTEXT_PLUGIN_AGENT: undefined, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PLUGIN_AGENT: undefined, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             const pi = makeFakePi();
             ompPlugin(pi as never);
             await pi.events.get("session_start")!({}, fakeCtx(undefined));
@@ -1955,7 +1955,7 @@ test("omp entry reports x-bili-plugin: omp without env vars", async () => {
             await pi.events.get("before_provider_headers")!({ headers }, fakeCtx(undefined));
             assert.equal(headers["x-bili-plugin"], "omp");
         });
-        await withEnv({ BILLION_CONTEXT_PLUGIN_AGENT: "omp", BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PLUGIN_AGENT: "omp", TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             const pi = makeFakePi();
             biliPlugin(pi as never);
             await pi.events.get("session_start")!({}, fakeCtx(undefined));
@@ -1964,7 +1964,7 @@ test("omp entry reports x-bili-plugin: omp without env vars", async () => {
             await pi.events.get("before_provider_headers")!({ headers }, fakeCtx(undefined));
             assert.equal(headers["x-bili-plugin"], "omp");
         });
-        await withEnv({ BILLION_CONTEXT_PLUGIN_AGENT: undefined }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PLUGIN_AGENT: undefined }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("dsh")(pi as never);
             const ctx = { sessionManager: { getSessionId: () => "s" }, model: { baseUrl: `${proxy.origin}/bili/https://x` } };
@@ -1986,7 +1986,7 @@ function hintEnv(home: string, piAgentDir: string): Record<string, string> {
         OPENCODE_CONFIG: path.join(home, ".config/opencode/opencode.json"),
         CLAUDE_CONFIG_DIR: home,
         CLAUDE: "/nonexistent/bili-claude-stub",
-        BILI_MCP_PROXY: "http://127.0.0.1:8787",
+        TRILLION_MCP_PROXY: "http://127.0.0.1:8787",
     };
 }
 
@@ -2114,7 +2114,7 @@ test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HO
         assert.match(toml, /\[mcp_servers\.bili\]\ncommand = /);
         // #1660: no baked origin — the MCP shell discovers the live proxy at
         // startup (env > instance file > 8787), so the block cannot go stale.
-        assert.doesNotMatch(toml, /BILI_MCP_PROXY/);
+        assert.doesNotMatch(toml, /TRILLION_MCP_PROXY/);
         fs.writeFileSync(path.join(home, "config.toml"), toml + "\n[mcp_servers.other]\ncommand = \"x\"\n");
         assert.match(pluginInstall("codex"), /already installed/);
         // a user-tampered command (their own node path) is not canonical →
@@ -2141,14 +2141,14 @@ test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HO
         // schema). Legacy blocks carried a baked env origin — the heal must
         // drop it, not preserve it (#1660).
         const selfRoot = path.dirname(path.dirname(path.resolve("src/plugin-install.ts")));
-        const malformed = `[mcp_servers.other]\ncommand = "x"\n[mcp_servers.bili]\ncommand = "node"\nargs = '[\"${path.join(selfRoot, "dist", "mcp.js")}\"]'\nenv = { BILI_MCP_PROXY = "http://127.0.0.1:8787" }\n`;
+        const malformed = `[mcp_servers.other]\ncommand = "x"\n[mcp_servers.bili]\ncommand = "node"\nargs = '[\"${path.join(selfRoot, "dist", "mcp.js")}\"]'\nenv = { TRILLION_MCP_PROXY = "http://127.0.0.1:8787" }\n`;
         fs.writeFileSync(path.join(home, "config.toml"), malformed);
         const healedMsg = pluginInstall("codex");
         assert.match(healedMsg, /repaired args: was not an array/);
         const tomlHealed = fs.readFileSync(path.join(home, "config.toml"), "utf8");
         assert.match(tomlHealed, /args = \[/);
         assert.doesNotMatch(tomlHealed, /args = '\[/);
-        assert.doesNotMatch(tomlHealed, /BILI_MCP_PROXY/, "legacy baked origin dropped on heal (#1660)");
+        assert.doesNotMatch(tomlHealed, /TRILLION_MCP_PROXY/, "legacy baked origin dropped on heal (#1660)");
         assert.match(tomlHealed, /\[mcp_servers\.other\]\ncommand = "x"\n/);
         // A now-canonical block stays "already installed" on rerun.
         assert.match(pluginInstall("codex"), /already installed/);
@@ -2165,13 +2165,13 @@ test("plugin install/remove roundtrips for pi/omp/codex/opencode under a fake HO
         const ocInstallMsg = pluginInstall("opencode");
         assert.match(ocInstallMsg, /installed/);
         // #926: default install adds NO mcp.bili (native plugin provides the
-        // tools); --with-mcp opts in and pins only via explicit BILI_MCP_PROXY.
+        // tools); --with-mcp opts in and pins only via explicit TRILLION_MCP_PROXY.
         assert.match(ocInstallMsg, /mcp\.bili not written/);
         const ocWithMcp = pluginInstall("opencode", { withMcp: true });
-        assert.match(ocWithMcp, /mcp\.bili written \(BILI_MCP_PROXY=http:\/\/127\.0\.0\.1:8787\)/);
+        assert.match(ocWithMcp, /mcp\.bili written \(TRILLION_MCP_PROXY=http:\/\/127\.0\.0\.1:8787\)/);
         let oc = JSON.parse(fs.readFileSync(ocFile, "utf8")) as { mcp?: Record<string, { command: string[]; environment?: Record<string, string> }>; compaction?: Record<string, unknown>; $schema?: string } & Record<string, unknown>;
         assert.equal(oc.mcp?.bili.command[1]!.endsWith(path.join("dist", "mcp.js")), true);
-        assert.equal(oc.mcp?.bili.environment?.BILI_MCP_PROXY, "http://127.0.0.1:8787");
+        assert.equal(oc.mcp?.bili.environment?.TRILLION_MCP_PROXY, "http://127.0.0.1:8787");
         assert.deepEqual(oc[ocKey], ["some-other-plugin", ocPluginDir]);
         assert.match(fs.readFileSync(path.join(ocPluginDir, "index.js"), "utf8").replace(/\\+/g, "/"), /agent\/opencode-native\.js/);
         assert.deepEqual(oc.compaction, { auto: false, buffer: 100 });
@@ -2208,7 +2208,7 @@ test("plugin install opencode without a live proxy: MCP shell skipped, native pl
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc-noproxy-"));
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     try {
-        await withEnv({ OPENCODE_CONFIG: ocFile, BILI_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
+        await withEnv({ OPENCODE_CONFIG: ocFile, TRILLION_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
             const ocKey = pickPluginKey(detectOpencodeMajor());
             const msg = pluginInstall("opencode");
             assert.match(msg, /installed/);
@@ -2236,7 +2236,7 @@ test("plugin install opencode replaces legacy opencode-acp entries — array and
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     fs.mkdirSync(path.dirname(ocFile), { recursive: true });
     try {
-        await withEnv({ OPENCODE_CONFIG: ocFile, BILI_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
+        await withEnv({ OPENCODE_CONFIG: ocFile, TRILLION_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
             const ocKey = pickPluginKey(detectOpencodeMajor());
             const otherKey = ocKey === "plugin" ? "plugins" : "plugin";
             const dir = path.join(home, ".config/opencode/plugins/billion-context");
@@ -2286,7 +2286,7 @@ test("plugin install/remove/status survive a non-object mcp in opencode.json (#8
     const ocFile = path.join(home, ".config/opencode/opencode.json");
     fs.mkdirSync(path.dirname(ocFile), { recursive: true });
     try {
-        await withEnv({ OPENCODE_CONFIG: ocFile, BILI_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
+        await withEnv({ OPENCODE_CONFIG: ocFile, TRILLION_MCP_PROXY: undefined, XDG_STATE_HOME: path.join(home, "state") }, async () => {
             const ocKey = pickPluginKey(detectOpencodeMajor());
             fs.writeFileSync(ocFile, JSON.stringify({ mcp: "totally-broken-string" }));
             const msg = pluginInstall("opencode");
@@ -2381,7 +2381,7 @@ test("omp plugin: scoped matching, existence check, overlay redirect (issue #392
 
 test("resolveProxyOrigin discovers the running proxy via the state file", async () => {
     const state = fs.mkdtempSync(path.join(os.tmpdir(), "bili-state-"));
-    await withEnv({ XDG_STATE_HOME: state, BILI_MCP_PROXY: undefined }, () => {
+    await withEnv({ XDG_STATE_HOME: state, TRILLION_MCP_PROXY: undefined }, () => {
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
         fs.mkdirSync(path.join(state, "trillion-context"), { recursive: true });
         fs.writeFileSync(path.join(state, "trillion-context", "proxy-origin"), "http://127.0.0.1:8792\n");
@@ -2389,7 +2389,7 @@ test("resolveProxyOrigin discovers the running proxy via the state file", async 
         fs.writeFileSync(path.join(state, "trillion-context", "proxy-origin"), "ftp://bad\ngarbage");
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
     });
-    await withEnv({ XDG_STATE_HOME: state, BILI_MCP_PROXY: "http://10.0.0.5:9000" }, () => {
+    await withEnv({ XDG_STATE_HOME: state, TRILLION_MCP_PROXY: "http://10.0.0.5:9000" }, () => {
         assert.equal(resolveProxyOrigin(), "http://10.0.0.5:9000");
     });
     rmrf(state);
@@ -2496,7 +2496,7 @@ test("mcp forwardTool times out against a hanging proxy", async () => {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
     const origin = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
-    await withEnv({ BILI_MCP_PROXY: origin }, async () => {
+    await withEnv({ TRILLION_MCP_PROXY: origin }, async () => {
         await assert.rejects(() => mcpForwardTool("compress", {}, 200), /timed out after 200ms/);
     });
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -2655,8 +2655,8 @@ test("#1362: omp child sessions report parentConversationId in the identity regi
 // #266: omp's chat-completions payloads carry NO conversation signal, so the
 // plugin stamps prompt_cache_key with the omp session id. #1403: pck is a
 // bili-internal identity signal, so it is ONLY stamped when the destination
-// will actually reach the proxy (/bili/-rewritten URL, BILLION_CONTEXT_PROXY
-// origin, or BILI_MITM_HOSTS whitelist) — a strict-schema upstream behind a
+// will actually reach the proxy (/bili/-rewritten URL, TRILLION_CONTEXT_PROXY
+// origin, or TRILLION_MITM_HOSTS whitelist) — a strict-schema upstream behind a
 // blind tunnel would reject the foreign field. The
 // before_provider_request return value REPLACES the whole outgoing payload
 // (omp onPayload chain), so the matrix below drives the real handler and
@@ -2747,28 +2747,28 @@ test("omp before_provider_request stamps prompt_cache_key only for chat-completi
         assert.equal(out, undefined, "external host not routed through the proxy → not stamped (#1403)");
     }
     {
-        const prev = process.env.BILI_MITM_HOSTS;
-        process.env.BILI_MITM_HOSTS = "api.example.com";
+        const prev = process.env.TRILLION_MITM_HOSTS;
+        process.env.TRILLION_MITM_HOSTS = "api.example.com";
         try {
             const pi = mk();
             const out = await pi.events.get("before_provider_request")!({ type: "before_provider_request", payload: { messages: [{ role: "user", content: "hi" }] } }, fakeCtx(undefined, sid)) as Record<string, unknown>;
             assert.equal(out.prompt_cache_key, sid, "MITM-whitelisted external host → stamped (#1403)");
         } finally {
-            if (prev === undefined) delete process.env.BILI_MITM_HOSTS;
-            else process.env.BILI_MITM_HOSTS = prev;
+            if (prev === undefined) delete process.env.TRILLION_MITM_HOSTS;
+            else process.env.TRILLION_MITM_HOSTS = prev;
         }
     }
     {
-        const prev = process.env.BILLION_CONTEXT_PROXY;
-        process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+        const prev = process.env.TRILLION_CONTEXT_PROXY;
+        process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
         try {
             const pi = mk();
             const ctx = { ...fakeCtx(undefined, sid), model: { contextWindow: 1000000, baseUrl: "http://127.0.0.1:8787/v1/messages" } };
             const out = await pi.events.get("before_provider_request")!({ type: "before_provider_request", payload: { messages: [{ role: "user", content: "hi" }] } }, ctx) as Record<string, unknown>;
-            assert.equal(out.prompt_cache_key, sid, "BILLION_CONTEXT_PROXY-matched origin → stamped (#1403)");
+            assert.equal(out.prompt_cache_key, sid, "TRILLION_CONTEXT_PROXY-matched origin → stamped (#1403)");
         } finally {
-            if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-            else process.env.BILLION_CONTEXT_PROXY = prev;
+            if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+            else process.env.TRILLION_CONTEXT_PROXY = prev;
         }
     }
 });
@@ -2839,7 +2839,7 @@ test("#957: omp reports runtime-info via before_provider_request (omp has no hea
 test("before_agent_start awaits tool registration so Turn 1 system prompt includes ACP tools without a Turn 2 codemode_catalog patch", async () => {
     const proxy = await startFakeProxy();
     try {
-        await withEnv({ BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const pi = makeFakePi();
             createBiliPlugin("pi")(pi as never);
             const ctx = fakeCtx(proxy, "sess-before-agent-start");

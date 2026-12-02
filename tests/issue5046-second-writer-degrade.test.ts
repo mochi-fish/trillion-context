@@ -94,7 +94,7 @@ function withEnv(vars: Record<string, string | undefined>, fn: () => void): void
 before(() => {
     root = mkdtempSync(path.join(tmpdir(), "bili-5046-"));
     savedStateHome = process.env.XDG_STATE_HOME;
-    savedLauncherLane = process.env.BILI_LAUNCHER_LANE;
+    savedLauncherLane = process.env.TRILLION_LAUNCHER_LANE;
     foreign = spawn(process.execPath, ["-e", "setTimeout(()=>{},300000)"], { stdio: "ignore" });
     const probe = mkdtempSync(path.join(root, "probe-"));
     try {
@@ -111,8 +111,8 @@ after(() => {
     setLogCapture(null);
     if (savedStateHome === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = savedStateHome;
-    if (savedLauncherLane === undefined) delete process.env.BILI_LAUNCHER_LANE;
-    else process.env.BILI_LAUNCHER_LANE = savedLauncherLane;
+    if (savedLauncherLane === undefined) delete process.env.TRILLION_LAUNCHER_LANE;
+    else process.env.TRILLION_LAUNCHER_LANE = savedLauncherLane;
 });
 
 test("#5046/B final (2026-10-31): live SAME-lane foreign holder ⇒ open succeeds (the formerly-bricked shape), info reported, lock taken over, status wire names the peer", () => {
@@ -124,16 +124,16 @@ test("#5046/B final (2026-10-31): live SAME-lane foreign holder ⇒ open succeed
     writeLock(sessions, foreign.pid!);
     const logs: string[] = [];
     setLogCapture((_level, msg) => logs.push(msg));
-    withEnv({ XDG_STATE_HOME: state, BILI_LAUNCHER_LANE: "dsh" }, () => {
+    withEnv({ XDG_STATE_HOME: state, TRILLION_LAUNCHER_LANE: "dsh" }, () => {
         // Owner decision 2026-10-31: whatever the lane math says, startup must
         // NOT be blocked by a live second writer — this used to THROW here.
-        const shadow = UnifiedShadow.maybeOpen(sessions, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const shadow = UnifiedShadow.maybeOpen(sessions, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "a live same-lane foreign holder must NOT block startup anymore");
         assert.ok(logs.some((m) => m.includes("supported topology")), "#5082/#5091 shared-topology info notice expected");
         assert.ok(!logs.some((m) => m.includes("REFUSED")), "no refusal wording may remain");
         assert.equal(lockHolderPid(sessions), process.pid, "lockfile takeover behavior is unchanged");
         // Loud-but-not-blocking: the web/status wire still surfaces the peer.
-        withEnv({ BILI_STORAGE_UNIFIED: "shadow" }, () => {
+        withEnv({ TRILLION_STORAGE_UNIFIED: "shadow" }, () => {
             const wire = storageStatusWire();
             assert.ok(!wire.degraded, "coexistence is not a degradation");
             assert.equal(wire.secondProcess?.pid, foreign.pid, "live foreign pid stays surfaced on the status wire");
@@ -152,8 +152,8 @@ test("#5046/B final: mixed-version fleet — old marker WITHOUT lane (inline/pre
     writeLock(sessions, foreign.pid!);
     const logs: string[] = [];
     setLogCapture((_level, msg) => logs.push(msg));
-    withEnv({ XDG_STATE_HOME: state, BILI_LAUNCHER_LANE: "dsh" }, () => {
-        const shadow = UnifiedShadow.maybeOpen(sessions, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    withEnv({ XDG_STATE_HOME: state, TRILLION_LAUNCHER_LANE: "dsh" }, () => {
+        const shadow = UnifiedShadow.maybeOpen(sessions, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "an unknown-lane peer must NOT block startup anymore (owner decision 2026-10-31)");
         assert.ok(!logs.some((m) => m.includes("REFUSED")), "no refusal wording may remain");
         shadow!.close();
@@ -170,8 +170,8 @@ test("#5046/B negative: live DIFFERENT-lane foreign holder ⇒ still opens (supp
     writeLock(sessions, foreign.pid!);
     const logs: string[] = [];
     setLogCapture((_level, msg) => logs.push(msg));
-    withEnv({ XDG_STATE_HOME: state, BILI_LAUNCHER_LANE: "dsh" }, () => {
-        const shadow = UnifiedShadow.maybeOpen(sessions, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    withEnv({ XDG_STATE_HOME: state, TRILLION_LAUNCHER_LANE: "dsh" }, () => {
+        const shadow = UnifiedShadow.maybeOpen(sessions, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "cross-lane sharing is the supported topology — must still open");
         assert.ok(logs.some((m) => m.includes("supported topology")), "#5091 shared-topology info notice expected");
         assert.equal(lockHolderPid(sessions), process.pid, "cross-lane takeover keeps the existing behavior");
@@ -189,7 +189,7 @@ test("#5046/B negative: stale lock (dead foreign pid) ⇒ normal open + takeover
     const logs: string[] = [];
     setLogCapture((_level, msg) => logs.push(msg));
     withEnv({ XDG_STATE_HOME: state }, () => {
-        const shadow = UnifiedShadow.maybeOpen(sessions, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const shadow = UnifiedShadow.maybeOpen(sessions, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "a dead pid is a stale lock — normal open");
         assert.equal(lockHolderPid(sessions), process.pid, "stale lock taken over");
         assert.ok(!logs.some((m) => m.includes("REFUSED")), "no refusal for a stale lock");
@@ -206,7 +206,7 @@ test("#5046/B negative: no foreign holder ⇒ original fast path (ENABLED line, 
     const logs: string[] = [];
     setLogCapture((_level, msg) => logs.push(msg));
     withEnv({ XDG_STATE_HOME: state }, () => {
-        const shadow = UnifiedShadow.maybeOpen(sessions, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const shadow = UnifiedShadow.maybeOpen(sessions, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "clean directory opens as before");
         assert.ok(logs.some((m) => m.includes("unified shadow mode ENABLED")), "fast-path ENABLED line expected");
         assert.ok(!logs.some((m) => m.includes("REFUSED")));

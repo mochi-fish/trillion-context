@@ -130,8 +130,8 @@ test("plain proxy panel snapshots do not change raw-history persistence", { time
 });
 
 test("HTTP fork preserves sparse parent ledger before the child's first save", { timeout: 60_000 }, async () => {
-    const oldMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const oldMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const h = await harness(true);
     try {
         await compress(h);
@@ -176,15 +176,15 @@ test("HTTP fork preserves sparse parent ledger before the child's first save", {
     } finally {
         h.store.closeQuietly();
         await h.close();
-        if (oldMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = oldMode;
+        if (oldMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = oldMode;
     }
 });
 
 for (const mode of ["full", "shadow"] as const) {
     test(`HTTP fork recovers committed receipt after envelope failure (${mode})`, { timeout: 60_000 }, async (t) => {
-        const oldMode = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = mode;
+        const oldMode = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = mode;
         const h = await harness(true);
         let recovered: SessionStore | undefined;
         try {
@@ -218,16 +218,16 @@ for (const mode of ["full", "shadow"] as const) {
             recovered?.cancelAll();
             recovered?.closeQuietly();
             await h.close();
-            if (oldMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-            else process.env.BILI_STORAGE_UNIFIED = oldMode;
+            if (oldMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+            else process.env.TRILLION_STORAGE_UNIFIED = oldMode;
         }
     });
 }
 
 test("HTTP fork keeps unified-only JSON writer posture across replay", { timeout: 60_000 }, async () => {
-    const before = { mode: process.env.BILI_STORAGE_UNIFIED, writer: process.env.BILI_STORAGE_JSON_WRITER };
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "off";
+    const before = { mode: process.env.TRILLION_STORAGE_UNIFIED, writer: process.env.TRILLION_STORAGE_JSON_WRITER };
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     const h = await harness(true);
     try {
         const parent = resolveConversation("parent").session!;
@@ -243,14 +243,14 @@ test("HTTP fork keeps unified-only JSON writer posture across replay", { timeout
         h.store.cancelAll();
         await h.close();
         h.store.closeQuietly();
-        if (before.mode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = before.mode;
-        if (before.writer === undefined) delete process.env.BILI_STORAGE_JSON_WRITER; else process.env.BILI_STORAGE_JSON_WRITER = before.writer;
+        if (before.mode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = before.mode;
+        if (before.writer === undefined) delete process.env.TRILLION_STORAGE_JSON_WRITER; else process.env.TRILLION_STORAGE_JSON_WRITER = before.writer;
     }
 });
 
 test("HTTP fork transaction failure never publishes and same request can retry", { timeout: 60_000 }, async (t) => {
-    const oldMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const oldMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const h = await harness(true);
     try {
         const parent = resolveConversation("parent").session!;
@@ -269,7 +269,7 @@ test("HTTP fork transaction failure never publishes and same request can retry",
         h.store.cancelAll();
         await h.close();
         h.store.closeQuietly();
-        if (oldMode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = oldMode;
+        if (oldMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = oldMode;
     }
 });
 
@@ -780,8 +780,8 @@ test("HTTP storage failures: broken dir refuses to start; corrupt index serves f
     const h = await harness();
     // Both failure legs are unified-sidecar behaviors; under the global legacy baseline
     // preload no sqlite open happens at all, so refuse-to-start can never fire there.
-    const oldMode2 = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const oldMode2 = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         // Two failure shapes, per the 2026-10-30 owner policy: (a) an open
         // into a broken directory REFUSES to start (the constructor throws —
@@ -836,8 +836,8 @@ test("HTTP storage failures: broken dir refuses to start; corrupt index serves f
         // the child — the conversation registry is process-wide.
         assert.ok([200, 201].includes((await h.request("/__bili/plugin/fork", req)).status));
     } finally {
-        if (oldMode2 === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = oldMode2;
+        if (oldMode2 === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = oldMode2;
         _setStoreForTest(h.store);
         await h.close();
     }
@@ -951,8 +951,8 @@ for (const corruption of ["missing-ref", "missing-payload", "orphan-payload", "w
 
 for (const storageMode of ["legacy", "full"] as const) {
     test(`HTTP fork revision and originals survive a new proxy process (${storageMode})`, { timeout: 60_000 }, async () => {
-        const previousMode = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = storageMode;
+        const previousMode = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = storageMode;
         const h = await harness(true);
         let child: ReturnType<typeof spawn> | undefined;
         try {
@@ -985,7 +985,7 @@ for (const storageMode of ["legacy", "full"] as const) {
             // supported topology, same dir is split-brain risk. Close our own
             // side before the stand-in proxy boots, so exactly one writer holds
             // the index at a time (this IS the policy, pinned here for real).
-            if (process.env.BILI_STORAGE_UNIFIED !== "legacy") h.store.closeQuietly();
+            if (process.env.TRILLION_STORAGE_UNIFIED !== "legacy") h.store.closeQuietly();
             const code = `import {startServer} from './src/server.ts'; import {SessionStore,_setStoreForTest} from './src/persist.ts'; import {defaultConfig} from 'acp-kernel'; import {_setForTest} from './src/registry.ts'; _setForTest({}); _setStoreForTest(new SessionStore({dir:${JSON.stringify(h.dir + "/sessions")},enabled:true})); const s=await startServer({port:0,host:'127.0.0.1',upstream:${JSON.stringify(h.upstreamUrl)},modelContextLimit:400000,routes:{},kernelConfig:defaultConfig(400000),compress:{injectTool:true,injectNudge:true},promptCache:{routing:'auto'},sessionHeader:'x-acp-session',log:false,debug:false,passthrough:false,autoUpdate:false,mitm:{enabled:false,domains:[]}}); const ready=()=>process.stdout.write(JSON.stringify({port:s.address().port})+'\\n'); if(s.listening)ready();else s.once('listening',ready);`;
             child = spawn(process.execPath, ["--import", "tsx", "--input-type=module", "--eval", code], { cwd: fileURLToPath(new URL("../", import.meta.url)), env: { ...process.env, NODE_ENV: "test" }, stdio: ["ignore", "pipe", "pipe"] });
             let stderr = "";
@@ -1029,8 +1029,8 @@ for (const storageMode of ["legacy", "full"] as const) {
         } finally {
             if (child?.pid && child.exitCode === null && child.signalCode === null) { child.kill("SIGTERM"); await once(child, "exit"); }
             await h.close();
-            if (previousMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-            else process.env.BILI_STORAGE_UNIFIED = previousMode;
+            if (previousMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+            else process.env.TRILLION_STORAGE_UNIFIED = previousMode;
         }
     });
 }
@@ -1392,11 +1392,11 @@ test("HTTP nested summaries expand crossing ancestors and retain independent ori
 
 test("HTTP raw-snapshot retention cap fails closed instead of growing without bound (D-B)", { timeout: 60_000 }, async () => {
     // #2016 review: without a cap every plugin session retains its full raw
-    // history forever. With BILI_PUBLIC_SNAPSHOT_CAP_BYTES set tiny, the
+    // history forever. With TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES set tiny, the
     // session refuses to retain the snapshot and the public endpoints answer
     // 409 SNAPSHOT_UNAVAILABLE with the capped reason — never a stale guess.
-    const previous = process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-    process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
+    const previous = process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+    process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
     const h = await harness();
     try {
         const session = resolveConversation("parent").session!;
@@ -1404,13 +1404,13 @@ test("HTTP raw-snapshot retention cap fails closed instead of growing without bo
         assert.equal(session.metadata.publicSnapshotCapped, true);
         const snapshot = await h.request("/__bili/plugin/snapshot?conversationId=parent");
         assert.equal(snapshot.status, 409);
-        assert.equal((snapshot.body as { error?: string }).error, "Error: raw snapshot exceeded the retention cap (BILI_PUBLIC_SNAPSHOT_CAP_BYTES); fork is refused rather than retaining an unbounded raw copy");
+        assert.equal((snapshot.body as { error?: string }).error, "Error: raw snapshot exceeded the retention cap (TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES); fork is refused rather than retaining an unbounded raw copy");
         const fork = await h.request("/__bili/plugin/fork", { protocolVersion: 1, parentConversationId: "parent", childConversationId: "child", parentRevision: "a".repeat(64), branchPoint: { messageCount: 0, orderHash: createHash("sha256").update("[]").digest("hex") }, orderedMessages: [], idempotencyKey: "op-1" });
         assert.equal(fork.status, 409);
         assert.equal(fork.body.code, "SNAPSHOT_UNAVAILABLE");
     } finally {
-        if (previous === undefined) delete process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-        else process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
+        if (previous === undefined) delete process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+        else process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
         await h.close();
     }
 });
@@ -1431,8 +1431,8 @@ test("HTTP 409 names the failed reconstruction gate on the generic path (#5188)"
 });
 
 test("HTTP raw-snapshot retention cap lifts when the raw history shrinks below it again", { timeout: 60_000 }, async () => {
-    const previous = process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-    process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
+    const previous = process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+    process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
     const h = await harness();
     try {
         const session = getSession("cap-recover");
@@ -1441,14 +1441,14 @@ test("HTTP raw-snapshot retention cap lifts when the raw history shrinks below i
         rememberPluginMessages(session.id, messages, messages);
         assert.equal(session.pluginSnapshot, undefined);
         assert.equal(session.metadata.publicSnapshotCapped, true);
-        process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = String(64 * 1024 * 1024);
+        process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = String(64 * 1024 * 1024);
         rememberPluginMessages(session.id, messages, messages);
         const recovered: unknown = session.pluginSnapshot;
         assert.equal(Array.isArray(recovered) && recovered.length, 1, "an under-cap resend must restore the retained snapshot");
         assert.equal(session.metadata.publicSnapshotCapped, undefined);
     } finally {
-        if (previous === undefined) delete process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-        else process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
+        if (previous === undefined) delete process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+        else process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
         await h.close();
     }
 });
@@ -1501,15 +1501,15 @@ test("HTTP legacy snapshots are remeasured once, then no-op resends stay O(1) wh
         assert.equal(epochOf(), epochBefore + 1, "the one-time measurement marks dirty exactly once");
         rememberPluginMessages(session.id, messages, messages);
         assert.equal(epochOf(), epochBefore + 1, "a tracked identical resend must not mark dirty");
-        const previous = process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-        process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = String(Math.max(1, bytes - 1));
+        const previous = process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+        process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = String(Math.max(1, bytes - 1));
         try {
             rememberPluginMessages(session.id, messages, messages);
             assert.equal(session.pluginSnapshot, undefined, "a knob shrink must drop the snapshot even without history change");
             assert.equal(session.metadata.publicSnapshotCapped, true);
         } finally {
-            if (previous === undefined) delete process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
-            else process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
+            if (previous === undefined) delete process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
+            else process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = previous;
         }
     } finally { await h.close(); }
 });
@@ -1548,11 +1548,11 @@ test("HTTP a mid-history rewrite replaces the snapshot wholesale with an exact b
 
 test("HTTP a cold-restored non-retained parent serves its intact raw tail immediately (#5140)", { timeout: 60_000 }, async () => {
     // The reconstruction path reads the unified index, so this test must run
-    // under unified-full — the global test baseline pins BILI_STORAGE_UNIFIED=
+    // under unified-full — the global test baseline pins TRILLION_STORAGE_UNIFIED=
     // "legacy" for non-storage suites, under which the sidecar never opens and
     // replicasAvailable() is structurally false (a bare sidecar-missing 409).
-    const oldMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const oldMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const h = await harness(true);
     try {
         const parent = resolveConversation("parent").session!;
@@ -1573,7 +1573,7 @@ test("HTTP a cold-restored non-retained parent serves its intact raw tail immedi
         assert.equal(resolveConversation("parent").session!.pluginSnapshot!.length, 3);
     } finally {
         await h.close();
-        if (oldMode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = oldMode;
+        if (oldMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = oldMode;
     }
 });
 

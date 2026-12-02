@@ -408,10 +408,10 @@ test("#468: openai SSE with the render OPEN tag split across chunks — stripped
 });
 
 test("#475 G3: fake-completion buffering + streaming request answered with JSON — stripped body still delivered", async () => {
-    // With BILI_FAKE_COMPLETION_RETRIES>0 and a streaming request, the #378
+    // With TRILLION_FAKE_COMPLETION_RETRIES>0 and a streaming request, the #378
     // buffering block consumes upstream.body before the ladder; the G3 JSON
     // strip branch must read responseBody, not the drained upstream.body.
-    process.env.BILI_FAKE_COMPLETION_RETRIES = "1";
+    process.env.TRILLION_FAKE_COMPLETION_RETRIES = "1";
     const full = `title: ${TAG("m00009", 12)}summary ok`;
     const completion = { id: "chatcmpl_fc_json", object: "chat.completion", created: 1, model: "gpt-test", choices: [{ index: 0, message: { role: "assistant", content: full }, finish_reason: "stop" }] };
     const h = await startHarness({ injectTool: false, injectNudge: false }, [[JSON.stringify(completion)]], true);
@@ -431,21 +431,21 @@ test("#475 G3: fake-completion buffering + streaming request answered with JSON 
         assert.equal(parsed.choices?.[0]?.message?.content, "title: summary ok", `unexpected body: ${JSON.stringify(bodyText)}`);
         assert.equal(bodyText.includes(OPEN_MARK), false, "client body leaked a render open tag");
     } finally {
-        delete process.env.BILI_FAKE_COMPLETION_RETRIES;
+        delete process.env.TRILLION_FAKE_COMPLETION_RETRIES;
         await h.close();
     }
 });
 test("#4204 side-lane continuation 429 remains scoped to its request model", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
 
     const modelError = JSON.stringify({
@@ -502,15 +502,15 @@ test("#4204 side-lane continuation 429 remains scoped to its request model", asy
 
 test("#4204 Google side-lane stream keeps its path model through continuation throttling", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const modelError = JSON.stringify({
         error: { code: "keyring_model_temporarily_unavailable", model: "path-side-a", message: "model unavailable" },

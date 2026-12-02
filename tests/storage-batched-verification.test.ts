@@ -11,8 +11,8 @@ import { UnifiedShadow } from "../src/storage/shadow.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-batched-verify-"));
-process.env.BILI_CONFIG_FILE = path.join(root, "no-config.json");
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(root, "no-config.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
 after(() => fs.rmSync(root, { recursive: true, force: true }));
 
 function message(i: number): CoreMessage {

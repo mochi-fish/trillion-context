@@ -243,8 +243,8 @@ test("#1410: every observed fetch torn down → loud failure, no silent corrupti
     }
 });
 
-test("#1158 escape hatch: BILI_RECLAIM_FETCH_PATCH=0 keeps the classic direct install", async () => {
-    process.env.BILI_RECLAIM_FETCH_PATCH = "0";
+test("#1158 escape hatch: TRILLION_RECLAIM_FETCH_PATCH=0 keeps the classic direct install", async () => {
+    process.env.TRILLION_RECLAIM_FETCH_PATCH = "0";
     try {
         const saved = globalThis.fetch;
         const { _resetForTest } = await import("../src/agent/native-intercept.js");
@@ -267,7 +267,7 @@ test("#1158 escape hatch: BILI_RECLAIM_FETCH_PATCH=0 keeps the classic direct in
             _resetForTest();
         }
     } finally {
-        delete process.env.BILI_RECLAIM_FETCH_PATCH;
+        delete process.env.TRILLION_RECLAIM_FETCH_PATCH;
     }
 });
 

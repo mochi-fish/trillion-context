@@ -35,7 +35,7 @@ import { __resetPiIncrementalOriginalsForTests } from "../src/agent/pi.ts";
 import { createBiliPlugin } from "../src/agent/pi.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
 const testRoot = mkdtempSync(join(tmpdir(), "bili-pimsgids-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 
@@ -80,7 +80,7 @@ type Harness = {
 async function withHarness(branch: unknown[], fn: (h: Harness) => Promise<void>): Promise<void> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();

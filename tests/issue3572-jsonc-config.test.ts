@@ -19,18 +19,18 @@ import { setLogCapture } from "../src/logger.ts";
 // empty), exactly as before.
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "bili-cfg-jsonc-"));
-const savedConfigEnv = process.env.BILI_CONFIG_FILE;
+const savedConfigEnv = process.env.TRILLION_CONFIG_FILE;
 
 test.after(() => {
     setLogCapture(null);
-    if (savedConfigEnv === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = savedConfigEnv;
+    if (savedConfigEnv === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = savedConfigEnv;
     fs.rmSync(root, { recursive: true, force: true });
 });
 
 function pointAt(name: string): string {
     const f = path.join(root, name);
-    process.env.BILI_CONFIG_FILE = f;
+    process.env.TRILLION_CONFIG_FILE = f;
     return f;
 }
 

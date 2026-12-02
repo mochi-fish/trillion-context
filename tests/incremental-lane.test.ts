@@ -43,7 +43,7 @@ interface Harness {
 async function harness(storageMode: "full" | "legacy", opts: { upstreamDelayMs?: number; upstreamStatus?: number; debounceMs?: number } = {}): Promise<Harness> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = storageMode === "full" ? "full" : "legacy";
+    process.env.TRILLION_STORAGE_UNIFIED = storageMode === "full" ? "full" : "legacy";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -336,13 +336,13 @@ test("incremental marker divert: probe reports the rollout state", async () => {
         assert.equal(offBody.feature, "pluginIncrementalTurns");
         assert.equal(offBody.protocol, 1);
         assert.equal(offBody.enabled, false, "default rollout percent is 0 — probe must report disabled");
-        process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+        process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
         try {
             const on = await h.probe();
             assert.equal(on.status, 200);
             assert.equal((on.body as { enabled: boolean }).enabled, true, "env force flips the probe");
         } finally {
-            delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+            delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         }
     } finally {
         await h.close();
@@ -350,7 +350,7 @@ test("incremental marker divert: probe reports the rollout state", async () => {
 });
 
 test("incremental marker divert: shaped body on the ordinary model path is diverted and assembled", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Awaited<ReturnType<typeof harness>> | undefined;
     try {
         h = await harness("full");
@@ -368,13 +368,13 @@ test("incremental marker divert: shaped body on the ordinary model path is diver
         assert.equal(upstream2.messages.length, 3, "delta was assembled onto the canonical prefix");
         assert.deepEqual(upstream2.messages.map((m: { role: string }) => m.role), ["user", "assistant", "user"]);
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
 
 test("incremental marker divert: marker on a non-incremental body rides the normal pipeline unchanged", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Awaited<ReturnType<typeof harness>> | undefined;
     try {
         h = await harness("full");
@@ -396,7 +396,7 @@ test("incremental marker divert: marker on a non-incremental body rides the norm
         // turn — exactly what a marker-less request would carry too.
         assert.ok(text.endsWith("plain turn with marker"), `text rides the normal pipeline (got: ${JSON.stringify(text.slice(0, 60))}…)`);
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
@@ -416,7 +416,7 @@ test("incremental marker divert: rollout off answers 503 on shaped turns only", 
 });
 
 test("incremental marker divert: system-only change rides an empty delta — canonical unchanged, sticky system updates", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     let h: Awaited<ReturnType<typeof harness>> | undefined;
     const sysText = (v: unknown): string => typeof v === "string" ? v : Array.isArray(v) ? v.map((b) => (b as { text?: string })?.text ?? "").join("") : String(v);
     try {
@@ -438,7 +438,7 @@ test("incremental marker divert: system-only change rides an empty delta — can
         const bareEmpty = await h.markerTurn("/v1/messages", { conversationId: "conv-marker-sys", sinceSeq: seed.appliedSeq ?? 1, request: { max_tokens: 512 }, messages: [] });
         assert.equal(bareEmpty.status, 400);
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
         await h?.close();
     }
 });
@@ -446,8 +446,8 @@ test("incremental marker divert: system-only change rides an empty delta — can
 for (const scenario of ["append", "system-only", "edit", "forced resync", "fresh client"] as const) {
     test(`incremental client: removed system clears the upstream on ${scenario}`, async () => {
         const { __resetIncrementalClientForTests, planIncrementalTurn, noteIncrementalAck } = await import("../src/agent/incremental-client.js");
-        const priorRollout = process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
-        process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+        const priorRollout = process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
         __resetIncrementalClientForTests();
         let h: Harness | undefined;
         try {
@@ -481,8 +481,8 @@ for (const scenario of ["append", "system-only", "edit", "forced resync", "fresh
             assert.equal(followed.status, 200);
             assert.equal(JSON.stringify(h.forwarded.at(-1)?.system ?? "").includes("OLD-SYSTEM-INSTRUCTION"), false);
         } finally {
-            if (priorRollout === undefined) delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
-            else process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = priorRollout;
+            if (priorRollout === undefined) delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+            else process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = priorRollout;
             __resetIncrementalClientForTests();
             await h?.close();
         }

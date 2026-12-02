@@ -223,9 +223,9 @@ os.environ["XDG_DATA_HOME"] = os.path.join(BASE, "data")
 os.environ["HERMES_HOME"] = os.path.join(BASE, "home")
 os.makedirs(os.path.join(BASE, "config"), exist_ok=True)
 os.environ["XDG_CONFIG_HOME"] = os.path.join(BASE, "config")
-os.environ.pop("BILI_CONFIG_FILE", None)
-for k in ("BILLION_CONTEXT_ATTACH", "BILLION_CONTEXT_PROXY", "BILI_NATIVE_HERMES",
-          "BILLION_CONTEXT_PLUGIN", "BILI_PROVIDER_REWRITES",
+os.environ.pop("TRILLION_CONFIG_FILE", None)
+for k in ("TRILLION_CONTEXT_ATTACH", "TRILLION_CONTEXT_PROXY", "TRILLION_NATIVE_HERMES",
+          "TRILLION_CONTEXT_PLUGIN", "TRILLION_PROVIDER_REWRITES",
           "HTTP_PROXY", "http_proxy", "HTTPS_PROXY", "https_proxy",
           "ALL_PROXY", "all_proxy", "HERMES_CA_BUNDLE", "SSL_CERT_FILE"):
     os.environ.pop(k, None)
@@ -471,7 +471,7 @@ elif SCENARIO == "discover-priority-config":
     cfgf = os.path.join(BASE, "bili-config.json")
     with open(cfgf, "w") as f:
         json.dump({"native": {"attachLanePriority": ["dsh"]}}, f)
-    os.environ["BILI_CONFIG_FILE"] = cfgf
+    os.environ["TRILLION_CONFIG_FILE"] = cfgf
     write_registry("dsh-1", inst_rec(True, lane="dsh", token=None, instance_id="dsh-1", started_at=5))
     mod.register(ctx)
 elif SCENARIO == "spawn-env":
@@ -479,8 +479,8 @@ elif SCENARIO == "spawn-env":
     script = os.path.join(BASE, "proxy.cjs")
     with open(script, "w") as f:
         f.write('require("fs").writeFileSync(require("path").join(process.env.XDG_STATE_HOME, "spawn-env.json"), '
-                'JSON.stringify({lane: process.env.BILI_LAUNCHER_LANE, token: !!process.env.BILI_LAUNCH_TOKEN, '
-                'parent: !!process.env.BILI_PARENT_PID}));\n')
+                'JSON.stringify({lane: process.env.TRILLION_LAUNCHER_LANE, token: !!process.env.TRILLION_LAUNCH_TOKEN, '
+                'parent: !!process.env.TRILLION_PARENT_PID}));\n')
     with open(os.path.join(PLUGIN_DIR, "bili.json"), "w") as f:
         json.dump({"proxyScript": script, "nodePath": os.environ["BC_NODE"]}, f)
     mod.register(ctx)
@@ -495,8 +495,8 @@ elif SCENARIO.startswith("discover-"):
     mod.register(ctx)
 elif SCENARIO.startswith("gate-"):
     flag = SCENARIO[len("gate-"):]
-    envvar = {"opt-out": "BILI_NATIVE_HERMES", "plugin-0": "BILLION_CONTEXT_PLUGIN", "launcher-proxy": "BILLION_CONTEXT_PROXY"}[flag]
-    os.environ[envvar] = "http://127.0.0.1:1" if envvar == "BILLION_CONTEXT_PROXY" else "0"
+    envvar = {"opt-out": "TRILLION_NATIVE_HERMES", "plugin-0": "TRILLION_CONTEXT_PLUGIN", "launcher-proxy": "TRILLION_CONTEXT_PROXY"}[flag]
+    os.environ[envvar] = "http://127.0.0.1:1" if envvar == "TRILLION_CONTEXT_PROXY" else "0"
     mod.register(ctx)
 elif SCENARIO == "no-sidecar":
     mod.register(ctx)
@@ -508,7 +508,7 @@ elif SCENARIO == "slow-boot-ready":
     # background thread. Readiness is the MANIFEST (not a TCP connect), and the release is
     # event-driven — no sleeps, no wall-clock assumptions.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 10.0
     mod.FIRST_REQUEST_WAIT_S = 10.0
@@ -543,7 +543,7 @@ elif SCENARIO == "slow-boot-ready":
     out["ready_event_set"] = mod._state["ready_event"].is_set()
 elif SCENARIO == "slow-boot-fail":
     install_sidecar(True)  # spawn path: the child exits at once, so the bootstrap fails fast
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 0.4
     mod.BOOTSTRAP_RETRY_BACKOFF_S = (0.1, 0.2, 0.3)
@@ -567,7 +567,7 @@ elif SCENARIO == "slow-boot-fail":
     out["ready_event_set"] = mod._state["ready_event"].is_set()
 elif SCENARIO == "slow-boot-unload":
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 5.0
     SLOW["enabled"] = True
@@ -590,7 +590,7 @@ elif SCENARIO == "slow-boot-restart":
     # Re-enable without a re-import (the host keeps the module): the second register() must get a
     # fresh generation — a stale stop event would abort its bootstrap on the first check.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 10.0
     mod.FIRST_REQUEST_WAIT_S = 10.0
@@ -615,7 +615,7 @@ elif SCENARIO.startswith("attach-window"):
     # #3261: the host knows the model window (context_length_cache.yaml) — verify it now
     # rides both report channels; the ambiguous leg pins "no guess" on conflicting entries.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     ca_dir = os.path.join(os.environ["XDG_DATA_HOME"], "billion-context", "ca")
     os.makedirs(ca_dir, exist_ok=True)
     with open(os.path.join(ca_dir, "root-ca.pem"), "w") as f:
@@ -706,7 +706,7 @@ elif SCENARIO == "output-limits":
         __import__("time").sleep(0.01)
 elif SCENARIO.startswith("attach"):
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     ca_dir = os.path.join(os.environ["XDG_DATA_HOME"], "billion-context", "ca")
     os.makedirs(ca_dir, exist_ok=True)
     ca_file = os.path.join(ca_dir, "root-ca.pem")
@@ -762,7 +762,7 @@ elif SCENARIO == "defer-fallback":
     # (pfa-* fork ids, default window, /acp dead). The proxy advertises the compression-channel
     # override: identity + budget stay plugin-stamped, compression moves server-side.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     os.environ["BC_MANIFEST_COMPRESSION"] = "x-bili-plugin-compression"
     mod.register(ctx)
     mw = ctx.middlewares["llm_request"]
@@ -782,7 +782,7 @@ elif SCENARIO.startswith("cmd-acp"):
     # no-proxy leg: no sidecar installed -> register() stays inert, origin unset
     if SCENARIO != "cmd-acp-no-proxy":
         install_sidecar(False)
-        os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+        os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
         mod.register(ctx)
     if SCENARIO == "cmd-acp-manifest-fail":
         # Attach succeeded and the env is routed, but the manifest GET failed afterwards. The panel
@@ -849,7 +849,7 @@ elif SCENARIO.startswith("mitm-"):
 elif SCENARIO == "retry-recover":
     # #4644: attempt 1 hits a still-booting proxy; the backoff retry lands when it comes up.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 1.0
     mod.BOOTSTRAP_RETRY_BACKOFF_S = (0.5, 1.0, 2.0)
@@ -872,7 +872,7 @@ elif SCENARIO == "retry-recover":
 elif SCENARIO == "retry-exhaust":
     # #4644: a proxy that never comes up exhausts all attempts and settles failed (loudly).
     install_sidecar(True)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 0.3
     mod.BOOTSTRAP_RETRY_BACKOFF_S = (0.1, 0.1, 0.1)
@@ -893,7 +893,7 @@ elif SCENARIO == "origin-death":
     # #4644: the routed origin dies after readiness; the watchdog unroutes (RESTORING the
     # user's pre-existing proxy) and re-bootstraps without re-registering the tools.
     install_sidecar(False)
-    os.environ["BILLION_CONTEXT_ATTACH"] = ORIGIN
+    os.environ["TRILLION_CONTEXT_ATTACH"] = ORIGIN
     os.environ["HTTPS_PROXY"] = "http://user-proxy.example:9999"
     mod.REGISTER_WAIT_S = 0.2
     mod.BOOTSTRAP_BUDGET_S = 8.0
@@ -941,7 +941,7 @@ elif SCENARIO == "marker-foreign":
     # using require() would die before writing anything.
     proof_bytes = (b'require("fs").writeFileSync(require("path").join(process.env.XDG_STATE_HOME, '
                    b'"trillion-context", "spawn-proof.json"), JSON.stringify({started: true, '
-                   b'lane: process.env.BILI_LAUNCHER_LANE}));\n')
+                   b'lane: process.env.TRILLION_LAUNCHER_LANE}));\n')
     script = os.path.join(BASE, "proxy.cjs")
     with open(script, "wb") as f:
         f.write(proof_bytes)
@@ -1447,12 +1447,12 @@ describe("python plugin runtime (subprocess)", () => {
         assert.deepEqual(out!.refused, [out!.origin], "unverifiable lifecycle is refused, matching pickAttachable");
     });
 
-    test("discover-external: BILI_NATIVE_ATTACH_EXTERNAL=1 restores attach-to-daemon (#1338 escape hatch)", () => {
+    test("discover-external: TRILLION_NATIVE_ATTACH_EXTERNAL=1 restores attach-to-daemon (#1338 escape hatch)", () => {
         if (!PY) {
             console.warn("skip: no python3/python interpreter on this machine (hermes requires Python 3.11+)");
             return;
         }
-        const { out, err } = runDriver("discover-unarmed", { BC_HEALTH_WATCHDOG: "false", BILI_NATIVE_ATTACH_EXTERNAL: "1" });
+        const { out, err } = runDriver("discover-unarmed", { BC_HEALTH_WATCHDOG: "false", TRILLION_NATIVE_ATTACH_EXTERNAL: "1" });
         assert.ok(out, err);
         assert.equal(out!.env_https_proxy, out!.origin, "escape hatch attaches to the unarmed daemon");
         assert.equal(out!.watcher_calls.length, 1, "watcher registration still attempted (409-soft)");
@@ -1510,7 +1510,7 @@ describe("python plugin runtime (subprocess)", () => {
         assert.deepEqual(out!.refused, []);
     });
 
-    test("spawn-env: spawned proxies declare their lane (BILI_LAUNCHER_LANE=hermes)", () => {
+    test("spawn-env: spawned proxies declare their lane (TRILLION_LAUNCHER_LANE=hermes)", () => {
         if (!PY) {
             console.warn("skip: no python3/python interpreter on this machine (hermes requires Python 3.11+)");
             return;
@@ -1562,9 +1562,9 @@ describe("python plugin runtime (subprocess)", () => {
     });
 
     for (const [scenario, extraEnv] of [
-        ["gate-opt-out", { BILI_NATIVE_HERMES: "0" }],
-        ["gate-plugin-0", { BILLION_CONTEXT_PLUGIN: "0" }],
-        ["gate-launcher-proxy", { BILLION_CONTEXT_PROXY: "http://127.0.0.1:9999" }],
+        ["gate-opt-out", { TRILLION_NATIVE_HERMES: "0" }],
+        ["gate-plugin-0", { TRILLION_CONTEXT_PLUGIN: "0" }],
+        ["gate-launcher-proxy", { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:9999" }],
     ] as Array<[string, Record<string, string>]>) {
         test(`${scenario}: stays fully inert (no tools, no env, no markers)`, () => {
             if (!PY) {

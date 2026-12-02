@@ -7,7 +7,7 @@
 // and the existing consume path — no consumer may read client storage itself.
 // Adapters are self-contained config+reader modules; the registry owns:
 //
-//   1. the kill/scope switch (env BILI_IDENTITY_HARVEST) OR the install-level
+//   1. the kill/scope switch (env TRILLION_IDENTITY_HARVEST) OR the install-level
 //      rollout key (identityChannelHarvest, #5825 owner ruling 2026-11-07:
 //      the seam has its OWN cohort ramp so turning one's own install on via
 //      env never requires bumping an unrelated rollout — pluginLaneServerHistory
@@ -45,7 +45,7 @@ import { featureEnabled } from "./rollout.js";
 import { isLoopbackAddress } from "./util.js";
 import { log as loggerLog } from "./logger.js";
 
-const ENV = "BILI_IDENTITY_HARVEST";
+const ENV = "TRILLION_IDENTITY_HARVEST";
 
 /** Bounded tail-read for append-only transcripts that outgrow memory comfort:
  *  alignment only ever consumes the LAST `expectedLen` rows, so a bounded

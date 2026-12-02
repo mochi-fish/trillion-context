@@ -164,12 +164,12 @@ describe("#2752: the MCP shim's own forwardTool keeps the same contract", () => 
 
     beforeEach(async () => {
         proxy = await startCannedProxy();
-        prevEnv = process.env.BILI_MCP_PROXY;
-        process.env.BILI_MCP_PROXY = proxy.origin;
+        prevEnv = process.env.TRILLION_MCP_PROXY;
+        process.env.TRILLION_MCP_PROXY = proxy.origin;
     });
     afterEach(async () => {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
         if (proxy) await proxy.close();
     });
 
@@ -440,7 +440,7 @@ describe("#2752: the shim's tools/call response carries structuredContent on the
         proxy.canned.set("compress", { ok: true, result: PARTIAL_TEXT, outcome: "partial", blocksCreated: 1 });
         proxy.canned.set("decompress", { ok: true, result: FAILURE_TEXT, outcome: "failure" });
         proxy.canned.set("acp_status", { ok: true, result: "CONTEXT STATUS" });
-        client = new WireShimClient({ ...process.env, BILI_MCP_PROXY: proxy.origin, BILI_CONVERSATION_ID: "conv-wire-2752" });
+        client = new WireShimClient({ ...process.env, TRILLION_MCP_PROXY: proxy.origin, TRILLION_CONVERSATION_ID: "conv-wire-2752" });
         await client.init();
     });
     afterEach(() => {

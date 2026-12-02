@@ -5,9 +5,9 @@ import test from "node:test";
 
 process.env.NODE_ENV = "test";
 // Fail fast on 4xx retries so the stream-learn path exercises immediately.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 // Zero backoff so the transient-retry legs run instantly.
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

@@ -416,7 +416,7 @@ test("prepareCodexHome gives codex a private db copy while owning config/.env", 
     assert.ok(fs.readFileSync(path.join(overlay!, "config.toml"), "utf8").includes("[mcp_servers.bili]"));
     assert.ok(fs.readFileSync(path.join(overlay!, "config.toml"), "utf8").includes("conv-42"));
     const envText = fs.readFileSync(path.join(overlay!, ".env"), "utf8");
-    assert.ok(envText.includes("BILLION_CONTEXT_PROXY=http://127.0.0.1:8899"));
+    assert.ok(envText.includes("TRILLION_CONTEXT_PROXY=http://127.0.0.1:8899"));
     assert.ok(envText.includes("MY_VAR=keep"));
     const st = fs.lstatSync(path.join(overlay!, "state_5.sqlite"));
     assert.ok(st.isFile() && !st.isSymbolicLink());

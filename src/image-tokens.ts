@@ -24,7 +24,7 @@
 //            ~3K/screenshot is the right order of magnitude for all known vision
 //            encoders, while base64/4 can be off by 15× either way. Operators
 //            serving a true byte-billing relay set imageBilling:"bytes" on that
-//            route (or BILI_IMAGE_BILLING=bytes).
+//            route (or TRILLION_IMAGE_BILLING=bytes).
 
 import { responsesToolImageParts } from "./responses-tool-output.js";
 
@@ -45,19 +45,19 @@ export type ResolvedImageBilling = "pixels" | "bytes";
  *  encoders, and base64/4 as an implicit default was the 15× estimate poison
  *  (#1800 incident: 278,161 estimated vs 18,870 real). Byte-billing relays are
  *  now reached only by explicit configuration (route/global imageBilling:"bytes"
- *  or BILI_IMAGE_BILLING=bytes). */
+ *  or TRILLION_IMAGE_BILLING=bytes). */
 export function resolveImageBilling(mode: ImageBillingMode | undefined, _upstreamUrl?: string): ResolvedImageBilling {
     if (mode === "bytes") return "bytes";
     return "pixels";
 }
 
-/** #1843 L3: per-image cost ceiling chain — env BILI_IMAGE_TOKEN_CAP (live-read,
+/** #1843 L3: per-image cost ceiling chain — env TRILLION_IMAGE_TOKEN_CAP (live-read,
  *  unchanged) wins over the CONFIG-level cap resolved by the caller (per-route
  *  imageTokenCap > global imageTokenCap, see server.ts imageTokenCapFor); 0 = no
  *  cap. The env tier stays here so unit callers that pass no config cap keep the
  *  historical env-only behavior exactly. */
 function effectiveCap(configuredCap?: number): number {
-    const v = Number(process.env.BILI_IMAGE_TOKEN_CAP ?? "");
+    const v = Number(process.env.TRILLION_IMAGE_TOKEN_CAP ?? "");
     if (Number.isInteger(v) && v > 0) return v;
     return typeof configuredCap === "number" && Number.isInteger(configuredCap) && configuredCap > 0 ? configuredCap : 0;
 }

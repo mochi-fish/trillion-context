@@ -8,7 +8,7 @@ import path from "node:path";
 import { ensureProxyRunning } from "../src/launcher.ts";
 import { isPidAlive, portZoneFilePath, readZonePort } from "../src/instance.ts";
 import { resolveZonePortBase } from "../src/config.ts";
-// #3182: in CI the zone-slot preload gives this file its own BILI_ZONE_PORT
+// #3182: in CI the zone-slot preload gives this file its own TRILLION_ZONE_PORT
 // band so concurrent live files never fight over the default base; locally
 // (plain npm test) this resolves to the exported default 18787.
 const ZONE_PORT_BASE = resolveZonePortBase();
@@ -438,8 +438,8 @@ test(
                 {
                     env: {
                         ...process.env,
-                        BILI_LAUNCH_TOKEN: "3044-live-test",
-                        BILI_LAUNCHER_LANE: "zcode",
+                        TRILLION_LAUNCH_TOKEN: "3044-live-test",
+                        TRILLION_LAUNCHER_LANE: "zcode",
                         [UPGRADE_REPLACEMENT_ENV]: "1",
                     },
                     stdio: "ignore",
@@ -486,7 +486,7 @@ test(
                 process.execPath,
                 [distCli, "start", "--host", "127.0.0.1", "--port", String(ZONE_PORT_BASE)],
                 {
-                    env: { ...process.env, BILI_LAUNCH_TOKEN: "3044-twin-test", BILI_LAUNCHER_LANE: "zcode" },
+                    env: { ...process.env, TRILLION_LAUNCH_TOKEN: "3044-twin-test", TRILLION_LAUNCHER_LANE: "zcode" },
                     stdio: "ignore",
                     detached: true,
                 },

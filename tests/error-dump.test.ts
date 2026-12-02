@@ -10,15 +10,15 @@ import { rmrf } from "./tmp-rm.ts";
 
 // #762: failure-triggered dump of the exact forwarded body on upstream 4xx.
 
-const savedGate = process.env.BILI_DUMP_4XX;
-const savedCap = process.env.BILI_DUMP_4XX_MAX_BYTES;
+const savedGate = process.env.TRILLION_DUMP_4XX;
+const savedCap = process.env.TRILLION_DUMP_4XX_MAX_BYTES;
 const savedDir = process.env.ACP_DUMP_DIR;
 
 function restoreDumpEnv(): void {
-    if (savedGate === undefined) delete process.env.BILI_DUMP_4XX;
-    else process.env.BILI_DUMP_4XX = savedGate;
-    if (savedCap === undefined) delete process.env.BILI_DUMP_4XX_MAX_BYTES;
-    else process.env.BILI_DUMP_4XX_MAX_BYTES = savedCap;
+    if (savedGate === undefined) delete process.env.TRILLION_DUMP_4XX;
+    else process.env.TRILLION_DUMP_4XX = savedGate;
+    if (savedCap === undefined) delete process.env.TRILLION_DUMP_4XX_MAX_BYTES;
+    else process.env.TRILLION_DUMP_4XX_MAX_BYTES = savedCap;
 }
 
 let dir: string;
@@ -41,7 +41,7 @@ function errFiles(): string[] {
 }
 
 test("off by default: no file written", () => {
-    delete process.env.BILI_DUMP_4XX;
+    delete process.env.TRILLION_DUMP_4XX;
     try {
         assert.equal(dumpRejectedBody(400, "s1", '{"model":"m","messages":[]}'), null);
         assert.deepEqual(errFiles(), []);
@@ -51,7 +51,7 @@ test("off by default: no file written", () => {
 });
 
 test("on: JSON body is pretty-printed and parseable", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     try {
         const out = dumpRejectedBody(400, "s1", '{"model":"m","messages":[{"role":"user","content":"u"}]}');
         assert.ok(out && out.startsWith(dir));
@@ -69,7 +69,7 @@ test("on: JSON body is pretty-printed and parseable", () => {
 });
 
 test("on: non-JSON body passes through raw", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     try {
         const out = dumpRejectedBody(400, "s1", "<html>bad gateway</html>");
         assert.ok(out);
@@ -80,8 +80,8 @@ test("on: non-JSON body passes through raw", () => {
 });
 
 test("on: oversized body is capped with a truncation marker", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "2048";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "2048";
     try {
         const raw = `{"payload":"${"x".repeat(5000)}"}`;
         const out = dumpRejectedBody(413, "s1", raw);
@@ -96,7 +96,7 @@ test("on: oversized body is capped with a truncation marker", () => {
 });
 
 test("on: empty body is skipped", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     const before = errFiles().length;
     try {
         assert.equal(dumpRejectedBody(400, "s1", ""), null);
@@ -107,7 +107,7 @@ test("on: empty body is skipped", () => {
 });
 
 test("on: Buffer bodies work and session ids are sanitized", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     try {
         const out = dumpRejectedBody(400, "a/b c", Buffer.from('{"a":1}', "utf8"));
         assert.ok(out);
@@ -125,7 +125,7 @@ function summaryErrFiles(): string[] {
 // wire body, so it needs its own dump call site carrying BOTH sides.
 
 test("#1993 summary dump off by default: no file written", () => {
-    delete process.env.BILI_DUMP_4XX;
+    delete process.env.TRILLION_DUMP_4XX;
     try {
         assert.equal(dumpSummaryRejection(400, "s1", '{"instructions":"i"}', '{"error":"e"}'), null);
         assert.deepEqual(summaryErrFiles(), []);
@@ -135,7 +135,7 @@ test("#1993 summary dump off by default: no file written", () => {
 });
 
 test("#1993 summary dump on: envelope carries status plus both sides as strings", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     try {
         const out = dumpSummaryRejection(400, "s1", '{"instructions":"compress it","model":"gpt"}', '{"error":{"message":"too large"}}');
         assert.ok(out && out.startsWith(dir));
@@ -156,8 +156,8 @@ test("#1993 summary dump on: envelope carries status plus both sides as strings"
 });
 
 test("#1993 summary dump on: non-JSON sides stay raw, oversized side is capped", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "2048";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "2048";
     try {
         const out = dumpSummaryRejection(413, "s1", "<html>req</html>", "x".repeat(5000));
         assert.ok(out);
@@ -173,7 +173,7 @@ test("#1993 summary dump on: non-JSON sides stay raw, oversized side is capped",
 });
 
 test("#1993 summary dump on: empty exchange is skipped", () => {
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     const before = summaryErrFiles().length;
     try {
         assert.equal(dumpSummaryRejection(400, "s1", "", ""), null);
@@ -184,8 +184,8 @@ test("#1993 summary dump on: empty exchange is skipped", () => {
 });
 
 test("#4297 main dump enforces final UTF-8 bytes including markers and pretty printing", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "1024";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "1024";
     const bodies = [
         "x".repeat(1025),
         "汉".repeat(1000),
@@ -206,8 +206,8 @@ test("#4297 main dump enforces final UTF-8 bytes including markers and pretty pr
 });
 
 test("#4297 main dump preserves bodies that fit exactly at the byte limit", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "1024";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "1024";
     // #4482: the banner line rides along, so the body budget is the knob minus it.
     const budget = 1024 - Buffer.byteLength(DUMP_PLAINTEXT_BANNER) - 1;
     try {
@@ -220,8 +220,8 @@ test("#4297 main dump preserves bodies that fit exactly at the byte limit", () =
 });
 
 test("#4297 summary cap covers both sides, JSON escaping and envelope bytes", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "1024";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "1024";
     const pairs: [string, string][] = [
         ["short request", "汉😀".repeat(1000)],
         ["汉😀".repeat(1000), "short response"],
@@ -247,8 +247,8 @@ test("#4297 summary cap covers both sides, JSON escaping and envelope bytes", ()
 });
 
 test("#4297 summary exact byte boundary stays complete; one more byte truncates valid JSON", () => {
-    process.env.BILI_DUMP_4XX = "1";
-    process.env.BILI_DUMP_4XX_MAX_BYTES = "1024";
+    process.env.TRILLION_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX_MAX_BYTES = "1024";
     const overhead = Buffer.byteLength(JSON.stringify({ status: 400, request: "", response: "" }, null, 2))
         + Buffer.byteLength(DUMP_PLAINTEXT_BANNER) + 1; // #4482 banner shares the cap
     const exact = "x".repeat(1024 - overhead);

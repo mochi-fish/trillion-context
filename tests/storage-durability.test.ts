@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-delete process.env.BILI_STORAGE_UNIFIED;
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
 import { UnifiedStore } from "../src/storage/store.ts";
 import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
@@ -154,7 +154,7 @@ test("shadow open ALARMS on a corrupt index.db set — nothing renamed, boot pro
         // automatic rebuild, and NO legacy fallback (#4626-era owner decision
         // chain through 2026-10-30 — automatic moves can't prove full
         // recovery, and a fallback forks the two replicas forever).
-        const env = { ...process.env, BILI_STORAGE_UNIFIED: "full" };
+        const env = { ...process.env, TRILLION_STORAGE_UNIFIED: "full" };
         const sh = UnifiedShadow.maybeOpen(dir, env);
         assert.equal(sh, null, "a provably-corrupt index must yield 'no sidecar' with a loud alarm — not throw, not rename, not rebuild");
         const names = readdirSync(dir);
@@ -194,9 +194,9 @@ test("#5082: a live foreign pid on <db>.lock is informational, never a corruptio
     const { setLogCapture } = await import("../src/logger.ts");
     const { _resetStorageRuntimeStatusForTest, storageStatusWire } = await import("../src/storage/runtime-status.ts");
     // Repro shape from #5082: the peer is an inline-lane process that never
-    // registers itself, and this process carries no BILI_LAUNCHER_LANE —
+    // registers itself, and this process carries no TRILLION_LAUNCHER_LANE —
     // exactly the shape the old benign gate misjudged as a corruption risk.
-    delete process.env.BILI_LAUNCHER_LANE;
+    delete process.env.TRILLION_LAUNCHER_LANE;
     _resetStorageRuntimeStatusForTest();
     const logs: string[] = [];
     setLogCapture((level, msg) => logs.push(`${level} ${msg}`));

@@ -26,9 +26,9 @@ import { planIngest, loadLegacyView, type LegacySessionLike } from "../src/stora
 import { UnifiedStore } from "../src/storage/store.ts";
 import { identitySigForTest } from "../src/server/snapshot-render.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "p2s-")), "missing.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "p2s-")), "missing.json");
 
 /** CoreMessage-shaped fixture; wireIndex simulates the positional metadata the
  *  wire codecs stamp on every parse (the D4-1 pollutant). */

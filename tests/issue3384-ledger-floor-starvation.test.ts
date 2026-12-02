@@ -210,8 +210,8 @@ test("e2e #3384: after a refused compaction envelope, a modest-budget turn goes 
     const root = mkdtempSync(path.join(tmpdir(), "bili-3384-"));
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
     const { ctx, calls, close } = await setup();
     try {
         ctx.headers["x-acp-session"] = "s-3384-e2e";
@@ -267,8 +267,8 @@ test("e2e #3384: after a refused compaction envelope, a modest-budget turn goes 
         assert.ok(forwarded, "the normal turn reached the upstream");
         assert.equal(forwarded.maxTokens, 20_000, "#3384: the refused-ledger floor did not starve a modest budget on a healthy wire");
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
         await close();
         rmrf(root);
     }

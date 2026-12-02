@@ -331,8 +331,8 @@ test("#2024 shim: valid _meta.threadId overrides stale env AND model-transcribed
     try {
         const c = new ShimClient({
             ...process.env,
-            BILI_MCP_PROXY: mock.url,
-            BILI_CONVERSATION_ID: STALE_ENV_ID,
+            TRILLION_MCP_PROXY: mock.url,
+            TRILLION_CONVERSATION_ID: STALE_ENV_ID,
             CLAUDE_CODE_SESSION_ID: "",
         });
         try {
@@ -373,8 +373,8 @@ test("#2024 shim: with NO default binding, a native caller still routes natively
     try {
         const c = new ShimClient({
             ...process.env,
-            BILI_MCP_PROXY: mock.url,
-            BILI_CONVERSATION_ID: "",
+            TRILLION_MCP_PROXY: mock.url,
+            TRILLION_CONVERSATION_ID: "",
             CLAUDE_CODE_SESSION_ID: "",
         });
         try {
@@ -409,8 +409,8 @@ test("#2024 shim: malformed or absent _meta.threadId never shadows the legacy ch
     try {
         const c = new ShimClient({
             ...process.env,
-            BILI_MCP_PROXY: mock.url,
-            BILI_CONVERSATION_ID: STALE_ENV_ID,
+            TRILLION_MCP_PROXY: mock.url,
+            TRILLION_CONVERSATION_ID: STALE_ENV_ID,
             CLAUDE_CODE_SESSION_ID: "",
         });
         try {
@@ -527,12 +527,12 @@ test("#2024 e2e: stale env id + interleaved main/child threads each route home; 
         const urlMain = await webUrlOf(h, "codex-main-thread");
         const urlChild = await webUrlOf(h, "codex-child-thread");
 
-        // The exact client contract bili codex exercises: BILI_MCP_PROXY + a
-        // STALE BILI_CONVERSATION_ID baked into the generated MCP config.
+        // The exact client contract bili codex exercises: TRILLION_MCP_PROXY + a
+        // STALE TRILLION_CONVERSATION_ID baked into the generated MCP config.
         const c = new ShimClient({
             ...process.env,
-            BILI_MCP_PROXY: h.baseUrl,
-            BILI_CONVERSATION_ID: STALE_ENV_ID,
+            TRILLION_MCP_PROXY: h.baseUrl,
+            TRILLION_CONVERSATION_ID: STALE_ENV_ID,
             CLAUDE_CODE_SESSION_ID: "",
         });
         try {

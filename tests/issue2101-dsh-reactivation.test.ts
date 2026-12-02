@@ -20,8 +20,8 @@ import http from "node:http";
 import { apply, _resetRegisterForTest, _settleNativeForTest, _stateHeadersForTest } from "../src/agent/dsh-native.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 afterEach(() => { void _settleNativeForTest(); });
 
@@ -113,7 +113,7 @@ test("#2101 a re-activation AFTER a healthy registration re-registers the tools 
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2101-reactivation-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
 
             // phase 1: a healthy boot — the fetch lands while ctx1 is still
@@ -153,7 +153,7 @@ test("#2101 same-context re-apply keeps the lane healthy — the stale-stamp cle
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2101-same-ctx-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
 
             const ctx1 = mockCtx();

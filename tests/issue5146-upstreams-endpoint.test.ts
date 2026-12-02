@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { Readable } from "node:stream";
 import { handleAdminRoute } from "../src/server/admin.ts";
-import { BILI_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
+import { TRILLION_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
 import {
     recordUpstreamAlert,
     recordUpstreamCircuitFailure,
@@ -164,6 +164,6 @@ test("#5146: tunneled requests are refused even from loopback", async () => {
     _resetUpstreamCircuitsForTest();
     recordUpstreamAlert(A, refused("127.0.0.1:7864"), false);
     const { res, out } = mkRes();
-    await handleAdminRoute(mkReq("127.0.0.1", { [BILI_TUNNEL_HEADER]: "1" }), res, makeCtx());
+    await handleAdminRoute(mkReq("127.0.0.1", { [TRILLION_TUNNEL_HEADER]: "1" }), res, makeCtx());
     assert.equal(out.code, 403);
 });

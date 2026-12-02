@@ -39,11 +39,11 @@ test("preload pins FISH_LEDGER_DIR to an absolute, never-created tmp path", () =
 test("proxyLedgerRoot: a test process gets no root unless FISH_LEDGER_DIR names one", () => {
     const home = mkdtempSync(path.join(tmpdir(), "fish-ledger-test-root-"));
     try {
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", NODE_ENV: "test" }, home }), { root: null, why: "test" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", NODE_TEST_CONTEXT: "child-v8" }, home }), { root: null, why: "test" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", NODE_ENV: "production" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", NODE_ENV: "test" }, home }), { root: null, why: "test" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", NODE_TEST_CONTEXT: "child-v8" }, home }), { root: null, why: "test" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", NODE_ENV: "production" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
         const abs = path.join(home, "named");
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", NODE_ENV: "test", FISH_LEDGER_DIR: abs }, home }), { root: path.resolve(abs), why: "env" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", NODE_ENV: "test", FISH_LEDGER_DIR: abs }, home }), { root: path.resolve(abs), why: "env" });
     } finally {
         rmSync(home, { recursive: true, force: true });
     }
@@ -55,7 +55,7 @@ test("static: every test that starts a real proxy entry on the DSH lane hands it
     let checked = 0;
     for (const f of readdirSync(dir).filter((x) => /\.test\.(ts|mjs|js)$/.test(x))) {
         const s = readFileSync(path.join(dir, f), "utf8");
-        const dshLane = /BILI_LAUNCHER_LANE\s*:\s*["'`]dsh["'`]/.test(s) || (/BILI_LAUNCHER_LANE\s*:\s*LANE\b/.test(s) && /\bLANE\s*=\s*["'`]dsh["'`]/.test(s));
+        const dshLane = /TRILLION_LAUNCHER_LANE\s*:\s*["'`]dsh["'`]/.test(s) || (/TRILLION_LAUNCHER_LANE\s*:\s*LANE\b/.test(s) && /\bLANE\s*=\s*["'`]dsh["'`]/.test(s));
         const realEntry = /src[\\/"'`, ]+index\.ts|dist[\\/"'`, ]+index\.js/.test(s) && /\b(spawn|spawnSync|fork|execFile|execFileSync)\(/.test(s);
         if (!dshLane || !realEntry) continue;
         checked++;
@@ -112,11 +112,11 @@ async function startProxy(sandbox: string, envOver: Record<string, string | unde
         XDG_DATA_HOME: path.join(sandbox, "data"),
         XDG_CONFIG_HOME: path.join(sandbox, "config"),
         XDG_CACHE_HOME: path.join(sandbox, "cache"),
-        BILI_SESSIONS_DIR: path.join(sandbox, "sessions"),
-        BILI_LAUNCHER_LANE: "dsh",
-        BILI_PARENT_PID: String(process.pid),
-        BILI_STRICT_PORT: "1",
-        BILI_MITM: "0",
+        TRILLION_SESSIONS_DIR: path.join(sandbox, "sessions"),
+        TRILLION_LAUNCHER_LANE: "dsh",
+        TRILLION_PARENT_PID: String(process.pid),
+        TRILLION_STRICT_PORT: "1",
+        TRILLION_MITM: "0",
         ACP_PASSTHROUGH: "0",
     };
     for (const [k, v] of Object.entries(envOver)) { if (v === undefined) delete env[k]; else env[k] = v; }

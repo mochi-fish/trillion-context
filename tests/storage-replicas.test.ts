@@ -21,17 +21,17 @@ import { canonicalize, sha256 } from "./golden-canonical.ts";
  * HTTP routes in server/admin.ts are a thin mapping over these calls.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // #2671 hermeticity (same pin as tests/storage-unified.test.ts): a developer
 // machine may set storage.unified in the real config or export the env; pin
 // BOTH tiers so every test below controls its own mode explicitly.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-replicas-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline (per-test legs override it).
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -65,13 +65,13 @@ function loadCorpusCase(dir: string, name: string, id: string, protocol: string)
 }
 
 function withShadowMode<T>(fn: () => Promise<T> | T): Promise<T> | T {
-    process.env.BILI_STORAGE_UNIFIED = "1";
+    process.env.TRILLION_STORAGE_UNIFIED = "1";
     try {
         return fn();
     } finally {
         // Restore the hermetic legacy baseline (the header pin) — deleting the
         // var would fall back to the shadow DEFAULT and flip later legs.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     }
 }
 

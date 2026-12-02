@@ -128,8 +128,8 @@ test("the compress path tells external summarizers the exact enforced cap on the
     for (const [cap, expected] of [[undefined, "AT MOST 20000 characters"], [32000, "AT MOST 32000 characters"]] as const) {
         const bodies: string[] = [];
         const root = mkdtempSync(join(tmpdir(), "bili-3635-wire-"));
-        const previous = process.env.BILI_CONFIG_FILE;
-        process.env.BILI_CONFIG_FILE = join(root, "config.json");
+        const previous = process.env.TRILLION_CONFIG_FILE;
+        process.env.TRILLION_CONFIG_FILE = join(root, "config.json");
         const server = http.createServer((req, res) => {
             const chunks: Buffer[] = [];
             req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -155,8 +155,8 @@ test("the compress path tells external summarizers the exact enforced cap on the
         } finally {
             server.closeAllConnections();
             await new Promise<void>((resolve) => server.close(() => resolve()));
-            if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-            else process.env.BILI_CONFIG_FILE = previous;
+            if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+            else process.env.TRILLION_CONFIG_FILE = previous;
             rmrf(root);
         }
     }

@@ -193,12 +193,13 @@ type Ctx = {
 };
 
 function cleanEnv(): NodeJS.ProcessEnv {
-  // This suite may run INSIDE a bili-driven shell (BILLION_CONTEXT_PROXY et
+  // This suite may run INSIDE a bili-driven shell (TRILLION_CONTEXT_PROXY et
   // al. preset): the native lane must bootstrap its OWN proxy, so every bili
   // side-channel has to go. Host pi overrides leak real sessions too.
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
+      key.startsWith("TRILLION") ||
       key.startsWith("BILI") ||
       key.startsWith("BILLION_CONTEXT") ||
       key.startsWith("ACP_")
@@ -468,7 +469,7 @@ function piRun(
         // (CI sentinel incident, #4599). Pin the legacy posture so this
         // coverage stays deterministic; inline posture is covered by
         // tests/pi-inline-ws.test.ts and tests/pi-native.test.ts.
-        BILI_PI_INLINE: "0",
+        TRILLION_PI_INLINE: "0",
         PI_CODING_AGENT_DIR: ctx.piAgentDir,
         XDG_CONFIG_HOME: ctx.xdg.config,
         XDG_CACHE_HOME: ctx.xdg.cache,

@@ -147,8 +147,8 @@ test("#2336 endpoint + web GET/PUT contract through a real server", async () => 
     const dir = mkdtempSync(path.join(tmpdir(), "bili-agent-providers-"));
     const file = path.join(dir, "billion-context.json");
     writeFileSync(file, JSON.stringify({ providers: { glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "GLM_KEY", models: { "glm-5-file": {} } } }, compress: { externalSummary: { enabled: false, targets: ["glm/glm-5-file"] } } }), "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = file;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = file;
     // Isolate from the machine's real session/prefix-affinity state so the
     // server holds no long-lived handles (same discipline as #2028's suite).
     _setStoreForTest(new SessionStore({ enabled: false }));
@@ -239,8 +239,8 @@ test("#2336 endpoint + web GET/PUT contract through a real server", async () => 
         r = await request(port, "POST", "/__bili/agent-providers", { providers: { a: VALID_REPORT.providers.zhipu } });
         assert.equal(r.status, 400);
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig === undefined ? "" : prevConfig;
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
+        process.env.TRILLION_CONFIG_FILE = prevConfig === undefined ? "" : prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
         server.closeAllConnections?.();
         await new Promise<void>((resolve) => server.close(() => resolve()));
         rmrf(dir);
@@ -293,8 +293,8 @@ test("#2336 inline apiKey target dials with the inline key (no store)", async ()
 
 test("#2336/#2585 pi reportAgentProviders: sanitized table, skip rules, POST shape", async () => {
     const realFetch = globalThis.fetch;
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
     const calls: Array<{ url: string; body: unknown }> = [];
     const termLines: string[] = [];
     const realWarn = console.warn, realError = console.error, realLog = console.log;
@@ -382,15 +382,15 @@ test("#2336/#2585 pi reportAgentProviders: sanitized table, skip rules, POST sha
         console.error = realError;
         console.log = realLog;
         globalThis.fetch = realFetch;
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });
 
 test("#2585 pi reportAgentProviders surfaces server refusal details and per-entry skips", async () => {
     const realFetch = globalThis.fetch;
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
     const termLines: string[] = [];
     const realWarn = console.warn, realError = console.error, realLog = console.log;
     const sink = (...args: unknown[]) => { termLines.push(args.map(String).join(" ")); };
@@ -426,22 +426,22 @@ test("#2585 pi reportAgentProviders surfaces server refusal details and per-entr
         console.error = realError;
         console.log = realLog;
         globalThis.fetch = realFetch;
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });
 
 test("#2336 pi reportAgentProviders: no proxy base yet -> false (retry), missing registry face -> true (done)", async () => {
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    delete process.env.TRILLION_CONTEXT_PROXY;
     try {
         const retry = await reportAgentProviders({ model: { baseUrl: "https://api.openai.com", api: "not-virtual" } } as unknown as Ctx, "pi");
         assert.equal(retry, false, "no proxy base: report stays armed for the next session");
-        process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+        process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
         const done = await reportAgentProviders({ model: { baseUrl: "http://127.0.0.1:8787", api: "not-virtual" }, modelRegistry: { find: () => undefined } } as unknown as Ctx, "pi");
         assert.equal(done, true, "host without the full registry face: stop trying");
     } finally {
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });

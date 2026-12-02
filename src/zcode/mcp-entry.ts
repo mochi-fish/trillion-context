@@ -29,6 +29,7 @@ import {
     unrouteZcode,
     zcodePolicyFromEnv,
 } from "./native.js";
+import { setOwnEnv } from "../env-compat.js";
 
 const WATCHDOG_INTERVAL_MS = 30000;
 const WATCHDOG_FAILURE_LIMIT = 3;
@@ -57,7 +58,7 @@ export interface MutableZcodeWatchdogState extends ZcodeWatchdogState {
 function buildEnsureOpts(): Parameters<typeof ensureProxyRunning>[0] {
     // #1660: same zone semantics as
     // zcode/native.ts defaultEnsureProxy — explicit
-    // BILI_ZCODE_PORT is strict; otherwise port 0 lets the
+    // TRILLION_ZCODE_PORT is strict; otherwise port 0 lets the
     // launcher resolve the zone preference AND settle the
     // actually-bound port sticky (#1660).
     const explicit = resolveZcodeNativePort();
@@ -93,7 +94,7 @@ export async function zcodeWatchdogTick(state: MutableZcodeWatchdogState, extern
             const ensure = deps.ensure ?? defaultEnsure;
             const { origin } = await ensure(buildEnsureOpts());
             if (origin !== state.origin) {
-                process.env.BILI_MCP_PROXY = origin;
+                setOwnEnv(process.env, "TRILLION_MCP_PROXY", origin);
                 const route = deps.route ?? routeZcodeConfig;
                 const routed = await route({ origin, log, policy: state.policy });
                 if (!routed) throw new Error("proxy respawned but the zcode config rewrite failed");
@@ -151,7 +152,7 @@ function installExitHandoff(state: { origin: string }, log: (msg: string) => voi
  *  wins. */
 async function discoverHealthyProxyOrigin(log: (msg: string) => void): Promise<string | undefined> {
     const candidates: string[] = [];
-    const pinned = process.env.BILI_MCP_PROXY?.trim();
+    const pinned = process.env.TRILLION_MCP_PROXY?.trim();
     if (pinned) candidates.push(pinned);
     try {
         const rec = readProxyInstanceFile();
@@ -159,7 +160,7 @@ async function discoverHealthyProxyOrigin(log: (msg: string) => void): Promise<s
     } catch {
         /* unreadable instance file — fall through */
     }
-    candidates.push(process.env.BILI_MCP_DEFAULT_ORIGIN?.trim() || "http://127.0.0.1:8787");
+    candidates.push(process.env.TRILLION_MCP_DEFAULT_ORIGIN?.trim() || "http://127.0.0.1:8787");
     for (const origin of candidates) {
         try {
             if (await probeProxyHealth(origin)) return origin;
@@ -179,7 +180,7 @@ async function discoverHealthyProxyOrigin(log: (msg: string) => void): Promise<s
 async function serveDegraded(reason: string, log: (msg: string) => void): Promise<void> {
     const origin = await discoverHealthyProxyOrigin(log);
     if (origin) {
-        process.env.BILI_MCP_PROXY = origin;
+        setOwnEnv(process.env, "TRILLION_MCP_PROXY", origin);
         try {
             const tools = await fetchManifest(origin, "anthropic");
             if (tools.length > 0) {
@@ -215,7 +216,7 @@ export async function main(): Promise<void> {
     }
     if (bootstrap.mode === "off") {
         unrouteZcode({ log });
-        await serveDegraded("native routing is off (BILI_ZCODE_ROUTE=none or a kill-switch)", log);
+        await serveDegraded("native routing is off (TRILLION_ZCODE_ROUTE=none or a kill-switch)", log);
         return;
     }
     if (bootstrap.mode === "degraded") {
@@ -227,7 +228,7 @@ export async function main(): Promise<void> {
         await serveDegraded("the provider store changed under us — nothing was wrapped (see the trillion log)", log);
         return;
     }
-    process.env.BILI_MCP_PROXY = applied.origin;
+    setOwnEnv(process.env, "TRILLION_MCP_PROXY", applied.origin);
     try {
         const tools = await fetchManifest(applied.origin, "anthropic");
         if (tools.length === 0) throw new Error("manifest returned no tools");
@@ -239,7 +240,7 @@ export async function main(): Promise<void> {
     }
     await activateZcodePluginMode(applied, { log });
     // #1622: the watchdog respawn path must re-route with the SAME policy
-    // (BILI_ZCODE_ROUTE / providers direct) — not the hardcoded default.
+    // (TRILLION_ZCODE_ROUTE / providers direct) — not the hardcoded default.
     const state = { origin: applied.origin, policy: zcodePolicyFromEnv(process.env), failures: 0 };
     startWatchdog(state, bootstrap.externallyOwned, log);
     installExitHandoff(state, log);

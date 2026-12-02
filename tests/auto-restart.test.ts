@@ -251,7 +251,7 @@ test("selfRestartSpawnOptions: win32 detaches+hide+ignore-stdio; posix inherits 
     assert.equal(win.detached, true, "win32 must detach so the replacement outlives the parent's exit");
     assert.equal(win.windowsHide, true, "win32 must hide the console (#1887 pattern)");
     assert.equal(win.stdio, "ignore", "win32 stdio ignored — the durable log file is independent of stderr");
-    assert.ok(win.env, "env must be inherited on win32 (BILI_PARENT_PID / BILI_LAUNCH_TOKEN)");
+    assert.ok(win.env, "env must be inherited on win32 (TRILLION_PARENT_PID / TRILLION_LAUNCH_TOKEN)");
 
     for (const p of ["linux", "darwin"] as NodeJS.Platform[]) {
         const posix = selfRestartSpawnOptions(p);
@@ -569,7 +569,7 @@ test("performSelfRestart: replacement spawn env carries the bind-or-die marker w
     const { server, port } = await startServer();
     const { log } = makeLog();
     const record: SpawnRecord = {};
-    process.env.BILI_TEST_SENTINEL = "sentinel-value";
+    process.env.TRILLION_TEST_SENTINEL = "sentinel-value";
     try {
         const result = await performSelfRestart({
             server, host: "127.0.0.1", port,
@@ -585,10 +585,10 @@ test("performSelfRestart: replacement spawn env carries the bind-or-die marker w
         const env = record.options?.env as NodeJS.ProcessEnv | undefined;
         assert.ok(env, "spawn options carry an env");
         assert.equal(env[UPGRADE_REPLACEMENT_ENV], "1", "replacement marked so it binds-or-dies on the freed port (#3044)");
-        assert.equal(env.BILI_TEST_SENTINEL, "sentinel-value", "inherited env survives the merge");
+        assert.equal(env.TRILLION_TEST_SENTINEL, "sentinel-value", "inherited env survives the merge");
         assert.equal(process.env[UPGRADE_REPLACEMENT_ENV], undefined, "the parent's own env must not be mutated");
     } finally {
-        delete process.env.BILI_TEST_SENTINEL;
+        delete process.env.TRILLION_TEST_SENTINEL;
         record.child?.kill();
         server.closeAllConnections?.();
         await new Promise<void>((r) => server.close(() => r()));

@@ -28,7 +28,7 @@ import {
 // at once (#496 forward-once requires a sub-window baseline; #300 stale-baseline
 // fit requires payloadEstimate < limit) → a persistent 502 loop even though the
 // images bill only a few thousand tokens. Fix: per-provider `imageBilling`
-// ("pixels" | "bytes", env BILI_IMAGE_BILLING overrides both) charges by a
+// ("pixels" | "bytes", env TRILLION_IMAGE_BILLING overrides both) charges by a
 // dimension-based tile model instead of raw bytes; bytes stays the conservative
 // default so byte-counting relays keep #488/#496 protection intact.
 
@@ -185,13 +185,13 @@ test("#767 unit: parsed-body costs — pixels vs bytes, fallback, remote URLs, c
     assert.equal(imageTokensInParsedBody("responses", unknownFmt, "pixels"), PIXEL_IMAGE_FALLBACK_TOKENS);
     assert.equal(imageTokensInParsedBody("responses", unknownFmt, "bytes"), 1000);
 
-    process.env.BILI_IMAGE_TOKEN_CAP = "500";
+    process.env.TRILLION_IMAGE_TOKEN_CAP = "500";
     try {
         assert.equal(imageTokensInParsedBody("responses", body, "pixels"), 500, "cap clamps pixels mode too");
         assert.equal(imageTokensInParsedBody("responses", body, "bytes"), 500);
         assert.equal(imageTokensInParsedBody("responses", body, "pixels", 300), 500, "#1843 L3: env cap takes precedence over the config cap (any value)");
     } finally {
-        delete process.env.BILI_IMAGE_TOKEN_CAP;
+        delete process.env.TRILLION_IMAGE_TOKEN_CAP;
     }
     // #1843 L3: the config-level cap (route/global imageTokenCap) threads through
     // the same seam and applies with no env set.
@@ -456,7 +456,7 @@ test("e2e #767: learned-limit-only variant also closes forward-once (explicit by
     }
 });
 
-test("e2e #767: env BILI_IMAGE_BILLING beats per-provider route config", async () => {
+test("e2e #767: env TRILLION_IMAGE_BILLING beats per-provider route config", async () => {
     const { server: upstream, port: upstreamPort, stats } = await startMockUpstream();
     const { proxy, port: proxyPort } = await startProxy(upstreamPort, { imageBilling: "pixels" });
     try {
@@ -475,12 +475,12 @@ test("e2e #767: env BILI_IMAGE_BILLING beats per-provider route config", async (
         assert.ok(s);
         s!.stats.lastInputTokens = STALE_BASELINE;
 
-        process.env.BILI_IMAGE_BILLING = "bytes";
+        process.env.TRILLION_IMAGE_BILLING = "bytes";
         let r2: Response;
         try {
             r2 = await fetch(url, { method: "POST", headers, body: imageTurn("img-env-sess") });
         } finally {
-            delete process.env.BILI_IMAGE_BILLING;
+            delete process.env.TRILLION_IMAGE_BILLING;
         }
         // #3461: structurally doomed (byte-billed images can't fold enough) → 413.
         assert.equal(r2.status, 413, "env override downgrades the pixels route back to conservative byte billing");

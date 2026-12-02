@@ -5,9 +5,9 @@ import test from "node:test";
 
 process.env.NODE_ENV = "test";
 // Fail fast on 4xx retries so the stream-learn path exercises immediately.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 // Zero backoff so #1767's transient-retry legs (truncation is now retried) run instantly.
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 // #3274/#4079: the #726 dead-end cooldown this file pinned is REMOVED —
 // retries now re-run a bounded walk with no cached diagnosis and no marker.
 

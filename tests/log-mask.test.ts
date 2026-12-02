@@ -115,7 +115,7 @@ test("maskUrlsForDiagnostics: non-http userinfo schemes are masked too (#4191)",
 });
 
 test("maskUrlsForPublish: non-http userinfo schemes masked on the PUBLIC boundary (#4191)", () => {
-    // unlike the log/diagnostics paths, publish masks non-public hosts unconditionally (ignores BILI_LOG_MASK_HOSTS=0)
+    // unlike the log/diagnostics paths, publish masks non-public hosts unconditionally (ignores TRILLION_LOG_MASK_HOSTS=0)
     assert.equal(maskUrlsForPublish(" socks5://u:p@10.0.0.1:1080 "), " socks5://<private-host>:1080 ");
     assert.equal(
         maskUrlsForPublish("forward ws://user:pass@relay.internal:8080/ws failed"),
@@ -792,7 +792,7 @@ test("maskIpsInText: non-loopback IP literals scrubbed from free-form text (#171
     for (const s of negatives) assert.equal(maskIpsInText(s), s, `must stay verbatim: ${s}`);
     setMaskHostsEnabled(false);
     try {
-        assert.equal(maskIpsInText("203.0.113.5:8443"), "203.0.113.5:8443", "BILI_LOG_MASK_HOSTS=0 opt-out must keep real IPs");
+        assert.equal(maskIpsInText("203.0.113.5:8443"), "203.0.113.5:8443", "TRILLION_LOG_MASK_HOSTS=0 opt-out must keep real IPs");
     } finally {
         setMaskHostsEnabled(true);
     }

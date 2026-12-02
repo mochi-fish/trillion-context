@@ -8,18 +8,18 @@
 //   2. patch globalThis.fetch (native-intercept.ts) so model-API requests
 //      are rewritten to `<proxy>/bili/<full-upstream-url>` (verified
 //      patchable under Bun — omp runs on a bundled bun);
-//   3. set BILLION_CONTEXT_PROXY so the shared plugin (pi.ts) detects the
+//   3. set TRILLION_CONTEXT_PROXY so the shared plugin (pi.ts) detects the
 //      proxy through its existing env fallback — tools, /acp, the compaction
 //      cancel and the prompt_cache_key stamp all reuse the launcher-mode
 //      code paths. omp never emits before_provider_headers, so its
 //      runtime-info report (#955) rides before_provider_request instead.
 // Posture (planNativeOmp — #886/#983 mechanism, ported to the omp lane for
-// #1795): a preset BILLION_CONTEXT_PROXY (or explicit BILLION_CONTEXT_ATTACH)
+// #1795): a preset TRILLION_CONTEXT_PROXY (or explicit TRILLION_CONTEXT_ATTACH)
 // is an ATTACH target, not a stand-down — the pseudo-attach hole used to
 // disarm routing entirely while tools still found the proxy through the env,
 // sending every model request direct and uncompressed. Stand down only for a
-// /bili/ rewrite launch (BILI_PROVIDER_REWRITES) or an opt-out
-// (BILLION_CONTEXT_PLUGIN=0 / BILI_NATIVE_OMP=0).
+// /bili/ rewrite launch (TRILLION_PROVIDER_REWRITES) or an opt-out
+// (TRILLION_CONTEXT_PLUGIN=0 / TRILLION_NATIVE_OMP=0).
 
 import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { ensureProxyRunning, LAUNCHER_DEFAULT_HOST } from "../launcher.js";
@@ -30,38 +30,39 @@ import { clearIncrementalProbe, createPrepareDirectSend, hostMsgIdHintFor, INCRE
 import * as pfChannel from "./pf-channel.js";
 import { fetchProxyVersion, waitForProxyVersion } from "./shared.js";
 import { logHostEvent } from "./host-log.js";
+import { setOwnEnv, unsetOwnEnv } from "../env-compat.js";
 
 /** Decides whether the native bootstrap should run in this process. */
 export function shouldBootstrapNativeOmp(env: NodeJS.ProcessEnv): boolean {
-    return nativeBootstrapGate(env, "BILI_NATIVE_OMP");
+    return nativeBootstrapGate(env, "TRILLION_NATIVE_OMP");
 }
 
 /** Decide this process's native posture (#886/#983 mechanism, ported to the
  *  omp lane in #1795). Precedence kill-switch > /bili/ rewrite launch >
- *  attach > spawn. A preset BILLION_CONTEXT_PROXY is an ATTACH target, not a
+ *  attach > spawn. A preset TRILLION_CONTEXT_PROXY is an ATTACH target, not a
  *  stand-down: the pseudo-attach hole (preset env + bare omp) used to disarm
  *  routing entirely while tools still found the proxy through the env — model
  *  traffic went direct and uncompressed, the proxy never saw the session, and
  *  every tool forward 404'd. Attach keeps the user's intent ("route through
- *  THIS proxy"); explicit BILLION_CONTEXT_ATTACH wins when both are set. A
- *  /bili/ launch (BILI_PROVIDER_REWRITES) still stands us down — its URLs are
+ *  THIS proxy"); explicit TRILLION_CONTEXT_ATTACH wins when both are set. A
+ *  /bili/ launch (TRILLION_PROVIDER_REWRITES) still stands us down — its URLs are
  *  already proxy-shaped. */
 export function planNativeOmp(env: NodeJS.ProcessEnv): { mode: "off" | "attach" | "spawn"; attachOrigin?: string } {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_OMP === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_OMP === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
     const attachOrigin = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     if (attachOrigin !== undefined) return { mode: "attach", attachOrigin };
     return { mode: "spawn" };
 }
 
 /** #1774: true when this OMP process routes model traffic through a bili proxy —
- *  self-bootstrap (gate passed), launcher/MITM launch (BILLION_CONTEXT_PROXY), or
- *  /bili/-rewrite launch (BILI_PROVIDER_REWRITES). Only then can a long preflight
+ *  self-bootstrap (gate passed), launcher/MITM launch (TRILLION_CONTEXT_PROXY), or
+ *  /bili/-rewrite launch (TRILLION_PROVIDER_REWRITES). Only then can a long preflight
  *  outrun OMP's 300s first-parsed-event watchdog. */
 export function ompTrafficRidesBili(env: NodeJS.ProcessEnv): boolean {
-    return nativeBootstrapGate(env, "BILI_NATIVE_OMP")
+    return nativeBootstrapGate(env, "TRILLION_NATIVE_OMP")
         || proxyEnvOrigin(env) !== undefined
-        || env.BILI_PROVIDER_REWRITES !== undefined;
+        || env.TRILLION_PROVIDER_REWRITES !== undefined;
 }
 
 function errMessage(err: unknown): string {
@@ -260,7 +261,7 @@ async function bootstrap(): Promise<string | undefined> {
         );
         const origin = handle.origin;
         state.origin = origin;
-        process.env.BILLION_CONTEXT_PROXY = origin;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
         return origin;
     } catch (err) {
         logHostEvent("error", "[native-client]", `trillion-native: proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`);
@@ -283,18 +284,18 @@ export function _setSpawnForTest(fn?: () => Promise<string | undefined>): void {
  *  never migrates). DEAD + routed-channel evidence (#1365: /bili/-baked model
  *  traffic was observed at some origin) → the session's context lives at THAT
  *  origin, so wait for the pinned target to come back (bounded by
- *  BILI_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
+ *  TRILLION_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
  *  would serve tools while the model channel stays pinned elsewhere and every
  *  bili tool call 404s against it (unrecoverable split); the env is preserved
  *  so the user's target stays declared. DEAD with no evidence after the grace
- *  window (BILI_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
+ *  window (TRILLION_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
  *  back to spawning our own proxy, re-arming respawn as a pure spawn. Resolves
  *  to the origin the client should use — the (recovered) attach origin, the
  *  fallback origin, or undefined when nothing came up. */
 export async function verifyAttachAndRecover(attachOrigin: string): Promise<string | undefined> {
     // #1365: routed evidence outranks the planned origin — probe where the
     // model channel actually points, not where the env says it should. An
-    // EXPLICIT BILLION_CONTEXT_ATTACH outranks both: it names the plugin API
+    // EXPLICIT TRILLION_CONTEXT_ATTACH outranks both: it names the plugin API
     // endpoint directly, and a routed model origin may be a plain model-only
     // path (e.g. an admin-gated port) that never exposes the plugin manifest.
     const explicitAttachOrigin = nativeAttachOrigin(process.env);
@@ -319,14 +320,14 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native(omp): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
-                : `bili-native(omp): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
+                ? `bili-native(omp): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `bili-native(omp): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
     }
     logHostEvent("error", "[native-client]", `bili-native(omp): attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
-    delete process.env.BILLION_CONTEXT_PROXY;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     state.attach = false;
     publishOrigin(undefined, false); // env already cleared above
 
@@ -362,11 +363,11 @@ export function armNativeOmp(p: typeof plan): void {
             // and falls back exactly like at startup. No synchronous
             // state.origin freeze: the fetch intercept resolves live per
             // request via readyOrigin(state).
-            process.env.BILLION_CONTEXT_PROXY = attachOrigin;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", attachOrigin);
             const start = singleFlight(() => verifyAttachAndRecover(attachOrigin));
             state.respawn = start;
             state.onGiveUp = () => {
-                delete process.env.BILLION_CONTEXT_PROXY;
+                unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
             };
             // #1365: late routed evidence — if model traffic later arrives baked
             // against a DIFFERENT origin than the one we attached to, rebind there
@@ -377,7 +378,7 @@ export function armNativeOmp(p: typeof plan): void {
                 void fetchProxyVersion(origin).catch(() => undefined).then((version) => {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
-                    process.env.BILLION_CONTEXT_PROXY = origin;
+                    setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
                     logHostEvent("warn", "[native-client]", `bili-native(omp): model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
@@ -389,17 +390,17 @@ export function armNativeOmp(p: typeof plan): void {
         const start = singleFlight(bootstrap);
         state.respawn = start;
         // #1531: pi-native's #1243 pattern — before_provider_request reads the
-        // proxy base from BILLION_CONTEXT_PROXY, which bootstrap() writes
+        // proxy base from TRILLION_CONTEXT_PROXY, which bootstrap() writes
         // asynchronously. Publish the ready promise so the awaited runtime-info
         // report can wait on the writer instead of racing it.
         setNativeOriginWaiter({ wait: () => readyOrigin(state) });
         state.onGiveUp = () => {
-            // We wrote BILLION_CONTEXT_PROXY at successful bootstrap. If the proxy
+            // We wrote TRILLION_CONTEXT_PROXY at successful bootstrap. If the proxy
             // dies mid-session and the respawn fails, traffic goes direct — clear
             // the env so event-time ownership checks (session_before_compact
             // cancel, prompt_cache_key stamping) stop claiming compression
             // ownership and native compaction comes back with the direct traffic.
-            delete process.env.BILLION_CONTEXT_PROXY;
+            unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
         };
         state.ready = start();
     }
@@ -434,8 +435,8 @@ function publishOrigin(origin: string | undefined, envToo = true): void {
     if (originPinnedForTest) return;
     state.origin = origin;
     if (!envToo) return;
-    if (origin === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-    else process.env.BILLION_CONTEXT_PROXY = origin;
+    if (origin === undefined) unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
+    else setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
 }
 
 export function _setOmpOriginForTest(origin: string | undefined): void {
@@ -464,7 +465,7 @@ export function _resetNativeStateForTest(): void {
     state.onGiveUp = undefined;
     state.ready = Promise.resolve(undefined);
     _spawnForTest = undefined;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
 }
 
 export default createBiliPlugin("omp");

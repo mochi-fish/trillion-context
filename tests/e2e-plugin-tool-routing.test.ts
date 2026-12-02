@@ -16,7 +16,7 @@
 //           loud 400 naming the ambiguity.
 //
 // The MCP shim leg (codex-style host: no plugin headers, identity only via
-// BILI_MCP_PROXY + BILI_CONVERSATION_ID) is covered by spawning the REAL
+// TRILLION_MCP_PROXY + TRILLION_CONVERSATION_ID) is covered by spawning the REAL
 // src/mcp.ts over stdio JSON-RPC — no codex binary needed, the shim is the
 // client contract codex exercises.
 import test from "node:test";
@@ -222,8 +222,8 @@ function mcpCall(baseUrl: string, conversationId: string, method: string, params
     return new Promise((resolve, reject) => {
         const env: NodeJS.ProcessEnv = {
             ...process.env,
-            BILI_MCP_PROXY: baseUrl,
-            BILI_CONVERSATION_ID: conversationId,
+            TRILLION_MCP_PROXY: baseUrl,
+            TRILLION_CONVERSATION_ID: conversationId,
             CLAUDE_CODE_SESSION_ID: "",
         };
         const child = spawn(process.execPath, ["--import", "tsx", "src/mcp.ts"], {

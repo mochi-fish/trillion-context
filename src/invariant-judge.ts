@@ -449,7 +449,7 @@ export function judgeInboundOutbound(
 
 // --- Runtime wiring (advisory, armed by default — #3938 decision ②) --------
 // L1 advisory: armed by default (invariantJudgeEnabled knob: env
-// BILI_INVARIANT_JUDGE=0/false or config diagnostics.invariantJudge=false to
+// TRILLION_INVARIANT_JUDGE=0/false or config diagnostics.invariantJudge=false to
 // disarm). It reconciles every request through the real path, reports verdicts
 // to the sink (default: violations at warn, clean verdicts at debug), and
 // never mutates the body or throws out. Owner design: #3842, enablement

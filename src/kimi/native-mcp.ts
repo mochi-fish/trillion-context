@@ -19,6 +19,7 @@ import {
     unrouteKimi,
     type KimiRouteApplied,
 } from "./native.js";
+import { setOwnEnv } from "../env-compat.js";
 
 const WATCHDOG_INTERVAL_MS = 30000;
 const WATCHDOG_FAILURE_LIMIT = 3;
@@ -50,7 +51,7 @@ function startWatchdog(applied: KimiRouteApplied, attached: boolean, log: (msg: 
                 { scriptPath: nativeProxyScriptPath() },
             );
             if (handle.origin !== state.origin) {
-                process.env.BILI_MCP_PROXY = handle.origin;
+                setOwnEnv(process.env, "TRILLION_MCP_PROXY", handle.origin);
                 const routed = await routeKimiConfig({ origin: handle.origin, log });
                 if (!routed) throw new Error("proxy respawned but the kimi config rewrite failed");
                 await activateKimiPluginMode(routed, { log });
@@ -81,7 +82,7 @@ export async function main(): Promise<void> {
     if (!applied) {
         process.exit(0);
     }
-    process.env.BILI_MCP_PROXY = applied.origin;
+    setOwnEnv(process.env, "TRILLION_MCP_PROXY", applied.origin);
     try {
         const tools = await fetchManifest(applied.origin, "anthropic");
         if (tools.length === 0) throw new Error("manifest returned no tools");

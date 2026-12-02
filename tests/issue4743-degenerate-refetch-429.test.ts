@@ -259,8 +259,8 @@ test("#4743 E: an oversized 429 body with a never-settling cancellation promise 
 
 test("#4743 F: an aborted retry releases its own probe token without clearing the model hold", { timeout: 5_000 }, async () => {
     const url = "http://aborted-keyring-429.invalid/v1/chat/completions";
-    const previousToggle = process.env.BILI_THROTTLE_429;
-    process.env.BILI_THROTTLE_429 = "1";
+    const previousToggle = process.env.TRILLION_THROTTLE_429;
+    process.env.TRILLION_THROTTLE_429 = "1";
     _resetUpstreamThrottleForTest();
     const controller = new AbortController();
     const started = Promise.withResolvers<void>();
@@ -293,13 +293,13 @@ test("#4743 F: an aborted retry releases its own probe token without clearing th
     } finally {
         controller.abort();
         _resetUpstreamThrottleForTest();
-        if (previousToggle === undefined) delete process.env.BILI_THROTTLE_429;
-        else process.env.BILI_THROTTLE_429 = previousToggle;
+        if (previousToggle === undefined) delete process.env.TRILLION_THROTTLE_429;
+        else process.env.TRILLION_THROTTLE_429 = previousToggle;
     }
 });
 test("#4204 continuation classifications stay isolated when one origin saturates", { timeout: 5_000 }, async () => {
-    const previousToggle = process.env.BILI_THROTTLE_429;
-    process.env.BILI_THROTTLE_429 = "1";
+    const previousToggle = process.env.TRILLION_THROTTLE_429;
+    process.env.TRILLION_THROTTLE_429 = "1";
     _resetUpstreamThrottleForTest();
     const saturatedUrl = "http://saturated-keyring-429.invalid/v1/chat/completions";
     const otherUrl = "http://other-keyring-429.invalid/v1/chat/completions";
@@ -376,14 +376,14 @@ test("#4204 continuation classifications stay isolated when one origin saturates
         }
         await Promise.allSettled(attempts);
         _resetUpstreamThrottleForTest();
-        if (previousToggle === undefined) delete process.env.BILI_THROTTLE_429;
-        else process.env.BILI_THROTTLE_429 = previousToggle;
+        if (previousToggle === undefined) delete process.env.TRILLION_THROTTLE_429;
+        else process.env.TRILLION_THROTTLE_429 = previousToggle;
     }
 });
 
 test("#4204 continuation classification reservations release on every exit", { timeout: 5_000 }, async () => {
-    const previousToggle = process.env.BILI_THROTTLE_429;
-    process.env.BILI_THROTTLE_429 = "1";
+    const previousToggle = process.env.TRILLION_THROTTLE_429;
+    process.env.TRILLION_THROTTLE_429 = "1";
     _resetUpstreamThrottleForTest();
     const assertReleased = async (
         label: string,
@@ -467,14 +467,14 @@ test("#4204 continuation classification reservations release on every exit", { t
             () => makeContinuationRefetch(opts(url, "reservation-settled-429"))()));
     } finally {
         _resetUpstreamThrottleForTest();
-        if (previousToggle === undefined) delete process.env.BILI_THROTTLE_429;
-        else process.env.BILI_THROTTLE_429 = previousToggle;
+        if (previousToggle === undefined) delete process.env.TRILLION_THROTTLE_429;
+        else process.env.TRILLION_THROTTLE_429 = previousToggle;
     }
 });
 test("#4743 remains model-scoped when Promise.withResolvers is unavailable", async () => {
-    const previousToggle = process.env.BILI_THROTTLE_429;
+    const previousToggle = process.env.TRILLION_THROTTLE_429;
     const withResolversDescriptor = Object.getOwnPropertyDescriptor(Promise, "withResolvers");
-    process.env.BILI_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429 = "1";
     _resetUpstreamThrottleForTest();
     const url = "http://without-promise-with-resolvers.invalid/v1/chat/completions";
 
@@ -492,7 +492,7 @@ test("#4743 remains model-scoped when Promise.withResolvers is unavailable", asy
         if (withResolversDescriptor === undefined) Reflect.deleteProperty(Promise, "withResolvers");
         else Object.defineProperty(Promise, "withResolvers", withResolversDescriptor);
         _resetUpstreamThrottleForTest();
-        if (previousToggle === undefined) delete process.env.BILI_THROTTLE_429;
-        else process.env.BILI_THROTTLE_429 = previousToggle;
+        if (previousToggle === undefined) delete process.env.TRILLION_THROTTLE_429;
+        else process.env.TRILLION_THROTTLE_429 = previousToggle;
     }
 });

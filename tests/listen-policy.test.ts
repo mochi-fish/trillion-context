@@ -74,7 +74,7 @@ test("decideEaddrinuse: strict-port and manual launches keep their fail-fast rea
 });
 
 test("decideEaddrinuse: env marker name is stable (#3044)", () => {
-    assert.equal(UPGRADE_REPLACEMENT_ENV, "BILI_UPGRADE_REPLACEMENT");
+    assert.equal(UPGRADE_REPLACEMENT_ENV, "TRILLION_UPGRADE_REPLACEMENT");
 });
 
 test("decideEaddrinuse: a proven strictly-newer same-lane holder gets the adopt signal (#4125)", () => {

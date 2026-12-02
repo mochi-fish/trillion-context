@@ -58,9 +58,9 @@ function mockCtx() {
 }
 
 // Ambient proxy env must never leak into this suite (#2260(F)): an inherited
-// BILI_PROVIDER_REWRITES flips the plan off and the arming under test never
+// TRILLION_PROVIDER_REWRITES flips the plan off and the arming under test never
 // happens.
-const SEALED_PROXY_ENV = ["BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "NODE_EXTRA_CA_CERTS"];
+const SEALED_PROXY_ENV = ["TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "NODE_EXTRA_CA_CERTS"];
 
 async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Promise<T> | T): Promise<T> {
     const saved: Record<string, string | undefined> = {};
@@ -108,10 +108,10 @@ test("#4125 dsh give-up line names the unavailability reason (bare wording when 
                 // Attach plan against a provably-dead target: the attach arm
                 // sets the give-up seam synchronously (no NODE_TEST_CONTEXT
                 // gate) and the flight settles base-less via the failing spawn stub.
-                BILLION_CONTEXT_PROXY: `http://127.0.0.1:${port}`,
-                BILI_ATTACH_EVIDENCE_GRACE_MS: "1",
-                BILI_DSH_RECOVERY_INTERVAL_MS: "20",
-                BILI_DSH_RETRY_INTERVAL_MS: "20",
+                TRILLION_CONTEXT_PROXY: `http://127.0.0.1:${port}`,
+                TRILLION_ATTACH_EVIDENCE_GRACE_MS: "1",
+                TRILLION_DSH_RECOVERY_INTERVAL_MS: "20",
+                TRILLION_DSH_RETRY_INTERVAL_MS: "20",
             },
             async () => {
                 _resetRegisterForTest(undefined);

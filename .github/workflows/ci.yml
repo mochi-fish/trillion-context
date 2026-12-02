@@ -326,7 +326,7 @@ jobs:
           CI_TEST_SHARD: "${{ matrix.shard }}/${{ matrix.shardTotal }}"   # denominator carried per-include by the plan job (#3295)
 
   # #3388 step 2: the MySQL contract lane. The storage-backend contract
-  # suite runs against a real mysql:8.0 service (BILI_MYSQL_TEST_DSN) in
+  # suite runs against a real mysql:8.0 service (TRILLION_MYSQL_TEST_DSN) in
   # addition to the always-on sqlite lane inside the main test job. Cheap
   # (two files, ~1min) so it rides the core scope — every PR proves the
   # mysql backend still satisfies the operation contract.
@@ -368,7 +368,7 @@ jobs:
       # not caused by any PR in flight) — tracked in #4926; re-add it there.
       - run: node --import tsx --test --test-concurrency=1 tests/storage-backend-contract.test.ts tests/storage-backend-knob.test.ts tests/issue4666-migration-dedup.test.ts
         env:
-          BILI_MYSQL_TEST_DSN: mysql://root:bili-test-root@127.0.0.1:3306/bili
+          TRILLION_MYSQL_TEST_DSN: mysql://root:bili-test-root@127.0.0.1:3306/bili
 
   # #2816: typecheck + the in-repo component suites + the bundle build used
   # to run sequentially in front of the test job (~90s of critical path per

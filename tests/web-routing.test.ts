@@ -31,9 +31,9 @@ test("Web UI exposes upstream controls without inline handlers", async () => {
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
 
     const previous = {
-        config: process.env.BILI_CONFIG_FILE,
+        config: process.env.TRILLION_CONFIG_FILE,
     };
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -104,7 +104,7 @@ test("Web UI exposes upstream controls without inline handlers", async () => {
 
     } finally {
         await close(proxy);
-        if (previous.config === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = previous.config;
+        if (previous.config === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = previous.config;
         rmrf(root);
     }
 });
@@ -116,8 +116,8 @@ test("PUT /__bili/config with providers takes effect without a separate reload c
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -160,7 +160,7 @@ test("PUT /__bili/config with providers takes effect without a separate reload c
         assert.deepEqual(after.providers, providers, "providers saved and visible after PUT without /reload");
     } finally {
         await close(proxy);
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
         rmrf(root);
     }
 });
@@ -242,8 +242,8 @@ test("#154: PUT /__bili/config with compress hot-applies the global compress blo
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -312,7 +312,7 @@ test("#154: PUT /__bili/config with compress hot-applies the global compress blo
         assert.equal(final.compress, null);
     } finally {
         await close(proxy);
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
         rmrf(root);
     }
 });
@@ -331,8 +331,8 @@ test("compress round-trip preserves injectTool/injectNudge injection toggles", a
     const biliConfig = path.join(root, "billion-context.json");
     const toggles = { injectTool: false, nudgeGrowthTokens: 4000 };
     writeFileSync(biliConfig, JSON.stringify({ providers: {}, compress: toggles }) + "\n", "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -380,7 +380,7 @@ test("compress round-trip preserves injectTool/injectNudge injection toggles", a
         assert.deepEqual(after.compress, toggles);
     } finally {
         await close(proxy);
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
         rmrf(root);
     }
 });
@@ -396,8 +396,8 @@ test("PUT /__bili/config refuses to overwrite a config file that does not parse"
     // the user's modelContextLimit etc.); it must 409 until fixed by hand. (A bare trailing
     // comma is no longer such corruption: #3572 makes it valid JSONC that parses normally.)
     writeFileSync(biliConfig, '{"providers":{},"modelContextLimit":\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -459,7 +459,7 @@ test("PUT /__bili/config refuses to overwrite a config file that does not parse"
         assert.ok(get2.providers["https://api.example.com"]);
     } finally {
         await close(proxy);
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
         rmrf(root);
     }
 });

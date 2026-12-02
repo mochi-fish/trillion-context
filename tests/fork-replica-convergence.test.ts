@@ -17,10 +17,10 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 
 // #2960 ② hermeticity: plain-JSON codec + pinned config + legacy baseline;
-// the convergence legs below flip BILI_STORAGE_UNIFIED explicitly.
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "bili-fkcv-hermetic-")), "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+// the convergence legs below flip TRILLION_STORAGE_UNIFIED explicitly.
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "bili-fkcv-hermetic-")), "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const hash = (v: unknown) => createHash("sha256").update(JSON.stringify(v)).digest("hex");
 const testRoot = mkdtempSync(join(tmpdir(), "bili-fkcv-"));
@@ -69,8 +69,8 @@ async function harness(persist: boolean) {
 }
 
 test("fork receipts cut pinned fork_base checkpoints that survive session deletion (#2960 ②)", async () => {
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const h = await harness(true);
     try {
         await h.seed("parent");
@@ -130,14 +130,14 @@ test("fork receipts cut pinned fork_base checkpoints that survive session deleti
         assert.equal(childAgain.status, 200);
     } finally {
         await h.close();
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
     }
 });
 
 test("fork_base checkpoints are not cut without the unified store (#2960 ② control)", async () => {
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     const h = await harness(true);
     try {
         await h.seed("parent2");
@@ -152,7 +152,7 @@ test("fork_base checkpoints are not cut without the unified store (#2960 ② con
         assert.ok(!existsSync(join(h.dir, "sessions", "index.db")), "legacy mode must not create a unified index");
     } finally {
         await h.close();
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
     }
 });

@@ -24,7 +24,7 @@ import { getResolverWedgeState, resolverWedgeRecord } from "./resolver-wedge.js"
  *     self-hosted-upstream case: sglang on 127.0.0.1:8199, ollama on
  *     11434, a LAN relay — the httpRewrites launcher flow DEPENDS on this),
  *     denied for remote clients unless the destination is on the explicit
- *     allowlist (BILI_TUNNEL_ALLOWED_HOSTS, "host" or "host:port" entries)
+ *     allowlist (TRILLION_TUNNEL_ALLOWED_HOSTS, "host" or "host:port" entries)
  *   - public destinations → allowed
  *
  * Hostnames are resolved before the verdict (an attacker must not bypass the
@@ -67,7 +67,7 @@ const WORKER_INNER_TIMEOUT_MS = 2500;
 // main-pool success starts a new episode (the next wedge logs again).
 const WEDGE_LOG_INTERVAL_MS = 5 * 60 * 1000;
 
-export const BILI_TUNNEL_HEADER = "x-bili-tunnel";
+export const TRILLION_TUNNEL_HEADER = "x-bili-tunnel";
 
 type IpClass = "loopback" | "linkLocal" | "private" | "public";
 
@@ -381,15 +381,15 @@ export async function checkTunnelDestination(origin: string, ctx: TunnelCheckCon
         return {
             ok: false,
             code: "privateRemote",
-            message: `tunnel destination ${host} resolves to a loopback/private address; remote clients may only reach it via BILI_TUNNEL_ALLOWED_HOSTS`,
+            message: `tunnel destination ${host} resolves to a loopback/private address; remote clients may only reach it via TRILLION_TUNNEL_ALLOWED_HOSTS`,
         };
     }
     return { ok: true };
 }
 
-/** Parse BILI_TUNNEL_ALLOWED_HOSTS ("host" / "host:port", comma-separated). */
+/** Parse TRILLION_TUNNEL_ALLOWED_HOSTS ("host" / "host:port", comma-separated). */
 export function tunnelAllowlistFromEnv(env: NodeJS.ProcessEnv = process.env): string[] {
-    const raw = env.BILI_TUNNEL_ALLOWED_HOSTS ?? "";
+    const raw = env.TRILLION_TUNNEL_ALLOWED_HOSTS ?? "";
     return raw
         .split(",")
         .map((s) => s.trim().toLowerCase())

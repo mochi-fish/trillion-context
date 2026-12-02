@@ -32,32 +32,32 @@ interface SpawnRecord {
 }
 
 // `bili opencode-inline` (#4669): the launcher must start NO proxy, hand the
-// child a clean env with BILI_OPENCODE_INLINE=1 (no BILLION_CONTEXT_PROXY/
+// child a clean env with TRILLION_OPENCODE_INLINE=1 (no TRILLION_CONTEXT_PROXY/
 // HTTPS_PROXY — planNativeOpencode would otherwise attach instead of arming
 // the in-process engine), and load the bili plugin through an OPENCODE_CONFIG
 // clone (plugin injection only; 2.x directory wrapper when the host is 2.x).
-test("runLaunch opencode-inline: no proxy spawned, BILI_OPENCODE_INLINE=1, attach/proxy env stripped, plugin rides OPENCODE_CONFIG", async () => {
+test("runLaunch opencode-inline: no proxy spawned, TRILLION_OPENCODE_INLINE=1, attach/proxy env stripped, plugin rides OPENCODE_CONFIG", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ocinline-"));
     const prevXdg = process.env.XDG_CONFIG_HOME;
     const prevOcConfig = process.env.OPENCODE_CONFIG;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
-    const prevBcp = process.env.BILLION_CONTEXT_PROXY;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
+    const prevBcp = process.env.TRILLION_CONTEXT_PROXY;
     const prevHttpsProxy = process.env.HTTPS_PROXY;
-    const prevMitmHosts = process.env.BILI_MITM_HOSTS;
+    const prevMitmHosts = process.env.TRILLION_MITM_HOSTS;
     // Isolated config root: no user opencode.json, no ambient OPENCODE_CONFIG.
     process.env.XDG_CONFIG_HOME = path.join(home, ".config");
     delete process.env.OPENCODE_CONFIG;
     // Hostile inherited posture: these would flip planNativeOpencode to
     // attach (or MITM-shape routing) if the launcher failed to strip them.
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:9";
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:9";
     process.env.HTTPS_PROXY = "http://127.0.0.1:9";
-    process.env.BILI_MITM_HOSTS = "example.com";
+    process.env.TRILLION_MITM_HOSTS = "example.com";
     // Fake opencode binary: reports 2.x so the plugin rides the directory
     // wrapper (the shape OpenCode 2.x requires); the spawn itself is faked.
     const fakeOc = path.join(home, process.platform === "win32" ? "fake-opencode.cmd" : "fake-opencode");
     fs.writeFileSync(fakeOc, process.platform === "win32" ? "@echo opencode 2.0.3\n" : '#!/bin/sh\necho "opencode 2.0.3"\n');
     if (process.platform !== "win32") fs.chmodSync(fakeOc, 0o755);
-    process.env.BILI_CLIENT_BIN = fakeOc;
+    process.env.TRILLION_CLIENT_BIN = fakeOc;
 
     // runLaunch needs the plugin entry on disk; create a stub when running
     // tests from a checkout without a prior build (same seam as
@@ -127,10 +127,10 @@ test("runLaunch opencode-inline: no proxy spawned, BILI_OPENCODE_INLINE=1, attac
             assert.deepEqual(cap.args, []);
         }
         const env = cap.env!;
-        assert.equal(env.BILI_OPENCODE_INLINE, "1");
-        assert.equal(env.BILLION_CONTEXT_PROXY, undefined, "inherited BILLION_CONTEXT_PROXY must be stripped (attach would win)");
+        assert.equal(env.TRILLION_OPENCODE_INLINE, "1");
+        assert.equal(env.TRILLION_CONTEXT_PROXY, undefined, "inherited TRILLION_CONTEXT_PROXY must be stripped (attach would win)");
         assert.equal(env.HTTPS_PROXY, undefined, "inherited HTTPS_PROXY must be stripped (no MITM lane)");
-        assert.equal(env.BILI_MITM_HOSTS, undefined);
+        assert.equal(env.TRILLION_MITM_HOSTS, undefined);
         assert.deepEqual(fetched, [], "no proxy health/fetch traffic on the inline lane");
         assert.deepEqual(exitCalls, [0]);
         // The plugin entry rides the OPENCODE_CONFIG clone — 2.x dir wrapper.
@@ -154,14 +154,14 @@ test("runLaunch opencode-inline: no proxy spawned, BILI_OPENCODE_INLINE=1, attac
         else process.env.XDG_CONFIG_HOME = prevXdg;
         if (prevOcConfig === undefined) delete process.env.OPENCODE_CONFIG;
         else process.env.OPENCODE_CONFIG = prevOcConfig;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
-        if (prevBcp === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevBcp;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
+        if (prevBcp === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevBcp;
         if (prevHttpsProxy === undefined) delete process.env.HTTPS_PROXY;
         else process.env.HTTPS_PROXY = prevHttpsProxy;
-        if (prevMitmHosts === undefined) delete process.env.BILI_MITM_HOSTS;
-        else process.env.BILI_MITM_HOSTS = prevMitmHosts;
+        if (prevMitmHosts === undefined) delete process.env.TRILLION_MITM_HOSTS;
+        else process.env.TRILLION_MITM_HOSTS = prevMitmHosts;
         if (stubbed) fs.rmSync(distAgent, { force: true });
         rmrf(home);
     }
@@ -175,14 +175,14 @@ test("runLaunch opencode-inline: refuses (exit 2) when the bili opencode plugin 
     const prevHome = process.env.HOME;
     const prevXdg = process.env.XDG_CONFIG_HOME;
     const prevOcConfig = process.env.OPENCODE_CONFIG;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     process.env.HOME = home;
     process.env.XDG_CONFIG_HOME = path.join(home, ".config");
     delete process.env.OPENCODE_CONFIG;
     const fakeOc = path.join(home, process.platform === "win32" ? "fake-opencode.cmd" : "fake-opencode");
     fs.writeFileSync(fakeOc, process.platform === "win32" ? "@echo opencode 2.0.3\n" : '#!/bin/sh\necho "opencode 2.0.3"\n');
     if (process.platform !== "win32") fs.chmodSync(fakeOc, 0o755);
-    process.env.BILI_CLIENT_BIN = fakeOc;
+    process.env.TRILLION_CLIENT_BIN = fakeOc;
 
     // Point selfPackageRoot at an empty dist so the entry is missing.
     const root = selfPackageRoot();
@@ -216,8 +216,8 @@ test("runLaunch opencode-inline: refuses (exit 2) when the bili opencode plugin 
         else process.env.XDG_CONFIG_HOME = prevXdg;
         if (prevOcConfig === undefined) delete process.env.OPENCODE_CONFIG;
         else process.env.OPENCODE_CONFIG = prevOcConfig;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (had) fs.renameSync(`${distAgent}.bak`, distAgent);
         rmrf(home);
     }

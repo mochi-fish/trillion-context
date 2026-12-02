@@ -116,14 +116,14 @@ test("pluginInstall/remove/status opencode end-to-end (dev form under tsx)", (t)
     const prevXdg = process.env.XDG_CONFIG_HOME;
     const prevState = process.env.XDG_STATE_HOME;
     const prevOpen = process.env.OPENCODE_CONFIG;
-    const prevMcp = process.env.BILI_MCP_PROXY;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevMcp = process.env.TRILLION_MCP_PROXY;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     delete process.env.OPENCODE_CONFIG;
-    delete process.env.BILI_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
     // Hermetic probe: an unresolvable bin fails soft to major 1, so the test
     // never depends on whatever `opencode` the host PATH (or an npm test
     // node_modules/.bin walk) happens to shadow in.
-    process.env.BILI_CLIENT_BIN = "/nonexistent/bili-oc-probe-pin";
+    process.env.TRILLION_CLIENT_BIN = "/nonexistent/bili-oc-probe-pin";
     const xdg = tempDir("bili-oc-xdg-");
     const state = tempDir("bili-oc-state-");
     process.env.XDG_CONFIG_HOME = xdg;
@@ -135,10 +135,10 @@ test("pluginInstall/remove/status opencode end-to-end (dev form under tsx)", (t)
         else process.env.XDG_STATE_HOME = prevState;
         if (prevOpen === undefined) delete process.env.OPENCODE_CONFIG;
         else process.env.OPENCODE_CONFIG = prevOpen;
-        if (prevMcp === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevMcp;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevMcp === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevMcp;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         rmrf(xdg);
         rmrf(state);
     });
@@ -181,7 +181,7 @@ test("pluginInstall/remove/status opencode end-to-end (dev form under tsx)", (t)
     assert.match(pluginRemove("opencode"), /not installed/);
 });
 
-const MCP_PINNED = { type: "local", command: ["/usr/bin/node", "/opt/old/dist/mcp.js"], environment: { BILI_MCP_PROXY: "http://127.0.0.1:18787" }, enabled: true };
+const MCP_PINNED = { type: "local", command: ["/usr/bin/node", "/opt/old/dist/mcp.js"], environment: { TRILLION_MCP_PROXY: "http://127.0.0.1:18787" }, enabled: true };
 
 type OcMcpCfg = { plugin?: unknown; mcp?: { bili?: Record<string, unknown> } & Record<string, unknown> };
 
@@ -210,12 +210,12 @@ function withOcConfig(t: import("node:test").TestContext, initial: OcMcpCfg): { 
     return { file, read: () => JSON.parse(fs.readFileSync(file, "utf8")) as OcMcpCfg };
 }
 
-test("#926 default install never writes mcp.bili, even with BILI_MCP_PROXY set", (t) => {
-    const prevEnv = process.env.BILI_MCP_PROXY;
-    process.env.BILI_MCP_PROXY = "http://127.0.0.1:18787";
+test("#926 default install never writes mcp.bili, even with TRILLION_MCP_PROXY set", (t) => {
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
+    process.env.TRILLION_MCP_PROXY = "http://127.0.0.1:18787";
     t.after(() => {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
     });
     const { read } = withOcConfig(t, {});
     const out = pluginInstall("opencode");
@@ -231,11 +231,11 @@ test("#926 default install heals a stale pinned mcp.bili from an older install",
 });
 
 test("#926 --with-mcp writes mcp.bili without an origin pin (live discovery)", (t) => {
-    const prevEnv = process.env.BILI_MCP_PROXY;
-    delete process.env.BILI_MCP_PROXY;
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
     t.after(() => {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
     });
     const { read } = withOcConfig(t, {});
     const out = pluginInstall("opencode", { withMcp: true });
@@ -246,30 +246,43 @@ test("#926 --with-mcp writes mcp.bili without an origin pin (live discovery)", (
     assert.equal(bili!.enabled, true);
 });
 
-test("#926 --with-mcp pins the origin only when BILI_MCP_PROXY is explicit", (t) => {
-    const prevEnv = process.env.BILI_MCP_PROXY;
-    process.env.BILI_MCP_PROXY = "http://127.0.0.1:8787";
+test("#926 --with-mcp pins the origin only when TRILLION_MCP_PROXY is explicit", (t) => {
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
+    process.env.TRILLION_MCP_PROXY = "http://127.0.0.1:8787";
     t.after(() => {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
     });
     const { read } = withOcConfig(t, {});
     const out = pluginInstall("opencode", { withMcp: true });
-    assert.match(out, /mcp\.bili written \(BILI_MCP_PROXY=http:\/\/127\.0\.0\.1:8787\)/);
+    assert.match(out, /mcp\.bili written \(TRILLION_MCP_PROXY=http:\/\/127\.0\.0\.1:8787\)/);
     const bili = read().mcp?.bili;
-    assert.deepEqual(bili!.environment, { BILI_MCP_PROXY: "http://127.0.0.1:8787" });
+    assert.deepEqual(bili!.environment, { TRILLION_MCP_PROXY: "http://127.0.0.1:8787", BILI_MCP_PROXY: "http://127.0.0.1:8787" });
+});
+
+test("#926 --with-mcp strips a stale pin written before the rename (BILI_MCP_PROXY) too", (t) => {
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
+    t.after(() => {
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
+    });
+    const { read } = withOcConfig(t, { mcp: { bili: { ...MCP_PINNED, environment: { BILI_MCP_PROXY: "http://127.0.0.1:18787" } } } });
+    const out = pluginInstall("opencode", { withMcp: true });
+    assert.match(out, /mcp\.bili present \(stale TRILLION_MCP_PROXY pin removed/);
+    assert.equal(read().mcp?.bili!.environment, undefined);
 });
 
 test("#926 --with-mcp strips a stale pin from an existing entry but keeps the entry", (t) => {
-    const prevEnv = process.env.BILI_MCP_PROXY;
-    delete process.env.BILI_MCP_PROXY;
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
     t.after(() => {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
     });
     const { read } = withOcConfig(t, { mcp: { bili: MCP_PINNED } });
     const out = pluginInstall("opencode", { withMcp: true });
-    assert.match(out, /mcp\.bili present \(stale BILI_MCP_PROXY pin removed/);
+    assert.match(out, /mcp\.bili present \(stale TRILLION_MCP_PROXY pin removed/);
     const bili = read().mcp?.bili;
     assert.ok(bili, "entry kept");
     assert.equal(bili!.environment, undefined);

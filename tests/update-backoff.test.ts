@@ -14,13 +14,13 @@ import path from "node:path";
 // above them). Cadence = 1ms so repeated cycles don't wait 3 minutes.
 const root = mkdtempSync(path.join(tmpdir(), "bc-backoff-test-"));
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
-process.env.BILI_UPDATE_CHECK_INTERVAL_MS = "1";
+process.env.TRILLION_UPDATE_CHECK_INTERVAL_MS = "1";
 // #3619: this suite pins backoff mechanics, not rollout timing — keep legacy
 // immediate upgrades (stagger 0/0) and an unroutable policy URL so no cycle
 // depends on external network state.
-process.env.BILI_UPDATE_STAGGER_MIN_MS = "0";
-process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
-process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+process.env.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+process.env.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
+process.env.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
 const { checkForUpdate, backoffMs, _resetInstallBackoffForTest } = await import("../src/update.ts");
 const { setLogCapture } = await import("../src/logger.ts");
 
@@ -84,10 +84,10 @@ test("checkForUpdate: a persistently failing install backs off instead of retryi
         setLogCapture(null);
         await _resetInstallBackoffForTest();
         delete process.env.XDG_CACHE_HOME;
-        delete process.env.BILI_UPDATE_CHECK_INTERVAL_MS;
-        delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-        delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
-        delete process.env.BILI_UPDATE_POLICY_URL;
+        delete process.env.TRILLION_UPDATE_CHECK_INTERVAL_MS;
+        delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+        delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
+        delete process.env.TRILLION_UPDATE_POLICY_URL;
         rmSync(root, { recursive: true, force: true });
     }
 });

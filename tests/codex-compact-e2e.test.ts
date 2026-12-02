@@ -14,7 +14,7 @@ import { listSessions, _resetSessionsForTest } from "../src/session.ts";
 import { buildTriggerForgeBody } from "../src/codex-compact.ts";
 
 // Issue #321 PR-E2: conditional interception + forgery of codex's native
-// compaction requests. When BILI_CODEX_COMPACT=intercept, the client is codex,
+// compaction requests. When TRILLION_CODEX_COMPACT=intercept, the client is codex,
 // and the ACP state is healthy (transform ok + steady-state < 90% + an active
 // block to hand off), bili forges a success response and never contacts
 // upstream — a deterministic handoff to the ACP state. Otherwise (kill-switch
@@ -135,8 +135,8 @@ async function withHarness(opts: { mode?: string; firstTurnTokens: number; stric
     await once(upstream, "listening");
     const upstreamPort = (upstream.address() as { port: number }).port;
 
-    if (opts.mode === undefined) delete process.env.BILI_CODEX_COMPACT;
-    else process.env.BILI_CODEX_COMPACT = opts.mode;
+    if (opts.mode === undefined) delete process.env.TRILLION_CODEX_COMPACT;
+    else process.env.TRILLION_CODEX_COMPACT = opts.mode;
 
     _setStoreForTest(new SessionStore({ enabled: false }));
     _resetSessionsForTest();
@@ -177,7 +177,7 @@ async function withHarness(opts: { mode?: string; firstTurnTokens: number; stric
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        delete process.env.BILI_CODEX_COMPACT;
+        delete process.env.TRILLION_CODEX_COMPACT;
     }
 }
 
@@ -270,7 +270,7 @@ test("e2e E2 (trigger form): intercept + healthy ACP → forged 2-frame SSE, ups
     });
 });
 
-test("e2e E2 (trigger form): kill-switch off (BILI_CODEX_COMPACT=pass) → forwarded to upstream", async () => {
+test("e2e E2 (trigger form): kill-switch off (TRILLION_CODEX_COMPACT=pass) → forwarded to upstream", async () => {
     await withHarness({ mode: "pass", firstTurnTokens: 1000 }, async (h) => {
         const afterSetup = await setupCompressedSession(h);
         const r2 = await fetch(h.url, {

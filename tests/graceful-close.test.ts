@@ -23,10 +23,10 @@ import { rmrf } from "./tmp-rm.ts";
 // test.after hook fires after the FIRST awaited top-level test completes, not
 // after all of them — hook-based teardown would SIGKILL the child mid-suite.
 //
-// Child env pins: BILI_POST_RESPONSE_LINGER_MS=400 (backstop step stays fast;
+// Child env pins: TRILLION_POST_RESPONSE_LINGER_MS=400 (backstop step stays fast;
 // happy paths FIN in milliseconds so the shorter budget never bites them),
-// BILI_KEEP_ALIVE_TIMEOUT_MS=300 (idle-reaper regression guard stays fast),
-// BILI_MITM_HANDSHAKE_TIMEOUT_MS=600 (pre-handshake teardown step stays fast).
+// TRILLION_KEEP_ALIVE_TIMEOUT_MS=300 (idle-reaper regression guard stays fast),
+// TRILLION_MITM_HANDSHAKE_TIMEOUT_MS=600 (pre-handshake teardown step stays fast).
 //
 // #3454: windows-latest shards intermittently stall a leg's TRANSPORT (TCP
 // connect / TLS handshake / response body) under runner load, past even
@@ -261,10 +261,10 @@ async function runScenario(attempt: number): Promise<void> {
                 NODE_EXTRA_CA_CERTS: caPath,
                 GC_TLS_UPSTREAM_PORT: String(tlsUpPort),
                 GC_PLAIN_UPSTREAM_PORT: String(plainUpPort),
-                BILI_POST_RESPONSE_LINGER_MS: "400",
-                BILI_KEEP_ALIVE_TIMEOUT_MS: "300",
-                BILI_MITM_HANDSHAKE_TIMEOUT_MS: "600",
-                BILI_ADVISORY_CHECK: "0",
+                TRILLION_POST_RESPONSE_LINGER_MS: "400",
+                TRILLION_KEEP_ALIVE_TIMEOUT_MS: "300",
+                TRILLION_MITM_HANDSHAKE_TIMEOUT_MS: "600",
+                TRILLION_ADVISORY_CHECK: "0",
                 ACP_LOG_FILE: "off",
             },
             stdio: ["ignore", "pipe", "pipe"],

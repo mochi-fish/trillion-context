@@ -44,7 +44,7 @@ import { join } from "node:path";
 const XDG = mkdtempSync(join(tmpdir(), "issue2944v2-"));
 process.env.XDG_DATA_HOME = join(XDG, "data");
 process.env.XDG_STATE_HOME = join(XDG, "state");
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 process.env.NODE_ENV = "test";
 
 const { prefixAffinity } = await import("../src/prefix-affinity.ts");

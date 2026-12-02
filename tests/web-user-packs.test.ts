@@ -51,12 +51,12 @@ test("#5328: user-dir pack management endpoints", async (t) => {
     mkdirSync(packDir, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     await import("node:fs").then((fs) => fs.writeFileSync(biliConfig, "{}\n", "utf8"));
-    const prevFile = process.env.BILI_CONFIG_FILE;
+    const prevFile = process.env.TRILLION_CONFIG_FILE;
     const prevXdg = process.env.XDG_CONFIG_HOME;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     process.env.XDG_CONFIG_HOME = cfgHome;
     t.after(() => {
-        if (prevFile === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevFile;
+        if (prevFile === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevFile;
         if (prevXdg === undefined) delete process.env.XDG_CONFIG_HOME; else process.env.XDG_CONFIG_HOME = prevXdg;
         rmrf(root);
     });

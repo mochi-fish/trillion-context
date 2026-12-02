@@ -7,7 +7,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { defaultConfig } from "acp-kernel";
-import { startServer, BILI_TOOL_NAMES } from "../src/server.ts";
+import { startServer, TRILLION_TOOL_NAMES } from "../src/server.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { defaultLogFile } from "../src/paths.ts";
 import type { ProxyOptions } from "../src/config.ts";
@@ -213,7 +213,7 @@ test("e2e vertex: the captured Vertex turn is claimed by the anthropic pipeline,
         assert.ok(h.captured.length >= 2, `the compress round trip must reach the upstream twice, saw ${h.captured.length}`);
         const first = JSON.parse(h.captured[0]!.body) as Record<string, unknown>;
         const tools = Array.isArray(first.tools) ? (first.tools as { name?: string }[]) : [];
-        const injected = tools.filter((t) => typeof t.name === "string" && BILI_TOOL_NAMES.has(t.name));
+        const injected = tools.filter((t) => typeof t.name === "string" && TRILLION_TOOL_NAMES.has(t.name));
         assert.ok(injected.length > 0, `the proxy must inject its ACP tools on this wire, saw ${tools.map((t) => t.name).join(",")}`);
 
         // The Vertex body's own fields — including the two Anthropic's API has no

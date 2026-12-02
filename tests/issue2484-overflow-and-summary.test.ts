@@ -128,18 +128,18 @@ test("#2484 D4: an unresolvable summary credential warns once with the reference
     const rootPath = mkdtempSync(join(tmpdir(), "bili-issue2484-"));
     const store = new SummaryCredentialStore(join(rootPath, "keys.json"));
     const recipes: Record<string, NamedProviderRecipe> = {
-        glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "BILI_TEST_MISSING_KEY", models: { "glm-x": {} } },
+        glm: { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "TRILLION_TEST_MISSING_KEY", models: { "glm-x": {} } },
     };
     const planSettings = expandExternalSummaryChain(parseExternalSummaryChain({ enabled: true, targets: ["glm/glm-x"] }), recipes);
     try {
-        // An empty env guarantees the `env:BILI_TEST_MISSING_KEY` reference
+        // An empty env guarantees the `env:TRILLION_TEST_MISSING_KEY` reference
         // resolves to nothing → the candidate becomes a placeholder.
         new ConfiguredSummaryPlan(planSettings, store, {});
-        const warns = logs.filter((l) => l.includes("unavailable") && l.includes("BILI_TEST_MISSING_KEY"));
+        const warns = logs.filter((l) => l.includes("unavailable") && l.includes("TRILLION_TEST_MISSING_KEY"));
         assert.equal(warns.length, 1, "exactly one diagnostic naming the unresolved reference");
         // Reconstructing the same broken chain must not spam a second warn.
         new ConfiguredSummaryPlan(planSettings, store, {});
-        assert.equal(logs.filter((l) => l.includes("unavailable") && l.includes("BILI_TEST_MISSING_KEY")).length, 1, "warn-once across reconstructions");
+        assert.equal(logs.filter((l) => l.includes("unavailable") && l.includes("TRILLION_TEST_MISSING_KEY")).length, 1, "warn-once across reconstructions");
     } finally {
         setLogCapture(null);
     }

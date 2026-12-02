@@ -28,9 +28,9 @@ import { runStorageGcCommand } from "../src/storage-maintenance.ts";
  * sweeps stay online-safe.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-4612-gc-guard-")),
     "no-config.json",
 );

@@ -69,7 +69,7 @@ test("registers both /acp and /acp-cache (#1146)", async () => {
 
 test("/acp renders the live panel", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/status": {
                 status: 200,
@@ -83,7 +83,7 @@ test("/acp renders the live panel", async () => {
 
 test("/acp on an armed-but-idle proxy renders the idle notice", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/manifest": { status: 200, body: { version: "9.9.9" } },
         },
@@ -94,7 +94,7 @@ test("/acp on an armed-but-idle proxy renders the idle notice", async () => {
 
 test("/acp when the proxy is unreachable reports an error", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {},
     );
     assert.equal(outcome.kind, "error");
@@ -102,7 +102,7 @@ test("/acp when the proxy is unreachable reports an error", async () => {
 });
 
 test("/acp without a proxy env gives the launch hint", async () => {
-    const { outcome } = await runHandler({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, {});
+    const { outcome } = await runHandler({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, {});
     assert.equal(outcome.kind, "error");
     assert.match(outcome.text, /launch dsh through `trillion dsh`/);
 });
@@ -112,7 +112,7 @@ test("/acp without a proxy env gives the launch hint", async () => {
 
 test("/acp-cache forwards acp_cache bound to the latest conversation", async () => {
     const { outcome, calls } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/status": {
                 status: 200,
@@ -131,7 +131,7 @@ test("/acp-cache forwards acp_cache bound to the latest conversation", async () 
 
 test("/acp-cache on an armed-but-idle proxy says to send a request first", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/manifest": { status: 200, body: { version: "9.9.9" } },
         },
@@ -143,7 +143,7 @@ test("/acp-cache on an armed-but-idle proxy says to send a request first", async
 
 test("/acp-cache when the proxy is unreachable reports an error", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {},
         "acp-cache",
     );
@@ -152,14 +152,14 @@ test("/acp-cache when the proxy is unreachable reports an error", async () => {
 });
 
 test("/acp-cache without a proxy env gives the launch hint", async () => {
-    const { outcome } = await runHandler({ BILLION_CONTEXT_PROXY: undefined, BILLION_CONTEXT_PLUGIN: undefined }, {}, "acp-cache");
+    const { outcome } = await runHandler({ TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, {}, "acp-cache");
     assert.equal(outcome.kind, "error");
     assert.match(outcome.text, /launch dsh through `trillion dsh`/);
 });
 
 test("/acp-cache renders proxy-side failures unwrapped", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/status": {
                 status: 200,
@@ -176,7 +176,7 @@ test("/acp-cache renders proxy-side failures unwrapped", async () => {
 
 test("/acp-cache on an unknown conversation renders the friendly no-session notice", async () => {
     const { outcome } = await runHandler(
-        { BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: undefined },
+        { TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: undefined },
         {
             "http://127.0.0.1:8787/__bili/plugin/status": {
                 status: 200,

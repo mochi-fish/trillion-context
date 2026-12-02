@@ -3,7 +3,7 @@
 // it does NOT read the OS certificate store, so a security-software MITM root
 // (Kaspersky / corporate DLP) installed in the Windows/Mac store is untrusted and
 // every request dies with SELF_SIGNED_CERT_IN_CHAIN (#3773). network.caFile /
-// BILI_CA_FILE points at that vendor's PEM; we MERGE it with the built-ins (never
+// TRILLION_CA_FILE points at that vendor's PEM; we MERGE it with the built-ins (never
 // replace) so all other upstreams keep working. When unset we return undefined and
 // the dispatcher uses Node's default trust byte-for-byte (no connect override).
 

@@ -47,7 +47,7 @@ export const CREDENTIAL_HEADER_RE = /key|auth|token|cookie/i;
 
 // #897: host masking is ON by default (#255 — logs get pasted into public
 // issues). Operators who want the real target hosts in their local log can
-// opt out (env BILI_LOG_MASK_HOSTS=0 / config maskHosts:false); real hosts
+// opt out (env TRILLION_LOG_MASK_HOSTS=0 / config maskHosts:false); real hosts
 // stay visible on the loopback-only /__bili/stats endpoint regardless.
 // Credential masking is independent and always on.
 let maskHostsEnabled = true;
@@ -126,7 +126,7 @@ export function maskUrlsInText(text: string): string {
 
 /** #3811: publish-path URL masking for artifacts that land in a PUBLIC GitHub
  *  issue body (the diagnostics blob). Unlike maskUrlForLog — which honors the
- *  BILI_LOG_MASK_HOSTS opt-out so operators can see real hosts in their LOCAL
+ *  TRILLION_LOG_MASK_HOSTS opt-out so operators can see real hosts in their LOCAL
  *  log — this ALWAYS masks non-public hosts: the local host-visibility
  *  preference must not weaken the publish boundary (same stance as
  *  redactSecretsInText, which is never gated by the switch). Userinfo, query
@@ -197,7 +197,7 @@ export function maskPathsForPublish(text: string): string {
  *  order so every caller applies them instead of re-deriving it; idempotent, so
  *  a second pass over already-redacted text is a no-op (the sink-level net in
  *  buildDiagnostics re-runs this over per-section output safely). Never gated by
- *  BILI_LOG_MASK_HOSTS — the local log host-visibility preference must not
+ *  TRILLION_LOG_MASK_HOSTS — the local log host-visibility preference must not
  *  weaken the publish boundary (#3811). */
 export function redactForPublish(text: string): string {
     return maskPathsForPublish(maskUrlsForPublish(redactSecretsInText(text)));
@@ -341,7 +341,7 @@ export function maskHostPortForDisplay(target: string): string {
  * still leaks through the generic catch-all. Applied at the logger choke point
  * alongside redactSecretsInText(). Gated by the same maskHostsEnabled switch
  * as host masking (IPs are host identity, not credentials): operators who set
- * BILI_LOG_MASK_HOSTS=0 to see real endpoints keep seeing real IPs. Ports are
+ * TRILLION_LOG_MASK_HOSTS=0 to see real endpoints keep seeing real IPs. Ports are
  * preserved (matches maskHostPortForLog). Loopback (127.*, ::1, 0.0.0.0) is
  * exempt — it identifies bili's own local proxy, not an external party.
  */

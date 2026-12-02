@@ -366,7 +366,7 @@ function scanText(text: string): { defaultModel?: string; providers: Map<string,
 
 /** #2954: every context window config.toml declares, keyed by MODEL ID (the
  *  section's `model` field, falling back to the section name for catalog-style
- *  entries). Fed to the spawned proxy via BILI_LAUNCHER_MODEL_WINDOWS so
+ *  entries). Fed to the spawned proxy via TRILLION_LAUNCHER_MODEL_WINDOWS so
  *  per-request window resolution knows the client's own numbers for ANY model
  *  that flows through — not just the bootstrapped default's one-shot report. */
 export function scanKimiModelWindows(text: string): Record<string, number> {

@@ -793,8 +793,8 @@ async function driveProof(wire: Wire, sessionId: string, ctx: number): Promise<{
     const prevXdg = process.env.XDG_STATE_HOME;
     process.env.XDG_STATE_HOME = tmp;
     delete process.env.ACP_DUMP_BODY;
-    const prevBase = process.env.BILI_REPLAY_RETRY_BASE_MS;
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "50";
+    const prevBase = process.env.TRILLION_REPLAY_RETRY_BASE_MS;
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "50";
     const bodies: string[] = [];
     const ev: ProofEvents = { retry: [], switch: [], rewrite: [] };
     const trigger = makeProofTrigger(THRESHOLD, MIN_FOLD_T);
@@ -943,8 +943,8 @@ async function driveProof(wire: Wire, sessionId: string, ctx: number): Promise<{
         await closeServer(upstream);
         if (prevXdg === undefined) delete process.env.XDG_STATE_HOME;
         else process.env.XDG_STATE_HOME = prevXdg;
-        if (prevBase === undefined) delete process.env.BILI_REPLAY_RETRY_BASE_MS;
-        else process.env.BILI_REPLAY_RETRY_BASE_MS = prevBase;
+        if (prevBase === undefined) delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
+        else process.env.TRILLION_REPLAY_RETRY_BASE_MS = prevBase;
         rmrf(tmp);
     }
 }
@@ -1027,7 +1027,7 @@ function runProof(wire: Wire, bodies: string[], urls: string[], ev: ProofEvents)
 // adds ~200 tokens per request, shifting this scenario's nudge timing so the
 // fold/rearm arithmetic moves by design. Fidelity here is compaction behavior,
 // not egress policy (tests/issue3400-image-rescale.test.ts covers that).
-process.env.BILI_IMAGE_RESCALE = "0";
+process.env.TRILLION_IMAGE_RESCALE = "0";
 
 test("cache proof (openai chat wire): byte-stable growth, failure paths, param drift, folds", { timeout: 120_000 }, async () => {
     const { bodies, urls, ev } = await driveProof("chat", "proof-chat", 200_000);

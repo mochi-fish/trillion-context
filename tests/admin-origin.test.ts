@@ -48,8 +48,8 @@ test("admin endpoints: DNS-rebinding Host is rejected with and without Origin (#
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     const port = 8017 + (process.pid % 500);
     const opts: ProxyOptions = {
@@ -101,7 +101,7 @@ test("admin endpoints: DNS-rebinding Host is rejected with and without Origin (#
         const crossOrigin = await request(actualPort, { host: trusted, origin: "http://evil.com:8080" });
         assert.equal(crossOrigin.status, 403, "Origin not in trusted hosts must be rejected");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }
@@ -115,8 +115,8 @@ test("admin endpoints accept an SSH-forwarded local port that differs from the l
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     // ssh -L <local>:127.0.0.1:<listen>: the browser sees <local>, the proxy
     // listens on <listen>. The connection still arrives from loopback, so the
@@ -174,7 +174,7 @@ test("admin endpoints accept an SSH-forwarded local port that differs from the l
         const crossSite = await request(listenPort, { host: `localhost:${localPort}`, origin: "http://evil.com:8080" });
         assert.equal(crossSite.status, 403, "cross-site Origin on a trusted host must be rejected");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }
@@ -188,8 +188,8 @@ test("admin endpoints work with port: 0 (dynamic port assignment)", async () => 
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     // port: 0 → the OS assigns the real port; trusted-host pinning must use
     // the socket's localPort, not the configured 0 (regression: every admin
@@ -231,7 +231,7 @@ test("admin endpoints work with port: 0 (dynamic port assignment)", async () => 
         const spoofed = await request(actualPort, { host: `evil.com:${actualPort}` });
         assert.equal(spoofed.status, 403, "rebinding Host still rejected on dynamic port");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }
@@ -245,8 +245,8 @@ test("unknown /__bili/ path → 404 locally, not forwarded to upstream (#346)", 
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     // Dead upstream: if the unknown /__bili/ path were (wrongly) forwarded,
     // this would 502/hang instead of answering 404 immediately.
@@ -307,7 +307,7 @@ test("unknown /__bili/ path → 404 locally, not forwarded to upstream (#346)", 
         assert.equal(typeof parsed.error?.commit, "string");
         assert.equal(typeof parsed.error?.stale, "boolean");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }

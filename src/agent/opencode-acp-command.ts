@@ -1,6 +1,6 @@
 // Shared /acp command hooks for the OpenCode 1.x plugin surface (V1 `.server()`
 // hooks). Extracted from src/agent/opencode.ts so both deployments register
-// the identical command: the launcher-gated plugin (BILLION_CONTEXT_PROXY set
+// the identical command: the launcher-gated plugin (TRILLION_CONTEXT_PROXY set
 // by `bili opencode`) and the native V1 entry (src/agent/opencode-native.ts,
 // self-spawned/attached proxy whose origin resolves asynchronously).
 //

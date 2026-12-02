@@ -25,27 +25,27 @@ function withConfigFile(body: string, fn: (file: string) => void): void {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue2260-"));
     const file = path.join(dir, "billion-context.json");
     fs.writeFileSync(file, body);
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = file;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         fn(file);
     } finally {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
         rmrf(dir);
     }
 }
 
-// Seals BILI_RESIGN around fn: the enabled cascade reads it directly, and a
+// Seals TRILLION_RESIGN around fn: the enabled cascade reads it directly, and a
 // CI shell that happens to export it would flip the guard-active premises.
 function withSealedResignEnv(fn: () => void): void {
-    const prev = process.env.BILI_RESIGN;
-    delete process.env.BILI_RESIGN;
+    const prev = process.env.TRILLION_RESIGN;
+    delete process.env.TRILLION_RESIGN;
     try {
         fn();
     } finally {
-        if (prev === undefined) delete process.env.BILI_RESIGN;
-        else process.env.BILI_RESIGN = prev;
+        if (prev === undefined) delete process.env.TRILLION_RESIGN;
+        else process.env.TRILLION_RESIGN = prev;
     }
 }
 
@@ -62,7 +62,7 @@ test("#2260(B)/#2090: inert non-builtin passthrough key warns once at config loa
                 assert.equal(warns.length, 1, `expected exactly 1 warning, got: ${captured.map((e) => e.msg).join(" | ")}`);
                 assert.ok(warns[0].msg.includes('resign["x-ofm-signature"].passthrough'), warns[0].msg);
                 assert.ok(warns[0].msg.includes('"sdk-hmac-sha256"'), warns[0].msg);
-                assert.ok(warns[0].msg.includes('enabled=false') && warns[0].msg.includes("BILI_RESIGN=0"), warns[0].msg);
+                assert.ok(warns[0].msg.includes('enabled=false') && warns[0].msg.includes("TRILLION_RESIGN=0"), warns[0].msg);
 
                 const second = loadRoutes();
                 assert.equal(inertWarns(captured).length, 1, "identical dead-key set must not repeat the warning");

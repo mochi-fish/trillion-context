@@ -32,7 +32,8 @@ import { pushStartupNotice } from "./startup-notices.js";
  *
  *  Env overrides (highest priority) are kept so test runners and container
  *  setups can relocate everything without touching the config file:
- *  TRILLION_CONFIG_FILE / BILI_CONFIG_FILE, BILI_SESSIONS_DIR, XDG_*. */
+ *  TRILLION_CONFIG_FILE, TRILLION_SESSIONS_DIR, XDG_* (the legacy BILI_CONFIG_FILE /
+ *  BILI_SESSIONS_DIR are copied onto them at start, src/env-compat.ts). */
 
 const DIR_NAME = "trillion-context";
 const LEGACY_DIR_NAME = "billion-context";
@@ -137,7 +138,7 @@ function configFileNameFor(dir: string): string {
 
 /** Main config file path. */
 export function configFile(): string {
-    const env = process.env.TRILLION_CONFIG_FILE || process.env.BILI_CONFIG_FILE;
+    const env = process.env.TRILLION_CONFIG_FILE;
     if (env && env.length > 0) return path.resolve(env);
     const dir = configDir();
     return path.join(dir, configFileNameFor(dir));
@@ -152,9 +153,9 @@ export function dataDir(): string {
  *  form, with the dir and file names following this process's config-root
  *  decision (a host still on the old dir is told
  *  `~/.config/billion-context/billion-context.json`); an explicit
- *  TRILLION_CONFIG_FILE / BILI_CONFIG_FILE is named as is. */
+ *  TRILLION_CONFIG_FILE (or the legacy BILI_CONFIG_FILE) is named as is. */
 export function configFileHint(): string {
-    const env = process.env.TRILLION_CONFIG_FILE || process.env.BILI_CONFIG_FILE;
+    const env = process.env.TRILLION_CONFIG_FILE;
     if (env && env.length > 0) return path.resolve(env);
     const dir = configDir();
     return `~/.config/${path.basename(dir)}/${configFileNameFor(dir)}`;
@@ -169,7 +170,7 @@ export function dataDirName(): string {
 
 /** Sessions dir: one JSON file per session. */
 export function sessionsDir(): string {
-    const env = process.env.BILI_SESSIONS_DIR;
+    const env = process.env.TRILLION_SESSIONS_DIR;
     if (env && env.length > 0) return path.resolve(env);
     return path.join(dataDir(), "sessions");
 }
@@ -214,7 +215,7 @@ export function projectDir(cwd: string = process.cwd()): string {
 export function claudeRoutingWarningFile(): string {
     return path.join(stateDir(), "claude-routing-warning.json");
 }
-/** Body-dump dir (ACP_DUMP_BODY / BILI_DUMP_4XX): ACP_DUMP_DIR override first,
+/** Body-dump dir (ACP_DUMP_BODY / TRILLION_DUMP_4XX): ACP_DUMP_DIR override first,
  *  else the XDG state dir so dumps co-locate with the log file on every platform. */
 export function dumpsDir(): string {
     const env = process.env.ACP_DUMP_DIR;

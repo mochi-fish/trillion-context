@@ -27,7 +27,7 @@ import { _setForTest } from "../src/registry.ts";
 import { resetToolRingForTest } from "../src/tool-ring.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const testRoot = mkdtempSync(join(tmpdir(), "bili-issue5140-"));
 test.after(() => rmSync(testRoot, { recursive: true, force: true }));
 for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = join(testRoot, key);
@@ -43,11 +43,11 @@ type Handle = {
 };
 
 /** One "process": a store bound to `dir` plus a proxy in front of a stubbed
- *  upstream. `mode` flips BILI_STORAGE_UNIFIED for the lifetime of this handle;
+ *  upstream. `mode` flips TRILLION_STORAGE_UNIFIED for the lifetime of this handle;
  *  passing an existing `dir` simulates a cold restore onto the same data root. */
 async function harness(mode: "shadow" | "legacy", dir?: string): Promise<Handle> {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     const upstream = http.createServer((req, res) => {
         req.resume();
         req.on("end", () => {
@@ -100,7 +100,7 @@ async function harness(mode: "shadow" | "legacy", dir?: string): Promise<Handle>
             upstream.closeIdleConnections?.();
             await once(upstream, "close");
             store.closeQuietly();
-            if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prevMode;
+            if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         },
     };
 }
@@ -185,7 +185,7 @@ test("#5140 shadow: non-retained parent forks from the intact unified raw tail a
 });
 
 test("#5140 shadow: an over-cap raw tail fails closed after a cold restart (no unbounded copy served)", async () => {
-    const prevCap = process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES;
+    const prevCap = process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES;
     const h1 = await harness("shadow");
     const dir = h1.dir;
     try {
@@ -194,7 +194,7 @@ test("#5140 shadow: an over-cap raw tail fails closed after a cold restart (no u
         await h1.close();
     }
     // Cap only in phase 2 so the warm parent stays uncapped: isolates the reconstruction cap gate.
-    process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
+    process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = "1";
     try {
         const h2 = await harness("shadow", dir);
         try {
@@ -205,7 +205,7 @@ test("#5140 shadow: an over-cap raw tail fails closed after a cold restart (no u
             await h2.close();
         }
     } finally {
-        if (prevCap === undefined) delete process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES; else process.env.BILI_PUBLIC_SNAPSHOT_CAP_BYTES = prevCap;
+        if (prevCap === undefined) delete process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES; else process.env.TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES = prevCap;
     }
 });
 

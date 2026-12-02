@@ -20,10 +20,10 @@ import { registerQwenIdentitySource } from "../src/identity-qwen.js";
 import { conversationHeaderSource } from "../src/session-id.js";
 import { openSqliteDatabase } from "../src/storage/driver.js";
 
-const ENV = "BILI_IDENTITY_HARVEST";
+const ENV = "TRILLION_IDENTITY_HARVEST";
 // #5825 owner ruling: the seam has its OWN cohort key — decoupled from
 // pluginLaneServerHistory (that one governs where stamped ids get PINNED).
-const ROLLOUT_ENV = "BILI_ROLLOUT_IDENTITY_CHANNEL_HARVEST";
+const ROLLOUT_ENV = "TRILLION_ROLLOUT_IDENTITY_CHANNEL_HARVEST";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void): void {
     const saved: Record<string, string | undefined> = {};

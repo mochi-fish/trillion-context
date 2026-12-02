@@ -200,7 +200,7 @@ test("wireToolGuardrails is pass-through: no opts means NO injection (the 60s de
 });
 test("pi lane end-to-end: guardrailBashTimeout() default injects 60 (#3066 anti-hang), 0 disables", () => {
     assert.equal(guardrailBashTimeout(), 60, "#3066 owner default — unsupervised bash hung pi sessions for a day");
-    withEnv({ BILI_GUARDRAIL_BASH_TIMEOUT: "0" }, () => {
+    withEnv({ TRILLION_GUARDRAIL_BASH_TIMEOUT: "0" }, () => {
         assert.equal(guardrailBashTimeout(), undefined, "0 = pi-native no injection");
     });
     const w = wireRepetition({ bashTimeout: guardrailBashTimeout() });

@@ -41,7 +41,7 @@ const bigBody = (): string => {
 test("#3909 shedEgressIfOverBudget: plain relay (no transport) sheds against httpOutboundBytes", async () => {
     const session = createSession(`http-shed-${randomUUID()}`);
     const big = bigBody();
-    process.env.BILI_HTTP_OUTBOUND_BYTES = String(1_000_000);
+    process.env.TRILLION_HTTP_OUTBOUND_BYTES = String(1_000_000);
     try {
         const logs: string[] = [];
         // No withFetchTransport wrapper → currentFetchTransport() === undefined → plain/proxy/pi-native
@@ -56,14 +56,14 @@ test("#3909 shedEgressIfOverBudget: plain relay (no transport) sheds against htt
         assert.ok((meta?.fromBytes as number) > (meta?.toBytes as number));
         assert.ok(logs.some(l => l.includes("[http-byte-shed]")), "shed logged under the http tag");
     } finally {
-        delete process.env.BILI_HTTP_OUTBOUND_BYTES;
+        delete process.env.TRILLION_HTTP_OUTBOUND_BYTES;
     }
 });
 
 test("#3909 Finding 1: a managed-but-not-WS transport (dsh-inline shape) is never shed", async () => {
     const session = createSession(`http-shed-mgmt-${randomUUID()}`);
     const big = bigBody();
-    process.env.BILI_HTTP_OUTBOUND_BYTES = String(1_000_000);
+    process.env.TRILLION_HTTP_OUTBOUND_BYTES = String(1_000_000);
     try {
         // A DEFINED non-WS transport is the inline-engine / dsh-inline shape: large bodies deliver
         // fine over it, so the gate must pass it through untouched even when over the HTTP budget.
@@ -74,15 +74,15 @@ test("#3909 Finding 1: a managed-but-not-WS transport (dsh-inline shape) is neve
         assert.equal(out.stats.archived, 0);
         assert.equal(session.metadata.httpByteShed, undefined, "no httpByteShed recorded for a managed lane");
     } finally {
-        delete process.env.BILI_HTTP_OUTBOUND_BYTES;
+        delete process.env.TRILLION_HTTP_OUTBOUND_BYTES;
     }
 });
 
 test("#3909 lane isolation: the http budget does not leak into the WS lane", async () => {
     const session = createSession(`http-shed-ws-${randomUUID()}`);
     const big = bigBody();
-    process.env.BILI_HTTP_OUTBOUND_BYTES = String(1_000_000);
-    process.env.BILI_WS_OUTBOUND_BYTES = "0";
+    process.env.TRILLION_HTTP_OUTBOUND_BYTES = String(1_000_000);
+    process.env.TRILLION_WS_OUTBOUND_BYTES = "0";
     try {
         // WS-tagged transport → governed by network.wsOutboundBytes (here disabled = 0), NOT by the
         // http budget. Even though the body exceeds the http budget, the WS lane must pass through.
@@ -92,21 +92,21 @@ test("#3909 lane isolation: the http budget does not leak into the WS lane", asy
         assert.equal(out.stats.changed, false);
         assert.equal(session.metadata.httpByteShed, undefined);
     } finally {
-        delete process.env.BILI_HTTP_OUTBOUND_BYTES;
-        delete process.env.BILI_WS_OUTBOUND_BYTES;
+        delete process.env.TRILLION_HTTP_OUTBOUND_BYTES;
+        delete process.env.TRILLION_WS_OUTBOUND_BYTES;
     }
 });
 
 test("#3909 shedEgressIfOverBudget: 0 disables the http pre-send shed", async () => {
     const session = createSession(`http-shed-off-${randomUUID()}`);
     const big = bigBody();
-    process.env.BILI_HTTP_OUTBOUND_BYTES = "0";
+    process.env.TRILLION_HTTP_OUTBOUND_BYTES = "0";
     try {
         const out = await shedEgressIfOverBudget(big, "responses", { sessionId: session.id, session });
         assert.equal(out.body, big, "budget 0 restores send-as-is");
         assert.equal(out.stats.changed, false);
     } finally {
-        delete process.env.BILI_HTTP_OUTBOUND_BYTES;
+        delete process.env.TRILLION_HTTP_OUTBOUND_BYTES;
     }
 });
 
@@ -114,12 +114,12 @@ test("#3909 shedEgressIfOverBudget: under-budget body passes through byte-identi
     const session = createSession(`http-shed-under-${randomUUID()}`);
     const big = bigBody();
     // ~2.4 MiB body is well under this budget → nothing sheddable, passthrough.
-    process.env.BILI_HTTP_OUTBOUND_BYTES = String(50 * 1024 * 1024);
+    process.env.TRILLION_HTTP_OUTBOUND_BYTES = String(50 * 1024 * 1024);
     try {
         const out = await shedEgressIfOverBudget(big, "responses", { sessionId: session.id, session });
         assert.equal(out.body, big, "under-budget body untouched");
         assert.equal(out.stats.changed, false);
     } finally {
-        delete process.env.BILI_HTTP_OUTBOUND_BYTES;
+        delete process.env.TRILLION_HTTP_OUTBOUND_BYTES;
     }
 });

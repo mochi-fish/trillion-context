@@ -56,9 +56,9 @@ async function withProxy(mode: "intercept" | "pass", run: (h: {
     const upstreamAddress = upstream.address();
     assert.ok(upstreamAddress && typeof upstreamAddress !== "string");
     const origin = `http://127.0.0.1:${upstreamAddress.port}`;
-    const previousMode = process.env.BILI_CODEX_COMPACT;
+    const previousMode = process.env.TRILLION_CODEX_COMPACT;
     const previousPrompt = process.env.ACP_NO_COMPRESS_PROMPT;
-    process.env.BILI_CODEX_COMPACT = mode;
+    process.env.TRILLION_CODEX_COMPACT = mode;
     process.env.ACP_NO_COMPRESS_PROMPT = "1";
     _setStoreForTest(new SessionStore({ enabled: false }));
     _resetSessionsForTest();
@@ -90,8 +90,8 @@ async function withProxy(mode: "intercept" | "pass", run: (h: {
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        if (previousMode === undefined) delete process.env.BILI_CODEX_COMPACT;
-        else process.env.BILI_CODEX_COMPACT = previousMode;
+        if (previousMode === undefined) delete process.env.TRILLION_CODEX_COMPACT;
+        else process.env.TRILLION_CODEX_COMPACT = previousMode;
         if (previousPrompt === undefined) delete process.env.ACP_NO_COMPRESS_PROMPT;
         else process.env.ACP_NO_COMPRESS_PROMPT = previousPrompt;
     }

@@ -59,7 +59,7 @@ By default the suite **skips** (`set ACP_TEST_E2E=1`) so `npm test` stays free.
 | `E2E_MODEL` | `qwen3.8-27b` | model name |
 | `E2E_BILI_DIST` | repo `dist/index.js` | proxy entry under test — point at any build for capability-matrix runs |
 | `E2E_CODEX_BIN` | `codex` | codex binary |
-| `E2E_FORGE` | – | `1` runs the forge phase (needs a dist with `BILI_CODEX_COMPACT` support, i.e. #325+) |
+| `E2E_FORGE` | – | `1` runs the forge phase (needs a dist with `TRILLION_CODEX_COMPACT` support, i.e. #325+) |
 | `E2E_TMO` | `300000` | per-turn timeout ms |
 
 Preflight (no tokens): `E2E_CHECK=1 node --import tsx --test tests/e2e/e2e-codex.test.ts`
@@ -74,7 +74,7 @@ prints codex version, dist path, and an upstream `/models` probe.
   up from its cwd, so an in-repo cwd folds the entire repo doc into every
   request payload and couples CI to doc size (#815). A stub `AGENTS.md` does
   NOT help — codex concatenates every level on the way up.
-- The bili window is forced via the `BILI_LAUNCHER_MODEL_WINDOWS` env
+- The bili window is forced via the `TRILLION_LAUNCHER_MODEL_WINDOWS` env
   (per-model override; wins over registry peek) so compression triggers
   deterministically on every run, independent of the upstream's advertised
   window and of which window-alignment PRs are merged.
@@ -130,7 +130,7 @@ the affected range, then asserts the four-behavior contract —
    `LATEST` back in (`skipping … covered by a critical-bug advisory's
    affected range (#1588)`) and `/__bili/status.advisory` clears.
 
-The cycle interval is accelerated via `BILI_UPDATE_CHECK_INTERVAL_MS=2500`
+The cycle interval is accelerated via `TRILLION_UPDATE_CHECK_INTERVAL_MS=2500`
 (the documented #1153 seam; default unchanged).
 
 ## Running
@@ -148,8 +148,8 @@ free (the `npm test` glob doesn't cover `tests/e2e/` anyway).
 | Variable | Default | Purpose |
 |---|---|---|
 | `ACP_TEST_REGISTRY` | – | `1` enables the suite |
-| `BILI_UPDATE_REGISTRY` | `https://registry.npmjs.org` | set by the suite per child process to the local registry URL |
-| `BILI_UPDATE_CHECK_INTERVAL_MS` | `180000` | accelerated to 2500 ms by the advisory-rollback suite only |
+| `TRILLION_UPDATE_REGISTRY` | `https://registry.npmjs.org` | set by the suite per child process to the local registry URL |
+| `TRILLION_UPDATE_CHECK_INTERVAL_MS` | `180000` | accelerated to 2500 ms by the advisory-rollback suite only |
 
 ## Mechanics
 
@@ -220,7 +220,7 @@ asserts the four user-facing guarantees of #1239:
 - The suite spawns pi with a **hermetic `PI_CODING_AGENT_DIR`** (models.json
   pointing at the fake, settings.json loading the repo root as a package) and
   hermetic XDG dirs. `cleanEnv()` strips every bili side-channel
-  (`BILLION_CONTEXT_PROXY`, `BILI_*`, `ACP_*`, host pi overrides) **and
+  (`TRILLION_CONTEXT_PROXY`, `BILI_*`, `ACP_*`, host pi overrides) **and
   `NODE_TEST_CONTEXT`** — pi-native deliberately stands down inside
   node:test, and the runner exports that variable into every spawned child.
 - The spawn cwd is outside the repo (#815, same reason as codex).
@@ -337,10 +337,10 @@ mirrors `ci-e2e-native.yml`: pins `pi-stable@0.83.6`, symlinks the canonical
 packed twice with identical content at versions N-1 and N (patch ≥ 2 required;
 prerelease/dev tags skip loudly), both published to the hermetic loopback
 registry. A live proxy boots from the N-1 install with
-`BILI_UPDATE_REGISTRY` pointed at the fixture (1s check interval) and must:
+`TRILLION_UPDATE_REGISTRY` pointed at the fixture (1s check interval) and must:
 
 - converge a stale dsh profile copy (N-2) via the up-to-date branch alone
-  (#1804 path, driven through a fake `BILI_DSH_BIN` shim that logs its calls),
+  (#1804 path, driven through a fake `TRILLION_DSH_BIN` shim that logs its calls),
 - flip its own disk in place when N is published ("installed N-1 → N.
   Restart to finish.") while still serving traffic on the old in-memory code,
 - refresh (case-3) and then converge post-flip-stale profiles and go silent,

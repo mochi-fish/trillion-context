@@ -15,11 +15,11 @@ import { rmrf } from "../tmp-rm.ts";
 
 const run = process.env.ACP_TEST_REGISTRY === "1";
 const skipReason = !run ? "set ACP_TEST_REGISTRY=1 (hermetic local-registry e2e; loopback only)" : undefined;
-const REAL_BASELINE = process.env.BILI_E2E_REAL_BASELINE;
+const REAL_BASELINE = process.env.TRILLION_E2E_REAL_BASELINE;
 const realSkip = !run
     ? skipReason
     : !REAL_BASELINE
-      ? "set BILI_E2E_REAL_BASELINE=<published version> (downloads one real tarball from registry.npmjs.org — the only phase that leaves the sandbox)"
+      ? "set TRILLION_E2E_REAL_BASELINE=<published version> (downloads one real tarball from registry.npmjs.org — the only phase that leaves the sandbox)"
       : undefined;
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
@@ -148,7 +148,7 @@ test("hermetic registry e2e", { skip: skipReason }, async (t) => {
 
     await t.test("self-update: old install detects and installs the new version over the real chain", async () => {
         assert.equal(await readPkgVersion(installDir), OLD_VERSION);
-        const res = runBili(installDir, ["update"], { ...envBase, BILI_UPDATE_REGISTRY: reg.url });
+        const res = runBili(installDir, ["update"], { ...envBase, TRILLION_UPDATE_REGISTRY: reg.url });
         assert.equal(res.code, 0, `bili update failed:\n${res.stderr}`);
         assert.match(res.stderr, /\[update\] checking npm registry for /);
         assert.match(res.stderr, new RegExp(`new version found: ${escapeRe(OLD_VERSION)} → ${escapeRe(NEW_VERSION)}, downloading`));
@@ -165,7 +165,7 @@ test("hermetic registry e2e", { skip: skipReason }, async (t) => {
     });
 
     await t.test("post-update `plugin install opencode` keeps a valid entry (master semantics)", async () => {
-        const res = runBili(installDir, ["plugin", "install", "opencode"], { ...envBase, BILI_UPDATE_REGISTRY: reg.url, BILI_CLIENT_BIN: ocBin });
+        const res = runBili(installDir, ["plugin", "install", "opencode"], { ...envBase, TRILLION_UPDATE_REGISTRY: reg.url, TRILLION_CLIENT_BIN: ocBin });
         assert.equal(res.code, 0, `plugin install failed:\n${res.stdout}\n${res.stderr}`);
         const cfg = JSON.parse(fs.readFileSync(opencodeCfgPath(work), "utf8")) as Record<string, unknown>;
         // Master semantics: npm-form install writes the bare package name and
@@ -208,7 +208,7 @@ test("hermetic npm -g install e2e (real npm client, real global layout)", { skip
 
     // Self-update must classify the npm-global layout as bili-owned
     // (hostManagedInstall) and flip it in place over the real chain.
-    const res = runBili(installDir, ["update"], { ...envBase, BILI_UPDATE_REGISTRY: reg.url });
+    const res = runBili(installDir, ["update"], { ...envBase, TRILLION_UPDATE_REGISTRY: reg.url });
     assert.equal(res.code, 0, `bili update failed:\n${res.stderr}`);
     assert.match(res.stderr, new RegExp(`installed ${escapeRe(OLD_VERSION)} → ${escapeRe(NEW_VERSION)}\. Restart to finish\.`));
     assert.equal(await readPkgVersion(installDir), NEW_VERSION, "npm-global on-disk version must flip to the published one");
@@ -229,7 +229,7 @@ test("hermetic npm -g install e2e (real npm client, real global layout)", { skip
     // clean, say so, and touch nothing on disk (no re-download, no churn).
     const pkgJson = path.join(installDir, "package.json");
     const mtimeBefore = fs.statSync(pkgJson).mtimeMs;
-    const noop = runBili(installDir, ["update"], { ...envBase, BILI_UPDATE_REGISTRY: reg.url });
+    const noop = runBili(installDir, ["update"], { ...envBase, TRILLION_UPDATE_REGISTRY: reg.url });
     assert.equal(noop.code, 0, `no-op update failed:\n${noop.stderr}`);
     assert.match(noop.stderr, /\(up to date\)/, "no-op update must log the up-to-date line");
     assert.doesNotMatch(noop.stderr, /Restart to finish/, "no-op update must not claim an install happened");
@@ -266,7 +266,7 @@ test("unwritable install dir: real-chain failure is loud, self-explaining, and o
     const installDir = await extractInstall(work, oldTgz);
 
     fs.chmodSync(installDir, 0o555);
-    const res = runBili(installDir, ["update"], { ...isolatedEnv(work), BILI_UPDATE_REGISTRY: reg.url });
+    const res = runBili(installDir, ["update"], { ...isolatedEnv(work), TRILLION_UPDATE_REGISTRY: reg.url });
     assert.match(res.stderr, new RegExp(`\\[update\\] install failed: install dir not writable: ${escapeRe(installDir)}`));
     assert.match(res.stderr, /Will retry next cycle/, "the every-cycle retry line stays unchanged");
     const location = res.stderr.split("\n").filter((l) => l.includes("[update] install location:"));
@@ -281,7 +281,7 @@ test("unwritable install dir: real-chain failure is loud, self-explaining, and o
 
 test("real published baseline hops to the new dist: the LIVE old updater over the real chain (#1628 no-op validation, local form)", { skip: realSkip }, async (t) => {
     assert.ok(fs.existsSync(DIST_ENTRY), "dist/index.js missing — run `npm run build` first");
-    assert.ok(REAL_BASELINE, "BILI_E2E_REAL_BASELINE must be set (the skip guard should have skipped)");
+    assert.ok(REAL_BASELINE, "TRILLION_E2E_REAL_BASELINE must be set (the skip guard should have skipped)");
     const workRoot = path.join(process.cwd(), "tmp");
     fs.mkdirSync(workRoot, { recursive: true });
     const work = fs.mkdtempSync(path.join(workRoot, "e2e-real-baseline-"));
@@ -304,7 +304,7 @@ test("real published baseline hops to the new dist: the LIVE old updater over th
     const installDir = await extractInstall(work, realTgz);
     assert.equal(await readPkgVersion(installDir), REAL_BASELINE);
 
-    const res = runBili(installDir, ["update"], { ...isolatedEnv(work), BILI_UPDATE_REGISTRY: reg.url });
+    const res = runBili(installDir, ["update"], { ...isolatedEnv(work), TRILLION_UPDATE_REGISTRY: reg.url });
     assert.equal(res.code, 0, `bili update failed:\n${res.stderr}`);
     assert.match(res.stderr, new RegExp(`installed ${escapeRe(REAL_BASELINE)} → ${escapeRe(realNew)}\\. Restart to finish\\.`));
     assert.equal(await readPkgVersion(installDir), realNew, "the real published updater must flip its own tree to the local dist");
@@ -327,7 +327,7 @@ test("doctor from a simulated opencode cache lane resolves its own running copy 
     fs.mkdirSync(root, { recursive: true });
     await tar.x({ file: await makeFixtureTarball(work, OLD_VERSION), cwd: root, strip: 1 });
 
-    const res = runBili(root, ["doctor", "--json"], { ...isolatedEnv(work), BILI_UPDATE_REGISTRY: reg.url });
+    const res = runBili(root, ["doctor", "--json"], { ...isolatedEnv(work), TRILLION_UPDATE_REGISTRY: reg.url });
     assert.equal(res.code, 0, `doctor failed:\n${res.stdout}\n${res.stderr}`);
     const report = JSON.parse(res.stdout) as { global: { installDir?: string; form?: string } };
     assert.equal(report.global.installDir, fs.realpathSync(root), "doctor must resolve the update target to the RUNNING copy, not a global root (#1628)");

@@ -76,7 +76,7 @@ test("#1590: webserver/index-inject publishes __BILI__ while an origin is known 
     const proxy = await startManifestProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, BILI_CONFIG_FILE: emptyConfigFile(home) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(proxy.origin);
             const listeners: InjectListener[] = [];
             apply(uiCtx(listeners) as Parameters<typeof apply>[0]);
@@ -98,7 +98,7 @@ test("#1590: webserver/index-inject publishes __BILI__ while an origin is known 
 test("#1590/#4846: index-inject still publishes __BILI__ when no origin is known yet (spawn mode)", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: emptyConfigFile(home) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(undefined);
             const listeners: InjectListener[] = [];
             apply(uiCtx(listeners) as Parameters<typeof apply>[0]);
@@ -121,7 +121,7 @@ test("#4846: index-inject carries contextTab=false even before the origin is bou
     try {
         const cfgFile = path.join(home, "bili-config.json");
         fs.writeFileSync(cfgFile, JSON.stringify({ dsh: { contextTab: false } }));
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: cfgFile }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: cfgFile }, async () => {
             _resetRegisterForTest(undefined);
             const listeners: InjectListener[] = [];
             apply(uiCtx(listeners) as Parameters<typeof apply>[0]);
@@ -175,7 +175,7 @@ function routeCtx(routes: RouteRow[], listeners: InjectListener[]) {
 test("#1809: live /bili/origin route reflects the bound origin", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: emptyConfigFile(home) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             apply(routeCtx(routes, []) as Parameters<typeof apply>[0]);
@@ -201,7 +201,7 @@ test("#1809: live /bili/origin route reflects the bound origin", async () => {
 test("#1809: /bili/origin answers null before binding", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: emptyConfigFile(home) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest(undefined);
             const routes: RouteRow[] = [];
             apply(routeCtx(routes, []) as Parameters<typeof apply>[0]);
@@ -222,7 +222,7 @@ test("#4237: __BILI__ snapshot and /bili/origin carry the Context-tab face flags
     try {
         const cfgFile = path.join(home, "bili-config.json");
         fs.writeFileSync(cfgFile, JSON.stringify({ dsh: { contextTab: false, contextTabLabel: "压缩账本" } }));
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILI_CONFIG_FILE: cfgFile }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONFIG_FILE: cfgFile }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             const listeners: InjectListener[] = [];
@@ -239,13 +239,13 @@ test("#4237: __BILI__ snapshot and /bili/origin carry the Context-tab face flags
     }
 });
 
-test("#4237: BILI_DSH_CONTEXT_TAB env overrides the file tier in both directions; blank label falls back to none", async () => {
+test("#4237: TRILLION_DSH_CONTEXT_TAB env overrides the file tier in both directions; blank label falls back to none", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
         // file says hide, env says show ⇒ env wins.
         const offFile = path.join(home, "off.json");
         fs.writeFileSync(offFile, JSON.stringify({ dsh: { contextTab: false, contextTabLabel: "   " } }));
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILI_CONFIG_FILE: offFile, BILI_DSH_CONTEXT_TAB: "1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONFIG_FILE: offFile, TRILLION_DSH_CONTEXT_TAB: "1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             const listeners: InjectListener[] = [];
@@ -258,7 +258,7 @@ test("#4237: BILI_DSH_CONTEXT_TAB env overrides the file tier in both directions
         // file silent, env says hide ⇒ env wins.
         const onFile = path.join(home, "on.json");
         fs.writeFileSync(onFile, "{}");
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILI_CONFIG_FILE: onFile, BILI_DSH_CONTEXT_TAB: "0" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONFIG_FILE: onFile, TRILLION_DSH_CONTEXT_TAB: "0" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             const listeners: InjectListener[] = [];
@@ -275,7 +275,7 @@ test("#4237: BILI_DSH_CONTEXT_TAB env overrides the file tier in both directions
 test("#1809: route registration rides the injected context's effect lifecycle", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ui-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: emptyConfigFile(home) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: emptyConfigFile(home) }, async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             let disposed = 0;

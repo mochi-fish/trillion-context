@@ -66,9 +66,9 @@ const V2_SYNTHETIC_VISIBLE_MAX = 1024;
 const V2_CACHE_REPORT_VISIBLE_MAX = 8192;
 // #5315: dedicated id namespace of the auto-generated /acp + /acp-cache report messages — the
 // outgoing hooks filter by this exact id shape, so manually pasted reports can never be caught.
-const BILI_REPORT_ID_PREFIX = "msg_bili_report_";
+const TRILLION_REPORT_ID_PREFIX = "msg_bili_report_";
 // trillion-context: msg_trillion_report_ is recognised too (not written by this release).
-const BILI_REPORT_ID_RE = new RegExp(`^(?:${BILI_REPORT_ID_PREFIX}|msg_trillion_report_)[0-9a-f]{32}$`);
+const TRILLION_REPORT_ID_RE = new RegExp(`^(?:${TRILLION_REPORT_ID_PREFIX}|msg_trillion_report_)[0-9a-f]{32}$`);
 
 type V2Registration = { dispose?: () => void | Promise<void> };
 
@@ -149,7 +149,7 @@ const WINDOW_REFRESH_MS = 60000;
 const TOOL_DELTA_RETRY_MS = 15000;
 
 // Kill switch = fully inert (same semantics as detectProxyBase): gates header stamping, tool forwarding, compaction reporting.
-const pluginDisabled = (): boolean => process.env.BILLION_CONTEXT_PLUGIN === "0";
+const pluginDisabled = (): boolean => process.env.TRILLION_CONTEXT_PLUGIN === "0";
 
 const V2_BILI_TOOLS = [...ACP_TOOLS_OPENAI, ABSORB_TOOL_OPENAI].map((t) => ({
     name: t.function.name,
@@ -472,7 +472,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
         }
 
         const makeToolExecutor = (toolName: string): ((input: Record<string, unknown>, c: { sessionID: string }) => Promise<{ content: string }>) => async (args, tctx) => {
-            if (pluginDisabled()) return { content: "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)" };
+            if (pluginDisabled()) return { content: "trillion: disabled (TRILLION_CONTEXT_PLUGIN=0)" };
             const base = state.proxyBase ?? proxyBaseFromEnv();
             if (!base) return { content: "trillion: no proxy detected (launch opencode through `trillion opencode`, or point the provider baseURL at the trillion proxy)" };
             try {
@@ -570,7 +570,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                     const reg = await ctx.session.hook(name, (event) => {
                         if (!event.messages) return;
                         const kept = event.messages.filter((message) => !(
-                            message.role === "user" && BILI_REPORT_ID_RE.test(message.id ?? "")
+                            message.role === "user" && TRILLION_REPORT_ID_RE.test(message.id ?? "")
                         ));
                         event.messages.splice(0, event.messages.length, ...kept);
                     });
@@ -583,7 +583,7 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
         }
         const renderReport = async (sid: string, text: string, description: string): Promise<void> => {
             await ctx.session?.synthetic?.({
-                ...(reportFiltering ? { id: `${BILI_REPORT_ID_PREFIX}${randomUUID().replaceAll("-", "")}` } : {}),
+                ...(reportFiltering ? { id: `${TRILLION_REPORT_ID_PREFIX}${randomUUID().replaceAll("-", "")}` } : {}),
                 sessionID: sid,
                 text: reportFiltering ? `\`\`\`text\n${text}\n\`\`\`` : V2_SYNTHETIC_TEXT,
                 description,
@@ -608,11 +608,11 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                         let text: string;
                         let webUrl: string | undefined;
                         if (pluginDisabled()) {
-                            text = "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)";
+                            text = "trillion: disabled (TRILLION_CONTEXT_PLUGIN=0)";
                         } else {
                             const base = state.proxyBase ?? proxyBaseFromEnv();
                             if (!base) {
-                                text = "trillion: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp again)";
+                                text = "trillion: no proxy detected (set TRILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp again)";
                             } else {
                                 try {
                                     const status = await fetchStatus(base, sid);
@@ -671,13 +671,13 @@ export function createOpencodeV2Setup(options: OpencodeV2SetupOptions = {}): (ct
                         }
                         let text: string;
                         if (pluginDisabled()) {
-                            text = "trillion: disabled (BILLION_CONTEXT_PLUGIN=0)";
+                            text = "trillion: disabled (TRILLION_CONTEXT_PLUGIN=0)";
                         } else {
                             const base = state.proxyBase ?? proxyBaseFromEnv();
                             const argsText = typeof input.arguments === "string" ? input.arguments : "";
                             const toolArgs = /(^|\s)(--)?full(\s|$)/.test(argsText) ? { detail: "full" as const } : {};
                             if (!base) {
-                                text = "trillion: no proxy detected (set BILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp-cache again)";
+                                text = "trillion: no proxy detected (set TRILLION_CONTEXT_PROXY or point the provider at the proxy's /bili/ URL, then run /acp-cache again)";
                             } else {
                                 try {
                                     text = (await forwardTool(base, sid, "acp_cache", toolArgs, undefined, true)).text;

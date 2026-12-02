@@ -314,14 +314,14 @@ test("runLaunch(codex): busy overlay stops this launch's proxy, skips the client
     plantLease(overlay, holder.pid, "run-foreign");
 
     const prevExit = process.exit;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevHome = process.env.CODEX_HOME;
     const prevConsoleError = console.error;
     const exitCalls: number[] = [];
     const errLines: string[] = [];
     process.exit = ((code?: number) => { exitCalls.push(code ?? 0); return undefined as never; }) as typeof process.exit;
     console.error = ((...a: unknown[]) => { errLines.push(a.map(String).join(" ")); }) as typeof console.error;
-    process.env.BILI_CLIENT_BIN = fakeClient;
+    process.env.TRILLION_CLIENT_BIN = fakeClient;
     process.env.CODEX_HOME = codexHome;
     let clientSpawned = false;
     let proxyKilled = false;
@@ -350,8 +350,8 @@ test("runLaunch(codex): busy overlay stops this launch's proxy, skips the client
     } finally {
         process.exit = prevExit;
         console.error = prevConsoleError;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevHome === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = prevHome;
         releaseOverlayLease();

@@ -20,7 +20,7 @@
  * PUBLISH DISCIPLINE: the blob lands in a PUBLIC GitHub issue body (copied
  * verbatim AND embedded in the prefilled URL). Every byte passes redactForPublish
  * at the SINK (buildDiagnostics) — unconditional host masking + credential-shape
- * scrubbing, ignoring BILI_LOG_MASK_HOSTS so the local host-visibility preference
+ * scrubbing, ignoring TRILLION_LOG_MASK_HOSTS so the local host-visibility preference
  * can never weaken the publish boundary (#3811/#4427). Per-section redaction
  * (config values, log tails, storage reason strings) runs upstream too; the sink
  * is the guarantee that NO topic — present or future — can leak a private host, a
@@ -112,7 +112,7 @@ function candidateLogLines(): string[] {
 
 /** Last N `[storage]` lines from the pre-fetched candidate set ([] when none
  * match). The caller reads the rotated pair once per report (#3813). #4427:
- * these are VERBATIM on-disk bytes (written under whatever BILI_LOG_MASK_HOSTS
+ * these are VERBATIM on-disk bytes (written under whatever TRILLION_LOG_MASK_HOSTS
  * was in effect), so each line gets the same publish-boundary redaction +
  * length bound as conflictLogTail — a [storage] line can carry a URL with
  * credentials, a private host, or an absolute path. */
@@ -157,7 +157,7 @@ function conflictLogTail(lines: string[]): string[] {
         .slice(-CONFLICT_LOG_TAIL_LINES)
         .map((l) => {
             // #3811: redactForPublish scrubs credential shapes AND masks URL hosts
-            // unconditionally, so under BILI_LOG_MASK_HOSTS=0 (real hosts in the
+            // unconditionally, so under TRILLION_LOG_MASK_HOSTS=0 (real hosts in the
             // on-disk log) the published tail still cannot leak them.
             const masked = redactForPublish(l);
             return masked.length > LOG_LINE_MAX_CHARS ? masked.slice(0, LOG_LINE_MAX_CHARS - 1) + "…" : masked;
@@ -268,7 +268,7 @@ function hostClientVersionLines(): string[] {
 // SHAPES that survive (bearer/sk-/xai-/AIza/JWT, key=value pairs). #3811: none
 // of those touch a bare endpoint HOST — providers[].upstream / route-prefix
 // keys / proxy URLs are masked after serialization by maskUrlsForPublish, which
-// runs unconditionally (publish boundary, ignores BILI_LOG_MASK_HOSTS) and drops
+// runs unconditionally (publish boundary, ignores TRILLION_LOG_MASK_HOSTS) and drops
 // userinfo/query/hash, so the old userinfo-only strip below is subsumed.
 const SECRET_KEY_RE = /key|token|secret|password|passwd|credential|auth/i;
 

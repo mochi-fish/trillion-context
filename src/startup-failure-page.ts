@@ -13,7 +13,7 @@ import http from "node:http";
 
 const PERMISSION_DENIED_SIGNATURE =
     /\b(?:EPERM|EACCES|EROFS|EBUSY)\b|operation not permitted|permission denied|read-only file system|readonly database/i;
-const BILI_DATA_PATH_SIGNATURE =
+const TRILLION_DATA_PATH_SIGNATURE =
     /(?:trillion|billion)-context|combined-ca\.pem|index\.db|\.local[\\/](?:share|state)[\\/]/i;
 
 /** #5096: classify sampled child output for known startup-failure signatures.
@@ -21,7 +21,7 @@ const BILI_DATA_PATH_SIGNATURE =
  *  rather than guessing. Pure and dependency-free so both the launcher error
  *  path and the failure page share one wording. */
 export function classifyStartupFailure(sample: string): string {
-    if (!PERMISSION_DENIED_SIGNATURE.test(sample) || !BILI_DATA_PATH_SIGNATURE.test(sample)) return "";
+    if (!PERMISSION_DENIED_SIGNATURE.test(sample) || !TRILLION_DATA_PATH_SIGNATURE.test(sample)) return "";
     return "possible cause: the proxy could not write its own data files (EPERM/EACCES/read-only on the trillion data dir) — most often antivirus (e.g. Windows Defender Controlled Folder Access) blocking the node runtime, a read-only flag or ACL on the directory, or another process holding the files; add the trillion data dir and the node runtime to AV exclusions (see #367) or fix the directory permissions, then retry";
 }
 
@@ -50,7 +50,7 @@ export function startupFailureInfo(err: unknown, host: string, port: number): St
         message: flat,
         hint: classifyStartupFailure(flat),
         hintZh: HINT_ZH,
-        lane: process.env.BILI_LAUNCHER_LANE,
+        lane: process.env.TRILLION_LAUNCHER_LANE,
         origin: `http://${host}:${port}/__bili/`,
     };
 }
@@ -126,7 +126,7 @@ const MAX_HOLD_MS = 10 * 60_000;
  *  it never resolves — the process leaves via the parent-pid watch, the
  *  launcher's budget kill, or the bounded max hold, always exit(1). */
 export function serveStartupFailurePage(opts: { host: string; port: number }, err: unknown): Promise<boolean> {
-    if (!process.env.BILI_LAUNCH_TOKEN) return Promise.resolve(false);
+    if (!process.env.TRILLION_LAUNCH_TOKEN) return Promise.resolve(false);
     if (!(opts.port > 0)) return Promise.resolve(false);
     const info = startupFailureInfo(err, opts.host, opts.port);
     return new Promise<boolean>((resolve) => {
@@ -139,7 +139,7 @@ export function serveStartupFailurePage(opts: { host: string; port: number }, er
                 server.close();
                 process.exit(code);
             };
-            const parentPid = Number(process.env.BILI_PARENT_PID ?? 0);
+            const parentPid = Number(process.env.TRILLION_PARENT_PID ?? 0);
             const timers: NodeJS.Timeout[] = [];
             if (parentPid > 0) {
                 timers.push(

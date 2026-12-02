@@ -273,9 +273,9 @@ test("resend lane: the degenerate continuation re-send is filed under the captur
 });
 
 test("no ledger configured: a tagged turn goes through and not one ledger byte is written", async () => {
-    const saved = { dir: process.env.FISH_LEDGER_DIR, lane: process.env.BILI_LAUNCHER_LANE };
+    const saved = { dir: process.env.FISH_LEDGER_DIR, lane: process.env.TRILLION_LAUNCHER_LANE };
     delete process.env.FISH_LEDGER_DIR;
-    process.env.BILI_LAUNCHER_LANE = "dsh"; // even on the DSH lane: the default root does not exist in the tmp home
+    process.env.TRILLION_LAUNCHER_LANE = "dsh"; // even on the DSH lane: the default root does not exist in the tmp home
     _resetFishLedgerForTest();
     let h: ProxyHarness | undefined;
     try {
@@ -302,7 +302,7 @@ test("no ledger configured: a tagged turn goes through and not one ledger byte i
         }
         _resetFishLedgerForTest();
         if (saved.dir === undefined) delete process.env.FISH_LEDGER_DIR; else process.env.FISH_LEDGER_DIR = saved.dir;
-        if (saved.lane === undefined) delete process.env.BILI_LAUNCHER_LANE; else process.env.BILI_LAUNCHER_LANE = saved.lane;
+        if (saved.lane === undefined) delete process.env.TRILLION_LAUNCHER_LANE; else process.env.TRILLION_LAUNCHER_LANE = saved.lane;
     }
 });
 

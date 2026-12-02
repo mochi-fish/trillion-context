@@ -90,7 +90,7 @@ test("closed stderr pipe: no uncaughtException storm, file-only logging, one war
 
     fs.writeFileSync(childScript, [
         `import { configureLogger, closeLogger, log, isStreamWriteError } from ${JSON.stringify(loggerPath)};`,
-        `configureLogger(process.env.BILI_EPIPE_LOG_FILE!);`,
+        `configureLogger(process.env.TRILLION_EPIPE_LOG_FILE!);`,
         `let fired = 0;`,
         `let suppressedWriteErrors = 0;`,
         `process.on("uncaughtException", (err) => {`,
@@ -118,7 +118,7 @@ test("closed stderr pipe: no uncaughtException storm, file-only logging, one war
     const child = spawn(process.execPath, ["--import", "tsx", childScript], {
         cwd: root,
         stdio: ["ignore", "pipe", "pipe"],
-        env: { ...process.env, BILI_EPIPE_LOG_FILE: logFile },
+        env: { ...process.env, TRILLION_EPIPE_LOG_FILE: logFile },
     });
 
     let out = "";

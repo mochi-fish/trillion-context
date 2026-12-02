@@ -245,10 +245,10 @@ test("Windows ProxyOverride mid-token wildcards bypass the system proxy (#2502)"
     }), { proxy: "http://127.0.0.1:7897/", source: "windows-system" });
 });
 
-test("loadOptions keeps BILI_UPSTREAM_PROXY above config/environment fallback", () => {
+test("loadOptions keeps TRILLION_UPSTREAM_PROXY above config/environment fallback", () => {
     const opts = loadOptions({
         ACP_PORT: "9100",
-        BILI_UPSTREAM_PROXY: "https://explicit.example:9443",
+        TRILLION_UPSTREAM_PROXY: "https://explicit.example:9443",
         HTTPS_PROXY: "http://fallback.example:8080",
         ALL_PROXY: "http://all.example:8080",
         NO_PROXY: "localhost,127.0.0.1",
@@ -256,7 +256,7 @@ test("loadOptions keeps BILI_UPSTREAM_PROXY above config/environment fallback", 
     assert.equal(opts.proxy, "https://explicit.example:9443");
     assert.equal(opts.proxySource, "bili-env");
     // #2809: proxyFallback gained defaultDirect (false here — an explicit
-    // BILI_UPSTREAM_PROXY is set, so the unset-mode diagnostic peek is off).
+    // TRILLION_UPSTREAM_PROXY is set, so the unset-mode diagnostic peek is off).
     assert.deepEqual(opts.proxyFallback, {
         httpsProxy: "http://fallback.example:8080",
         allProxy: "http://all.example:8080",
@@ -269,10 +269,10 @@ test("loadOptions keeps BILI_UPSTREAM_PROXY above config/environment fallback", 
 });
 
 test("default (unset mode) is direct, not env auto-detect (#346)", () => {
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = "/nonexistent/bili-test-config.json";
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = "/nonexistent/bili-test-config.json";
     try {
-        // No BILI_UPSTREAM_PROXY_MODE and no BILI_UPSTREAM_PROXY, but HTTPS_PROXY is
+        // No TRILLION_UPSTREAM_PROXY_MODE and no TRILLION_UPSTREAM_PROXY, but HTTPS_PROXY is
         // set in the environment. Before the #346 fix, unset mode auto-detected the
         // env proxy; now unset means "direct" (matches the web UI default + ZCode).
         const opts = loadOptions({
@@ -290,18 +290,18 @@ test("default (unset mode) is direct, not env auto-detect (#346)", () => {
             skippedProxy: { proxy: "http://fallback.example:8080/", source: "HTTPS_PROXY" },
         });
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
     }
 });
 
 test("explicit 'auto' mode still follows the env proxy (#346 opt-in)", () => {
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = "/nonexistent/bili-test-config.json";
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = "/nonexistent/bili-test-config.json";
     try {
         const opts = loadOptions({
             ACP_PORT: "9102",
-            BILI_UPSTREAM_PROXY_MODE: "auto",
+            TRILLION_UPSTREAM_PROXY_MODE: "auto",
             HTTPS_PROXY: "http://fallback.example:8080",
         });
         assert.equal(opts.proxySource, "auto");
@@ -309,8 +309,8 @@ test("explicit 'auto' mode still follows the env proxy (#346 opt-in)", () => {
         const decision = resolveProxyDecision(opts.routes, opts.proxy, "https://api.example.com/v1", opts.proxyFallback);
         assert.deepEqual(decision, { proxy: "http://fallback.example:8080/", source: "HTTPS_PROXY" });
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
     }
 });
 

@@ -23,8 +23,8 @@ import type { CoreMessage } from "acp-kernel";
 // Hermeticity pins: a developer/CI machine with native.attach* or
 // storage.unified in its REAL config must not leak into these decisions.
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5103-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
 const PORT = 47832;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
@@ -189,7 +189,7 @@ function mkLegacy(id: string, lastMessages: LegacySessionLike["lastMessages"]): 
 test("#5103: first ingest failure warns immediately with the db path; failures NEVER self-disable", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5103-shadow-"));
     try {
-        const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "shadow mode sidecar must open");
         shadow.record(mkLegacy("s1", [msg(1)]));
         assert.equal(shadow.stats.ingests, 1, "first ingest lands before the refusal");

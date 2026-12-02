@@ -73,15 +73,15 @@ test("#5096 handler: health answers 503 ok:false, pages answer 503 html with the
 });
 
 test("#5096 serveStartupFailurePage stays a no-op without the launcher token or a real port", async () => {
-    const saved = process.env.BILI_LAUNCH_TOKEN;
-    delete process.env.BILI_LAUNCH_TOKEN;
+    const saved = process.env.TRILLION_LAUNCH_TOKEN;
+    delete process.env.TRILLION_LAUNCH_TOKEN;
     try {
         assert.equal(await serveStartupFailurePage({ host: "127.0.0.1", port: 18787 }, new Error("x")), false);
-        process.env.BILI_LAUNCH_TOKEN = "test-token";
+        process.env.TRILLION_LAUNCH_TOKEN = "test-token";
         assert.equal(await serveStartupFailurePage({ host: "127.0.0.1", port: 0 }, new Error("x")), false);
     } finally {
-        if (saved === undefined) delete process.env.BILI_LAUNCH_TOKEN;
-        else process.env.BILI_LAUNCH_TOKEN = saved;
+        if (saved === undefined) delete process.env.TRILLION_LAUNCH_TOKEN;
+        else process.env.TRILLION_LAUNCH_TOKEN = saved;
     }
 });
 
@@ -89,16 +89,16 @@ test("#5096 serveStartupFailurePage resolves false when the port cannot be bound
     const blocker = http.createServer();
     await new Promise<void>((r) => blocker.listen(0, "127.0.0.1", r));
     const port = (blocker.address() as { port: number }).port;
-    const saved = process.env.BILI_LAUNCH_TOKEN;
-    process.env.BILI_LAUNCH_TOKEN = "test-token";
+    const saved = process.env.TRILLION_LAUNCH_TOKEN;
+    process.env.TRILLION_LAUNCH_TOKEN = "test-token";
     try {
         assert.equal(
             await serveStartupFailurePage({ host: "127.0.0.1", port }, new Error("EPERM open combined-ca.pem")),
             false,
         );
     } finally {
-        if (saved === undefined) delete process.env.BILI_LAUNCH_TOKEN;
-        else process.env.BILI_LAUNCH_TOKEN = saved;
+        if (saved === undefined) delete process.env.TRILLION_LAUNCH_TOKEN;
+        else process.env.TRILLION_LAUNCH_TOKEN = saved;
         await new Promise<void>((r) => blocker.close(() => r()));
     }
 });

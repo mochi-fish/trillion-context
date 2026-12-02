@@ -14,8 +14,8 @@ import http from "node:http";
 import { apply, _resetRegisterForTest, _setSpawnForTest, _settleNativeForTest, _stateHeadersForTest } from "../src/agent/dsh-native.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 afterEach(() => { void _settleNativeForTest(); });
 
@@ -78,10 +78,10 @@ function mockCtx() {
     };
 }
 
-// #2260(F): ambient proxy env must never leak into this suite — a BILI_PROVIDER_REWRITES
+// #2260(F): ambient proxy env must never leak into this suite — a TRILLION_PROVIDER_REWRITES
 // inherited from the runner's shell flips planNativeDsh to "off" (src/agent/dsh-native.ts),
 // so the spawn would be skipped and the timeouts below would test nothing.
-const SEALED_PROXY_ENV = ["BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "NODE_EXTRA_CA_CERTS"];
+const SEALED_PROXY_ENV = ["TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "NODE_EXTRA_CA_CERTS"];
 
 async function withEnv<T>(env: Record<string, string | undefined>, fn: () => Promise<T> | T): Promise<T> {
     const saved: Record<string, string | undefined> = {};
@@ -120,7 +120,7 @@ test("#2187 boot-time spawn failure self-heals with zero model traffic — timer
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2187-spawn-"));
     try {
         await withEnv(
-            { DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_DSH_RECOVERY_INTERVAL_MS: "20", BILI_DSH_RETRY_INTERVAL_MS: "20" },
+            { DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "20", TRILLION_DSH_RETRY_INTERVAL_MS: "20" },
             async () => {
                 _resetRegisterForTest(undefined); // base-less spawn plan
                 let attempts = 0;
@@ -157,7 +157,7 @@ test("#2187 persistent spawn failure keeps retrying instead of degrading permane
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2187-persist-"));
     try {
         await withEnv(
-            { DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_DSH_RECOVERY_INTERVAL_MS: "20", BILI_DSH_RETRY_INTERVAL_MS: "20" },
+            { DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "20", TRILLION_DSH_RETRY_INTERVAL_MS: "20" },
             async () => {
                 _resetRegisterForTest(undefined);
                 let attempts = 0;

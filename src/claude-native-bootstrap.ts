@@ -4,7 +4,7 @@
 // the native posture is a documented hybrid:
 //
 //   1. the installer pins env.ANTHROPIC_BASE_URL to a STABLE loopback port
-//      (resolveClaudeNativePort: BILI_CLAUDE_NATIVE_PORT > config
+//      (resolveClaudeNativePort: TRILLION_CLAUDE_NATIVE_PORT > config
 //      claude.nativePort > 48787) with a /bili/-wrapped upstream — full
 //      traffic visibility without MITM;
 //   2. THIS hook (fired before the first model request) makes sure a proxy
@@ -18,11 +18,11 @@
 //      x-claude-code-session-id on every request — the proxy's existing
 //      plugin-mode gating, #162/#268; zero new protocol surface).
 //
-// Opt-out BILI_NATIVE_CLAUDE=0 (or the global BILLION_CONTEXT_PLUGIN=0):
+// Opt-out TRILLION_NATIVE_CLAUDE=0 (or the global TRILLION_CONTEXT_PLUGIN=0):
 // the hook still answers the now-static URL — by spawning a PASSTHROUGH-mode
 // proxy on the same port (verbatim forward, compression off) so claude stays
 // fully functional (#964 Q2). A launch that already owns routing
-// (BILLION_CONTEXT_PROXY set — `bili claude` overrides the static URL with
+// (TRILLION_CONTEXT_PROXY set — `bili claude` overrides the static URL with
 // its own ephemeral proxy) needs nothing: exit 0 immediately.
 //
 // The hook must NEVER fail claude: every error prints to stderr and exits 0.
@@ -54,13 +54,13 @@ function log(msg: string): void {
 
 /** Pure decision (#964): what this hook does under the given environment.
  *  Exported for tests.
- *   - "exit": someone else owns routing (BILLION_CONTEXT_PROXY /
- *     BILI_PROVIDER_REWRITES) — spawn nothing.
- *   - "passthrough": opted out (BILI_NATIVE_CLAUDE=0 /
- *     BILLION_CONTEXT_PLUGIN=0) — serve the static URL verbatim-forward.
+ *   - "exit": someone else owns routing (TRILLION_CONTEXT_PROXY /
+ *     TRILLION_PROVIDER_REWRITES) — spawn nothing.
+ *   - "passthrough": opted out (TRILLION_NATIVE_CLAUDE=0 /
+ *     TRILLION_CONTEXT_PLUGIN=0) — serve the static URL verbatim-forward.
  *   - "start": bring up (or attach to) the compression proxy. */
 export function planClaudeNativeBootstrap(env: NodeJS.ProcessEnv): { action: "exit" | "passthrough" | "start"; port: number; strict: boolean } {
-    // #1660 zone semantics: an EXPLICIT override (BILI_CLAUDE_NATIVE_PORT /
+    // #1660 zone semantics: an EXPLICIT override (TRILLION_CLAUDE_NATIVE_PORT /
     // claude.nativePort) keeps strict-port behavior (#964 — refuse a squatter
     // rather than serve through it); otherwise the claude lane's zone
     // preference (sticky record > 18787 base), with the proxy child's
@@ -69,8 +69,8 @@ export function planClaudeNativeBootstrap(env: NodeJS.ProcessEnv): { action: "ex
     const port = explicit ?? lanePreferredPort("claude", env);
     const strict = explicit !== undefined;
     if (proxyEnvOrigin(env) !== undefined) return { action: "exit", port, strict };
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_CLAUDE === "0") return { action: "passthrough", port, strict };
-    if (!nativeBootstrapGate(env, "BILI_NATIVE_CLAUDE")) return { action: "exit", port, strict };
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_CLAUDE === "0") return { action: "passthrough", port, strict };
+    if (!nativeBootstrapGate(env, "TRILLION_NATIVE_CLAUDE")) return { action: "exit", port, strict };
     return { action: "start", port, strict };
 }
 
@@ -505,12 +505,12 @@ async function run(payloadJson: string): Promise<void> {
             log(`managed settings repin failed (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
         }
         if (handle.refusedWatcher) {
-            // #1322: attach landed on a daemon proxy (no BILI_PARENT_PID) whose
+            // #1322: attach landed on a daemon proxy (no TRILLION_PARENT_PID) whose
             // watchdog refused our owner — the README's "lives and dies with the
             // session" contract is void here. Say so loudly instead of silently
             // serving a proxy that will outlive every session.
             log(
-                `WARNING: proxy at ${handle.origin} has NO session-lifecycle watchdog (it was started without BILI_PARENT_PID, e.g. manually on this port) — it will outlive every session, and config edits only apply after that process is restarted. Kill it or start a session-owned proxy to restore the lifecycle contract (#1322).`,
+                `WARNING: proxy at ${handle.origin} has NO session-lifecycle watchdog (it was started without TRILLION_PARENT_PID, e.g. manually on this port) — it will outlive every session, and config edits only apply after that process is restarted. Kill it or start a session-owned proxy to restore the lifecycle contract (#1322).`,
             );
         }
         // #2408: fork lineage only matters when the proxy compresses — a
@@ -519,7 +519,7 @@ async function run(payloadJson: string): Promise<void> {
     } catch (err) {
         log(
             `proxy bring-up failed on port ${plan.port} — ${err instanceof Error ? err.message : String(err)}` +
-                (plan.action === "start" ? ` — this port is NOT served by a session-managed proxy: model calls ride whatever answers there (an unmanaged or stale trillion daemon has no lifecycle guarantees) or fail outright. Fix: kill the listener on this port or set BILI_CLAUDE_NATIVE_PORT, then reinstall (trillion plugin install claude)` : ""),
+                (plan.action === "start" ? ` — this port is NOT served by a session-managed proxy: model calls ride whatever answers there (an unmanaged or stale trillion daemon has no lifecycle guarantees) or fail outright. Fix: kill the listener on this port or set TRILLION_CLAUDE_NATIVE_PORT, then reinstall (trillion plugin install claude)` : ""),
         );
     }
 }

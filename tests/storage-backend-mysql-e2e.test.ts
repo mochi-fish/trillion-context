@@ -19,17 +19,17 @@ import type { LegacySessionLike } from "../src/storage/ingest.ts";
  *   - exposes replicas/ext through the async twins,
  *   - restarts warm on the same DSN.
  *
- * Skipped unless BILI_MYSQL_TEST_DSN is set (same discipline as the
+ * Skipped unless TRILLION_MYSQL_TEST_DSN is set (same discipline as the
  * contract suite; the CI mysql-contract job runs both).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-e2e-hermetic-")),
     "no-config.json",
 );
 
-const DSN = process.env.BILI_MYSQL_TEST_DSN ?? "";
+const DSN = process.env.TRILLION_MYSQL_TEST_DSN ?? "";
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
 async function loadCorpusCase(dir: string, name: string, id: string, protocol: string) {
@@ -47,9 +47,9 @@ async function loadCorpusCase(dir: string, name: string, id: string, protocol: s
 function mysqlEnv(dsn: string): NodeJS.ProcessEnv {
     return {
         ...process.env,
-        BILI_STORAGE_UNIFIED: "full",
-        BILI_STORAGE_BACKEND: "mysql",
-        BILI_MYSQL_DSN: dsn,
+        TRILLION_STORAGE_UNIFIED: "full",
+        TRILLION_STORAGE_BACKEND: "mysql",
+        TRILLION_MYSQL_DSN: dsn,
     };
 }
 
@@ -74,7 +74,7 @@ async function untilRows(store: SessionStore, id: string, ms = 30_000): Promise<
     assert.fail(`mysql rows for ${id} did not land within ${ms}ms (shadow.lastError: ${lastError ?? "<none — ingest never failed or never ran>"})`);
 }
 
-test("mysql hot path: saves land on the backend, envelopes keep being written, restart stays warm", { skip: DSN ? false : "BILI_MYSQL_TEST_DSN not set" }, async () => {
+test("mysql hot path: saves land on the backend, envelopes keep being written, restart stays warm", { skip: DSN ? false : "TRILLION_MYSQL_TEST_DSN not set" }, async () => {
     const prevEnv = { ...process.env };
     Object.assign(process.env, mysqlEnv(DSN));
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-e2e-"));

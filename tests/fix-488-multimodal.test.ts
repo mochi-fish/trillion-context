@@ -73,8 +73,8 @@ test("image-tokens: raw-body gate skips parsing when no image marker is present"
     assert.equal(imageTokensInRawBody("responses", '{"input_image": broken'), 0);
 });
 
-test("image-tokens: BILI_IMAGE_TOKEN_CAP clamps each image's cost", () => {
-    process.env.BILI_IMAGE_TOKEN_CAP = "500";
+test("image-tokens: TRILLION_IMAGE_TOKEN_CAP clamps each image's cost", () => {
+    process.env.TRILLION_IMAGE_TOKEN_CAP = "500";
     try {
         assert.equal(
             imageTokensInParsedBody("responses", { input: [{ type: "message", role: "user", content: [{ type: "input_image", image_url: DATA_URL }, { type: "input_image", image_url: DATA_URL }] }] }),
@@ -83,7 +83,7 @@ test("image-tokens: BILI_IMAGE_TOKEN_CAP clamps each image's cost", () => {
             imageTokensInParsedBody("responses", { input: [{ type: "message", role: "user", content: [{ type: "input_image", image_url: "https://example.com/a.png" }] }] }),
             500);
     } finally {
-        delete process.env.BILI_IMAGE_TOKEN_CAP;
+        delete process.env.TRILLION_IMAGE_TOKEN_CAP;
     }
 });
 

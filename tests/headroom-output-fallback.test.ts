@@ -9,7 +9,7 @@ process.env.NODE_ENV = "test";
 // #971: launcher env channel for max output — set before the dynamic imports
 // below (the server module freezes it at load, mirroring
 // LAUNCHER_MODEL_WINDOWS).
-process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({
+process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({
     "headroom-launch-model": 80_000,
     "headroom-rank-model": 10_000,
 });
@@ -186,7 +186,7 @@ test("e2e #924: an explicit request budget outranks the configured output", asyn
 });
 
 test("e2e #971: launcher-env max output stands in with nothing configured", async () => {
-    // BILI_LAUNCHER_MODEL_MAX_OUTPUTS carries 80k for this model (set before
+    // TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS carries 80k for this model (set before
     // the server import above): reserved min(80k, 50k)=50k → effective 150k →
     // 80% → nudge. Without the channel it stays 60% of the full window → 30.
     assert.equal(await turn2MessageCount({

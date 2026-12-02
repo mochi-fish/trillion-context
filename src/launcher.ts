@@ -7,7 +7,7 @@
  *   - HTTP upstreams → `/bili/` baseURL rewrite (cert MITM can't intercept
  *     plaintext), applied via the client's own mechanism: codex `-c key=value`,
  *     claude `ANTHROPIC_BASE_URL` env, pi via `registerProvider` in the bili
- *     extension (#535 — manifest passed through BILI_PROVIDER_REWRITES).
+ *     extension (#535 — manifest passed through TRILLION_PROVIDER_REWRITES).
  *
  *   bili pi     [-- client args...]   HTTPS_PROXY + NODE_EXTRA_CA_CERTS
  *   bili codex  [-- client args...]   HTTPS_PROXY + SSL_CERT_FILE
@@ -70,6 +70,7 @@ import { winCmdUnsafeToken, winCmdRefusalError } from "./win-cmd.js";
 import { findOwnTunnelPrefix } from "./own-route.js";
 import { describeUpstreamProxy, isUpstreamHealthAnswer } from "./upstream-coinstall.js";
 import { rootDirUnder } from "./paths.js";
+import { unsetOwnEnv, withLegacyEnvTwins } from "./env-compat.js";
 
 /** Absolute path of a file inside our dist/, resolved via the package root
  * (import.meta.url-based) so it survives global-installed symlink bins
@@ -181,12 +182,12 @@ const HEALTH_POLL_INTERVAL_MS = 200;
 // start) have been observed exhausting the fixed budget, kill-spawn looping
 // into the same contention. Widen via env instead of patching dist; bad
 // values fall back to the defaults.
-const SPAWN_WAIT_MS = envMillis(process.env, "BILI_SPAWN_WAIT_MS", 20000);
+const SPAWN_WAIT_MS = envMillis(process.env, "TRILLION_SPAWN_WAIT_MS", 20000);
 // #2187: grace beyond the initial wait for a LIVE child still starting.
 // Spawn-window startups have been observed taking 26-45s on slow Windows
 // machines (AV / first-run disk activity); the one-shot 20s budget misread
 // that as failure and left the lane degraded for the whole session.
-const SLOW_START_GRACE_MS = envMillis(process.env, "BILI_SLOW_START_GRACE_MS", 40_000);
+const SLOW_START_GRACE_MS = envMillis(process.env, "TRILLION_SLOW_START_GRACE_MS", 40_000);
 // Total wait for a live child: initial window + grace. A child that EXITS or
 // fails to spawn still fails fast (the poll loop breaks on exit/error).
 export const SPAWN_BUDGET_MS = SPAWN_WAIT_MS + SLOW_START_GRACE_MS;
@@ -232,12 +233,12 @@ interface LaunchOptions {
     parentPid?: number;
     /** Per-model context windows read from the client's own config (pi
      *  models.json / omp models.yml / …). Handed to the spawned proxy via
-     *  BILI_LAUNCHER_MODEL_WINDOWS so the nudge denominator matches the
+     *  TRILLION_LAUNCHER_MODEL_WINDOWS so the nudge denominator matches the
      *  client's real window instead of the built-in table guess. */
     modelWindows?: Record<string, number>;
     /** Per-model configured max output (#971), same sources as
      *  modelWindows. Handed to the spawned proxy via
-     *  BILI_LAUNCHER_MODEL_MAX_OUTPUTS for the output-headroom reservation. */
+     *  TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS for the output-headroom reservation. */
     modelMaxOutputs?: Record<string, number>;
     /** Pin opts.port: an EADDRINUSE at bind fails loud (child exits 1)
      * instead of the launcher default of port-hopping +1 (#964 — the claude
@@ -245,7 +246,7 @@ interface LaunchOptions {
      * that silently landed on port+1 would strand every model request). */
     strictPort?: boolean;
     /** #1225: which client/lane this launch belongs to. Recorded by the
-     *  spawned child (BILI_LAUNCHER_LANE) and compared on attach: two
+     *  spawned child (TRILLION_LAUNCHER_LANE) and compared on attach: two
      *  DIFFERENT declared lanes never share an instance, while an undeclared
      *  side (manual `bili start` daemon, pre-#1225 instance) stays a
      *  wildcard. Without this, pi and codex with identical config shape
@@ -261,7 +262,7 @@ interface ProxyHandle {
     attached?: boolean;
     /** #1322: attach succeeded but the proxy REFUSED the session-watcher
      *  registration (409 — it has no session-lifecycle watchdog, i.e. it was
-     *  started without BILI_PARENT_PID, e.g. manually on a stable port). The
+     *  started without TRILLION_PARENT_PID, e.g. manually on a stable port). The
      *  proxy will outlive every session and ignore config edits until killed;
      *  host-native bootstraps must surface this instead of staying silent. */
     refusedWatcher?: boolean;
@@ -281,18 +282,18 @@ export interface LauncherDeps {
      *  with error-class capture. */
     fetchDetailImpl?: (url: string) => Promise<ProbeOutcome>;
     /** #1335: resolves the attach-gate escape hatch. Default reads env
-     *  BILI_NATIVE_ATTACH_EXTERNAL > config `native.attachExternal` > false. */
+     *  TRILLION_NATIVE_ATTACH_EXTERNAL > config `native.attachExternal` > false. */
     resolveAttachExternal?: () => boolean;
     /** #2905: resolves the ordered cross-lane attach fallbacks (config
      *  `native.attachLanePriority`). Default [] = own lane → user zone →
      *  spawn, no cross-lane attach. */
     attachLanePriority?: () => readonly string[];
     /** #2877: resolves the discovery policy ("own-lane" | "global-fallback").
-     *  Default reads env BILI_NATIVE_ATTACH_POLICY > config native.attachPolicy
+     *  Default reads env TRILLION_NATIVE_ATTACH_POLICY > config native.attachPolicy
      *  > "own-lane". */
     resolveAttachPolicy?: () => "own-lane" | "global-fallback";
     /** #2877: resolves an explicit attach target origin (any URL, local or
-     *  remote), or undefined to discover. Default reads env BILI_MCP_PROXY >
+     *  remote), or undefined to discover. Default reads env TRILLION_MCP_PROXY >
      *  config native.attachUrl. */
     resolveAttachUrl?: () => string | undefined;
     readInstanceFile?: () => ProxyInstanceFile | { origin: string } | undefined;
@@ -384,8 +385,8 @@ export function healthUrl(origin: string): string {
  *  the suffix ladder cannot classify (Vertex's `:rawPredict` /
  *  `:streamRawPredict` matches no arm, so the request would otherwise be relayed
  *  with no protocol: no session, no compression). */
-const BILI_URL_PROTOCOLS = ["responses", "anthropic", "openai", "google"] as const;
-type BiliUrlProtocol = (typeof BILI_URL_PROTOCOLS)[number];
+const TRILLION_URL_PROTOCOLS = ["responses", "anthropic", "openai", "google"] as const;
+type BiliUrlProtocol = (typeof TRILLION_URL_PROTOCOLS)[number];
 
 /** `<origin>/bili/<upstream>`, or `<origin>/bili/<protocol>/<upstream>` when a
  *  protocol is given. Protocol-less calls are byte-identical to the previous
@@ -408,7 +409,7 @@ export function unwrapUpstream(url: string): string {
     if (!hit) return url;
     const rest = url.slice(hit.index + hit.length);
     const slash = rest.indexOf("/");
-    if (slash > 0 && (BILI_URL_PROTOCOLS as readonly string[]).includes(rest.slice(0, slash))) {
+    if (slash > 0 && (TRILLION_URL_PROTOCOLS as readonly string[]).includes(rest.slice(0, slash))) {
         return rest.slice(slash + 1);
     }
     return rest;
@@ -513,7 +514,7 @@ function claudeVertexUpstream(settings: ClientConfig["claude"]): string | null {
  *  byte-for-byte from those five branches.
  *
  *  `protocol` is the one addition: an entry may pin the wire via the
- *  /bili/<protocol>/ segment (see BILI_URL_PROTOCOLS). Only claude's Vertex
+ *  /bili/<protocol>/ segment (see TRILLION_URL_PROTOCOLS). Only claude's Vertex
  *  route passes it; every other caller keeps the protocol-less form. */
 function relayWrapRoute(acc: DiscoverAcc, cfgRaw: string | undefined, fallback: string, key: string, protocol?: BiliUrlProtocol): void {
     const raw = nonEmpty(cfgRaw) ? cfgRaw : fallback;
@@ -973,22 +974,22 @@ export function buildPiEnv(
         ...baseEnv,
         HTTPS_PROXY: origin,
         NODE_EXTRA_CA_CERTS: caPath,
-        BILLION_CONTEXT_PROXY: origin,
-        ...(Object.keys(manifest).length > 0 ? { BILI_PROVIDER_REWRITES: JSON.stringify(manifest) } : {}),
+        TRILLION_CONTEXT_PROXY: origin,
+        ...(Object.keys(manifest).length > 0 ? { TRILLION_PROVIDER_REWRITES: JSON.stringify(manifest) } : {}),
         // #1403: the extension stamps prompt_cache_key only for destinations on
         // this list (or /bili/-wrapped URLs) — exactly the hosts the proxy will
         // MITM-decrypt and strip it from. Blind-tunnel destinations must NOT be
         // stamped or strict-schema upstreams 400 the foreign field.
-        ...(mitmHosts.length > 0 ? { BILI_MITM_HOSTS: mitmHosts.join(",") } : {}),
+        ...(mitmHosts.length > 0 ? { TRILLION_MITM_HOSTS: mitmHosts.join(",") } : {}),
         // #1392: the extension's ownsCompaction reads this to narrow its non-http(s) veto.
-        ...(nonHttpProviders.length > 0 ? { BILI_NON_HTTP_PROVIDERS: nonHttpProviders.join(",") } : {}),
+        ...(nonHttpProviders.length > 0 ? { TRILLION_NON_HTTP_PROVIDERS: nonHttpProviders.join(",") } : {}),
     };
 }
 
 // --- #1440 P3: one preset table + one builder behind the per-client
 // buildXxxEnv wrappers. The MITM clients share one core —
 // `{ ...baseEnv, HTTPS_PROXY=<origin>, <CA var(s)>=<caPath>,
-// BILLION_CONTEXT_PROXY=<origin> }`; a `proxy: false` row drops the two
+// TRILLION_CONTEXT_PROXY=<origin> }`; a `proxy: false` row drops the two
 // TLS-layer vars and routes through a base URL instead, because a plain http
 // loopback URL needs neither a proxy nor an extra root. Either core carries
 // optional static extras (NO_PROXY
@@ -1007,7 +1008,7 @@ interface EnvClientPreset {
     proxy: boolean;
     /** emit HTTP_PROXY=<origin> only when the wrapper's routeHttp param is true (aider). */
     httpProxyOnRouteHttp: boolean;
-    /** extra static key/value pairs appended after BILLION_CONTEXT_PROXY, in order. */
+    /** extra static key/value pairs appended after TRILLION_CONTEXT_PROXY, in order. */
     extras?: readonly (readonly [string, string])[];
     /** base-URL override env(s) filled from rewrites — first entry is the
      *  rewrite lookup key, the rest are mirrors set to the same value. */
@@ -1156,7 +1157,7 @@ function buildClientEnv(
     if (preset.proxy) env.HTTPS_PROXY = origin;
     if (preset.httpProxyOnRouteHttp && routeHttp === true) env.HTTP_PROXY = origin;
     for (const k of preset.caKeys) env[k] = caPath;
-    env.BILLION_CONTEXT_PROXY = origin;
+    env.TRILLION_CONTEXT_PROXY = origin;
     for (const [k, v] of preset.extras ?? []) env[k] = v;
     const baseUrlKeys = preset.baseUrlKeys ?? [];
     // #3446: set when any base-URL override written below lands on our own
@@ -1225,7 +1226,7 @@ export function buildCrushEnv(origin: string, caPath: string, baseEnv: NodeJS.Pr
     // #2340: crush is a Go binary like amp/copilot — same cert-MITM contract
     // (net/http honors HTTPS_PROXY; the combined CA bundle replaces Go's
     // system trust store via SSL_CERT_FILE).
-    return { ...baseEnv, HTTPS_PROXY: origin, SSL_CERT_FILE: caPath, BILLION_CONTEXT_PROXY: origin };
+    return { ...baseEnv, HTTPS_PROXY: origin, SSL_CERT_FILE: caPath, TRILLION_CONTEXT_PROXY: origin };
 }
 
 export function buildZedEnv(origin: string, caPath: string, baseEnv: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
@@ -1574,20 +1575,20 @@ export async function resolveQoderBudgetEnv(opts: {
 // spawn-time flags, never touching host config files on disk. ---
 
 /** Direct-URL mode: the host talks to the proxy via the /bili/ prefix (no
- *  MITM/CA). OPT-IN via BILI_LAUNCHER_DIRECT=1 — the default keeps the
+ *  MITM/CA). OPT-IN via TRILLION_LAUNCHER_DIRECT=1 — the default keeps the
  *  transparent-proxy (MITM) route so existing `bili claude` / `bili codex`
  *  setups behave exactly as before: OAuth-subscription traffic and custom
  *  relay endpoints (ANTHROPIC_BASE_URL / codex provider config) keep working.
  *  Direct mode changes what the host points at, so it must be a deliberate
  *  choice, not a silent upgrade. */
 export function launcherDirectUrl(env: NodeJS.ProcessEnv): boolean {
-    return env.BILI_LAUNCHER_DIRECT === "1";
+    return env.TRILLION_LAUNCHER_DIRECT === "1";
 }
 
 /** Plugin-in-launcher MCP injection is ON by default for claude/codex
  *  (zero-config, mirroring the pi/omp/opencode auto-injection): the launcher
  *  injects a single `bili` MCP server so the host gets native tools instead
- *  of wire-injected ones. `BILI_LAUNCHER_PLUGIN=0` is the kill switch back to
+ *  of wire-injected ones. `TRILLION_LAUNCHER_PLUGIN=0` is the kill switch back to
  *  pure wire mode — for hosts older than the verified builds (claude 2.1.227,
  *  codex 0.147.0) that have not been tested against `--mcp-config` /
  *  `-c mcp_servers.*`. pi/omp/opencode/hermes/dsh are always excluded — they
@@ -1598,7 +1599,7 @@ export function launcherDirectUrl(env: NodeJS.ProcessEnv): boolean {
  *  parse it — the injected tools become silently invisible and the model
  *  fumbles for them. When the codex upstream is a local/private endpoint and
  *  the user has not chosen explicitly, wire mode (flat tools every server
- *  understands) is the sane default. `BILI_LAUNCHER_PLUGIN=1` forces plugin
+ *  understands) is the sane default. `TRILLION_LAUNCHER_PLUGIN=1` forces plugin
  *  mode regardless of the upstream.
  *
  *  codebuddy is always excluded too: its `--mcp-config` compatibility is not
@@ -1613,8 +1614,8 @@ export function launcherDirectUrl(env: NodeJS.ProcessEnv): boolean {
  *  flag — v1 runs pure wire mode. */
 export function launcherInjectMcp(env: NodeJS.ProcessEnv, base: string, codexUpstream?: string): boolean {
     if (base === "pi" || base === "omp" || base === "opencode" || base === "hermes" || base === "dsh" || base === "codebuddy" || base === "qoder" || base === "trae" || base === "jcode" || base === "kimi" || base === "gemini" || base === "iflow" || base === "qwen" || base === "antigravity" || base === "mcode" || base === "aider" || base === "copilot" || base === "amp" || base === "crush" || base === "zed" || base === "goose" || base === "kiro") return false;
-    if (env.BILI_LAUNCHER_PLUGIN === "0") return false;
-    if (base === "codex" && env.BILI_LAUNCHER_PLUGIN === undefined && codexUpstream !== undefined && isPrivateUpstreamHost(codexUpstream)) {
+    if (env.TRILLION_LAUNCHER_PLUGIN === "0") return false;
+    if (base === "codex" && env.TRILLION_LAUNCHER_PLUGIN === undefined && codexUpstream !== undefined && isPrivateUpstreamHost(codexUpstream)) {
         return false;
     }
     return true;
@@ -1630,7 +1631,7 @@ export function buildMcpConfig(origin: string): { mcpServers: { bili: { command:
             bili: {
                 command: process.execPath,
                 args: [script],
-                env: { BILI_MCP_PROXY: origin },
+                env: { TRILLION_MCP_PROXY: origin },
             },
         },
     };
@@ -1648,7 +1649,7 @@ export function buildClaudePluginEnv(origin: string, directUrl: boolean, baseEnv
     // The upstream is pinned to the `anthropic` wire: Vertex's :rawPredict matches
     // no suffix-ladder arm, so an unqualified /bili/<url> would be relayed with no
     // protocol at all.
-    const upstream = baseEnv.BILI_CLAUDE_UPSTREAM?.trim() || "https://api.anthropic.com";
+    const upstream = baseEnv.TRILLION_CLAUDE_UPSTREAM?.trim() || "https://api.anthropic.com";
     const env: NodeJS.ProcessEnv = { ...baseEnv, ANTHROPIC_BASE_URL: wrapUpstream(origin, upstream) };
     if (vertexUpstream) env.ANTHROPIC_VERTEX_BASE_URL = wrapUpstream(origin, vertexUpstream, "anthropic");
     return env;
@@ -1681,7 +1682,7 @@ export function buildClaudeSettingsArg(platform: NodeJS.Platform, override: stri
  *  args (no shell re-parses argv), but since #1802 the overlay doubles as the
  *  carrier of a generated .env pinning the launcher's routing (see
  *  renderCodexDotEnv) — one mechanism on all platforms beats two.
- *  `conversationId` is a per-spawn UUID for BILI_CONVERSATION_ID: codex passes
+ *  `conversationId` is a per-spawn UUID for TRILLION_CONVERSATION_ID: codex passes
  *  no session id to MCP children (verified codex-cli 0.147.0), so the MCP
  *  shell self-registers headlessly with it; the first model request creating a
  *  NEW session consumes the registration and binds the conversation (MITM
@@ -1800,7 +1801,7 @@ function livePidHoldsOverlay(overlay: string): number | undefined {
  *  stay byte-identical. Manual unlock (crashed holder whose pid was reused, or
  *  any stuck state): delete `<overlay>/.bili-launch.lock/`. */
 export class OverlayBusyError extends Error {
-    readonly code = "BILI_OVERLAY_BUSY";
+    readonly code = "TRILLION_OVERLAY_BUSY";
     constructor(readonly overlay: string, readonly holderPid?: number, detail?: string) {
         super(
             (holderPid !== undefined
@@ -3047,7 +3048,7 @@ function stripCodexBiliBlock(text: string): string {
 /** Real config.toml text with the launcher's [mcp_servers.bili] merged in: a
  *  pre-existing block (e.g. from `bili plugin install codex`) is replaced by
  *  the current launch's command/args/env — adding the per-spawn
- *  BILI_CONVERSATION_ID the persistent install lacks. Values are
+ *  TRILLION_CONVERSATION_ID the persistent install lacks. Values are
  *  JSON.stringify'd exactly like plugin-install.ts `codexBlock`, which yields
  *  valid TOML basic strings (both escape backslashes as \\). */
 function mergeCodexBiliBlock(text: string, origin: string, conversationId: string): string {
@@ -3056,7 +3057,7 @@ function mergeCodexBiliBlock(text: string, origin: string, conversationId: strin
         "\n[mcp_servers.bili]\n" +
         `command = ${JSON.stringify(process.execPath)}\n` +
         `args = [${JSON.stringify(script)}]\n` +
-        `env = { BILI_MCP_PROXY = ${JSON.stringify(origin)}, BILI_CONVERSATION_ID = ${JSON.stringify(conversationId)} }\n`;
+        `env = { TRILLION_MCP_PROXY = ${JSON.stringify(origin)}, TRILLION_CONVERSATION_ID = ${JSON.stringify(conversationId)}, BILI_MCP_PROXY = ${JSON.stringify(origin)}, BILI_CONVERSATION_ID = ${JSON.stringify(conversationId)} }\n`;
     const base = stripCodexBiliBlock(text);
     return base + (base.endsWith("\n") || base.length === 0 ? "" : "\n") + block;
 }
@@ -3068,7 +3069,7 @@ function mergeCodexBiliBlock(text: string, origin: string, conversationId: strin
  *  off bili after spawn (and codex's custom-CA rustls HTTP stack cannot speak
  *  SOCKS at all). Matched case-insensitively; a replaced line keeps the user's
  *  original key spelling. */
-const CODEX_DOTENV_MANAGED = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "BILLION_CONTEXT_PROXY"] as const;
+const CODEX_DOTENV_MANAGED = ["HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY", "SSL_CERT_FILE", "TRILLION_CONTEXT_PROXY"] as const;
 
 /** Pure renderer for the generated overlay .env (#1802): every user line is
  *  preserved verbatim (comments, order, quoting) except managed-key lines,
@@ -3083,7 +3084,7 @@ export function renderCodexDotEnv(userText: string | undefined, values: { origin
         ALL_PROXY: values.origin,
         NO_PROXY: "localhost,127.0.0.1,::1",
         SSL_CERT_FILE: values.caPath.split("\\").join("/"),
-        BILLION_CONTEXT_PROXY: values.origin,
+        TRILLION_CONTEXT_PROXY: values.origin,
     };
     const lines = (userText ?? "").split(/\r?\n/);
     if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
@@ -3713,7 +3714,7 @@ export function codexSupportsSqliteHome(
 
 type CodexStateMode = "shared" | "legacy";
 
-/** #2222: BILI_CODEX_STATE_MODE escape hatch for the codex state-db strategy.
+/** #2222: TRILLION_CODEX_STATE_MODE escape hatch for the codex state-db strategy.
  *  auto (default) — shared when the binary honors CODEX_SQLITE_HOME, else
  *  legacy copy/adjudication; legacy — always the old path; shared — shared,
  *  degrading to legacy with a warning when the binary is too old to honor
@@ -3723,10 +3724,10 @@ export function resolveCodexStateMode(requested: string | undefined, supported: 
     const r = requested?.trim().toLowerCase();
     if (r === "legacy") return "legacy";
     if (r !== undefined && r !== "" && r !== "auto" && r !== "shared") {
-        console.error(`trillion: unrecognized BILI_CODEX_STATE_MODE "${requested}" — using auto.`);
+        console.error(`trillion: unrecognized TRILLION_CODEX_STATE_MODE "${requested}" — using auto.`);
     }
     if (r === "shared" && !supported) {
-        console.error("trillion: codex is too old to honor CODEX_SQLITE_HOME — BILI_CODEX_STATE_MODE=shared degrades to legacy state handling.");
+        console.error("trillion: codex is too old to honor CODEX_SQLITE_HOME — TRILLION_CODEX_STATE_MODE=shared degrades to legacy state handling.");
         return "legacy";
     }
     return supported ? "shared" : "legacy";
@@ -3743,7 +3744,7 @@ export function resolveCodexStateMode(requested: string | undefined, supported: 
  * (OpenCode 2.x), the plugin rides as a temp directory whose index.js
  * re-exports pluginPath — 2.x rejects bare file paths in `plugin`. Also strips
  * opencode-acp entries (#920; see below), recording the first stripped spec in
- * env["BILI_OPENCODE_ACP_SPEC"]. Returns the temp config FILE path (undefined
+ * env["TRILLION_OPENCODE_ACP_SPEC"]. Returns the temp config FILE path (undefined
  * when there is nothing to do).
  */
 export function prepareOpencodeHttpRewrite(
@@ -3818,7 +3819,7 @@ export function prepareOpencodeHttpRewrite(
             })
             .map((entry) => absolutizePluginEntry(baseDir, entry));
     }
-    if (strippedAcpSpec) env["BILI_OPENCODE_ACP_SPEC"] = strippedAcpSpec;
+    if (strippedAcpSpec) env["TRILLION_OPENCODE_ACP_SPEC"] = strippedAcpSpec;
     const tmpFile = path.join(tmp, "opencode.json");
     fs.writeFileSync(tmpFile, JSON.stringify(root));
     return tmpFile;
@@ -4147,7 +4148,7 @@ function instanceShapeMismatch(inst: ProxyInstanceFile, opts: LaunchOptions, for
     if (inst.host !== opts.host || inst.passthrough !== resolveRecordedPassthrough(opts.passthrough)) return "host-or-passthrough-mismatch";
     // #3436: each cell wants what a spawned child will RECORD, not the raw
     // caller input — the child records loadOptions' gated mitm tier and the
-    // parse of the BILI_LAUNCHER_MODEL_* env it receives. Native lanes pass no
+    // parse of the TRILLION_LAUNCHER_MODEL_* env it receives. Native lanes pass no
     // domains/windows at all, so the bare `?? []` / `?? {}` fallbacks never
     // matched an instance whose owner configured ANY tier: every attach was a
     // mismatch and every host process spawned its own proxy (instances only
@@ -4155,10 +4156,10 @@ function instanceShapeMismatch(inst: ProxyInstanceFile, opts: LaunchOptions, for
     // while genuine drift (config edited after spawn) still mismatches.
     const wantDomains = resolveRecordedMitmDomains(opts.mitmDomains);
     if (inst.mitmDomains.length !== wantDomains.length || inst.mitmDomains.some((d, i) => d !== wantDomains[i])) return "mitm-domains-mismatch";
-    const wantWindows = recordedModelMap(opts.modelWindows, process.env.BILI_LAUNCHER_MODEL_WINDOWS, parseLauncherModelWindows);
+    const wantWindows = recordedModelMap(opts.modelWindows, process.env.TRILLION_LAUNCHER_MODEL_WINDOWS, parseLauncherModelWindows);
     if (Object.keys(inst.modelWindows).length !== Object.keys(wantWindows).length) return "model-windows-mismatch";
     if (!Object.keys(wantWindows).every((k) => inst.modelWindows[k] === wantWindows[k])) return "model-windows-mismatch";
-    const wantMax = recordedModelMap(opts.modelMaxOutputs, process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS, parseLauncherModelMaxOutputs);
+    const wantMax = recordedModelMap(opts.modelMaxOutputs, process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS, parseLauncherModelMaxOutputs);
     if (Object.keys(inst.modelMaxOutputs ?? {}).length !== Object.keys(wantMax).length) return "model-max-outputs-mismatch";
     return Object.keys(wantMax).every((k) => (inst.modelMaxOutputs ?? {})[k] === wantMax[k]) ? undefined : "model-max-outputs-mismatch";
 }
@@ -4241,7 +4242,7 @@ async function probeLiveInstances(
 
 /** #1335: the attach gate — a listener may be attached to only when its
  *  health reports an ARMED session-lifecycle watchdog, or the user explicitly
- *  opted in via native.attachExternal / BILI_NATIVE_ATTACH_EXTERNAL. A missing
+ *  opted in via native.attachExternal / TRILLION_NATIVE_ATTACH_EXTERNAL. A missing
  *  watchdog field (pre-#1330 build) is unverifiable and refused by default:
  *  those are exactly the stale manually-started daemons behind #1322, and
  *  riding them pins every session to possibly-old code that outlives it. */
@@ -4262,9 +4263,9 @@ function isUserZoneInstance(inst: ProxyInstanceFile): boolean {
 
 function gateRefusalMessage(inst: ProxyInstanceFile, health: HealthInfo): string {
     const reason = health.watchdog && health.watchdog.armed === false
-        ? "it reports NO session-lifecycle watchdog (started without BILI_PARENT_PID, e.g. manual `trillion start`)"
+        ? "it reports NO session-lifecycle watchdog (started without TRILLION_PARENT_PID, e.g. manual `trillion start`)"
         : "it does not report watchdog state (older trillion build) — its lifecycle is unverifiable";
-    return `trillion: refusing to attach to ${inst.origin} (pid ${inst.pid}) — ${reason}. It would outlive this session and ignore config edits until killed (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
+    return `trillion: refusing to attach to ${inst.origin} (pid ${inst.pid}) — ${reason}. It would outlive this session and ignore config edits until killed (#1322/#1335). Starting a session-owned proxy instead; set native.attachExternal=true or TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
 }
 
 /** #2905: attach-priority class. The caller's own declared lane is ALWAYS
@@ -4370,7 +4371,7 @@ function pickAttachable(
             if (!sameLane && !attachExternal && !isUserZoneInstance(c.inst)) {
                 if (!refusedLog.has(c.inst.origin)) {
                     refusedLog.add(c.inst.origin);
-                    const msg = `trillion: refusing to attach to ${c.inst.origin} (pid ${c.inst.pid}) — health probe silent but TCP alive (BUSY, event loop saturated #3654) and its lifecycle is unverifiable from this lane. Starting a session-owned proxy instead; set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
+                    const msg = `trillion: refusing to attach to ${c.inst.origin} (pid ${c.inst.pid}) — health probe silent but TCP alive (BUSY, event loop saturated #3654) and its lifecycle is unverifiable from this lane. Starting a session-owned proxy instead; set native.attachExternal=true or TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach anyway.`;
                     console.error(msg);
                     diag?.(msg);
                 }
@@ -4528,10 +4529,10 @@ const INHERITED_PROXY_VARS = [
  *  twin-collision path. Stripped from every child env here; the spawn site
  *  re-injects exactly what the current options supply. */
 const INTERNAL_LAUNCHER_CHANNEL_VARS = [
-    "BILI_LAUNCHER_LANE",
-    "BILI_LAUNCHER_MODEL_WINDOWS",
-    "BILI_LAUNCHER_MODEL_MAX_OUTPUTS",
-    "BILI_STRICT_PORT",
+    "TRILLION_LAUNCHER_LANE",
+    "TRILLION_LAUNCHER_MODEL_WINDOWS",
+    "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS",
+    "TRILLION_STRICT_PORT",
 ];
 
 /** #3521: remove ONLY the internal launcher channels, keeping everything else
@@ -4541,7 +4542,7 @@ const INTERNAL_LAUNCHER_CHANNEL_VARS = [
  *  claude direct-URL mode) — the channels must still never cross the boundary. */
 export function stripInternalLauncherChannels(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     const cleaned: NodeJS.ProcessEnv = { ...env };
-    for (const key of INTERNAL_LAUNCHER_CHANNEL_VARS) delete cleaned[key];
+    for (const key of INTERNAL_LAUNCHER_CHANNEL_VARS) unsetOwnEnv(cleaned, key);
     return cleaned;
 }
 
@@ -4557,10 +4558,10 @@ export function stripInheritedProxy(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
  *  child's instance record, and every later launch refuses to attach with
  *  model-windows-mismatch (#2195). */
 const INHERITED_LAUNCHER_CHANNELS = [
-    "BILI_LAUNCHER_LANE",
-    "BILI_LAUNCHER_MODEL_WINDOWS",
-    "BILI_LAUNCHER_MODEL_MAX_OUTPUTS",
-    "BILI_STRICT_PORT",
+    "TRILLION_LAUNCHER_LANE",
+    "TRILLION_LAUNCHER_MODEL_WINDOWS",
+    "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS",
+    "TRILLION_STRICT_PORT",
     // #4125/#2195: the spawner→child fingerprint channel must never LEAK in
     // from ambient environment either — an inherited digest would be some
     // other bring-up's hash.
@@ -4569,12 +4570,12 @@ const INHERITED_LAUNCHER_CHANNELS = [
 
 function stripInheritedLauncherChannels(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     const cleaned: NodeJS.ProcessEnv = { ...env };
-    for (const key of INHERITED_LAUNCHER_CHANNELS) delete cleaned[key];
+    for (const key of INHERITED_LAUNCHER_CHANNELS) unsetOwnEnv(cleaned, key);
     return cleaned;
 }
 
 /** #1012: capture the user's proxy vars BEFORE stripping, so the launcher can
- *  forward them to the proxy child under dedicated BILI_INHERITED_* names.
+ *  forward them to the proxy child under dedicated TRILLION_INHERITED_* names.
  *  The child itself runs with a clean env (e1c6c92: shell proxies must not
  *  hijack model egress), but its AUXILIARY egress (MITM blind tunnels for
  *  client-side MCP/web traffic) needs the user's proxy to reach hosts the
@@ -4583,10 +4584,10 @@ function stripInheritedLauncherChannels(env: NodeJS.ProcessEnv): NodeJS.ProcessE
 export function captureInheritedProxyEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
     const captured: NodeJS.ProcessEnv = {};
     const pairs: Array<[string, string | undefined, string | undefined]> = [
-        ["BILI_INHERITED_HTTP_PROXY", env.HTTP_PROXY, env.http_proxy],
-        ["BILI_INHERITED_HTTPS_PROXY", env.HTTPS_PROXY, env.https_proxy],
-        ["BILI_INHERITED_ALL_PROXY", env.ALL_PROXY, env.all_proxy],
-        ["BILI_INHERITED_NO_PROXY", env.NO_PROXY, env.no_proxy],
+        ["TRILLION_INHERITED_HTTP_PROXY", env.HTTP_PROXY, env.http_proxy],
+        ["TRILLION_INHERITED_HTTPS_PROXY", env.HTTPS_PROXY, env.https_proxy],
+        ["TRILLION_INHERITED_ALL_PROXY", env.ALL_PROXY, env.all_proxy],
+        ["TRILLION_INHERITED_NO_PROXY", env.NO_PROXY, env.no_proxy],
     ];
     for (const [name, upper, lower] of pairs) {
         const value = (upper ?? lower ?? "").trim();
@@ -4712,7 +4713,7 @@ function looksLikeNodeExecutable(p: string, platform: NodeJS.Platform): boolean 
  *  Node CLI, process.execPath is correct; inside a host process (the opencode
  *  or pi native binary) it is the HOST executable — spawning it with a .js
  *  argv passes the script to the wrong program. A live Node always wins, then
- *  an explicit BILLION_CONTEXT_NODE override, then a PATH search, then #1429:
+ *  an explicit TRILLION_CONTEXT_NODE override, then a PATH search, then #1429:
  *  well-known install locations a GUI/Electron host's minimal PATH (launchd on
  *  macOS, the Windows GUI session) omits, then — as a last resort under an
  *  Electron host — the host's own binary run as Node via ELECTRON_RUN_AS_NODE=1
@@ -4738,7 +4739,7 @@ export function resolveNodeRuntime(
 ): string {
     const base = path.basename(execPath).toLowerCase();
     if (base === "node" || base === "node.exe") return execPath;
-    const override = typeof env.BILLION_CONTEXT_NODE === "string" ? env.BILLION_CONTEXT_NODE.trim() : "";
+    const override = typeof env.TRILLION_CONTEXT_NODE === "string" ? env.TRILLION_CONTEXT_NODE.trim() : "";
     if (override.length > 0 && existsImpl(override)) return override;
     // #1887: a PATH-resolved `node.exe` may be a re-exec wrapper (mise/asdf/fnm
     // native shim) that spawns the real Node as a CHILD — detached+windowsHide
@@ -4770,7 +4771,7 @@ export function resolveNodeRuntime(
         }
         const major = probeNode(subject, env);
         if (major === undefined || major < MIN_PROXY_NODE_MAJOR) {
-            teeLog("warn", `trillion: skipping ${candidate} — not a usable Node runtime (--version did not report v${MIN_PROXY_NODE_MAJOR}+; set BILLION_CONTEXT_NODE if this is wrong, #3383)`);
+            teeLog("warn", `trillion: skipping ${candidate} — not a usable Node runtime (--version did not report v${MIN_PROXY_NODE_MAJOR}+; set TRILLION_CONTEXT_NODE if this is wrong, #3383)`);
             return undefined;
         }
         // #5663: identity gate. A version answer proves nothing about WHOSE
@@ -4783,7 +4784,7 @@ export function resolveNodeRuntime(
         // fallback anyway.
         const identity = probeIdentity(subject, env);
         if (identity?.electron && identity.execPath.toLowerCase() !== execPath.toLowerCase()) {
-            teeLog("warn", `trillion: skipping ${candidate} — reports v${major}.x but is an Electron-as-node process of ${identity.execPath} (Electron ${identity.electron}), a different application than this host (${execPath}); such a daemon loses macOS Local Network authorization (instant EHOSTUNREACH to LAN upstreams) — set BILLION_CONTEXT_NODE to a real Node (#5663)`);
+            teeLog("warn", `trillion: skipping ${candidate} — reports v${major}.x but is an Electron-as-node process of ${identity.execPath} (Electron ${identity.electron}), a different application than this host (${execPath}); such a daemon loses macOS Local Network authorization (instant EHOSTUNREACH to LAN upstreams) — set TRILLION_CONTEXT_NODE to a real Node (#5663)`);
             return undefined;
         }
         return subject;
@@ -4840,7 +4841,7 @@ export function resolveNodeRuntime(
         teeLog("warn", `trillion: no usable Node runtime found on PATH or install dirs — falling back to the Electron host binary ${execPath} run as Node via ELECTRON_RUN_AS_NODE=1 (#1429/#3383)`);
         return execPath;
     }
-    throw new Error("trillion: cannot find a Node runtime to spawn the proxy (this process is not Node) — set BILLION_CONTEXT_NODE");
+    throw new Error("trillion: cannot find a Node runtime to spawn the proxy (this process is not Node) — set TRILLION_CONTEXT_NODE");
 }
 
 // #2864: the port log (%TEMP%/bili-proxy-<port>.log) collects the spawned
@@ -5230,7 +5231,7 @@ export async function ensureProxyRunning(
     const registerWatcher = deps.registerWatcher ?? registerWatcherDefault;
     // #1335: attach-gate escape hatch, resolved once per bring-up (env > file >
     // false). One knob for every lane — explicit user-directed attaches (kimi/dsh
-    // BILLION_CONTEXT_ATTACH / preset BILLION_CONTEXT_PROXY) never pass through
+    // TRILLION_CONTEXT_ATTACH / preset TRILLION_CONTEXT_PROXY) never pass through
     // this discovery path at all, so they are exempt by construction.
     const attachExternal = (deps.resolveAttachExternal ?? resolveNativeAttachExternal)();
     // #2905: ordered cross-lane attach fallbacks, resolved once per bring-up
@@ -5244,7 +5245,7 @@ export async function ensureProxyRunning(
     // so each refused origin is announced exactly once per bring-up.
     const refusedLog = new Set<string>();
     const attachDiag = deps.attachDiag ?? defaultAttachDiag(opts.debug);
-    // Same expression as the spawn path's BILI_PARENT_PID: one owner-pid
+    // Same expression as the spawn path's TRILLION_PARENT_PID: one owner-pid
     // semantic for spawned AND attached proxies (#1190).
     const watchPid = opts.parentPid ?? process.pid;
     // #1190: every ATTACH registers our owner pid with the shared proxy's
@@ -5276,7 +5277,7 @@ export async function ensureProxyRunning(
         // Windows pid reuse). No-op unless we own the pid.
         startOwnerHeartbeat(inst.origin, watchPid);
         // #1322: a refusal means the shared proxy has NO session-lifecycle
-        // watchdog (started without BILI_PARENT_PID, e.g. manually on a stable
+        // watchdog (started without TRILLION_PARENT_PID, e.g. manually on a stable
         // port) — it will outlive every session; host-native bootstraps must
         // say so instead of silently serving a voided lifecycle contract.
         // #5641: the handle carries the OUTCOME for every case — attached
@@ -5328,7 +5329,7 @@ export async function ensureProxyRunning(
                 ? "the target runs different trillion bytes than this lane (typical: global install vs host-managed copy right after an update). A target that reports a STRICTLY NEWER build attaches automatically — reaching this message means it reports the same or an older build: align the two installs (restart the host once its copy converges), or stop the target"
                 : reason !== undefined
                     ? `config shape mismatch (${reason}) — align the target's launch config with this lane's, or stop the target`
-                    : "it passes compatibility but fails the lifecycle gate (no armed watchdog) — set native.attachExternal=true or BILI_NATIVE_ATTACH_EXTERNAL=1 to attach anyway";
+                    : "it passes compatibility but fails the lifecycle gate (no armed watchdog) — set native.attachExternal=true or TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach anyway";
             msg = `trillion: explicit attach target ${attachUrl} (pid ${target.inst.pid}) is not attachable: ${reason ?? "lifecycle gate"} — ${remedy}`;
         } else {
             msg = `trillion: no live instance registered at the explicit attach target ${attachUrl} — the proxy there never published an instance record or its owner pid is dead; check its startup log`;
@@ -5370,7 +5371,7 @@ export async function ensureProxyRunning(
             throw new Error(
                 `trillion: port ${opts.port} is held by a lifecycle-less trillion proxy at ${squatter.inst.origin} (pid ${squatter.inst.pid}) — ` +
                     `the #1335 attach gate refuses it by default and this launch pins the port, so no session-owned proxy can bind it either. ` +
-                    `Kill that process (kill ${squatter.inst.pid}) or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to it anyway.`,
+                    `Kill that process (kill ${squatter.inst.pid}) or set native.attachExternal=true / TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach to it anyway.`,
             );
         }
     }
@@ -5484,33 +5485,35 @@ export async function ensureProxyRunning(
                     detached: true,
                     windowsHide: true,
                     stdio: ["ignore", logFd, logFd],
-                    env: {
+                    // trillion-context: every channel below also rides under its legacy
+                    // name (withLegacyEnvTwins), so an older build answering this spawn reads it.
+                    env: withLegacyEnvTwins({
                         ...stripInheritedLauncherChannels(stripInheritedProxy(process.env)),
                         ...captureInheritedProxyEnv(process.env),
                         // #1429: inside an Electron host the resolved runtime may be this
                         // same binary run as Node — force it so the child runs Node instead
                         // of relaunching the desktop app. Harmless to a real node (ignored).
                         ...(process.versions.electron ? { ELECTRON_RUN_AS_NODE: "1" } : {}),
-                        BILI_LAUNCH_TOKEN: launchToken,
-                        BILI_PARENT_PID: String(opts.parentPid ?? process.pid),
-                        ...(opts.lane ? { BILI_LAUNCHER_LANE: opts.lane } : {}),
+                        TRILLION_LAUNCH_TOKEN: launchToken,
+                        TRILLION_PARENT_PID: String(opts.parentPid ?? process.pid),
+                        ...(opts.lane ? { TRILLION_LAUNCHER_LANE: opts.lane } : {}),
                         ...(opts.mitmDomains && opts.mitmDomains.length
-                            ? { BILI_MITM_DOMAINS: opts.mitmDomains.join(",") }
+                            ? { TRILLION_MITM_DOMAINS: opts.mitmDomains.join(",") }
                             : {}),
                         ...(opts.modelWindows && Object.keys(opts.modelWindows).length > 0
-                            ? { BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify(opts.modelWindows) }
+                            ? { TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify(opts.modelWindows) }
                             : {}),
                         ...(opts.modelMaxOutputs && Object.keys(opts.modelMaxOutputs).length > 0
-                            ? { BILI_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify(opts.modelMaxOutputs) }
+                            ? { TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify(opts.modelMaxOutputs) }
                             : {}),
-                        ...(opts.strictPort ? { BILI_STRICT_PORT: "1" } : {}),
+                        ...(opts.strictPort ? { TRILLION_STRICT_PORT: "1" } : {}),
                         // #4125: hand the child the digest of the very script we exec'd,
                         // so it records the identity WE saw — an auto-update swapping
                         // dist between our hash and the child's own re-hash would fork
                         // one bring-up into two identities (spawner gates keyed on X,
                         // child registry saying Y).
                         ...(codeFingerprint !== undefined ? { [SPAWN_FINGERPRINT_ENV]: codeFingerprint } : {}),
-                    },
+                    }),
                 },
             );
         } finally {
@@ -5688,7 +5691,7 @@ export async function ensureProxyRunning(
                     // #5103: name the remedy, not just the fact — a foreign holder
                     // (often a manually started proxy) deadlocks every retry of
                     // this lane until someone acts on this line.
-                    : { text: `port ${port} is held by a different process${info.pid !== undefined ? ` (pid ${info.pid})` : ""} — the spawned child never bound it. Kill that process (kill ${info.pid ?? "?"}) or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to it instead`, selfHealthy: false };
+                    : { text: `port ${port} is held by a different process${info.pid !== undefined ? ` (pid ${info.pid})` : ""} — the spawned child never bound it. Kill that process (kill ${info.pid ?? "?"}) or set native.attachExternal=true / TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach to it instead`, selfHealthy: false };
             }
             // A 200 that is not bili's health payload (foreign dev servers
             // answer ANY path with their index page) must not fall into the
@@ -5785,7 +5788,7 @@ export async function ensureProxyRunning(
                     // all the user sees for hours, and "waiting" alone gives no
                     // exit from the deadlock.
                     attachDiag(
-                        `trillion: port ${port} answers health${info.pid !== undefined ? ` (pid ${info.pid})` : ""} but is not the proxy this launcher spawned (child pid ${child.pid ?? "?"}) — waiting for the spawned instance to report its real origin; if that never happens, kill pid ${info.pid ?? "?"} or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead`,
+                        `trillion: port ${port} answers health${info.pid !== undefined ? ` (pid ${info.pid})` : ""} but is not the proxy this launcher spawned (child pid ${child.pid ?? "?"}) — waiting for the spawned instance to report its real origin; if that never happens, kill pid ${info.pid ?? "?"} or set native.attachExternal=true / TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead`,
                     );
                 }
             }
@@ -5957,7 +5960,7 @@ export async function ensureProxyRunning(
 /** #2260(A)/#2187: unconditional hard-kill of a spawned-but-abandoned proxy
  *  child, all platforms. Deliberately NOT stopProxy(): its win32 path returns
  *  without killing because the #414 design assumes THIS process exits ≤2s
- *  later, letting the child's BILI_PARENT_PID watch run the graceful path —
+ *  later, letting the child's TRILLION_PARENT_PID watch run the graceful path —
  *  an assumption that does not hold when the spawner keeps living (plugin
  *  lane: long-lived desktop host), where the abandoned child would leak
  *  forever. The victim never became healthy, so it served no traffic and
@@ -6007,7 +6010,7 @@ export function stopProxy(handle: ProxyHandle): void {
     if (!child || child.pid === undefined) return;
     if (process.platform === "win32") {
         // #414: child.kill() on win32 is TerminateProcess — zero flush.
-        // Launcher children watch BILI_PARENT_PID and run the graceful path
+        // Launcher children watch TRILLION_PARENT_PID and run the graceful path
         // themselves once this process exits (≤2s later).
         return;
     }
@@ -6121,7 +6124,7 @@ export function planClientSpawn(
         if (reason) throw winCmdRefusalError(
             i === 0 ? "resolved command" : `argument #${i - 1}`,
             reason,
-            "Set BILI_CLIENT_BIN to the native executable (e.g. the real codex.exe) or to a script entry run under node, or reword the argument.",
+            "Set TRILLION_CLIENT_BIN to the native executable (e.g. the real codex.exe) or to a script entry run under node, or reword the argument.",
         );
     });
     // #4599: Windows env vars are case-insensitive, but sanitized copies
@@ -6149,7 +6152,9 @@ export function runClient(
     const spawnImpl = deps?.spawnImpl ?? (spawn as SpawnFn);
     const plan = planClientSpawn(cmd, args, env, deps?.platform);
     return new Promise((resolve, reject) => {
-        const child = spawnImpl(plan.command, plan.args, { stdio: "inherit", env, windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true });
+        // trillion-context: the client's hooks / MCP shells may be an older build — give every
+        // TRILLION_* its legacy twin, and drop a legacy name whose trillion name was removed.
+        const child = spawnImpl(plan.command, plan.args, { stdio: "inherit", env: withLegacyEnvTwins(env), windowsVerbatimArguments: plan.windowsVerbatimArguments, windowsHide: true });
         child.on?.("error", (...rest: unknown[]) => reject(rest[0]));
         child.on?.("exit", (...rest: unknown[]) => {
             const code = rest[0];
@@ -6280,7 +6285,7 @@ export function resolveClientCommand(
     env: NodeJS.ProcessEnv,
     platform: NodeJS.Platform = process.platform,
 ): { command: string; prefixArgs: string[] } {
-    const binOverride = env.BILI_CLIENT_BIN?.trim();
+    const binOverride = env.TRILLION_CLIENT_BIN?.trim();
     if (binOverride) {
         const resolved = resolveOnPath(binOverride, env);
         return { command: resolved ?? binOverride, prefixArgs: [] };
@@ -6377,10 +6382,10 @@ function parsePort(raw: string | undefined): number {
 /** -s/--server posture pins (#5491): parseArgs records them in overrides, but
  *  the launch path skips the generic env merge the start/update lanes use —
  *  mirror that merge for these keys so each lane's child-env spread delivers
- *  the pin to the child. Without this, an ambient BILI_PI_INLINE=1 flips a
+ *  the pin to the child. Without this, an ambient TRILLION_PI_INLINE=1 flips a
  *  `-s pi` launch onto the inline lane and the launcher proxy idles. */
 export function applyPosturePins(overrides: Record<string, string | undefined>): void {
-    for (const key of ["BILI_PI_INLINE", "BILI_OPENCODE_INLINE"]) {
+    for (const key of ["TRILLION_PI_INLINE", "TRILLION_OPENCODE_INLINE"]) {
         const v = overrides[key];
         if (v !== undefined) process.env[key] = v;
     }
@@ -6460,7 +6465,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     let codexSharedSqlite = false;
     if (base === "codex") {
         const { command: codexBinPre, prefixArgs: codexPrefixPre } = resolveClientCommand(base, process.env, deps.platform ?? process.platform);
-        codexStateMode = resolveCodexStateMode(process.env.BILI_CODEX_STATE_MODE, codexSupportsSqliteHome(codexBinPre, codexPrefixPre, deps.platform ?? process.platform));
+        codexStateMode = resolveCodexStateMode(process.env.TRILLION_CODEX_STATE_MODE, codexSupportsSqliteHome(codexBinPre, codexPrefixPre, deps.platform ?? process.platform));
         codexSharedSqlite = codexStateMode === "shared";
         const needsOverlay = !launcherDirectUrl(process.env) || launcherInjectMcp(process.env, base, codexUpstreamUrl(config.codex));
         if (codexSharedSqlite && needsOverlay) {
@@ -6509,7 +6514,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         }
     }
     // `bili pi-inline` (#3278/#4526): launch pi on the IN-PROCESS engine — no
-    // proxy is spawned at all. BILI_PI_INLINE outranks ambient attach envs in
+    // proxy is spawned at all. TRILLION_PI_INLINE outranks ambient attach envs in
     // planNativePi, so the child's own bili extension arms inline mode and
     // (with the loopback WS bridge) also takes the codex WebSocket lane. The
     // extension MUST be loadable here: with no proxy there is no wire-mode
@@ -6525,14 +6530,14 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             process.exit(2);
             return;
         }
-        // Clean slate for the child: a stale inherited BILLION_CONTEXT_PROXY
+        // Clean slate for the child: a stale inherited TRILLION_CONTEXT_PROXY
         // would make planNativePi ATTACH instead of arming the in-process
         // engine, and inherited proxy/MITM env has nothing to do inline (no
         // TLS is terminated in this lane).
         const inlineEnv = stripInheritedProxy(process.env);
-        delete inlineEnv.BILLION_CONTEXT_PROXY;
-        delete inlineEnv.BILI_MITM_HOSTS;
-        inlineEnv.BILI_PI_INLINE = "1";
+        delete inlineEnv.TRILLION_CONTEXT_PROXY;
+        delete inlineEnv.TRILLION_MITM_HOSTS;
+        inlineEnv.TRILLION_PI_INLINE = "1";
         let inlineArgs = params.clientArgs;
         // Same single-load rule as the proxy lane: when settings.json already
         // loads the plugin, `-e` on top would double-register it.
@@ -6555,7 +6560,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         return;
     }
     // `bili opencode-inline` (#4669): launch opencode on the IN-PROCESS engine
-    // — no proxy is spawned at all. BILI_OPENCODE_INLINE outranks ambient
+    // — no proxy is spawned at all. TRILLION_OPENCODE_INLINE outranks ambient
     // attach envs in planNativeOpencode, so the child's plugin arms inline
     // mode by itself. The plugin entry rides the SAME OPENCODE_CONFIG clone
     // the proxy lane uses (plugin injection only — no baseURL rewrites: the
@@ -6569,14 +6574,14 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
             process.exit(2);
             return;
         }
-        // Clean slate for the child: a stale inherited BILLION_CONTEXT_PROXY
+        // Clean slate for the child: a stale inherited TRILLION_CONTEXT_PROXY
         // would make planNativeOpencode ATTACH instead of arming the
         // in-process engine, and inherited proxy/MITM env has nothing to do
         // inline (no TLS is terminated in this lane).
         const inlineEnv = stripInheritedProxy(process.env);
-        delete inlineEnv.BILLION_CONTEXT_PROXY;
-        delete inlineEnv.BILI_MITM_HOSTS;
-        inlineEnv.BILI_OPENCODE_INLINE = "1";
+        delete inlineEnv.TRILLION_CONTEXT_PROXY;
+        delete inlineEnv.TRILLION_MITM_HOSTS;
+        inlineEnv.TRILLION_OPENCODE_INLINE = "1";
         // Plugin injection only: empty rewrite lists mean `origin` is unused;
         // dir mode mirrors the proxy lane for OpenCode 2.x.
         const dirMode = opencodeMajorVersion(resolveClientCommand("opencode", process.env).command) >= 2;
@@ -6613,15 +6618,15 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     const biliRoutes = loadRoutes(process.env);
     const domains = dedupeInOrder([...routes.httpsDomains, ...(params.mitmDomains ?? [])]);
     // #1403: mirror the proxy's EXACT MITM whitelist (built-in defaults ∪
-    // config-file/BILI_MITM_DOMAINS tier as the spawned child will see it ∪
+    // config-file/TRILLION_MITM_DOMAINS tier as the spawned child will see it ∪
     // launcher-discovered domains ∪ dynamic client-config discovery) so the
     // pi/omp extension stamps prompt_cache_key only for destinations the proxy
     // will decrypt and strip it from. Blind-tunnel destinations get no stamp —
     // strict-schema upstreams 400 the foreign top-level field otherwise.
     const childMitmEnv: NodeJS.ProcessEnv =
         domains.length > 0
-            ? { BILI_MITM_DOMAINS: domains.join(",") }
-            : { BILI_MITM_DOMAINS: process.env.BILI_MITM_DOMAINS };
+            ? { TRILLION_MITM_DOMAINS: domains.join(",") }
+            : { TRILLION_MITM_DOMAINS: process.env.TRILLION_MITM_DOMAINS };
     const extMitmHosts = base === "pi" || base === "omp"
         ? dedupeInOrder([...DEFAULT_MITM_DOMAINS, ...resolveMitmDomains(childMitmEnv), ...domains, ...discoverMitmDomains(discoveryEnv)])
         : [];
@@ -6650,27 +6655,27 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
     if (directUrl) {
         if (base === "codex") {
             console.error(
-                "trillion: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the bili MCP tool calls do). For full compression use the default MITM mode (unset BILI_LAUNCHER_DIRECT).",
+                "trillion: direct-URL mode — codex's LLM traffic does NOT go through the proxy, so compression is not applied (only the bili MCP tool calls do). For full compression use the default MITM mode (unset TRILLION_LAUNCHER_DIRECT).",
             );
         } else if (base === "claude") {
             console.error(
-                "trillion: direct-URL mode — claude's ANTHROPIC_BASE_URL is overridden to the proxy; a pre-configured relay is bypassed unless BILI_CLAUDE_UPSTREAM=<relay> is set. OAuth-subscription traffic requires the default MITM mode.",
+                "trillion: direct-URL mode — claude's ANTHROPIC_BASE_URL is overridden to the proxy; a pre-configured relay is bypassed unless TRILLION_CLAUDE_UPSTREAM=<relay> is set. OAuth-subscription traffic requires the default MITM mode.",
             );
         } else if (base === "qoder") {
             console.error(
-                "trillion: BILI_LAUNCHER_DIRECT has no effect for qoder — its model endpoint scheme is hardcoded https with no base-URL override env, so qoder always runs in cert-MITM mode.",
+                "trillion: TRILLION_LAUNCHER_DIRECT has no effect for qoder — its model endpoint scheme is hardcoded https with no base-URL override env, so qoder always runs in cert-MITM mode.",
             );
         }
     }
     const codexUpstream = base === "codex" ? codexUpstreamUrl(config.codex) : undefined;
     const injectMcp = launcherInjectMcp(process.env, base, codexUpstream);
     if (injectMcp) {
-        console.error(`trillion: injecting native bili MCP tools for ${base} (disable with BILI_LAUNCHER_PLUGIN=0).`);
+        console.error(`trillion: injecting native bili MCP tools for ${base} (disable with TRILLION_LAUNCHER_PLUGIN=0).`);
     } else if (base === "claude" || base === "codex") {
-        if (process.env.BILI_LAUNCHER_PLUGIN === "0") {
-            console.error("trillion: native MCP tools disabled (BILI_LAUNCHER_PLUGIN=0) — running in pure wire mode.");
+        if (process.env.TRILLION_LAUNCHER_PLUGIN === "0") {
+            console.error("trillion: native MCP tools disabled (TRILLION_LAUNCHER_PLUGIN=0) — running in pure wire mode.");
         } else {
-            console.error(`trillion: codex upstream ${codexUpstream} is local/private — self-hosted models cannot see codex namespace MCP tools; using wire-injected flat tools instead (force MCP with BILI_LAUNCHER_PLUGIN=1).`);
+            console.error(`trillion: codex upstream ${codexUpstream} is local/private — self-hosted models cannot see codex namespace MCP tools; using wire-injected flat tools instead (force MCP with TRILLION_LAUNCHER_PLUGIN=1).`);
         }
     }
     const origin = handle.origin;
@@ -6736,11 +6741,11 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // strips any opencode-acp entry — the thin plugin imports that package
         // as a library instead (legacy sessions keep working in-process), and
         // loading it armed would re-arm its global /bili/ self-disable.
-        // BILLION_CONTEXT_PROXY activates the thin plugin itself. Base env is
+        // TRILLION_CONTEXT_PROXY activates the thin plugin itself. Base env is
         // stripped like hermes/dsh/kimi/qoder/trae/jcode (#890): undici/Bun prefer
         // lowercase http(s)_proxy over the uppercase injected below, so an
         // inherited lowercase var would silently route model traffic around bili.
-        env = { ...stripInheritedProxy(process.env), HTTPS_PROXY: origin, NODE_EXTRA_CA_CERTS: ca, BILLION_CONTEXT_PROXY: origin };
+        env = { ...stripInheritedProxy(process.env), HTTPS_PROXY: origin, NODE_EXTRA_CA_CERTS: ca, TRILLION_CONTEXT_PROXY: origin };
         const opencodePlugin = selfDistFile("agent/opencode.js");
         const opencodePluginPath = opencodePlugin && fs.existsSync(opencodePlugin) ? opencodePlugin : undefined;
         const ocDirMode = opencodePluginPath !== undefined && opencodeMajorVersion(resolveClientCommand("opencode", process.env).command) >= 2;
@@ -6794,7 +6799,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // exactly as before.
         const usesProxyEnv = routes.httpsDomains.length > 0 || routes.httpEnvRoutes.length > 0;
         env = usesProxyEnv ? stripInheritedProxy(process.env) : stripInternalLauncherChannels(process.env);
-        env.BILLION_CONTEXT_PROXY = origin;
+        env.TRILLION_CONTEXT_PROXY = origin;
         env.DEEPSEEK_BASE_URL = wrapUpstream(origin, "https://api.deepseek.com");
         if (usesProxyEnv) {
             const caBundle = resolveCombinedCaPath(process.env);
@@ -6884,7 +6889,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // only — no rewrite channel exists without editing the user's
         // config.toml. No budget env: kimi's native auto-compaction fires at
         // W − reserved_context_size (~95% of window), which ACP compression
-        // (~55% once windows align via BILI_LAUNCHER_MODEL_WINDOWS) precedes.
+        // (~55% once windows align via TRILLION_LAUNCHER_MODEL_WINDOWS) precedes.
         const usesProxyEnv = routes.httpsDomains.length > 0 || routes.httpEnvRoutes.length > 0;
         env = usesProxyEnv ? stripInheritedProxy(process.env) : stripInternalLauncherChannels(process.env);
         if (usesProxyEnv) {
@@ -6913,7 +6918,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // endpoints are inventoried only — no rewrite channel exists without
         // editing the user's config.yaml. No budget env: mcode's built-in
         // auto-compaction fires on input-token footprint, which ACP compression
-        // precedes once windows align via BILI_LAUNCHER_MODEL_WINDOWS.
+        // precedes once windows align via TRILLION_LAUNCHER_MODEL_WINDOWS.
         const usesProxyEnv = routes.httpsDomains.length > 0 || routes.httpEnvRoutes.length > 0;
         env = usesProxyEnv ? stripInheritedProxy(process.env) : stripInternalLauncherChannels(process.env);
         if (usesProxyEnv) {
@@ -7067,7 +7072,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // user edits merged back in finalizeGooseHome). Inherited proxy vars
         // are stripped: the plain-HTTP model legs must never detour through a
         // corporate forward proxy.
-        env = { ...stripInheritedProxy(process.env), BILLION_CONTEXT_PROXY: origin };
+        env = { ...stripInheritedProxy(process.env), TRILLION_CONTEXT_PROXY: origin };
         env.OPENAI_HOST = wrapUpstream(origin, "https://api.openai.com");
         env.ANTHROPIC_HOST = wrapUpstream(origin, "https://api.anthropic.com");
         if (routes.httpRewrites.length > 0) {
@@ -7094,10 +7099,10 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // dbs stay in the REAL home — one physical path per db, so native and
         // bili runs coordinate through SQLite's own WAL locking instead of bili
         // copying/adjudicating generations (#381/#1917/#2195 family).
-        // BILI_CODEX_STATE_MODE=legacy keeps the old overlay-copy path.
+        // TRILLION_CODEX_STATE_MODE=legacy keeps the old overlay-copy path.
         const codexSharedSqlite = (codexStateMode ?? "legacy") === "shared";
         if (directUrl) {
-            env = { ...stripInternalLauncherChannels(process.env), BILLION_CONTEXT_PROXY: origin };
+            env = { ...stripInternalLauncherChannels(process.env), TRILLION_CONTEXT_PROXY: origin };
         } else {
             env = buildCodexEnv(origin, codexCaPath, stripInheritedProxy(process.env));
             clientArgs = buildCodexArgs(origin, routes.httpRewrites, routes.httpsRewrites, clientArgs);
@@ -7191,7 +7196,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         env = directUrl
             ? buildClaudePluginEnv(origin, true, stripInternalLauncherChannels(process.env), claudeVertex)
             : buildClaudeEnv(origin, ca, routes.httpRewrites, routes.httpsRewrites, stripInternalLauncherChannels(process.env));
-        if (directUrl) env.BILLION_CONTEXT_PROXY = origin;
+        if (directUrl) env.TRILLION_CONTEXT_PROXY = origin;
         // The preset sets no proxy/CA env: the /bili/ URL above is plain http on
         // loopback, so nothing needs trusting or tunnelling. A child that has no
         // proxy of its own then falls back to the instance's own aux egress
@@ -7231,16 +7236,16 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
         // #964 coexistence: a native install (`bili plugin install claude`)
         // pins env.ANTHROPIC_BASE_URL to the STABLE port in user settings —
         // without an override claude would dial the static port, where the
-        // SessionStart hook deliberately spawns nothing (BILLION_CONTEXT_PROXY
+        // SessionStart hook deliberately spawns nothing (TRILLION_CONTEXT_PROXY
         // is set below), and every model request would fail. Route claude at
         // THIS launcher's own proxy instead: process env + `--settings` JSON
         // both carry the same /bili/ URL (settings precedence: CLI > user, but
         // belt-and-braces covers builds where the settings env block beats
         // inherited process env). The upstream is the user's real relay
-        // (BILI_CLAUDE_UPSTREAM beats discovery), UNWRAPPED first — with the
+        // (TRILLION_CLAUDE_UPSTREAM beats discovery), UNWRAPPED first — with the
         // native block installed, discovery reads the managed static URL.
         if (claudeNativeInstalled()) {
-            const relay = (env.BILI_CLAUDE_UPSTREAM?.trim() || undefined) ?? unwrapUpstream(config.claude?.anthropicBaseUrl ?? "https://api.anthropic.com");
+            const relay = (env.TRILLION_CLAUDE_UPSTREAM?.trim() || undefined) ?? unwrapUpstream(config.claude?.anthropicBaseUrl ?? "https://api.anthropic.com");
             const override = wrapUpstream(origin, relay);
             env.ANTHROPIC_BASE_URL = override;
             // A native install pins a STATIC ANTHROPIC_BASE_URL in user settings
@@ -7253,7 +7258,7 @@ export async function runLaunch(params: RunLaunchParams, deps: LauncherDeps = {}
                 env.ANTHROPIC_VERTEX_BASE_URL = vertexOverride;
                 vertexSettings = { ANTHROPIC_VERTEX_BASE_URL: vertexOverride };
             }
-            env.BILLION_CONTEXT_PROXY = origin;
+            env.TRILLION_CONTEXT_PROXY = origin;
             const settingsArg = buildClaudeSettingsArg(deps.platform ?? process.platform, override, vertexSettings);
             if (settingsArg.tmpFile) tmpFiles.push(settingsArg.tmpFile);
             clientArgs = [...settingsArg.clientArgs, ...clientArgs];

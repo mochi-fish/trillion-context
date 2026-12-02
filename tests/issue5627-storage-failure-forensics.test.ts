@@ -28,12 +28,12 @@ import { UnifiedShadow, formatShadowFailure } from "../src/storage/shadow.ts";
 import { setLogCapture } from "../src/logger.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5627-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 type Captured = { level: string; msg: string };
 
@@ -84,7 +84,7 @@ function mkLegacy(id: string, lastMessages: LegacySessionLike["lastMessages"]): 
 }
 
 function openShadow(dir: string, legacyLoad?: (record: unknown) => LegacySessionLike | null): UnifiedShadow {
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, legacyLoad ?? ((r) => r as LegacySessionLike));
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, legacyLoad ?? ((r) => r as LegacySessionLike));
     assert.ok(shadow, "shadow mode sidecar must open");
     return shadow;
 }

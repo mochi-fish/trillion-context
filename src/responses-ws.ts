@@ -9,9 +9,9 @@ import { getStore } from "./persist.js";
 import { responsesToCoreWithToolImages } from "./responses-tool-output.js";
 import { identitySig, SnapshotAnchorFallbackError, WS_ANCHORED_REQ_PROP } from "./server/snapshot-render.js";
 import { markWsLaneTransport, withFetchTransport } from "./fetch-transport.js";
-import { BILI_HOP_HEADER } from "./server/context-window.js";
+import { TRILLION_HOP_HEADER } from "./server/context-window.js";
 import { connectionNamedHeaders, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
-import { BILI_TUNNEL_HEADER } from "./tunnel-guard.js";
+import { TRILLION_TUNNEL_HEADER } from "./tunnel-guard.js";
 import { normalizeSseLineEndings, finalizeSseLineEndings } from "./sse-util.js";
 import type { WsBridgeCodec, WsBridgeContext, WsBridgeSession } from "./ws-bridge.js";
 
@@ -338,8 +338,8 @@ export class ResponsesWsUpstream {
         // /bili/ absolute-URL forward by construction. Idempotent for turns,
         // which arrive pre-stamped with exactly these values.
         const stamped = Object.fromEntries(new Headers(options.headers).entries());
-        if (this.hopStamp !== undefined && !Object.keys(stamped).includes(BILI_HOP_HEADER)) stamped[BILI_HOP_HEADER] = this.hopStamp;
-        stamped[BILI_TUNNEL_HEADER] = "1";
+        if (this.hopStamp !== undefined && !Object.keys(stamped).includes(TRILLION_HOP_HEADER)) stamped[TRILLION_HOP_HEADER] = this.hopStamp;
+        stamped[TRILLION_TUNNEL_HEADER] = "1";
         const headers = finalizeResponsesWsUpstreamHeaders(url, stamped);
         const wsUrl = url.replace(/^http/, "ws");
         // Connection identity is what the upstream binds to the session. x-bili-*
@@ -386,8 +386,8 @@ export class ResponsesWsUpstream {
     // cancellation rides the same abort signal the WS leg honors.
     private async egressHttp(url: string, options: FetchOptions, body: JsonObject, egressTransportFields: JsonObject): Promise<Response> {
         const stamped = Object.fromEntries(new Headers(options.headers).entries());
-        if (this.hopStamp !== undefined && !Object.keys(stamped).includes(BILI_HOP_HEADER)) stamped[BILI_HOP_HEADER] = this.hopStamp;
-        stamped[BILI_TUNNEL_HEADER] = "1";
+        if (this.hopStamp !== undefined && !Object.keys(stamped).includes(TRILLION_HOP_HEADER)) stamped[TRILLION_HOP_HEADER] = this.hopStamp;
+        stamped[TRILLION_TUNNEL_HEADER] = "1";
         const headers = finalizeResponsesWsUpstreamHeaders(url, stamped);
         headers["content-type"] = "application/json";
         // The WS lane streams because the connection is inherently streaming;

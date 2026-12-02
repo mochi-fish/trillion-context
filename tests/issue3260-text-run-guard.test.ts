@@ -17,7 +17,7 @@ import {
 const enc = new TextEncoder();
 
 // #3406 item 1: the threshold resolves through the guardrails.textRunThreshold
-// knob (BILI_GUARDRAIL_TEXT_RUN_THRESHOLD > config file > 200). Resolution is
+// knob (TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD > config file > 200). Resolution is
 // per-guard at createRunawayGuard() time, so the env var is set around guard
 // creation / stream wrapping in these tests.
 async function withEnv<T>(vars: Record<string, string>, fn: () => T | Promise<T>): Promise<T> {
@@ -358,19 +358,19 @@ test("wrap: acp-tag flood still trips as acp-enumeration with the text lane acti
 });
 
 test("knob: default 200 stays ON with the env var unset (behavior unchanged, #3406)", () => {
-    const saved = process.env.BILI_GUARDRAIL_TEXT_RUN_THRESHOLD;
-    delete process.env.BILI_GUARDRAIL_TEXT_RUN_THRESHOLD;
+    const saved = process.env.TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD;
+    delete process.env.TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD;
     try {
         const g = createRunawayGuard();
         assert.equal(g.feedText("=".repeat(199)).tripped, false);
         assert.equal(g.feedText("=").tripped, true, "exactly 200 still trips — default unchanged");
     } finally {
-        if (saved !== undefined) process.env.BILI_GUARDRAIL_TEXT_RUN_THRESHOLD = saved;
+        if (saved !== undefined) process.env.TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD = saved;
     }
 });
 
-test("knob: BILI_GUARDRAIL_TEXT_RUN_THRESHOLD=1000 raises the trip point (env tier)", async () => {
-    await withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "1000" }, () => {
+test("knob: TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD=1000 raises the trip point (env tier)", async () => {
+    await withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "1000" }, () => {
         const g = createRunawayGuard();
         assert.equal(g.feedText("=".repeat(500)).tripped, false, "a 500-run that would die at the default 200 survives");
         const v = g.feedText("=".repeat(500));
@@ -381,7 +381,7 @@ test("knob: BILI_GUARDRAIL_TEXT_RUN_THRESHOLD=1000 raises the trip point (env ti
 });
 
 test("knob: threshold 0 disables the lane — 5000-char same-codepoint run streams through byte-exact", async () => {
-    await withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, async () => {
+    await withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, async () => {
         // A code-comment separator wall: 5000 '=' as text deltas — far past the 200
         // default; with the knob off nothing trips and every byte forwards.
         const parts: Uint8Array[] = [];
@@ -398,7 +398,7 @@ test("knob: threshold 0 disables the lane — 5000-char same-codepoint run strea
 });
 
 test("knob: threshold 0 disables ONLY the text-run lane — acp-tag flood still trips (#3406)", async () => {
-    await withEnv({ BILI_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, async () => {
+    await withEnv({ TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD: "0" }, async () => {
         const tag = `\x3cacp tokens="0" type="text">m02040\x3c/acp\x3c/acp>\n`;
         const parts: Uint8Array[] = [];
         for (let i = 0; i < 265; i++) parts.push(enc.encode(tag));

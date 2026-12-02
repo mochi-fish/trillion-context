@@ -21,10 +21,10 @@ test("live external summary preserves critical facts and restores exact syntheti
     if (!endpointUrl.pathname.endsWith("/responses")) endpointUrl.pathname = `${endpointUrl.pathname.replace(/\/$/, "")}/responses`;
     const endpoint = endpointUrl.href;
     const root = mkdtempSync(join(tmpdir(), "bili-summary-live-"));
-    const previous = process.env.BILI_CONFIG_FILE;
+    const previous = process.env.TRILLION_CONFIG_FILE;
     const originalFetch = globalThis.fetch;
     const observations: Array<{ status: number; usage: unknown }> = [];
-    process.env.BILI_CONFIG_FILE = join(root, "config.json");
+    process.env.TRILLION_CONFIG_FILE = join(root, "config.json");
     const externalSummary = {
         enabled: true,
         targets: [{ name: "live-test", protocol: "responses", url: endpoint, model,
@@ -74,8 +74,8 @@ test("live external summary preserves critical facts and restores exact syntheti
         t.diagnostic(JSON.stringify({ sourceChars: raw.length, summaryChars: block.summary.length, preservedFacts: true, exactOriginalRestored: true }));
     } finally {
         globalThis.fetch = originalFetch;
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = previous;
         rmrf(root);
     }
 });

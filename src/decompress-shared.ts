@@ -39,7 +39,7 @@ import { hostImageNoPathMap, hostImagePathEnv, hostImagePathsOfMessage, hostImag
 
 /** Bounded retention for large-decompress temp files. Each decompress with
  *  body > 10000 writes one file under tmpdir(); the reaper unlinks oldest past
- *  BILI_DECOMPRESS_TMP_CAP (default 50) and beforeExit cleans all. */
+ *  TRILLION_DECOMPRESS_TMP_CAP (default 50) and beforeExit cleans all. */
 type TrackedTempFile = { path: string; mtimeMs: number };
 const trackedTempFiles: TrackedTempFile[] = [];
 

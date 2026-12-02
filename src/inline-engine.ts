@@ -457,9 +457,9 @@ async function startInlineEngine(): Promise<InlineEngine> {
     // boot — straight onto the TUI, scrolling the input box away (field
     // report: "启动的时候都是日志 输入框没了"). Keep the durable bili.log file
     // leg, mute the terminal leg; the logger re-enables stderr itself if the
-    // file leg ever dies (#2864), and BILI_INLINE_DEBUG=1 opts back in for
+    // file leg ever dies (#2864), and TRILLION_INLINE_DEBUG=1 opts back in for
     // live troubleshooting.
-    if (!process.env.BILI_INLINE_DEBUG) muteStderrLeg();
+    if (!process.env.TRILLION_INLINE_DEBUG) muteStderrLeg();
     // Same pre-flight as the CLI server path (cli.ts `start`): template
     // config, resolved options, sqlite engine self-bootstrap (#2833).
     ensureConfigTemplate();

@@ -18,7 +18,7 @@ function evalWithPreload(env: NodeJS.ProcessEnv) {
             "--import",
             `file://${PRELOAD}`,
             "-e",
-            "console.log(JSON.stringify([process.env.XDG_DATA_HOME, process.env.XDG_STATE_HOME, process.env.XDG_CACHE_HOME, process.env.BILI_STORAGE_UNIFIED]))",
+            "console.log(JSON.stringify([process.env.XDG_DATA_HOME, process.env.XDG_STATE_HOME, process.env.XDG_CACHE_HOME, process.env.TRILLION_STORAGE_UNIFIED]))",
         ],
         { env, encoding: "utf8" },
     );
@@ -52,7 +52,7 @@ test("preload never clobbers an explicit environment", () => {
         TMPDIR: process.env.TMPDIR ?? "",
         XDG_DATA_HOME: explicitData,
         XDG_STATE_HOME: "",
-        BILI_STORAGE_UNIFIED: "shadow",
+        TRILLION_STORAGE_UNIFIED: "shadow",
     });
     assert.equal(data, explicitData);
     assert.equal(mode, "shadow");

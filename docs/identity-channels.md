@@ -35,7 +35,7 @@ stamped inbound ids (body fields / turn envelope)   ──▶  same consumer pat
   adapters; anything undecidable degrades the WHOLE turn to the pre-wiring
   path — never a partial mapping, never a silent re-key.
 
-Harvest gates (all must hold per request): (env `BILI_IDENTITY_HARVEST`
+Harvest gates (all must hold per request): (env `TRILLION_IDENTITY_HARVEST`
 non-empty (`all` or comma source list) OR rollout
 `identityChannelHarvest` ON — either enabler suffices, both default OFF,
 overrider of the unrelated `pluginLaneServerHistory`) × request source

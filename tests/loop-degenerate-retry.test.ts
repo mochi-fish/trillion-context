@@ -277,8 +277,8 @@ test("#1862 B1: both attempts' usage settled exactly once (replaced attempt no l
 });
 
 test("#1862 B2: failed degenerate-retry fetch settles the original attempt exactly once, fabricates nothing", async () => {
-    const prevMax = process.env.BILI_REPLAY_RETRY_MAX;
-    process.env.BILI_REPLAY_RETRY_MAX = "1";
+    const prevMax = process.env.TRILLION_REPLAY_RETRY_MAX;
+    process.env.TRILLION_REPLAY_RETRY_MAX = "1";
     try {
         const { fetchCalls, session } = await drainResp(DEGENERATE_USAGE, [() => new Response("upstream exploded", { status: 500 })], "b2");
         assert.equal(fetchCalls, 1, "the degenerate retry fetched once and failed");
@@ -286,7 +286,7 @@ test("#1862 B2: failed degenerate-retry fetch settles the original attempt exact
         assert.equal(session.stats.outputTokens, 5, "original attempt's output settled exactly once");
         assert.equal(getCacheLedger(session).lines.length, 1, "exactly one ledger sample — no fabricated usage for the failed fetch");
     } finally {
-        if (prevMax === undefined) delete process.env.BILI_REPLAY_RETRY_MAX;
-        else process.env.BILI_REPLAY_RETRY_MAX = prevMax;
+        if (prevMax === undefined) delete process.env.TRILLION_REPLAY_RETRY_MAX;
+        else process.env.TRILLION_REPLAY_RETRY_MAX = prevMax;
     }
 });

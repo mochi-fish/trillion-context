@@ -187,18 +187,18 @@ function makeEnv(sandbox: string): NodeJS.ProcessEnv {
         XDG_DATA_HOME: dirs.dataHome,
         XDG_CONFIG_HOME: dirs.configHome,
         XDG_CACHE_HOME: dirs.cacheHome,
-        BILI_SESSIONS_DIR: dirs.sessions,
-        BILI_LAUNCH_TOKEN: "issue-4982-test",
-        BILI_LAUNCHER_LANE: "pi",
-        BILI_PARENT_PID: String(process.pid),
-        BILI_STORAGE_UNIFIED: "full",
-        BILI_MITM: "0",
+        TRILLION_SESSIONS_DIR: dirs.sessions,
+        TRILLION_LAUNCH_TOKEN: "issue-4982-test",
+        TRILLION_LAUNCHER_LANE: "pi",
+        TRILLION_PARENT_PID: String(process.pid),
+        TRILLION_STORAGE_UNIFIED: "full",
+        TRILLION_MITM: "0",
         ACP_PASSTHROUGH: "0",
-        BILI_LAUNCHER_MODEL_WINDOWS: "{}",
-        BILI_LAUNCHER_MODEL_MAX_OUTPUTS: "{}",
+        TRILLION_LAUNCHER_MODEL_WINDOWS: "{}",
+        TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS: "{}",
     };
     delete env.NODE_TEST_CONTEXT;
-    delete env.BILI_ENCRYPTION_KEY;
+    delete env.TRILLION_ENCRYPTION_KEY;
     return env;
 }
 

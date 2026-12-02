@@ -20,7 +20,7 @@ import http from "node:http";
 import { once } from "node:events";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 import {
     SUMMARY_HEADER,

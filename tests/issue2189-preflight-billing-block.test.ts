@@ -6,7 +6,7 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // Zero the replay backoff so retry-budget assertions run instantly; the attempt
 // COUNT (not the delay) is what those tests pin.
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

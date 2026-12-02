@@ -27,7 +27,7 @@
 //         （hostImagePathsNoPath，建块时记）加上这一次请求整份历史里扫到的；
 //       · 路径里（附件库以上那几段）出现系统用户名 → 不留：用户名除了家目录最后一段，
 //         还另取 os.userInfo().username、USERNAME / USER、USERPROFILE 最后一段各查一遍
-//         （BILI_HOST_HOME 配错成 `C:\Users`、`C:\` 时靠这个挡），家目录本身太浅
+//         （TRILLION_HOST_HOME 配错成 `C:\Users`、`C:\` 时靠这个挡），家目录本身太浅
 //         （Windows 少于 3 段、别处少于 2 段）一律不留。
 //   - 尾巴在建块时算好、存进块里，以后每次请求逐字相同（不在每次请求时 stat 文件）。
 //   - 给她看的字写中文、照实：说清「已折起，不在上下文里了」；块里没有代理存着像素的图时写
@@ -96,14 +96,14 @@ export function hostImagePathsOn(config: unknown): boolean {
     return c?.foldHostFileImages === true && c?.foldHostFileImagePaths === true;
 }
 
-/** 真环境：家目录取 BILI_HOST_HOME（宿主和代理不在同一个用户目录下时、或演练架子用），
+/** 真环境：家目录取 TRILLION_HOST_HOME（宿主和代理不在同一个用户目录下时、或演练架子用），
  *  没写就是 os.homedir()；临时目录取 os.tmpdir()、TEMP、TMP，Windows 上再加
  *  `<家目录>\AppData\Local\Temp`，各自再加一份 realpath（8.3 短名那种）。
  *  另查的用户名：os.userInfo().username、USERNAME / USER、USERPROFILE 的最后一段——
- *  BILI_HOST_HOME 配错时（比如 `C:\Users`）家目录最后一段不是用户名，靠这几样再挡一道。 */
+ *  TRILLION_HOST_HOME 配错时（比如 `C:\Users`）家目录最后一段不是用户名，靠这几样再挡一道。 */
 export function hostImagePathEnv(): HostImagePathEnv {
     const win = process.platform === "win32";
-    const override = (process.env.BILI_HOST_HOME ?? "").trim();
+    const override = (process.env.TRILLION_HOST_HOME ?? "").trim();
     const home = override !== "" ? override : homedir();
     const roots = new Set<string>();
     const add = (p: string | undefined): void => {

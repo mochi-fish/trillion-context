@@ -22,23 +22,23 @@ import {
 } from "../src/codex-compact.ts";
 
 test("codexCompactMode: kill-switch two states + default + case/trim", () => {
-    const prev = process.env.BILI_CODEX_COMPACT;
+    const prev = process.env.TRILLION_CODEX_COMPACT;
     try {
-        delete process.env.BILI_CODEX_COMPACT;
+        delete process.env.TRILLION_CODEX_COMPACT;
         assert.equal(codexCompactMode(), "intercept", "default is intercept");
-        process.env.BILI_CODEX_COMPACT = "pass";
+        process.env.TRILLION_CODEX_COMPACT = "pass";
         assert.equal(codexCompactMode(), "pass");
-        process.env.BILI_CODEX_COMPACT = "intercept";
+        process.env.TRILLION_CODEX_COMPACT = "intercept";
         assert.equal(codexCompactMode(), "intercept");
-        process.env.BILI_CODEX_COMPACT = "INTERCEPT";
+        process.env.TRILLION_CODEX_COMPACT = "INTERCEPT";
         assert.equal(codexCompactMode(), "intercept", "case-insensitive");
-        process.env.BILI_CODEX_COMPACT = "  pass  ";
+        process.env.TRILLION_CODEX_COMPACT = "  pass  ";
         assert.equal(codexCompactMode(), "pass", "trimmed");
-        process.env.BILI_CODEX_COMPACT = "banana";
+        process.env.TRILLION_CODEX_COMPACT = "banana";
         assert.equal(codexCompactMode(), "intercept", "unknown value stays on intercept");
     } finally {
-        if (prev === undefined) delete process.env.BILI_CODEX_COMPACT;
-        else process.env.BILI_CODEX_COMPACT = prev;
+        if (prev === undefined) delete process.env.TRILLION_CODEX_COMPACT;
+        else process.env.TRILLION_CODEX_COMPACT = prev;
     }
 });
 

@@ -24,12 +24,12 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
  *     inside the plan, so a future watermark memo cannot change output.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: pin BOTH tiers so every
 // leg controls its own mode explicitly (absent now defaults to full, #3818).
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -93,8 +93,8 @@ test("fresh-object stability: re-parsed arrays produce a byte-identical plan", (
 });
 
 test("sampled verification: first ingest + every 20th read back; injected CAS drift is still caught", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "shadow";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "shadow";
     const session = loadCorpusCase("folded", "corpus-folded", "anthropic");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-shadow-"));
     try {
@@ -141,15 +141,15 @@ test("sampled verification: first ingest + every 20th read back; injected CAS dr
             store2.closeQuietly();
         }
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         rmBestEffort(dir);
     }
 });
 
 test("writerOff coalescing: a same-tick markDirty storm builds once per tick", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "off";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     const session = loadCorpusCase("folded", "corpus-folded", "anthropic");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-delta-writeroff-"));
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -171,8 +171,8 @@ test("writerOff coalescing: a same-tick markDirty storm builds once per tick", a
         store.cancelAll();
         store.closeQuietly();
         _setStoreForTest(new SessionStore({ enabled: false }));
-        delete process.env.BILI_STORAGE_JSON_WRITER;
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         rmBestEffort(dir);
     }
 });

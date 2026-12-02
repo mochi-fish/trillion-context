@@ -204,7 +204,7 @@ test("steady folded traffic stays far under the default cap (128)", () => {
   assert.ok((v.exempt?.carrier ?? 0) <= 2, JSON.stringify(v.exempt));
 });
 
-test("default-armed wiring: violations log at warn via the tee logger; BILI_INVARIANT_JUDGE=0 disarms", () => {
+test("default-armed wiring: violations log at warn via the tee logger; TRILLION_INVARIANT_JUDGE=0 disarms", () => {
   const lines: Array<[string, string]> = [];
   setLogCapture((level, msg) => lines.push([level, msg]));
   const entry = [mk("user", "text", "hello"), mk("assistant", "text", "hi"), mk("user", "text", "q")];
@@ -221,11 +221,11 @@ test("default-armed wiring: violations log at warn via the tee logger; BILI_INVA
     assert.ok(hit![1].includes("s-judge"));
     assert.ok(hit![1].includes("mid-history-rewrite"));
     lines.length = 0;
-    process.env.BILI_INVARIANT_JUDGE = "0";
+    process.env.TRILLION_INVARIANT_JUDGE = "0";
     maybeRunInvariantJudge({ originalMessages: entry, body, protocol: "openai", sessionId: "s-judge" });
     assert.equal(lines.length, 0);
   } finally {
-    delete process.env.BILI_INVARIANT_JUDGE;
+    delete process.env.TRILLION_INVARIANT_JUDGE;
     setLogCapture(null);
   }
 });

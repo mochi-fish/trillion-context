@@ -156,8 +156,8 @@ entries:
     type: boolean
     default: "off (unset)"
     group: compress
-    desc_en: "Fork (companion lane): only together with foldHostFileImages. When the model's own compress folds tool-result images, the block's mechanical footer lists, per image, the host's read-only normalized copy in its attachment store as a home-relative path (~/…/attachments/v1/objects/xx/<sha256>, read from the host's per-image handle text; no absolute path, no OS user name) that the model can open again with read_image; privacy checks fail closed: a result with no tool name (its tool_use is not in this request), a screenshot (mcp__wincu__ tools or any tool name containing windows_computer_use_, or any result whose text names a wincu screenshot file or .dsh-watch-, in any directory), a result header pointing into the temp dir (any tool, CRLF headers too) or one whose path cannot be compared literally (8.3 short names, device or UNC prefixes, dot segments, a segment ending in a dot or space), read_image without a recognizable header, a path whose segments above the attachment store contain the OS user name (home leaf, os.userInfo().username, USERNAME/USER, USERPROFILE leaf), a too-shallow home, a missing copy or an unrecognized handle are listed without a path, with the reason; an image id once seen as a screenshot, a temp-dir read or a nameless result gets no path anywhere else either (same block, other blocks, merges, decompress), remembered in session metadata (hostImagePathsNoPath, newest 1024). base64 images are listed too; when the block also carries upstream's 'restores pixels' line (or a consumed child did), the footer's first sentence says those ref-carrying images may still restore and the others cannot, instead of a blanket 'decompress cannot restore'. The compress receipt repeats the footer, merges carry consumed blocks' lines up (16 lines per block), and decompress({ imageRef }) for a host file image answers with the path. Existing blocks and history are never rewritten. Home defaults to os.homedir() (env BILI_HOST_HOME overrides). Also settable per session. Builds that do not know this key make the web panel's strict parser reject the whole sessions block — write it only after installing a build that knows it. Off = the plain host-held fold note."
-    desc_zh: "fork（养成向）：只在 foldHostFileImages 也开着时起作用。她自己 compress 折掉工具结果里的图时，块尾巴逐张列出宿主附件库里的只读规范化副本路径（~/…/attachments/v1/objects/xx/<sha256>，从宿主每张图前面的 handle 文字里认出来；不写绝对路径、没有系统用户名），她能用 read_image 再读；隐私那几道一律偏严：没有工具名（配对的 tool_use 不在这一次请求里）、屏幕截图（mcp__wincu__ 工具、名字里有 windows_computer_use_ 的工具，或者结果的字里有 wincu 截屏文件名、.dsh-watch-，不管哪个目录）、结果头指向临时目录（不管哪个工具，CRLF 换行的也认）或者路径没法按字面比（8.3 短名、设备或网络路径前缀、点段、某一段以点或空格结尾）、read_image 认不出结果头、附件库以上那几段里有系统用户名（家目录最后一段、os.userInfo().username、USERNAME/USER、USERPROFILE 最后一段）、家目录太浅、副本不在、认不出的，不留路径、照实写原因；一张图的编号在任何一处算截屏、临时目录、没有工具名，别处（同一块、别的块、并块、decompress）出现也不给路径，记在会话 metadata 里（hostImagePathsNoPath，留最新的 1024 个）。base64 的图也列；块里同时有上游那行「restores pixels」（或并进来的子块有过）时，头一句改说带 m 编号的那几张 decompress 也许还取得回、别的拿不回，不再整句说「decompress 拿不回图」。compress 回执附上同一段，并块时把子块的那段带上来（一块最多 16 行），decompress({ imageRef }) 取到宿主的文件图时给路径。已经建好的块、历史消息一律不改。家目录默认 os.homedir()（环境变量 BILI_HOST_HOME 能换）。也能按会话写。不认这个键的旧构建，网页设置面板的严格解析会整个 sessions 块不认——只能在装上认它的构建以后才写。不开 = 只写「原图在宿主那边」。"
+    desc_en: "Fork (companion lane): only together with foldHostFileImages. When the model's own compress folds tool-result images, the block's mechanical footer lists, per image, the host's read-only normalized copy in its attachment store as a home-relative path (~/…/attachments/v1/objects/xx/<sha256>, read from the host's per-image handle text; no absolute path, no OS user name) that the model can open again with read_image; privacy checks fail closed: a result with no tool name (its tool_use is not in this request), a screenshot (mcp__wincu__ tools or any tool name containing windows_computer_use_, or any result whose text names a wincu screenshot file or .dsh-watch-, in any directory), a result header pointing into the temp dir (any tool, CRLF headers too) or one whose path cannot be compared literally (8.3 short names, device or UNC prefixes, dot segments, a segment ending in a dot or space), read_image without a recognizable header, a path whose segments above the attachment store contain the OS user name (home leaf, os.userInfo().username, USERNAME/USER, USERPROFILE leaf), a too-shallow home, a missing copy or an unrecognized handle are listed without a path, with the reason; an image id once seen as a screenshot, a temp-dir read or a nameless result gets no path anywhere else either (same block, other blocks, merges, decompress), remembered in session metadata (hostImagePathsNoPath, newest 1024). base64 images are listed too; when the block also carries upstream's 'restores pixels' line (or a consumed child did), the footer's first sentence says those ref-carrying images may still restore and the others cannot, instead of a blanket 'decompress cannot restore'. The compress receipt repeats the footer, merges carry consumed blocks' lines up (16 lines per block), and decompress({ imageRef }) for a host file image answers with the path. Existing blocks and history are never rewritten. Home defaults to os.homedir() (env TRILLION_HOST_HOME overrides). Also settable per session. Builds that do not know this key make the web panel's strict parser reject the whole sessions block — write it only after installing a build that knows it. Off = the plain host-held fold note."
+    desc_zh: "fork（养成向）：只在 foldHostFileImages 也开着时起作用。她自己 compress 折掉工具结果里的图时，块尾巴逐张列出宿主附件库里的只读规范化副本路径（~/…/attachments/v1/objects/xx/<sha256>，从宿主每张图前面的 handle 文字里认出来；不写绝对路径、没有系统用户名），她能用 read_image 再读；隐私那几道一律偏严：没有工具名（配对的 tool_use 不在这一次请求里）、屏幕截图（mcp__wincu__ 工具、名字里有 windows_computer_use_ 的工具，或者结果的字里有 wincu 截屏文件名、.dsh-watch-，不管哪个目录）、结果头指向临时目录（不管哪个工具，CRLF 换行的也认）或者路径没法按字面比（8.3 短名、设备或网络路径前缀、点段、某一段以点或空格结尾）、read_image 认不出结果头、附件库以上那几段里有系统用户名（家目录最后一段、os.userInfo().username、USERNAME/USER、USERPROFILE 最后一段）、家目录太浅、副本不在、认不出的，不留路径、照实写原因；一张图的编号在任何一处算截屏、临时目录、没有工具名，别处（同一块、别的块、并块、decompress）出现也不给路径，记在会话 metadata 里（hostImagePathsNoPath，留最新的 1024 个）。base64 的图也列；块里同时有上游那行「restores pixels」（或并进来的子块有过）时，头一句改说带 m 编号的那几张 decompress 也许还取得回、别的拿不回，不再整句说「decompress 拿不回图」。compress 回执附上同一段，并块时把子块的那段带上来（一块最多 16 行），decompress({ imageRef }) 取到宿主的文件图时给路径。已经建好的块、历史消息一律不改。家目录默认 os.homedir()（环境变量 TRILLION_HOST_HOME 能换）。也能按会话写。不认这个键的旧构建，网页设置面板的严格解析会整个 sessions 块不认——只能在装上认它的构建以后才写。不开 = 只写「原图在宿主那边」。"
   - key: compress.epochMajorityGuard
     type: boolean
     default: "off (unset)"
@@ -263,7 +263,7 @@ entries:
   - key: compress.reconcile
     type: "\"off\" | \"warn\" | \"repair\""
     default: "\"repair\""
-    env: BILI_FOLD_RECONCILE
+    env: TRILLION_FOLD_RECONCILE
     group: compress
     id: cw.rec
     render: compress-row
@@ -274,7 +274,7 @@ entries:
   - key: compress.compressAtFoldPoint
     type: boolean
     default: "false"
-    env: BILI_COMPRESS_AT_FOLD_POINT
+    env: TRILLION_COMPRESS_AT_FOLD_POINT
     group: compress
     id: cw.cafp
     render: compress-row
@@ -285,7 +285,7 @@ entries:
   - key: compress.compressAtFoldPointClearThinking
     type: boolean
     default: "false"
-    env: BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING
+    env: TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING
     group: compress
     id: cw.cafct
     render: compress-row
@@ -366,14 +366,14 @@ entries:
   - key: compress.messageTimestamps
     type: boolean
     default: "true"
-    env: BILI_MESSAGE_TIMESTAMPS
+    env: TRILLION_MESSAGE_TIMESTAMPS
     group: compress
     id: ct.mt
     render: compress-row
     desc_en: "Attach immutable wall-clock time stamps to compressed-message records: time= on the wire's ACP tags, a [start – end] coverage span in compress receipts, and an Occurred line in summaries. ON by default: each message gets one immutable first-sight stamp rendered deterministically, so re-rendered history stays byte-stable (no prompt-cache cost beyond the one enabling-restart prefix rewrite). Set false to reproduce the pre-#4313 bytes exactly."
     desc_zh: "为压缩消息记录附加不可变墙钟时间戳：线上 ACP 标签的 time=\"…\" 属性、压缩回执指纹行的 [start – end] 覆盖跨度、渲染摘要的 Occurred 行。默认开启：每条消息首次出现时铸不可变戳、确定性渲染（历史重发字节稳定）；设为 false 可精确复现特性前（pre-#4313）的线上字节。"
-    site_en: "Message timestamps (#4313): first-sight wall-clock stamps shown as time= on compression tags, coverage spans in receipts and Occurred lines in summaries; ON by default. Set `compress.messageTimestamps: false` or env BILI_MESSAGE_TIMESTAMPS=0 to keep every byte identical to pre-feature master. Env wins when defined (0 forces off, any other value forces on); resolved once per instance — changing the flag needs a restart, and the first restart with the flag on pays one frozen-prefix cache rewrite per active session."
-    site_zh: "消息时间戳（#4313）：首次出现时铸不可变墙钟戳，展示为压缩标签的 time= 属性、回执覆盖跨度、摘要 Occurred 行；默认开启。设 `compress.messageTimestamps: false` 或 env BILI_MESSAGE_TIMESTAMPS=0 可让线上字节与特性前逐字节一致。env 有定义时优先（0 强制关，其他值强制开）；实例启动时一次性解析——改开关需重启，开关生效后的首个重启每个活跃会话付一次冻结前缀缓存重写。"
+    site_en: "Message timestamps (#4313): first-sight wall-clock stamps shown as time= on compression tags, coverage spans in receipts and Occurred lines in summaries; ON by default. Set `compress.messageTimestamps: false` or env TRILLION_MESSAGE_TIMESTAMPS=0 to keep every byte identical to pre-feature master. Env wins when defined (0 forces off, any other value forces on); resolved once per instance — changing the flag needs a restart, and the first restart with the flag on pays one frozen-prefix cache rewrite per active session."
+    site_zh: "消息时间戳（#4313）：首次出现时铸不可变墙钟戳，展示为压缩标签的 time= 属性、回执覆盖跨度、摘要 Occurred 行；默认开启。设 `compress.messageTimestamps: false` 或 env TRILLION_MESSAGE_TIMESTAMPS=0 可让线上字节与特性前逐字节一致。env 有定义时优先（0 强制关，其他值强制开）；实例启动时一次性解析——改开关需重启，开关生效后的首个重启每个活跃会话付一次冻结前缀缓存重写。"
   - key: compress.rules
     type: boolean
     default: "false"

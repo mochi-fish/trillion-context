@@ -70,7 +70,7 @@ const TOOL_XML_GAP_AVG_BYTES = 64;
 // (200) — the value billion-context-pi runs in production; legit text never carries
 // 200 identical codepoints in a row, a symbol-loop model does (#3946). The default
 // stayed internal through #3260; #3406 item 1 (from the #3331 review) added the
-// guardrails.textRunThreshold knob — BILI_GUARDRAIL_TEXT_RUN_THRESHOLD > config file
+// guardrails.textRunThreshold knob — TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD > config file
 // > this default, 0 disables the lane — so users whose models legitimately emit long
 // same-char runs (code comment separators, ASCII rules) have an escape hatch. The
 // EFFECTIVE threshold resolves per guard at creation; the exported constant is the

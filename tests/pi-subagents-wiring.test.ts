@@ -14,12 +14,12 @@ import { DEFAULT_DELEGATE_POLICY, resolveDelegate } from "billion-context-pi-sub
 // check-before-claim, session_start registration, prompt append, read-tracking
 // dispatch. HOME is redirected before any import so loadSubagentsUserConfig /
 // findPiSubagentsInstalls see an empty world, not the developer's real ~/.pi;
-// BILI_CONFIG_FILE likewise isolates the #2230 pi.subagents config-home read
+// TRILLION_CONFIG_FILE likewise isolates the #2230 pi.subagents config-home read
 // from the developer's real billion-context.json.
 const HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pi-subagents-home-"));
 process.env.HOME = HOME;
-const BILI_CONFIG_FILE = path.join(HOME, "billion-context.json");
-process.env.BILI_CONFIG_FILE = BILI_CONFIG_FILE;
+const TRILLION_CONFIG_FILE = path.join(HOME, "billion-context.json");
+process.env.TRILLION_CONFIG_FILE = TRILLION_CONFIG_FILE;
 
 type Handler = (event: unknown, ctx: unknown) => unknown;
 
@@ -299,11 +299,11 @@ test("forceEnable keeps acp_delegate registered despite a user-scope install (#5
 // --- #2230 config-home: pi.subagents in billion-context.json ---
 
 function writeBiliConfig(value: unknown): void {
-    fs.writeFileSync(BILI_CONFIG_FILE, JSON.stringify(value));
+    fs.writeFileSync(TRILLION_CONFIG_FILE, JSON.stringify(value));
 }
 
 function clearBiliConfig(): void {
-    fs.rmSync(BILI_CONFIG_FILE, { force: true });
+    fs.rmSync(TRILLION_CONFIG_FILE, { force: true });
 }
 
 test("pi.subagents enabled:false drops the tools, prompt section and shortcut", async () => {

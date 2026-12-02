@@ -21,7 +21,7 @@ import vm from "node:vm";
 import { rmrf } from "./tmp-rm.ts";
 
 // Plain JSON session files so seeds and round-trips stay deterministic (#1080)
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: this suite builds SessionStores against real tmp dirs
 // and asserts on directory contents (foreign-content alarms, #1937/#2180
@@ -29,13 +29,13 @@ process.env.BILI_PERSIST_ZSTD = "0";
 // billion-context.json would open sidecars inside those tmp dirs — index.db
 // then looks like FOREIGN content and the alarm tests drift. Pin both
 // storage tiers to a hermetic baseline.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-web-sess-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function close(server: http.Server): Promise<void> {
     return new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
@@ -82,7 +82,7 @@ function makeSession(id: string, meta: Session["meta"] = {}, patch: Partial<Stat
 }
 
 // Loaded sessions take lastSeen from the record's own savedAt (#404), so pin
-// it in the raw file (plain JSON under BILI_PERSIST_ZSTD=0) for deterministic order.
+// it in the raw file (plain JSON under TRILLION_PERSIST_ZSTD=0) for deterministic order.
 function setSavedAt(dir: string, id: string, ts: number): void {
     const files = readdirSync(dir, { recursive: true }) as string[];
     for (const f of files) {
@@ -102,12 +102,12 @@ function setSavedAt(dir: string, id: string, ts: number): void {
 function withSessionsDir<T>(name: string, fn: (dir: string) => Promise<T>): void {
     test(name, async () => {
         const dir = mkdtempSync(path.join(tmpdir(), "bili-web-sess-"));
-        const prev = process.env.BILI_SESSIONS_DIR;
-        process.env.BILI_SESSIONS_DIR = dir;
+        const prev = process.env.TRILLION_SESSIONS_DIR;
+        process.env.TRILLION_SESSIONS_DIR = dir;
         try {
             await fn(dir);
         } finally {
-            if (prev === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prev;
+            if (prev === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prev;
             _resetSessionsForTest();
             _resetDiskCacheForTest();
             rmrf(dir);
@@ -328,10 +328,10 @@ withSessionsDir("session detail exposes decompress usage counters (#3671 directi
 });
 
 withSessionsDir("session detail surfaces the per-file storage-mode stamp (#2671)", async (dir) => {
-    const saved: Array<string | undefined> = [process.env.BILI_STORAGE_UNIFIED, process.env.BILI_ENCRYPTION_KEY];
+    const saved: Array<string | undefined> = [process.env.TRILLION_STORAGE_UNIFIED, process.env.TRILLION_ENCRYPTION_KEY];
     const setEnv = (unified: string | undefined, key: string | undefined) => {
-        if (unified === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = unified;
-        if (key === undefined) delete process.env.BILI_ENCRYPTION_KEY; else process.env.BILI_ENCRYPTION_KEY = key;
+        if (unified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = unified;
+        if (key === undefined) delete process.env.TRILLION_ENCRYPTION_KEY; else process.env.TRILLION_ENCRYPTION_KEY = key;
     };
     // #3818/#3135-3: the stamp reflects what the STORE INSTANCE actually
     // managed to open (liveStorageStamp), not the knob value at write time —
@@ -365,19 +365,19 @@ withSessionsDir("session detail surfaces the per-file storage-mode stamp (#2671)
     // ENCRYPTED (full + key at write time) — read it back with the key.
     // Reset the disk cache: the keyless reads above may have cached the
     // unreadable encrypted file as a miss.
-    process.env.BILI_ENCRYPTION_KEY = "00".repeat(32);
+    process.env.TRILLION_ENCRYPTION_KEY = "00".repeat(32);
     try {
         _resetDiskCacheForTest();
         assert.equal((await buildSessionDetail("sm-blocked"))?.storageMode, "legacy", "blocked-by-encryption writes no db copy → stamps legacy");
     } finally {
-        if (saved[1] === undefined) delete process.env.BILI_ENCRYPTION_KEY; else process.env.BILI_ENCRYPTION_KEY = saved[1]!;
+        if (saved[1] === undefined) delete process.env.TRILLION_ENCRYPTION_KEY; else process.env.TRILLION_ENCRYPTION_KEY = saved[1]!;
     }
 });
 
 withSessionsDir("#3093: live (never-persisted) sessions carry the provenance stamps", async (_dir) => {
     _setStoreForTest(new SessionStore({ enabled: false }));
     _resetDiskCacheForTest();
-    // Suite baseline pins BILI_STORAGE_UNIFIED=legacy against an empty config file.
+    // Suite baseline pins TRILLION_STORAGE_UNIFIED=legacy against an empty config file.
     const live = getSession("live-stamp", { protocol: "openai" });
     assert.equal(live.metadata["storageMode"], "legacy");
     assert.equal(live.metadata["biliVersion"], VERSION);
@@ -455,10 +455,10 @@ test("web endpoints serve overview, session list and per-session detail", async 
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    const prevSessions = process.env.BILI_SESSIONS_DIR;
-    process.env.BILI_CONFIG_FILE = biliConfig;
-    process.env.BILI_SESSIONS_DIR = root;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    const prevSessions = process.env.TRILLION_SESSIONS_DIR;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_SESSIONS_DIR = root;
 
     const store = new SessionStore({ dir: root, debounceMs: 0, enabled: true });
     await store.writeNow(makeSession("ep-1", { protocol: "openai", label: "ep" }, { requests: 2, inputTokens: 800, cachedTokens: 200, contextTokens: 300 }));
@@ -527,8 +527,8 @@ test("web endpoints serve overview, session list and per-session detail", async 
         const miss = (await missRes.json()) as { error: string };
         assert.match(miss.error, /unknown session/);
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
-        if (prevSessions === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevSessions;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
+        if (prevSessions === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevSessions;
         await close(proxy);
         _resetDiskCacheForTest();
         rmrf(root);
@@ -540,10 +540,10 @@ test("/__bili/stats rows carry decompress usage counters (#3671 direction 4)", a
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    const prevSessions = process.env.BILI_SESSIONS_DIR;
-    process.env.BILI_CONFIG_FILE = biliConfig;
-    process.env.BILI_SESSIONS_DIR = root;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    const prevSessions = process.env.TRILLION_SESSIONS_DIR;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_SESSIONS_DIR = root;
 
     setRegistryForTest({});
     const opts: ProxyOptions = {
@@ -591,8 +591,8 @@ test("/__bili/stats rows carry decompress usage counters (#3671 direction 4)", a
         assert.equal(row!.rangeRestores, 3);
         assert.equal(row!.blocks, 1, "fold-count denominator rides the same row");
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
-        if (prevSessions === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevSessions;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
+        if (prevSessions === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevSessions;
         await close(proxy);
         _resetSessionsForTest();
         _resetDiskCacheForTest();
@@ -730,10 +730,10 @@ test("#1535: web UI stays aligned with the model-switch column", async () => {
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    const prevSessions = process.env.BILI_SESSIONS_DIR;
-    process.env.BILI_CONFIG_FILE = biliConfig;
-    process.env.BILI_SESSIONS_DIR = root;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    const prevSessions = process.env.TRILLION_SESSIONS_DIR;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_SESSIONS_DIR = root;
 
     const store = new SessionStore({ dir: root, debounceMs: 0, enabled: true });
     const T0 = Date.parse("2026-09-28T09:00:00Z");
@@ -836,8 +836,8 @@ test("#1535: web UI stays aligned with the model-switch column", async () => {
         assert.ok(plainHtml, "plain session row rendered");
         assert.ok(!plainHtml!.includes("8.0K"), "plain session shows no switch data");
     } finally {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
-        if (prevSessions === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevSessions;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
+        if (prevSessions === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevSessions;
         await close(proxy);
         _resetDiskCacheForTest();
         rmrf(root);
@@ -946,12 +946,12 @@ withSessionsDir("#1937/#2180: vanished dir serves stale snapshot; explicit missi
     const again = await buildSessionList();
     assert.deepEqual(again.map((s) => s.id), ["seed-1"], "stale snapshot survives a vanished dir instead of emptying");
 
-    process.env.BILI_SESSIONS_DIR = path.join(dir, "gone-subdir");
+    process.env.TRILLION_SESSIONS_DIR = path.join(dir, "gone-subdir");
     _resetDiskCacheForTest();
     await assert.rejects(buildSessionList(), "no prior snapshot → reject (→ HTTP 500), never silent empty");
 });
 
-// #2180: pristine default layout (BILI_SESSIONS_DIR unset AND the XDG data
+// #2180: pristine default layout (TRILLION_SESSIONS_DIR unset AND the XDG data
 // root absent or holding only bili's own infra dirs — #2260(F)) must resolve
 // to an EMPTY index, not the loud rejection above — withSessionsDir can't
 // express that (it always sets the env var), so these drive XDG_DATA_HOME
@@ -962,14 +962,14 @@ function withPristineEnv<T>(name: string, fn: (xdg: string) => Promise<T>): void
         const root = mkdtempSync(path.join(tmpdir(), "bili-web-pristine-"));
         const xdg = path.join(root, "xdg");
         mkdirSync(xdg);
-        const prevEnv = process.env.BILI_SESSIONS_DIR;
+        const prevEnv = process.env.TRILLION_SESSIONS_DIR;
         const prevXdg = process.env.XDG_DATA_HOME;
-        delete process.env.BILI_SESSIONS_DIR;
+        delete process.env.TRILLION_SESSIONS_DIR;
         process.env.XDG_DATA_HOME = xdg;
         try {
             await fn(xdg);
         } finally {
-            if (prevEnv === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevEnv;
+            if (prevEnv === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevEnv;
             if (prevXdg === undefined) delete process.env.XDG_DATA_HOME; else process.env.XDG_DATA_HOME = prevXdg;
             _resetSessionsForTest();
             _resetDiskCacheForTest();
@@ -1283,8 +1283,8 @@ test("会话列表忽略过期筛选响应，并在总页数缩减后返回有�
 
 test("#1937: buildSessionPage filters stubs first so hiddenEmpty keeps its meaning", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-web-sess-page-"));
-    const prev = process.env.BILI_SESSIONS_DIR;
-    process.env.BILI_SESSIONS_DIR = dir;
+    const prev = process.env.TRILLION_SESSIONS_DIR;
+    process.env.TRILLION_SESSIONS_DIR = dir;
     try {
         const store = new SessionStore({ dir, debounceMs: 0, enabled: true });
         // 60 visible sessions + 4 startup stubs (requests<=1, zero ctx/blocks/ledger).
@@ -1305,7 +1305,7 @@ test("#1937: buildSessionPage filters stubs first so hiddenEmpty keeps its meani
         for (const id of ids) assert.ok(!id.startsWith("stub-"), "stub sessions never surface in pages");
         assert.equal(hiddenEmptyCount(), 4);
     } finally {
-        if (prev === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prev;
+        if (prev === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prev;
         _resetSessionsForTest();
         _resetDiskCacheForTest();
         rmrf(dir);
@@ -1321,12 +1321,12 @@ test("#1937: buildSessionPage filters stubs first so hiddenEmpty keeps its meani
  *  resolved at construction), so each leg sees its own engine honestly. */
 function withFullMode<T>(name: string, fn: (dir: string) => Promise<T>): void {
     withSessionsDir(name, async (dir) => {
-        const prev = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        const prev = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         try {
             await fn(dir);
         } finally {
-            if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prev;
+            if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prev;
         }
     });
 }
@@ -1362,7 +1362,7 @@ withSessionsDir("R2.2 parity: full-mode list from the unified index matches the 
 
     // Flip to full: the same corpus is organically imported on first open and
     // the list must come from the unified index with identical summary fields.
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const importer = new SessionStore({ dir, debounceMs: 0, enabled: true });
         // boot() is the real first-open reconciliation path (loadSync by bare id
@@ -1393,7 +1393,7 @@ withSessionsDir("R2.2 parity: full-mode list from the unified index matches the 
         assert.equal(row.firstBlockHint, legacyRow.firstBlockHint, "first block lead parity");
         assert.equal(row.lastSeen, legacyRow.lastSeen, "lastSeen = updated_at vs savedAt parity");
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     }
 });
 

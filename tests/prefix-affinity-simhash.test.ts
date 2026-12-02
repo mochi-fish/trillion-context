@@ -206,7 +206,7 @@ test("#2265: a DIFFERENT conversation with shared boilerplate is not adopted (us
     assert.notEqual(b.sessionId, a.sessionId);
 });
 
-test("#2265: kill-switch BILI_AFFINITY_SIMHASH=0 restores the pre-#2265 mint", () => {
+test("#2265: kill-switch TRILLION_AFFINITY_SIMHASH=0 restores the pre-#2265 mint", () => {
     const r = new PrefixAffinityResolver();
     const original = buildConversation(8);
     const sessionId = track(r, original);

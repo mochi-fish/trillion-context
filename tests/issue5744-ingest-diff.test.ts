@@ -27,10 +27,10 @@ import { UnifiedShadow } from "../src/storage/shadow.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage, CompressionBlock } from "../kernel/src/types.js";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5744c-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function tmpdir(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -164,7 +164,7 @@ function instrument(store: UnifiedStore): Meters {
 
 function openPair(dir: string): { shadow: UnifiedShadow; store: UnifiedStore } {
     const store = UnifiedStore.open(path.join(dir, "index.db"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow, "shadow mode sidecar must open");
     return { shadow, store };
 }

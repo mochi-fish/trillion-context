@@ -5,7 +5,7 @@ import { ompCoworkTransportBypassesFetch, stampPromptCacheKey } from "../src/age
 // #1579: native omp mode routes at the fetch layer — ctx.model.baseUrl keeps
 // the real upstream URL, so the launcher-shaped destination checks can never
 // match. The stamp gate must mirror the interceptor's routing reality:
-// intercept installed AND a live proxy claimed (BILLION_CONTEXT_PROXY —
+// intercept installed AND a live proxy claimed (TRILLION_CONTEXT_PROXY —
 // written by bootstrap, cleared by onGiveUp; the same claim
 // ownsCompaction/registerTools use) AND model-API-shaped URL (baseUrl or its
 // natural chat/completions expansion — the interceptor judges the full
@@ -23,14 +23,14 @@ const INTERCEPT_FLAG = Symbol.for("billion-context.native-fetch-intercept");
 const PROXY_ORIGIN = "http://127.0.0.1:36009";
 
 function withEnv<T>(origin: string | undefined, fn: () => T): T {
-    const prev = process.env.BILLION_CONTEXT_PROXY;
-    if (origin === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-    else process.env.BILLION_CONTEXT_PROXY = origin;
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
+    if (origin === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+    else process.env.TRILLION_CONTEXT_PROXY = origin;
     try {
         return fn();
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prev;
     }
 }
 
@@ -196,10 +196,10 @@ test("#2583: ompCoworkTransportBypassesFetch mirrors OMP's own egress selection 
     assert.equal(ompCoworkTransportBypassesFetch(COWORK_MODEL, { PI_PROXY_ANTHROPIC: "http://127.0.0.1:9999" }), false);
 });
 
-test("#2583 hoist: launcher MITM lane (BILI_MITM_HOSTS) withholds the stamp when no proxy env routes Cowork", () => {
+test("#2583 hoist: launcher MITM lane (TRILLION_MITM_HOSTS) withholds the stamp when no proxy env routes Cowork", () => {
     // destinationRoutedThroughProxy() is TRUE here (MITM whitelist) — the
     // pre-hoist bug skipped the Cowork withhold entirely on this branch.
-    withIntercept(true, () => withEnv(PROXY_ORIGIN, () => withProxyEnv({ ...NO_PROXY_ENV, BILI_MITM_HOSTS: "api.anthropic.com" }, () => {
+    withIntercept(true, () => withEnv(PROXY_ORIGIN, () => withProxyEnv({ ...NO_PROXY_ENV, TRILLION_MITM_HOSTS: "api.anthropic.com" }, () => {
         const out = stampPromptCacheKey(makeEvent({}), makeCtx("https://api.anthropic.com/v1", COWORK_MODEL), "omp");
         assert.equal(out, undefined);
     })));

@@ -149,7 +149,7 @@ export function _setAdvisoryWatcherStartedForTest(v: boolean): void {
 }
 
 /** Default source: the npm companion package's `latest` doc on the SAME
- *  configured registry as the updater (BILI_UPDATE_REGISTRY aware via
+ *  configured registry as the updater (TRILLION_UPDATE_REGISTRY aware via
  *  registryUrlFor) — GFW/proxy users reach it through the exact egress path
  *  the tarball download already uses. An explicit override wins verbatim. */
 export function resolveAdvisoryUrl(configured: string | undefined): string {
@@ -242,7 +242,7 @@ type AdvisoryWatcherOptions = {
      *  readable — same rule as the self-updater. */
     currentVersion: string;
     /** Override for the advisory document URL (config `advisoryUrl` / env
-     *  BILI_ADVISORY_URL). Absent = npm companion package on the configured
+     *  TRILLION_ADVISORY_URL). Absent = npm companion package on the configured
      *  registry. */
     advisoryUrl?: string;
     resolveProxy?: (url: string) => string | undefined;

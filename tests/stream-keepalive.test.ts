@@ -119,7 +119,7 @@ async function readStream(url: string, sessionId: string): Promise<{ status: num
 const countOccurrences = (haystack: string, needle: string): number => haystack.split(needle).length - 1;
 
 test("#1647 slow prefill: keep-alive comments hold the client through ping-only silence", async () => {
-    process.env.BILI_STREAM_KEEPALIVE_MS = "300";
+    process.env.TRILLION_STREAM_KEEPALIVE_MS = "300";
     const up = await startUpstream("slow", 1000);
     const h = await startHarness(up.port);
     try {
@@ -136,7 +136,7 @@ test("#1647 slow prefill: keep-alive comments hold the client through ping-only 
         assert.ok(raw.includes('"finish_reason":"stop"'), "final chunk lost:\n" + raw);
         assert.ok(raw.includes("[DONE]"), "[DONE] missing:\n" + raw);
     } finally {
-        delete process.env.BILI_STREAM_KEEPALIVE_MS;
+        delete process.env.TRILLION_STREAM_KEEPALIVE_MS;
         up.server.closeAllConnections?.();
         up.server.close();
         up.server.closeIdleConnections?.();
@@ -146,7 +146,7 @@ test("#1647 slow prefill: keep-alive comments hold the client through ping-only 
 });
 
 test("#1647 fast stream: no spurious keep-alive injection", async () => {
-    process.env.BILI_STREAM_KEEPALIVE_MS = "300";
+    process.env.TRILLION_STREAM_KEEPALIVE_MS = "300";
     const up = await startUpstream("fast", 0);
     const h = await startHarness(up.port);
     try {
@@ -156,7 +156,7 @@ test("#1647 fast stream: no spurious keep-alive injection", async () => {
         assert.ok(raw.includes("[DONE]"));
         assert.equal(countOccurrences(raw, KEEPALIVE_LINE), 0, "healthy fast stream received injected keep-alives:\n" + raw);
     } finally {
-        delete process.env.BILI_STREAM_KEEPALIVE_MS;
+        delete process.env.TRILLION_STREAM_KEEPALIVE_MS;
         up.server.closeAllConnections?.();
         up.server.close();
         up.server.closeIdleConnections?.();
@@ -165,8 +165,8 @@ test("#1647 fast stream: no spurious keep-alive injection", async () => {
     }
 });
 
-test("#1647 BILI_STREAM_KEEPALIVE_MS=0 disables the hold", async () => {
-    process.env.BILI_STREAM_KEEPALIVE_MS = "0";
+test("#1647 TRILLION_STREAM_KEEPALIVE_MS=0 disables the hold", async () => {
+    process.env.TRILLION_STREAM_KEEPALIVE_MS = "0";
     const up = await startUpstream("slow", 500);
     const h = await startHarness(up.port);
     try {
@@ -175,7 +175,7 @@ test("#1647 BILI_STREAM_KEEPALIVE_MS=0 disables the hold", async () => {
         assert.ok(raw.includes("[DONE]"));
         assert.equal(countOccurrences(raw, KEEPALIVE_LINE), 0, "hold should be disabled with 0:\n" + raw);
     } finally {
-        delete process.env.BILI_STREAM_KEEPALIVE_MS;
+        delete process.env.TRILLION_STREAM_KEEPALIVE_MS;
         up.server.closeAllConnections?.();
         up.server.close();
         up.server.closeIdleConnections?.();
@@ -211,7 +211,7 @@ const sleep = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms
 
 
 test("#1647 line-boundary guard: keep-alive never splices into a partial SSE line", async () => {
-    process.env.BILI_STREAM_KEEPALIVE_MS = "60";
+    process.env.TRILLION_STREAM_KEEPALIVE_MS = "60";
     const { res, chunks } = makeStubRes();
     beginStreamKeepalive(res as unknown as import("node:http").ServerResponse, "unit-boundary", () => {});
     try {
@@ -250,7 +250,7 @@ test("#1647 line-boundary guard: keep-alive never splices into a partial SSE lin
             }
         }
     } finally {
-        delete process.env.BILI_STREAM_KEEPALIVE_MS;
+        delete process.env.TRILLION_STREAM_KEEPALIVE_MS;
         (res as unknown as { emit(e: string): boolean }).emit("close");
     }
 });

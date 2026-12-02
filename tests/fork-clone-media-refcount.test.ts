@@ -9,8 +9,8 @@ import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
 import { openSqliteDatabase } from "../src/storage/driver.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "legacy"; // hermetic tier baseline; tests drive UnifiedStore directly
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy"; // hermetic tier baseline; tests drive UnifiedStore directly
 
 /**
  * #4801 review (P1 storage): fork cloning must take ONE content ref PER

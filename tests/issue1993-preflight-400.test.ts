@@ -8,8 +8,8 @@ import test from "node:test";
 
 process.env.NODE_ENV = "test";
 // Fail fast on 4xx retries so rejections surface immediately.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -299,11 +299,11 @@ test("#1993 warn log carries the rejection body snippet and the halving decision
     }
 });
 
-test("#1993 BILI_DUMP_4XX persists the rejected summary exchange (request + response)", async () => {
-    const savedGate = process.env.BILI_DUMP_4XX;
+test("#1993 TRILLION_DUMP_4XX persists the rejected summary exchange (request + response)", async () => {
+    const savedGate = process.env.TRILLION_DUMP_4XX;
     const savedDir = process.env.ACP_DUMP_DIR;
     const dumpDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-summary-dump-"));
-    process.env.BILI_DUMP_4XX = "1";
+    process.env.TRILLION_DUMP_4XX = "1";
     process.env.ACP_DUMP_DIR = dumpDir;
     const calls: Call[] = [];
     const upstream = makeUpstream(calls, 0, 400, SYSTEMIC_400_BODY);
@@ -327,8 +327,8 @@ test("#1993 BILI_DUMP_4XX persists the rejected summary exchange (request + resp
         assert.ok(typeof parsed.request === "string" && parsed.request.includes("instructions"), "dump must carry the request bytes");
         assert.ok(typeof parsed.response === "string" && parsed.response.includes("request too large: 523200"), "dump must carry the response bytes");
     } finally {
-        if (savedGate === undefined) delete process.env.BILI_DUMP_4XX;
-        else process.env.BILI_DUMP_4XX = savedGate;
+        if (savedGate === undefined) delete process.env.TRILLION_DUMP_4XX;
+        else process.env.TRILLION_DUMP_4XX = savedGate;
         if (savedDir === undefined) delete process.env.ACP_DUMP_DIR;
         else process.env.ACP_DUMP_DIR = savedDir;
         await closeAll(proxy, upstream);

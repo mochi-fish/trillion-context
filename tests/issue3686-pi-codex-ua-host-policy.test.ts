@@ -55,17 +55,17 @@ test("#3686: the wire profile stays UA-based (distinct from host policy)", () =>
 });
 
 test("#3686: codexHealthBarApplies — mode-gated host policy", () => {
-    const saved = process.env.BILI_CODEX_COMPACT;
+    const saved = process.env.TRILLION_CODEX_COMPACT;
     try {
-        process.env.BILI_CODEX_COMPACT = "intercept";
+        process.env.TRILLION_CODEX_COMPACT = "intercept";
         assert.equal(codexHealthBarApplies({ "user-agent": CODEX_UA }), true);
         assert.equal(codexHealthBarApplies(PI_HEADERS), false);
         assert.equal(codexHealthBarApplies({ "user-agent": "openai-node/4.0.0" }), false);
-        process.env.BILI_CODEX_COMPACT = "pass";
+        process.env.TRILLION_CODEX_COMPACT = "pass";
         assert.equal(codexHealthBarApplies({ "user-agent": CODEX_UA }), false, "pass mode keeps the full-limit bar for everyone");
     } finally {
-        if (saved === undefined) delete process.env.BILI_CODEX_COMPACT;
-        else process.env.BILI_CODEX_COMPACT = saved;
+        if (saved === undefined) delete process.env.TRILLION_CODEX_COMPACT;
+        else process.env.TRILLION_CODEX_COMPACT = saved;
     }
 });
 
@@ -231,7 +231,7 @@ async function post(url: string, headers: Record<string, string>, sessionId: str
 const STRADDLE_TEXT = 15_000;
 
 test("#3686 e2e: genuine codex client between the bars folds (control)", async () => {
-    process.env.BILI_CODEX_COMPACT = "intercept";
+    process.env.TRILLION_CODEX_COMPACT = "intercept";
     try {
         await withHarness(async (url, calls) => {
             const r = await post(url, { "user-agent": CODEX_UA }, "s3686-codex", sizedInput(STRADDLE_TEXT));
@@ -245,12 +245,12 @@ test("#3686 e2e: genuine codex client between the bars folds (control)", async (
             assert.ok((sess!.state.blocks ?? []).some((b) => b.active), "the preflight fold landed on the session");
         });
     } finally {
-        delete process.env.BILI_CODEX_COMPACT;
+        delete process.env.TRILLION_CODEX_COMPACT;
     }
 });
 
 test("#3686 e2e: declared pi between the bars does NOT fold (the bug)", async () => {
-    process.env.BILI_CODEX_COMPACT = "intercept";
+    process.env.TRILLION_CODEX_COMPACT = "intercept";
     try {
         await withHarness(async (url, calls) => {
             const r = await post(url, { ...PI_HEADERS, "x-bili-plugin-conversation": "s3686-pi" }, "s3686-pi", sizedInput(STRADDLE_TEXT));
@@ -264,12 +264,12 @@ test("#3686 e2e: declared pi between the bars does NOT fold (the bug)", async ()
             assert.ok(!(sess!.state.blocks ?? []).some((b) => b.active), "no fold may land for a declared pi host above the 0.9 bar");
         });
     } finally {
-        delete process.env.BILI_CODEX_COMPACT;
+        delete process.env.TRILLION_CODEX_COMPACT;
     }
 });
 
 test("#3686 e2e: declared pi past the FULL window folds, summary calls keep the codex wire shape (#2733)", async () => {
-    process.env.BILI_CODEX_COMPACT = "intercept";
+    process.env.TRILLION_CODEX_COMPACT = "intercept";
     try {
         await withHarness(async (url, calls) => {
             // Mid-window sanity first: nothing fires at 12K.
@@ -292,6 +292,6 @@ test("#3686 e2e: declared pi past the FULL window folds, summary calls keep the 
             assert.ok((sess!.state.blocks ?? []).some((b) => b.active), "the over-window fold landed on the session");
         });
     } finally {
-        delete process.env.BILI_CODEX_COMPACT;
+        delete process.env.TRILLION_CODEX_COMPACT;
     }
 });

@@ -54,7 +54,7 @@ after(() => {
 });
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 const SYSTEM_A = "You are DeepSeek Harness, the main coding agent.\nModel: GLM-A.\nWorkspace: /tmp.";
 const SYSTEM_B = "You are DeepSeek Harness, the main coding agent.\nModel: GLM-B.\nWorkspace: /tmp.";

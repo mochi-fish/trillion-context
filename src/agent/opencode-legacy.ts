@@ -9,7 +9,7 @@
 //
 // Probed facts (opencode-acp 1.18.x, ~/projects/opencode-acp):
 //   - package exports ONLY `default server` (index.ts); `server(ctx)` returns
-//     `{}` immediately when BILLION_CONTEXT_PROXY is set — the env is checked
+//     `{}` immediately when TRILLION_CONTEXT_PROXY is set — the env is checked
 //     ONLY there (index.ts:38); executors never re-check it, so calling
 //     `server(ctx)` with the env temporarily unset yields the armed hooks.
 //   - its `config` hook self-disables the whole plugin when any provider
@@ -45,6 +45,7 @@ import { accessSync, existsSync, readdirSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { setOwnEnv, unsetOwnEnv } from "../env-compat.js";
 
 interface LegacyAcpToolDef {
     description?: unknown;
@@ -66,7 +67,7 @@ export interface LegacyAcpModule {
 }
 
 /** Candidate `opencode-acp/dist/index.js` paths, most specific first:
- *  the launcher's `BILI_OPENCODE_ACP_SPEC` hint when its cache slot exists
+ *  the launcher's `TRILLION_OPENCODE_ACP_SPEC` hint when its cache slot exists
  *  (#920 launcher path — the launcher knows exactly which entry it stripped
  *  from the temp config), then project plugin scope, plain project
  *  node_modules, opencode's v1 package cache (`opencode plugin opencode-acp`
@@ -87,7 +88,7 @@ function legacyAcpCandidates(cwd: string | undefined): string[] {
     for (const d of dirs) pushDir(d);
     const cacheHome = process.env.XDG_CACHE_HOME ?? path.join(homedir(), ".cache");
     const packages = path.join(cacheHome, "opencode", "packages");
-    const spec = process.env.BILI_OPENCODE_ACP_SPEC;
+    const spec = process.env.TRILLION_OPENCODE_ACP_SPEC;
     if (spec !== undefined && spec.length > 0) {
         // the spec is the package-cache slot name ("opencode-acp@1.18.1");
         // authoritative when present — avoid guessing among cache versions.
@@ -142,13 +143,14 @@ export async function loadLegacyAcp(ctx: { directory?: string; client?: unknown 
         }
     }
     if (found === undefined) return undefined;
-    // acp's server() refuses to arm when BILLION_CONTEXT_PROXY is set; the
+    // acp's server() refuses to arm when BILLION_CONTEXT_PROXY is set (unsetOwnEnv
+    // clears both spellings); the
     // check runs only at entry, so it is unset strictly around the call and
     // restored in finally. Concurrent readers on this event loop see either
     // value only across our own awaits here.
-    const prev = process.env.BILLION_CONTEXT_PROXY;
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
     try {
-        if (prev !== undefined) delete process.env.BILLION_CONTEXT_PROXY;
+        if (prev !== undefined) unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
         const mod = (await import(pathToFileURL(found).href)) as { default?: unknown };
         const server = mod.default;
         if (typeof server !== "function") {
@@ -171,8 +173,8 @@ export async function loadLegacyAcp(ctx: { directory?: string; client?: unknown 
         log(`[trillion-opencode-native] legacy: failed to load ${found}: ${String(err)} — legacy sessions degrade to read-only`);
         return undefined;
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
+        else setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", prev);
     }
 }
 

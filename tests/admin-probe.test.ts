@@ -152,8 +152,8 @@ test("integration: absolute-form management probes answer with real health state
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     const p1 = await makeBili();
     const p2 = await makeBili();
@@ -192,7 +192,7 @@ test("integration: absolute-form management probes answer with real health state
         assert.equal(byName.status, 403, "hostname-targeted cross-instance probe keeps the tunnel marker");
         assert.match(byName.body, /management endpoints are not reachable through the trillion tunnel/);
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         p1.closeAllConnections?.();
         await close(p1);
         p2.closeAllConnections?.();

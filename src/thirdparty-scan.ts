@@ -50,7 +50,7 @@ interface ScanResult {
  *  benign by design when bili's own entry for THAT client drives the session —
  *  the sibling either is absorbed into bili's pipeline (opencode-acp, #920) or
  *  stands down because bili owns the process/traffic (billion-context-pi via
- *  BILLION_CONTEXT_NATIVE / BILLION_CONTEXT_PROXY). No double-compression can
+ *  TRILLION_CONTEXT_NATIVE / TRILLION_CONTEXT_PROXY). No double-compression can
  *  happen there, so no conflict alert (#2045: these auto-disable — no web
  *  popup needed). Everywhere else (wire/plain-proxy mode, other clients) the
  *  same entry IS a real conflict and still warns like any known finding. */
@@ -122,7 +122,7 @@ export function clearScanCache(): void {
 }
 
 export function conflictScanEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-    const v = env.BILI_CONFLICT_SCAN?.trim().toLowerCase();
+    const v = env.TRILLION_CONFLICT_SCAN?.trim().toLowerCase();
     return !(v === "0" || v === "false");
 }
 

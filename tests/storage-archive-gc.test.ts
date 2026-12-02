@@ -18,9 +18,9 @@ import { resolveArchiveAfterDays } from "../src/knobs.ts";
  * collection + optional vacuum.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-archive-gc-")),
     "no-config.json",
 );
@@ -44,11 +44,11 @@ const mkSession = (id: string, msgs: CoreMsg[], lastSeen = 2_000): LegacySession
 } as unknown as LegacySessionLike);
 
 test("archiveAfterDays knob: env > file > default 365; 0 disables", () => {
-    assert.equal(resolveArchiveAfterDays({ BILI_STORAGE_ARCHIVE_AFTER_DAYS: "7" }, undefined), 7);
+    assert.equal(resolveArchiveAfterDays({ TRILLION_STORAGE_ARCHIVE_AFTER_DAYS: "7" }, undefined), 7);
     assert.equal(resolveArchiveAfterDays(undefined, 30), 30);
     assert.equal(resolveArchiveAfterDays(undefined, undefined), 365);
-    assert.equal(resolveArchiveAfterDays({ BILI_STORAGE_ARCHIVE_AFTER_DAYS: "0" }, 30), 0);
-    assert.equal(resolveArchiveAfterDays({ BILI_STORAGE_ARCHIVE_AFTER_DAYS: "garbage" }, undefined), 365);
+    assert.equal(resolveArchiveAfterDays({ TRILLION_STORAGE_ARCHIVE_AFTER_DAYS: "0" }, 30), 0);
+    assert.equal(resolveArchiveAfterDays({ TRILLION_STORAGE_ARCHIVE_AFTER_DAYS: "garbage" }, undefined), 365);
 });
 
 test("archiveSession: tombstone + CAS release; shared rows survive; restore re-ingests", () => {

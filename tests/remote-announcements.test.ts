@@ -6,12 +6,12 @@ import os from "node:os";
 import path from "node:path";
 
 // #5548 P3: remote announcements (GitHub raw feed). Hermetic: XDG_CACHE_HOME
-// isolates throttle + snapshot files, BILI_CONFIG_FILE/XDG_STATE_HOME isolate
+// isolates throttle + snapshot files, TRILLION_CONFIG_FILE/XDG_STATE_HOME isolate
 // the local-source and dismissal-store interplay; feed endpoints are local
 // http servers on OS-assigned ports (no fixed-port assumptions, #360).
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "remote-ann-"));
-process.env.BILI_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
+process.env.TRILLION_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
 process.env.XDG_STATE_HOME = path.join(root, "state");
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 const annDir = path.join(root, "announcements");

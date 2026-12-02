@@ -17,15 +17,15 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 
 const testData = mkdtempSync(path.join(tmpdir(), "bili-capture-"));
 const priorData = process.env.XDG_DATA_HOME;
-const priorStorage = process.env.BILI_STORAGE_UNIFIED;
+const priorStorage = process.env.TRILLION_STORAGE_UNIFIED;
 process.env.XDG_DATA_HOME = testData;
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 _setStoreForTest(new SessionStore({ enabled: false }));
 after(() => {
     if (priorData === undefined) delete process.env.XDG_DATA_HOME;
     else process.env.XDG_DATA_HOME = priorData;
-    if (priorStorage === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-    else process.env.BILI_STORAGE_UNIFIED = priorStorage;
+    if (priorStorage === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+    else process.env.TRILLION_STORAGE_UNIFIED = priorStorage;
     rmrf(testData);
 });
 

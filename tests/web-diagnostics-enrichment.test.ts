@@ -12,7 +12,7 @@ import * as path from "node:path";
 import { buildDiagnostics, _candidateLogReadsForTest, _resetCandidateLogReadsForTest } from "../src/web/diagnostics.js";
 import { isMaskHostsEnabled, setMaskHostsEnabled } from "../src/log-mask.js";
 
-const ENV_KEYS = ["BILI_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
+const ENV_KEYS = ["TRILLION_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
 
 /** Pin every path-relevant env var (unset ones deleted, so homedir fallbacks
  * can never reach the real machine's dirs); restored in finally. */
@@ -76,7 +76,7 @@ function makeFixture(): { root: string; dshHome: string; stateHome: string; conf
 test("#3611 conflict-banner report carries versions, masked config, and evidence-log tail", (t) => {
     const fx = makeFixture();
     t.after(() => rmSync(fx.root, { recursive: true, force: true }));
-    const rep = withEnv({ DSH_HOME: fx.dshHome, XDG_STATE_HOME: fx.stateHome, XDG_CONFIG_HOME: fx.root, XDG_DATA_HOME: fx.root, XDG_CACHE_HOME: fx.root, BILI_CONFIG_FILE: fx.configPath },
+    const rep = withEnv({ DSH_HOME: fx.dshHome, XDG_STATE_HOME: fx.stateHome, XDG_CONFIG_HOME: fx.root, XDG_DATA_HOME: fx.root, XDG_CACHE_HOME: fx.root, TRILLION_CONFIG_FILE: fx.configPath },
         () => buildDiagnostics("conflict-banner"));
     const blob = rep.blob;
 
@@ -115,7 +115,7 @@ test("#3611 conflict-banner report carries versions, masked config, and evidence
     assert.ok(!blob.includes("sk-live-abcdefgh123456789"), "credential in a matched log line is redacted");
     assert.ok(blob.includes("<masked"), "redaction marker visible");
     // #3811: a URL host inside a matched conflict-log line must be masked too —
-    // the tail copies on-disk lines, which under BILI_LOG_MASK_HOSTS=0 keep real hosts.
+    // the tail copies on-disk lines, which under TRILLION_LOG_MASK_HOSTS=0 keep real hosts.
     assert.ok(!blob.includes("tail-relay.internal"), "private relay host in a conflict log line must be masked (#3811)");
 
     // publish discipline: no absolute path of the fixture tree may leak.
@@ -128,7 +128,7 @@ test("#3611 conflict-banner report carries versions, masked config, and evidence
     assert.equal(decodeURIComponent(u.searchParams.get("body") ?? ""), blob);
 });
 
-test("#3811 config host masking is unconditional — publish boundary ignores BILI_LOG_MASK_HOSTS", (t) => {
+test("#3811 config host masking is unconditional — publish boundary ignores TRILLION_LOG_MASK_HOSTS", (t) => {
     const root = mkdtempSync(path.join(os.tmpdir(), "bili-diag-hostmask-"));
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const configPath = path.join(root, "billion-context.json");
@@ -141,7 +141,7 @@ test("#3811 config host masking is unconditional — publish boundary ignores BI
     const prev = isMaskHostsEnabled();
     try {
         setMaskHostsEnabled(false);
-        const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, BILI_CONFIG_FILE: configPath },
+        const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, TRILLION_CONFIG_FILE: configPath },
             () => buildDiagnostics()).blob;
         assert.ok(!blob.includes("open.bigmodel.cn"), "provider-table KEY host masked even with local host-masking OFF");
         assert.ok(!blob.includes("relay.internal.corp"), "upstream VALUE host masked even with local host-masking OFF");
@@ -168,7 +168,7 @@ test("#3611 oversized config is capped with a truncation note", (t) => {
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const configPath = path.join(root, "billion-context.json");
     writeFileSync(configPath, JSON.stringify({ compress: { prompt: "x".repeat(4000) } }));
-    const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, BILI_CONFIG_FILE: configPath },
+    const blob = withEnv({ DSH_HOME: path.join(root, "none"), XDG_STATE_HOME: root, XDG_CONFIG_HOME: root, XDG_DATA_HOME: root, XDG_CACHE_HOME: root, TRILLION_CONFIG_FILE: configPath },
         () => buildDiagnostics()).blob;
     assert.ok(blob.includes("… (truncated,"), "truncation note present");
     const cfgSection = blob.slice(blob.indexOf("--- trillion config (secrets masked) ---"));

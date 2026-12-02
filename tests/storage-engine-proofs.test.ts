@@ -5,7 +5,7 @@
  * STATE-level equality between the legacy files and the unified index. This
  * suite pins the seams that audit found unproven:
  *
- *   WIRE PARITY      — BILI_STORAGE_UNIFIED=full must be invisible on the
+ *   WIRE PARITY      — TRILLION_STORAGE_UNIFIED=full must be invisible on the
  *                      wire: per-turn outbound digests, fold landmarks and
  *                      the final state digest equal the COMMITTED storage
  *                      render goldens, both with a mid-conversation restart
@@ -61,28 +61,28 @@ import { driveWire, WIRES, type Wire } from "./golden-storage-drive.ts";
 import { rmrf } from "./tmp-rm.ts";
 import { ENGPROOF_CHECKS, spawnCorruptIndexChild, stripOneTimeAlignment, viewDigest, viewStateDigest } from "./corrupt-index-child.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // #3400: pin the legacy wire shape. This suite proves STORAGE restart
 // invisibility against committed reference digests; the new default egress
 // image rescale (#3400) changes those digests by design and is covered by its
 // own suite (tests/issue3400-image-rescale.test.ts) — keep the two concerns apart.
-process.env.BILI_IMAGE_RESCALE = "0";
+process.env.TRILLION_IMAGE_RESCALE = "0";
 // #3756 follow-up: the shadow observability lane writes a snapshotShadow blob
 // into session.metadata on armed turns; goldens pin wire+state bytes for the
 // RENDER/STORAGE shape, not observability — keep them free of the new field
 // (the shadow lane has its own suite, tests/snapshot-shadow.test.ts).
-process.env.BILI_SNAPSHOT_SHADOW = "0";
+process.env.TRILLION_SNAPSHOT_SHADOW = "0";
 
 
 // Same hermeticity contract as the corpus suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-engproof-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 const RENDER_ROOT = path.resolve(import.meta.dirname, "golden/storage-render");
@@ -96,7 +96,7 @@ function loadFolded(dir: string): Session {
     fs.cpSync(path.join(CORPUS_ROOT, "folded"), dir, { recursive: true });
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
     const session = store.loadSync("corpus-folded", { protocol: "anthropic", upstreamOrigin: "http://127.0.0.1:8199" });
-    // closeQuietly, not cancelAll: callers run under BILI_STORAGE_UNIFIED=shadow|full,
+    // closeQuietly, not cancelAll: callers run under TRILLION_STORAGE_UNIFIED=shadow|full,
     // so this store holds an index.db handle — Windows rmrf(dir) EBUSY otherwise.
     store.closeQuietly();
     assert.ok(session, "folded corpus case failed to load");
@@ -200,8 +200,8 @@ for (const wire of WIRES) {
 
 test("storage engine: stale-rejected multi-writer build never ingests; the converged disk record does", async () => {
     const dir = tmpdir("bili-engproof-stale-");
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "shadow";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "shadow";
     try {
         const storeA = new SessionStore({ dir, debounceMs: 1, enabled: true });
         const session = loadFolded(path.join(dir, "seed"));
@@ -234,8 +234,8 @@ test("storage engine: stale-rejected multi-writer build never ingests; the conve
             probe.close();
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
@@ -246,8 +246,8 @@ test("storage engine: stale-rejected multi-writer build never ingests; the conve
 
 test("storage engine: load-side import guard skips a hand-aged legacy file (index watermark wins)", async () => {
     const dir = tmpdir("bili-engproof-guard-");
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const session = loadFolded(path.join(dir, "seed"));
         const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
@@ -285,8 +285,8 @@ test("storage engine: load-side import guard skips a hand-aged legacy file (inde
         const blocks = (toLegacyLike(reloaded).state as { blocks: unknown[] }).blocks;
         assert.ok(blocks.length > 0, "stale legacy file re-imported over the newer index state (import guard broken)");
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
@@ -297,9 +297,9 @@ test("storage engine: load-side import guard skips a hand-aged legacy file (inde
 
 test("storage engine: rollback contract — explicit legacy mode serves the identical persisted state", async () => {
     const dir = tmpdir("bili-engproof-rollback-");
-    const prev = process.env.BILI_STORAGE_UNIFIED;
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
     try {
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         const session = loadFolded(path.join(dir, "seed"));
         const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
         await store.writeNow(session);
@@ -322,7 +322,7 @@ test("storage engine: rollback contract — explicit legacy mode serves the iden
         storeFull.closeQuietly();
         const digestFull = viewDigest(toLegacyLike(viaFull));
 
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         const store2 = new SessionStore({ dir, debounceMs: 1, enabled: true });
         const legacy = store2.loadSync("corpus-folded", { protocol: "anthropic", upstreamOrigin: "http://127.0.0.1:8199" });
         store2.closeQuietly();
@@ -338,8 +338,8 @@ test("storage engine: rollback contract — explicit legacy mode serves the iden
         assert.ok(disk, "disk record not found");
         assert.equal(viewDigest(toLegacyLike(legacy)), recordDigest(disk), "rollback: legacy load digest != disk record");
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
@@ -352,7 +352,7 @@ test("storage engine: rollback contract — explicit legacy mode serves the iden
 test("storage engine: a failing sidecar NEVER self-disables — writes keep retrying, reads stay unified", () => {
     const dir = tmpdir("bili-engproof-nodisable-");
     try {
-        const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" }, () => {
+        const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => {
             throw new Error("synthetic legacy-load failure");
         });
         assert.ok(shadow, "sidecar did not open");
@@ -387,9 +387,9 @@ test("storage engine: a failing sidecar NEVER self-disables — writes keep retr
 
 test("storage engine: corrupt index.db makes the boot PROCEED envelope-served — loud alarm, files untouched (#4626/#4816)", { timeout: 180_000 }, async () => {
     const dir = tmpdir("bili-engproof-corrupt-");
-    const prev = process.env.BILI_STORAGE_UNIFIED;
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
     try {
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         const session = loadFolded(path.join(dir, "seed"));
         const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
         await store.writeNow(session);
@@ -414,8 +414,8 @@ test("storage engine: corrupt index.db makes the boot PROCEED envelope-served �
         // in the parent).
         const childEnv: NodeJS.ProcessEnv = {
             ...process.env,
-            BILI_STORAGE_UNIFIED: "full",
-            BILI_PERSIST_ZSTD: "0",
+            TRILLION_STORAGE_UNIFIED: "full",
+            TRILLION_PERSIST_ZSTD: "0",
         };
         const verdict = spawnCorruptIndexChild("engproof", [dir], childEnv);
         assert.equal(verdict.ok, true, verdict.failure ?? "corrupt-index child reported a failed check");
@@ -424,8 +424,8 @@ test("storage engine: corrupt index.db makes the boot PROCEED envelope-served �
             assert.ok(check?.ok, `corrupt-index child check failed/missing: ${name}${check?.detail ? ` — ${check.detail}` : ""}`);
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
@@ -507,7 +507,7 @@ test("storage engine: no SQLite engine -> maybeOpen REFUSES (throw), never silen
         // No-degradation policy: the unified ask cannot be satisfied -> the
         // open must throw (proxy boot then refuses loudly), not return null.
         assert.throws(
-            () => UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" }, () => null),
+            () => UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => null),
             /no SQLite engine available/i,
             "maybeOpen must REFUSE when no SQLite engine is available",
         );
@@ -519,9 +519,9 @@ test("storage engine: no SQLite engine -> maybeOpen REFUSES (throw), never silen
 
 test("storage engine: no SQLite engine -> construction REFUSES (no degradation in any case, 2026-10-30)", async () => {
     const dir = tmpdir("bili-engproof-noengine-e2e-");
-    const prev = process.env.BILI_STORAGE_UNIFIED;
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
     try {
-        process.env.BILI_STORAGE_UNIFIED = "full"; // ask for the unified store
+        process.env.TRILLION_STORAGE_UNIFIED = "full"; // ask for the unified store
         const session = loadFolded(path.join(dir, "seed")); // seed first (it constructs its own store)
         setSqliteEnginesUnavailableForTests(true); // ...now pretend no engine exists
         // #2823 re-pinned (2026-10-30 no-degradation policy): construction
@@ -535,8 +535,8 @@ test("storage engine: no SQLite engine -> construction REFUSES (no degradation i
         assert.ok(!fs.existsSync(path.join(dir, "index.db")), "refused construction must not leave an index.db behind");
     } finally {
         setSqliteEnginesUnavailableForTests(false);
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });

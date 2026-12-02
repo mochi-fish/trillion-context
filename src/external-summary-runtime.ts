@@ -35,7 +35,7 @@ export class ConfiguredSummaryPlan {
         // instead of a credentialRef.
         this.settings = parseExternalSummarySettings(raw, { inlineKeys: true });
         this.sessionId = sessionId;
-        const proxyUrl = env.BILI_UPSTREAM_PROXY?.trim() || undefined;
+        const proxyUrl = env.TRILLION_UPSTREAM_PROXY?.trim() || undefined;
         this.candidates = this.settings.targets.map((target) => {
             try {
                 const key = target.apiKey !== undefined ? target.apiKey : store.resolve(target.credentialRef ?? "", env);

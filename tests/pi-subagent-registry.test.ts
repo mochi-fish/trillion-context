@@ -46,7 +46,7 @@ interface OptsOverrides {
 
 function opts(overrides: OptsOverrides = {}): Parameters<typeof selfRegisterForSession>[1] {
     return {
-        env: { BILLION_CONTEXT_PLUGIN: undefined, BILI_NATIVE_PI: undefined, ...overrides.env } as NodeJS.ProcessEnv,
+        env: { TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_NATIVE_PI: undefined, ...overrides.env } as NodeJS.ProcessEnv,
         agent: overrides.agent ?? "pi",
         // "in" (not ??) so an explicit undefined sid stays undefined — the
         // no-session-id cases depend on it reaching the validator as-is.
@@ -127,12 +127,12 @@ test("#2185: kill switches skip registration; launcher mode does not gate; omp n
     const sid = uniqueSid();
     try {
         const p = tempEntryFile(dir);
-        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { BILLION_CONTEXT_PLUGIN: "0" }, filePath: p })), "kill-switch");
+        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { TRILLION_CONTEXT_PLUGIN: "0" }, filePath: p })), "kill-switch");
         assert.ok(!registry()?.bySession.has(sid));
-        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { BILI_NATIVE_PI: "0" }, filePath: p })), "kill-switch");
+        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { TRILLION_NATIVE_PI: "0" }, filePath: p })), "kill-switch");
         assert.ok(!registry()?.bySession.has(sid));
-        // launcher mode: BILI_PROVIDER_REWRITES present must NOT gate
-        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { BILI_PROVIDER_REWRITES: "{}" }, filePath: p })), "registered");
+        // launcher mode: TRILLION_PROVIDER_REWRITES present must NOT gate
+        assert.equal(selfRegisterForSession({}, opts({ sessionId: sid, env: { TRILLION_PROVIDER_REWRITES: "{}" }, filePath: p })), "registered");
         cleanup(sid);
         // omp lane never registers (and must not even create the store)
         const storeBefore = G[REGISTRY_KEY];
@@ -276,12 +276,12 @@ async function firePiEvent(pi: FakePi, event: string, payload: unknown, ctx: unk
 }
 
 test("#2185: factory wiring — session_start self-registers, session_shutdown disposes", async () => {
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    const prevKill1 = process.env.BILLION_CONTEXT_PLUGIN;
-    const prevKill2 = process.env.BILI_NATIVE_PI;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:1";
-    delete process.env.BILLION_CONTEXT_PLUGIN;
-    delete process.env.BILI_NATIVE_PI;
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    const prevKill1 = process.env.TRILLION_CONTEXT_PLUGIN;
+    const prevKill2 = process.env.TRILLION_NATIVE_PI;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:1";
+    delete process.env.TRILLION_CONTEXT_PLUGIN;
+    delete process.env.TRILLION_NATIVE_PI;
     const sid = uniqueSid();
     try {
         const pi = makeFakePi();
@@ -298,29 +298,29 @@ test("#2185: factory wiring — session_start self-registers, session_shutdown d
         assert.ok(!registry()?.bySession.has(sid), "entry gone after session_shutdown");
     } finally {
         cleanup(sid);
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY; else process.env.BILLION_CONTEXT_PROXY = prevProxy;
-        if (prevKill1 === undefined) delete process.env.BILLION_CONTEXT_PLUGIN; else process.env.BILLION_CONTEXT_PLUGIN = prevKill1;
-        if (prevKill2 === undefined) delete process.env.BILI_NATIVE_PI; else process.env.BILI_NATIVE_PI = prevKill2;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY; else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
+        if (prevKill1 === undefined) delete process.env.TRILLION_CONTEXT_PLUGIN; else process.env.TRILLION_CONTEXT_PLUGIN = prevKill1;
+        if (prevKill2 === undefined) delete process.env.TRILLION_NATIVE_PI; else process.env.TRILLION_NATIVE_PI = prevKill2;
     }
 });
 
 test("#2185: factory wiring — kill switch respected at session_start; omp never registers", async () => {
-    const prevKill = process.env.BILLION_CONTEXT_PLUGIN;
+    const prevKill = process.env.TRILLION_CONTEXT_PLUGIN;
     const sid = uniqueSid();
     try {
-        process.env.BILLION_CONTEXT_PLUGIN = "0";
+        process.env.TRILLION_CONTEXT_PLUGIN = "0";
         const pi = makeFakePi();
         createBiliPlugin("pi")(pi as never);
         await firePiEvent(pi, "session_start", { type: "session_start", reason: "startup" }, { sessionManager: { getSessionId: () => sid } });
         assert.ok(!registry()?.bySession.has(sid), "kill switch: no registration");
 
-        delete process.env.BILLION_CONTEXT_PLUGIN;
+        delete process.env.TRILLION_CONTEXT_PLUGIN;
         const ompPi = makeFakePi();
         createBiliPlugin("omp")(ompPi as never);
         await firePiEvent(ompPi, "session_start", { type: "session_start", reason: "startup" }, { sessionManager: { getSessionId: () => sid } });
         assert.ok(!registry()?.bySession.has(sid), "omp lane must not touch the pi-subagents registry");
     } finally {
         cleanup(sid);
-        if (prevKill === undefined) delete process.env.BILLION_CONTEXT_PLUGIN; else process.env.BILLION_CONTEXT_PLUGIN = prevKill;
+        if (prevKill === undefined) delete process.env.TRILLION_CONTEXT_PLUGIN; else process.env.TRILLION_CONTEXT_PLUGIN = prevKill;
     }
 });

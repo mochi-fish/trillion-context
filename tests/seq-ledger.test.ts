@@ -23,10 +23,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "shadow";
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-seq-ledger-")), "no-config.json");
-process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-seq-ledger-")), "no-config.json");
+process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
 
 import { defaultConfig, createInitialState } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -178,7 +178,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>): Promise<void> {
     try {
         await fn({ bodies, sessionOf: (label) => listSessions().find((s) => s.meta.label === label) as never, url: `http://127.0.0.1:${port}/bili/http://127.0.0.1:${upstreamPort}/v1/chat/completions`, proxy, upstream, store });
     } finally {
-        delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+        delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
         (proxy as http.Server).closeAllConnections?.();
         await new Promise<void>((r) => proxy.close(() => r()));
         (upstream as http.Server).closeAllConnections?.();
@@ -210,7 +210,7 @@ function refOf(s: string): number {
 }
 
 test("S2: snapshot-render prefix refs equal the ledger positions (ref = indexToRef(seq+1))", async () => {
-    process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+    process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
     await withHarness(async (h) => {
         const history = conversation();
         const r1 = await turn(h, "seq-ledger-1", history, history);

@@ -28,7 +28,7 @@ import { join } from "path";
 import { orderSnapshot, resetSessionOrderForTest, resolveSessionOrder, sessionOrderSkeletonOf } from "../src/session-resolve.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 // Hermetic state dirs (same discipline as tests/dsh-persona-continuity.test.ts):
 // without these a rerun hydrates the previous run's persisted skeletons.

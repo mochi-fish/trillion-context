@@ -7,13 +7,13 @@ import path from "node:path";
 // #5548 P1: unified built-in notice registry — the table is the single
 // per-notice wiring point (adding a notice = entry here + i18n keys + the
 // store allowlist id; admin/client/page need no further per-notice code).
-// Hermetic: fresh XDG_STATE_HOME + absent BILI_CONFIG_FILE ⇒ defaults
+// Hermetic: fresh XDG_STATE_HOME + absent TRILLION_CONFIG_FILE ⇒ defaults
 // (promptCache.routing disabled, no rollout override, nothing dismissed).
 
 const stateDir = fs.mkdtempSync(path.join(os.tmpdir(), "notice-reg-state-"));
 const cfgPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "notice-reg-cfg-")), "absent.json");
 process.env.XDG_STATE_HOME = stateDir;
-process.env.BILI_CONFIG_FILE = cfgPath;
+process.env.TRILLION_CONFIG_FILE = cfgPath;
 
 const { NOTICES, visibleNotices } = await import("../src/notices.ts");
 const { PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID, dismissUpgradeNotice } = await import("../src/pck-notice.ts");

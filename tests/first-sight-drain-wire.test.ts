@@ -7,7 +7,7 @@ process.env.NODE_ENV = "test";
 // Activate the staged smooth-transition note for the whole file: the drain
 // switch must SUPPRESS it inside the first-sight window (test 1) while leaving
 // it on the wire in steady state (test 2) — suppression scoped to digestion.
-process.env.BILI_MAX_SHRINK_PER_COMPRESS = "0.3";
+process.env.TRILLION_MAX_SHRINK_PER_COMPRESS = "0.3";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -173,7 +173,7 @@ test("wire: first-sight mass → batched-drain note forwarded, staged note suppr
         assert.ok(fwd.includes(NUDGE_HINT), "nudge fired on the usage report");
         assert.ok(fwd.includes(DRAIN), "batched-drain note rides the first-sight nudge");
         assert.ok(fwd.includes(BATCHED), "note names the ONE batched call");
-        assert.ok(!fwd.includes(STAGED), "smooth-transition note suppressed during digestion (BILI_MAX_SHRINK_PER_COMPRESS is set)");
+        assert.ok(!fwd.includes(STAGED), "smooth-transition note suppressed during digestion (TRILLION_MAX_SHRINK_PER_COMPRESS is set)");
     } finally {
         await closeRig(rig);
     }

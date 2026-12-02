@@ -88,20 +88,20 @@ export const WIRES: Wire[] = ["chat", "anthropic", "responses", "google"];
 
 // Plain-JSON on-disk sessions (BILIZSTD1 would still load, but the golden
 // digests must not depend on codec defaults flipping).
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: same rationale as storage-corpus.test.ts — pin BOTH
 // storage tiers to a hermetic baseline so a developer machine with
 // storage.unified=full in its real billion-context.json cannot flip these
 // wire drives into unified mode (index.db sidecars inside the golden tmp
 // dirs, digest-compare noise).
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-drive-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const MODEL_A = "gpt-golden-a";
 const THRESHOLD = 40 * 1024; // fold once the body crosses this
@@ -451,7 +451,7 @@ function goldenProxyOptions(upstreamPort: number, ctx: number): ProxyOptions {
 
 /** Drive one wire and produce the golden record.
  *
- *  opts.storageUnified ("shadow"|"full") flips BILI_STORAGE_UNIFIED for the
+ *  opts.storageUnified ("shadow"|"full") flips TRILLION_STORAGE_UNIFIED for the
  *  whole drive (storage-engine proof leg: the per-turn outbound digests and
  *  the final state digest must equal the legacy baseline's — storage mode is
  *  invisible on the wire). opts.reloadAfterEdit additionally simulates a
@@ -491,9 +491,9 @@ export async function driveWire(wire: Wire, sessionId = `golden-${wire}`, opts: 
     const tmp = fs.mkdtempSync(path.join(SCRATCH_ROOT, `${wire}-`));
     const sessionsDir = path.join(tmp, "sessions");
     const prevXdg = process.env.XDG_STATE_HOME;
-    const prevUnified = process.env.BILI_STORAGE_UNIFIED;
+    const prevUnified = process.env.TRILLION_STORAGE_UNIFIED;
     process.env.XDG_STATE_HOME = tmp;
-    if (opts.storageUnified) process.env.BILI_STORAGE_UNIFIED = opts.storageUnified;
+    if (opts.storageUnified) process.env.TRILLION_STORAGE_UNIFIED = opts.storageUnified;
     delete process.env.ACP_DUMP_BODY;
     const hist: Item[] = [];
     const ops = makeOps(wire, hist);
@@ -689,8 +689,8 @@ export async function driveWire(wire: Wire, sessionId = `golden-${wire}`, opts: 
         _resetSessionsForTest();
         if (prevXdg === undefined) delete process.env.XDG_STATE_HOME;
         else process.env.XDG_STATE_HOME = prevXdg;
-        if (prevUnified === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevUnified;
+        if (prevUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
         // Kill the in-process re-creators BEFORE rmrf (#3147-B root cause):
         // startServer configures the tee logger unconditionally and its file
         // stream targets tmp/billion-context/bili.log for the process life —

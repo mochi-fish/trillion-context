@@ -153,14 +153,14 @@ const prevXdgState = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-launcher-state-"));
 // A host harness that launches bili (omp, codex, claude) exports its client binary,
 // its proxy URL and its CA into every child process. Inherited here they change what
-// runLaunch launches, because BILI_CLIENT_BIN outranks `client: "pi"`
+// runLaunch launches, because TRILLION_CLIENT_BIN outranks `client: "pi"`
 // (src/launcher.ts:2190), so the injected spawnImpl never matches the fake client and
 // never fires the `exit` this file waits on, hanging the test with no timer or socket
 // left to trace; and they change what the assertions read back from the launched env,
-// where trae then sees NODE_EXTRA_CA_CERTS and kimi sees BILLION_CONTEXT_PROXY.
+// where trae then sees NODE_EXTRA_CA_CERTS and kimi sees TRILLION_CONTEXT_PROXY.
 const inheritedLaunchVars = [
-    "BILI_CLIENT_BIN",
-    "BILLION_CONTEXT_PROXY",
+    "TRILLION_CLIENT_BIN",
+    "TRILLION_CONTEXT_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "SSL_CERT_FILE",
     "HTTPS_PROXY",
@@ -283,7 +283,7 @@ test("buildPiEnv: sets HTTPS_PROXY + NODE_EXTRA_CA_CERTS, preserves baseEnv", ()
     const env = buildPiEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin", ANTHROPIC_API_KEY: "sk-x" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.NODE_EXTRA_CA_CERTS, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.PATH, "/usr/bin");
     assert.equal(env.ANTHROPIC_API_KEY, "sk-x");
 });
@@ -292,7 +292,7 @@ test("buildCodexEnv: sets HTTPS_PROXY + SSL_CERT_FILE, preserves baseEnv", () =>
     const env = buildCodexEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin", OPENAI_API_KEY: "sk-x" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.PATH, "/usr/bin");
     assert.equal(env.OPENAI_API_KEY, "sk-x");
     assert.equal(env.NODE_EXTRA_CA_CERTS, undefined);
@@ -303,7 +303,7 @@ test("buildClaudeEnv: no HTTPS_PROXY + no NODE_EXTRA_CA_CERTS, preserves baseEnv
     assert.equal(env.HTTPS_PROXY, undefined);
     assert.equal(env.HTTP_PROXY, undefined);
     assert.equal(env.NODE_EXTRA_CA_CERTS, undefined);
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.PATH, "/usr/bin");
     assert.equal(env.ANTHROPIC_API_KEY, "sk-x");
     assert.equal(env.SSL_CERT_FILE, undefined);
@@ -523,7 +523,7 @@ test("runLaunch pi: native -e plugin injected only when not installed", async ()
         assert.deepEqual(exitCalls, [0, 0]);
 
         // legacy billion-context-pi entry is a DIFFERENT (usually absent) package
-        // that self-disables under BILLION_CONTEXT_PROXY — it must NOT suppress -e
+        // that self-disables under TRILLION_CONTEXT_PROXY — it must NOT suppress -e
         fs.writeFileSync(path.join(piHome, "settings.json"), JSON.stringify({ packages: ["npm:billion-context-pi"] }));
         clientArgsSeen.length = 0;
         await runLaunch(
@@ -559,9 +559,9 @@ test("runLaunch pi: native -e plugin injected only when not installed", async ()
 });
 
 // #5428: -s pi pins the proxy posture on the child. cli.ts records the pin as
-// overrides.BILI_PI_INLINE="0"; the launch path must layer it onto the child
-// env — stripInheritedProxy does NOT touch BILI_PI_INLINE, so without this a
-// hostile inherited BILI_PI_INLINE=1 would still arm the in-process engine in
+// overrides.TRILLION_PI_INLINE="0"; the launch path must layer it onto the child
+// env — stripInheritedProxy does NOT touch TRILLION_PI_INLINE, so without this a
+// hostile inherited TRILLION_PI_INLINE=1 would still arm the in-process engine in
 // the child while THIS launch's proxy sits idle.
 test("runLaunch pi #5428: -s posture override reaches the child env over a hostile inherited inline var", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-pis-"));
@@ -569,12 +569,12 @@ test("runLaunch pi #5428: -s posture override reaches the child env over a hosti
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
     const prevPiDir = process.env.PI_CODING_AGENT_DIR;
-    const prevInline = process.env.BILI_PI_INLINE;
+    const prevInline = process.env.TRILLION_PI_INLINE;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.PI_CODING_AGENT_DIR;
     // Hostile inheritance: the user's shell exported the inline opt-in.
-    process.env.BILI_PI_INLINE = "1";
+    process.env.TRILLION_PI_INLINE = "1";
     const fakePi = path.join(home, process.platform === "win32" ? "fake-pi.exe" : "fake-pi");
     fs.writeFileSync(fakePi, "");
     process.env.PI_BIN = fakePi;
@@ -626,14 +626,14 @@ test("runLaunch pi #5428: -s posture override reaches the child env over a hosti
             { client: "pi", clientArgs: [], overrides: {} },
             { fetchImpl, fetchHealthInfo, spawnImpl, sleep: () => Promise.resolve() },
         );
-        assert.equal(childEnvs[0]?.BILI_PI_INLINE, "1", "inherited inline var still reaches the child without -s");
+        assert.equal(childEnvs[0]?.TRILLION_PI_INLINE, "1", "inherited inline var still reaches the child without -s");
 
         // -s pi: the pin must beat the inheritance in the child env.
         await runLaunch(
-            { client: "pi", clientArgs: [], overrides: { BILI_PI_INLINE: "0" } },
+            { client: "pi", clientArgs: [], overrides: { TRILLION_PI_INLINE: "0" } },
             { fetchImpl, fetchHealthInfo, spawnImpl, sleep: () => Promise.resolve() },
         );
-        assert.equal(childEnvs[1]?.BILI_PI_INLINE, "0", "-s pin overrides the inherited inline var for the child");
+        assert.equal(childEnvs[1]?.TRILLION_PI_INLINE, "0", "-s pin overrides the inherited inline var for the child");
         assert.deepEqual(exitCalls, [0, 0]);
     } finally {
         process.exit = prevExit;
@@ -644,8 +644,8 @@ test("runLaunch pi #5428: -s posture override reaches the child env over a hosti
         else process.env.PI_BIN = prevPiBin;
         if (prevPiDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
         else process.env.PI_CODING_AGENT_DIR = prevPiDir;
-        if (prevInline === undefined) delete process.env.BILI_PI_INLINE;
-        else process.env.BILI_PI_INLINE = prevInline;
+        if (prevInline === undefined) delete process.env.TRILLION_PI_INLINE;
+        else process.env.TRILLION_PI_INLINE = prevInline;
         if (stubbed) fs.rmSync(distAgent, { force: true });
         rmrf(home);
     }
@@ -733,13 +733,13 @@ test("runLaunch omp #535: refuses launch when http rewrites needed and extension
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-omprefuse-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevOmpDir = process.env.PI_CODING_AGENT_DIR;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.PI_CODING_AGENT_DIR;
-    process.env.BILI_CLIENT_BIN = path.join(home, process.platform === "win32" ? "fake-omp.exe" : "fake-omp");
-    fs.writeFileSync(process.env.BILI_CLIENT_BIN, "");
+    process.env.TRILLION_CLIENT_BIN = path.join(home, process.platform === "win32" ? "fake-omp.exe" : "fake-omp");
+    fs.writeFileSync(process.env.TRILLION_CLIENT_BIN, "");
     const ompHome = path.join(home, ".omp", "agent");
     fs.mkdirSync(ompHome, { recursive: true });
     fs.writeFileSync(path.join(ompHome, "models.yml"), "providers:\n  glm:\n    baseUrl: http://127.0.0.1:8199/v1\n");
@@ -752,7 +752,7 @@ test("runLaunch omp #535: refuses launch when http rewrites needed and extension
 
     const clientArgsSeen: string[][] = [];
     const spawnImpl: SpawnFn = (cmd, args) => {
-        if (cmd === process.env.BILI_CLIENT_BIN) {
+        if (cmd === process.env.TRILLION_CLIENT_BIN) {
             clientArgsSeen.push([...args]);
             const child = makeFakeChild(0);
             const orig = child.on!.bind(child);
@@ -796,8 +796,8 @@ test("runLaunch omp #535: refuses launch when http rewrites needed and extension
         assert.deepEqual(exitCalls, [0]);
     } finally {
         process.exit = prevExit;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
@@ -814,13 +814,13 @@ test("runLaunch hermes #535: proxy env routing, no HERMES_HOME overlay, real con
     const prevUserProfile = process.env.USERPROFILE;
     const prevHermesHome = process.env.HERMES_HOME;
     const prevHttpsProxy = process.env.HTTPS_PROXY;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.HTTPS_PROXY;
     const fakeHermes = path.join(home, process.platform === "win32" ? "fake-hermes.exe" : "fake-hermes");
     fs.writeFileSync(fakeHermes, "");
-    process.env.BILI_CLIENT_BIN = fakeHermes;
+    process.env.TRILLION_CLIENT_BIN = fakeHermes;
     const hermesHome = path.join(home, ".hermes");
     fs.mkdirSync(hermesHome, { recursive: true });
     fs.writeFileSync(
@@ -872,8 +872,8 @@ test("runLaunch hermes #535: proxy env routing, no HERMES_HOME overlay, real con
         assert.equal(after.mtimeMs, configStat.mtimeMs, "real config.yaml untouched");
     } finally {
         process.exit = prevExit;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevHermesHome === undefined) delete process.env.HERMES_HOME;
         else process.env.HERMES_HOME = prevHermesHome;
         if (prevHttpsProxy === undefined) delete process.env.HTTPS_PROXY;
@@ -928,14 +928,14 @@ test("runLaunch omp: native -e plugin injected only when no loadable config entr
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ompe-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevOmpDir = process.env.PI_CODING_AGENT_DIR;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.PI_CODING_AGENT_DIR;
     const fakeOmp = path.join(home, process.platform === "win32" ? "fake-omp.exe" : "fake-omp");
     fs.writeFileSync(fakeOmp, "");
-    process.env.BILI_CLIENT_BIN = fakeOmp;
+    process.env.TRILLION_CLIENT_BIN = fakeOmp;
     const ompHome = path.join(home, ".omp", "agent");
     fs.mkdirSync(ompHome, { recursive: true });
     fs.writeFileSync(path.join(ompHome, "models.yml"), "providers: {}\n");
@@ -1012,8 +1012,8 @@ test("runLaunch omp: native -e plugin injected only when no loadable config entr
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevOmpDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
         else process.env.PI_CODING_AGENT_DIR = prevOmpDir;
         if (stubbed) fs.rmSync(distAgent, { force: true });
@@ -1152,10 +1152,10 @@ test("runLaunch: client exit spares the shared proxy when other watchers remain 
         return child;
     };
     const prevHome = process.env.HOME;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevExit = process.exit;
     process.env.HOME = home;
-    process.env.BILI_CLIENT_BIN = fakeBin;
+    process.env.TRILLION_CLIENT_BIN = fakeBin;
     process.exit = (() => undefined) as typeof process.exit;
     try {
         await runLaunch(
@@ -1170,8 +1170,8 @@ test("runLaunch: client exit spares the shared proxy when other watchers remain 
     } finally {
         process.exit = prevExit;
         process.env.HOME = prevHome;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         rmrf(home);
     }
     assert.equal(proxyKilled, false, "runLaunch exit must spare the instance other sessions are watching");
@@ -1476,7 +1476,7 @@ test("ensureProxyRunning: attach registers opts.parentPid when given, never on s
     );
     assert.equal(spawned, true);
     assert.equal(spawnedHandle.attached, undefined);
-    assert.deepEqual(registrations, [], "spawn must not register (BILI_PARENT_PID already arms the watchdog)");
+    assert.deepEqual(registrations, [], "spawn must not register (TRILLION_PARENT_PID already arms the watchdog)");
 });
 
 // #1335: an unarmed listener is never attached by default, so the post-attach
@@ -1546,7 +1546,7 @@ test("ensureProxyRunning: same lane attaches, different declared lanes spawn sep
     );
     assert.equal(spawnCalls, 1);
     assert.equal(other.attached, undefined);
-    assert.equal(lastSpawnEnv?.BILI_LAUNCHER_LANE, "codex");
+    assert.equal(lastSpawnEnv?.TRILLION_LAUNCHER_LANE, "codex");
 });
 
 test("ensureProxyRunning: armed daemon (no lane) stays shareable with any client lane (#1225)", async () => {
@@ -1581,7 +1581,7 @@ test("ensureProxyRunning: unarmed LANE'D listener is not attached by default —
         {
             spawnImpl: (_cmd, _args, options) => {
                 spawned = true;
-                childToken = options.env?.BILI_LAUNCH_TOKEN ?? "";
+                childToken = options.env?.TRILLION_LAUNCH_TOKEN ?? "";
                 spawnCalls++;
                 return makeFakeChild(42501);
             },
@@ -1614,7 +1614,7 @@ test("ensureProxyRunning: unarmed USER-ZONE daemon (manual `bili start`) is NOT 
         {
             spawnImpl: (_cmd, _args, options) => {
                 spawned = true;
-                childToken = options.env?.BILI_LAUNCH_TOKEN ?? "";
+                childToken = options.env?.TRILLION_LAUNCH_TOKEN ?? "";
                 spawnCalls++;
                 return makeFakeChild(42505);
             },
@@ -1730,7 +1730,7 @@ test("ensureProxyRunning: unverifiable lane'd listener (no watchdog field, pre-#
         {
             spawnImpl: (_cmd, _args, options) => {
                 spawned = true;
-                childToken = options.env?.BILI_LAUNCH_TOKEN ?? "";
+                childToken = options.env?.TRILLION_LAUNCH_TOKEN ?? "";
                 spawnCalls++;
                 return makeFakeChild(42502);
             },
@@ -2083,7 +2083,7 @@ test("ensureProxyRunning: strictPort launcher refuses a different-port starter's
 // Before the fix runLaunch/runTestPi omitted strictPort, so pickAttachable could
 // attach to a compatible proxy on ANY other port — a resident `bili start` is
 // exactly such a candidate (wildcard lane + user-zone exempt from the #1335
-// gate) — and the spawned child got no BILI_STRICT_PORT either, so an EADDRINUSE
+// gate) — and the spawned child got no TRILLION_STRICT_PORT either, so an EADDRINUSE
 // on the requested port silently hopped +1. Either way the client dialed an
 // origin the user did not ask for. port === 0 (omitted) must keep the legacy
 // lane-zone/ephemeral selection untouched.
@@ -2184,7 +2184,7 @@ test("runLaunch: explicit ACP_PORT refuses a different-port compatible proxy and
             },
         );
         assert.equal(spawnCalls, 1, "must NOT attach to the other-port resident daemon");
-        assert.equal(proxyEnv?.BILI_STRICT_PORT, "1", "pinned port must be fail-loud in the spawned child");
+        assert.equal(proxyEnv?.TRILLION_STRICT_PORT, "1", "pinned port must be fail-loud in the spawned child");
         const i = (proxyArgs ?? []).indexOf("--port");
         assert.ok(i >= 0 && proxyArgs![i + 1] === "8787", "spawned proxy binds the exact requested port");
         assert.equal(clientSeen.proxy, "http://127.0.0.1:8787", "client dials the requested origin");
@@ -2343,7 +2343,7 @@ test("runLaunch: omitted ACP_PORT rides a lane-less user-zone daemon only when a
     }
 });
 
-test("runTestPi: explicit ACP_PORT pins the spawned proxy to the exact port with BILI_STRICT_PORT (#2177)", async () => {
+test("runTestPi: explicit ACP_PORT pins the spawned proxy to the exact port with TRILLION_STRICT_PORT (#2177)", async () => {
     const env = piLaunchEnv();
     const ex = stubProcessExit();
     try {
@@ -2367,7 +2367,7 @@ test("runTestPi: explicit ACP_PORT pins the spawned proxy to the exact port with
             },
         );
         assert.equal(spawnCalls, 1);
-        assert.equal(proxyEnv?.BILI_STRICT_PORT, "1", "pinned port must be fail-loud in the spawned child");
+        assert.equal(proxyEnv?.TRILLION_STRICT_PORT, "1", "pinned port must be fail-loud in the spawned child");
         assert.equal(clientSeen.proxy, "http://127.0.0.1:8787", "client dials the requested origin");
         assert.deepEqual(ex.calls, [0]);
     } finally {
@@ -2387,7 +2387,7 @@ test("ensureProxyRunning: active starting marker of a different lane → spawns 
             {
                 spawnImpl: (_cmd, _args, options) => {
                     spawnCalls++;
-                    spawnedLane = options.env?.BILI_LAUNCHER_LANE;
+                    spawnedLane = options.env?.TRILLION_LAUNCHER_LANE;
                     return makeFakeChild(42462);
                 },
                 fetchImpl: async () => ({ ok: true }),
@@ -2430,7 +2430,7 @@ test("ensureProxyRunning: incompatible recorded instance (modelWindows) is not a
     assert.equal(handle.attached, undefined);
 });
 
-// #2195: BILI_LAUNCHER_* / BILI_STRICT_PORT are launcher→child channels, not
+// #2195: TRILLION_LAUNCHER_* / TRILLION_STRICT_PORT are launcher→child channels, not
 // user configuration. A copy inherited from the launcher's own env (a host
 // that exported one, or a harness that injected it) must never ride into the
 // spawned proxy when THIS launch derives nothing for it: a stale window map
@@ -2438,13 +2438,13 @@ test("ensureProxyRunning: incompatible recorded instance (modelWindows) is not a
 // attach with model-windows-mismatch, while the twin-collision guard then
 // kills the replacement spawn.
 test("ensureProxyRunning: inherited launcher channels never leak into the spawn env (#2195)", async () => {
-    const keys = ["BILI_LAUNCHER_LANE", "BILI_LAUNCHER_MODEL_WINDOWS", "BILI_LAUNCHER_MODEL_MAX_OUTPUTS", "BILI_STRICT_PORT"] as const;
+    const keys = ["TRILLION_LAUNCHER_LANE", "TRILLION_LAUNCHER_MODEL_WINDOWS", "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS", "TRILLION_STRICT_PORT"] as const;
     const prev = new Map<string, string | undefined>();
     for (const key of keys) prev.set(key, process.env[key]);
-    process.env.BILI_LAUNCHER_LANE = "stale-lane";
-    process.env.BILI_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "stale-model": 60000 });
-    process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "stale-model": 8192 });
-    process.env.BILI_STRICT_PORT = "1";
+    process.env.TRILLION_LAUNCHER_LANE = "stale-lane";
+    process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "stale-model": 60000 });
+    process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "stale-model": 8192 });
+    process.env.TRILLION_STRICT_PORT = "1";
     try {
         let spawnEnv: NodeJS.ProcessEnv | undefined;
         const handle = await ensureProxyRunning(
@@ -2462,10 +2462,10 @@ test("ensureProxyRunning: inherited launcher channels never leak into the spawn 
             },
         );
         assert.ok(handle.child, "the launch still spawns");
-        assert.equal(spawnEnv?.BILI_LAUNCHER_LANE, "codex", "this launch's own lane still crosses the boundary");
-        assert.equal(spawnEnv?.BILI_LAUNCHER_MODEL_WINDOWS, undefined, "a stale inherited window map must not leak (#2195)");
-        assert.equal(spawnEnv?.BILI_LAUNCHER_MODEL_MAX_OUTPUTS, undefined, "a stale inherited max-output map must not leak (#2195)");
-        assert.equal(spawnEnv?.BILI_STRICT_PORT, undefined, "strictness is re-derived per launch, never inherited");
+        assert.equal(spawnEnv?.TRILLION_LAUNCHER_LANE, "codex", "this launch's own lane still crosses the boundary");
+        assert.equal(spawnEnv?.TRILLION_LAUNCHER_MODEL_WINDOWS, undefined, "a stale inherited window map must not leak (#2195)");
+        assert.equal(spawnEnv?.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS, undefined, "a stale inherited max-output map must not leak (#2195)");
+        assert.equal(spawnEnv?.TRILLION_STRICT_PORT, undefined, "strictness is re-derived per launch, never inherited");
     } finally {
         for (const key of keys) {
             const value = prev.get(key);
@@ -2499,8 +2499,8 @@ test("ensureProxyRunning: this launch's own window map still reaches the child (
             scriptPath: FP_SCRIPT,
         },
     );
-    assert.deepEqual(JSON.parse(String(spawnEnv?.BILI_LAUNCHER_MODEL_WINDOWS)), { "m1": 60000 });
-    assert.deepEqual(JSON.parse(String(spawnEnv?.BILI_LAUNCHER_MODEL_MAX_OUTPUTS)), { "m1": 4096 });
+    assert.deepEqual(JSON.parse(String(spawnEnv?.TRILLION_LAUNCHER_MODEL_WINDOWS)), { "m1": 60000 });
+    assert.deepEqual(JSON.parse(String(spawnEnv?.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS)), { "m1": 4096 });
 });
 
 // #2195: the strip above drops every inherited launcher channel; strictPort is
@@ -2522,7 +2522,7 @@ test("ensureProxyRunning: this launch's own strictPort still reaches the child (
             scriptPath: FP_SCRIPT,
         },
     );
-    assert.equal(spawnEnv?.BILI_STRICT_PORT, "1", "strictness set by THIS launch still crosses the boundary");
+    assert.equal(spawnEnv?.TRILLION_STRICT_PORT, "1", "strictness set by THIS launch still crosses the boundary");
 });
 
 test("ensureProxyRunning: dead recorded pid is ignored (no attach)", async () => {
@@ -2654,7 +2654,7 @@ test("ensureProxyRunning: starter claims marker before spawning and clears it wh
         let childToken = "";
         let markerTokenAtSpawn: string | undefined;
         const spawnImpl: SpawnFn = (_cmd, _args, options) => {
-            childToken = (options.env?.BILI_LAUNCH_TOKEN as string) ?? "";
+            childToken = (options.env?.TRILLION_LAUNCH_TOKEN as string) ?? "";
             markerTokenAtSpawn = readStartingMarker()?.token;
             return makeFakeChild(42454);
         };
@@ -2747,7 +2747,7 @@ test("ensureProxyRunning: unreadable starting marker is self-healed — removed,
         let markerTokenAtSpawn: string | undefined;
         const spawnImpl: SpawnFn = (_cmd, _args, options) => {
             spawnCalls++;
-            childToken = (options.env?.BILI_LAUNCH_TOKEN as string) ?? "";
+            childToken = (options.env?.TRILLION_LAUNCH_TOKEN as string) ?? "";
             markerTokenAtSpawn = readStartingMarker()?.token;
             return makeFakeChild(42460);
         };
@@ -2869,9 +2869,9 @@ test("ensureProxyRunning: explicit port is honored verbatim (no ephemeral reassi
 test("ensureProxyRunning: launchToken handshake returns the child's real port (#407)", async () => {
     let handshaked: InstanceFile | undefined;
     const spawnImpl: SpawnFn = (_cmd, _args, options) => {
-        const token = (options.env?.BILI_LAUNCH_TOKEN as string) ?? "";
-        const parentPid = Number(options.env?.BILI_PARENT_PID);
-        assert.ok(token.length > 0, "spawn env carries BILI_LAUNCH_TOKEN");
+        const token = (options.env?.TRILLION_LAUNCH_TOKEN as string) ?? "";
+        const parentPid = Number(options.env?.TRILLION_PARENT_PID);
+        assert.ok(token.length > 0, "spawn env carries TRILLION_LAUNCH_TOKEN");
         assert.equal(parentPid, process.pid);
         setImmediate(() => {
             handshaked = recordedInstance({ origin: "http://127.0.0.1:8799", port: 8799, launchToken: token });
@@ -2943,7 +2943,7 @@ test("stopProxy: POSIX kills the owned child, win32 defers to the parent-gone wa
     };
     stopProxy({ origin: "http://127.0.0.1:8787", port: 8787, child });
     if (process.platform === "win32") {
-        assert.equal(killed, false, "win32 child.kill is TerminateProcess (no flush) — shutdown belongs to BILI_PARENT_PID watcher");
+        assert.equal(killed, false, "win32 child.kill is TerminateProcess (no flush) — shutdown belongs to TRILLION_PARENT_PID watcher");
     } else {
         assert.equal(killed, true);
     }
@@ -3503,14 +3503,14 @@ test("buildCodexEnv: no base-URL lane → NO_PROXY untouched even with proxy set
     assert.equal(env.no_proxy, undefined);
 });
 
-test("buildPiEnv: http rewrites → BILI_PROVIDER_REWRITES manifest (#535 file-free routing)", () => {
+test("buildPiEnv: http rewrites → TRILLION_PROVIDER_REWRITES manifest (#535 file-free routing)", () => {
     const env = buildPiEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin" }, [
         { key: "a", realUpstream: "http://example.com/v1" },
         { key: "b", realUpstream: "http://other.example.com" },
     ]);
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
-    const manifest = JSON.parse(env.BILI_PROVIDER_REWRITES ?? "null");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    const manifest = JSON.parse(env.TRILLION_PROVIDER_REWRITES ?? "null");
     assert.deepEqual(manifest, {
         a: "http://127.0.0.1:8787/bili/http://example.com/v1",
         b: "http://127.0.0.1:8787/bili/http://other.example.com",
@@ -3519,7 +3519,7 @@ test("buildPiEnv: http rewrites → BILI_PROVIDER_REWRITES manifest (#535 file-f
 
 test("buildPiEnv: no rewrites → no manifest env", () => {
     const env = buildPiEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin" }, []);
-    assert.equal(env.BILI_PROVIDER_REWRITES, undefined);
+    assert.equal(env.TRILLION_PROVIDER_REWRITES, undefined);
 });
 
 test("buildPiEnv: empty-key/empty-upstream entries skipped", () => {
@@ -3527,14 +3527,14 @@ test("buildPiEnv: empty-key/empty-upstream entries skipped", () => {
         { key: "", realUpstream: "http://example.com/v1" },
         { key: "b", realUpstream: "" },
     ]);
-    assert.equal(env.BILI_PROVIDER_REWRITES, undefined);
+    assert.equal(env.TRILLION_PROVIDER_REWRITES, undefined);
 });
 
-test("buildPiEnv: exports BILI_NON_HTTP_PROVIDERS only when non-http providers are listed (#1392)", () => {
+test("buildPiEnv: exports TRILLION_NON_HTTP_PROVIDERS only when non-http providers are listed (#1392)", () => {
     const env = buildPiEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin" }, [], [], [], ["claude-bridge"]);
-    assert.equal(env.BILI_NON_HTTP_PROVIDERS, "claude-bridge");
+    assert.equal(env.TRILLION_NON_HTTP_PROVIDERS, "claude-bridge");
     const bare = buildPiEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { PATH: "/usr/bin" });
-    assert.equal(bare.BILI_NON_HTTP_PROVIDERS, undefined);
+    assert.equal(bare.TRILLION_NON_HTTP_PROVIDERS, undefined);
 });
 
 test("resolveNonHttpProviders: providers-table compactionOptIn ∪ env list, deduped (#1392)", () => {
@@ -3549,8 +3549,8 @@ test("resolveNonHttpProviders: providers-table compactionOptIn ∪ env list, ded
             "https://api.anthropic.com": { compactionOptIn: true },
         },
     }), "utf8");
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
     try {
         // Only strictly-true compactionOptIn opts a provider id in: false,
         // "yes", and absent are ignored. URL-shaped entries with the field set
@@ -3558,9 +3558,9 @@ test("resolveNonHttpProviders: providers-table compactionOptIn ∪ env list, ded
         // baseUrls) but keep deterministic order: config iteration order.
         assert.deepEqual(resolveNonHttpProviders({}), ["claude-bridge", "https://api.anthropic.com"]);
         // Env ∪ file, deduped: claude-bridge (both sources) + z (env-only).
-        assert.deepEqual(resolveNonHttpProviders({ BILI_NON_HTTP_PROVIDERS: "claude-bridge,z" }), ["claude-bridge", "https://api.anthropic.com", "z"]);
+        assert.deepEqual(resolveNonHttpProviders({ TRILLION_NON_HTTP_PROVIDERS: "claude-bridge,z" }), ["claude-bridge", "https://api.anthropic.com", "z"]);
     } finally {
-        if (prevCfg === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevCfg;
+        if (prevCfg === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevCfg;
         rmrf(dir);
     }
 });
@@ -3575,7 +3575,7 @@ test("stripInheritedProxy: removes generic proxy redirector vars, keeps the rest
         ALL_PROXY: "http://corp:20172",
         no_proxy: "127.0.0.1",
         NO_PROXY: "127.0.0.1",
-        BILI_UPSTREAM_PROXY: "http://relay:9999",
+        TRILLION_UPSTREAM_PROXY: "http://relay:9999",
         PATH: "/usr/bin",
         HOME: "/home/dog",
     });
@@ -3585,7 +3585,7 @@ test("stripInheritedProxy: removes generic proxy redirector vars, keeps the rest
     // #535: no_proxy/NO_PROXY are stripped too — an inherited exclusion list
     // could punch holes in the proxy routing we inject (hermes/httpx honors
     // no_proxy per-URL).
-    assert.equal(cleaned.BILI_UPSTREAM_PROXY, "http://relay:9999", "BILI_UPSTREAM_PROXY kept (explicit chaining)");
+    assert.equal(cleaned.TRILLION_UPSTREAM_PROXY, "http://relay:9999", "TRILLION_UPSTREAM_PROXY kept (explicit chaining)");
     assert.equal(cleaned.PATH, "/usr/bin", "PATH kept");
     assert.equal(cleaned.HOME, "/home/dog", "HOME kept");
 });
@@ -3594,15 +3594,15 @@ test("stripInheritedProxy: removes generic proxy redirector vars, keeps the rest
 // mode) must keep the user's OWN proxy vars while losing every internal channel.
 test("stripInternalLauncherChannels: #3521 removes only the internal channels, keeps user proxy vars", () => {
     const cleaned = stripInternalLauncherChannels({
-        BILI_LAUNCHER_LANE: "pi",
-        BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ "stale-model": 12345 }),
-        BILI_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify({ "stale-model": 999 }),
-        BILI_STRICT_PORT: "1",
+        TRILLION_LAUNCHER_LANE: "pi",
+        TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ "stale-model": 12345 }),
+        TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify({ "stale-model": 999 }),
+        TRILLION_STRICT_PORT: "1",
         http_proxy: "http://corp:20172",
         HTTPS_PROXY: "http://corp:20172",
         PATH: "/usr/bin",
     });
-    for (const k of ["BILI_LAUNCHER_LANE", "BILI_LAUNCHER_MODEL_WINDOWS", "BILI_LAUNCHER_MODEL_MAX_OUTPUTS", "BILI_STRICT_PORT"]) {
+    for (const k of ["TRILLION_LAUNCHER_LANE", "TRILLION_LAUNCHER_MODEL_WINDOWS", "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS", "TRILLION_STRICT_PORT"]) {
         assert.equal(cleaned[k], undefined, `${k} should be stripped`);
     }
     assert.equal(cleaned.http_proxy, "http://corp:20172", "user's own lowercase proxy var survives");
@@ -3612,20 +3612,20 @@ test("stripInternalLauncherChannels: #3521 removes only the internal channels, k
 
 // #3521: internal launcher channels are not user configuration — a value left
 // behind by an earlier spawn must not survive sanitization, while user-facing
-// env (BILI_MITM_DOMAINS is the config twin of mitm.domains) must.
+// env (TRILLION_MITM_DOMAINS is the config twin of mitm.domains) must.
 test("stripInheritedProxy: #3521 strips inherited internal launcher channels, keeps user-facing vars", () => {
     const cleaned = stripInheritedProxy({
-        BILI_LAUNCHER_LANE: "pi",
-        BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ "stale-model": 12345 }),
-        BILI_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify({ "stale-model": 999 }),
-        BILI_STRICT_PORT: "1",
-        BILI_MITM_DOMAINS: "api.example.com",
+        TRILLION_LAUNCHER_LANE: "pi",
+        TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ "stale-model": 12345 }),
+        TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS: JSON.stringify({ "stale-model": 999 }),
+        TRILLION_STRICT_PORT: "1",
+        TRILLION_MITM_DOMAINS: "api.example.com",
         PATH: "/usr/bin",
     });
-    for (const k of ["BILI_LAUNCHER_LANE", "BILI_LAUNCHER_MODEL_WINDOWS", "BILI_LAUNCHER_MODEL_MAX_OUTPUTS", "BILI_STRICT_PORT"]) {
+    for (const k of ["TRILLION_LAUNCHER_LANE", "TRILLION_LAUNCHER_MODEL_WINDOWS", "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS", "TRILLION_STRICT_PORT"]) {
         assert.equal(cleaned[k], undefined, `${k} should be stripped`);
     }
-    assert.equal(cleaned.BILI_MITM_DOMAINS, "api.example.com", "user-facing mitm domains kept");
+    assert.equal(cleaned.TRILLION_MITM_DOMAINS, "api.example.com", "user-facing mitm domains kept");
     assert.equal(cleaned.PATH, "/usr/bin", "PATH kept");
 });
 
@@ -3635,7 +3635,7 @@ test("stripInheritedProxy: #3521 strips inherited internal launcher channels, ke
 // options fail attach (model-windows-mismatch) and die on the twin-collision
 // path. Current options are still injected fresh on top of the clean env.
 test("ensureProxyRunning: #3521 inherited launcher channels never reach the spawned proxy", async () => {
-    const channelKeys = ["BILI_LAUNCHER_LANE", "BILI_LAUNCHER_MODEL_WINDOWS", "BILI_LAUNCHER_MODEL_MAX_OUTPUTS", "BILI_STRICT_PORT"] as const;
+    const channelKeys = ["TRILLION_LAUNCHER_LANE", "TRILLION_LAUNCHER_MODEL_WINDOWS", "TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS", "TRILLION_STRICT_PORT"] as const;
     const saved: Record<string, string | undefined> = {};
     for (const k of channelKeys) saved[k] = process.env[k];
     let liveInst: InstanceFile | undefined;
@@ -3647,7 +3647,7 @@ test("ensureProxyRunning: #3521 inherited launcher channels never reach the spaw
         // The child records whatever lane/windows it was handed — here the
         // poisoned values, so launch two below cannot attach (lane-mismatch)
         // and must spawn, exactly like the real repro.
-        liveInst = recordedInstance({ pid, lane: env.BILI_LAUNCHER_LANE ?? "stale-lane", modelWindows: { "stale-model": 12345 }, launchToken: env.BILI_LAUNCH_TOKEN });
+        liveInst = recordedInstance({ pid, lane: env.TRILLION_LAUNCHER_LANE ?? "stale-lane", modelWindows: { "stale-model": 12345 }, launchToken: env.TRILLION_LAUNCH_TOKEN });
         return makeFakeChild(pid);
     };
     const deps = {
@@ -3659,10 +3659,10 @@ test("ensureProxyRunning: #3521 inherited launcher channels never reach the spaw
         scriptPath: FP_SCRIPT,
     };
     try {
-        process.env.BILI_LAUNCHER_LANE = "stale-lane";
-        process.env.BILI_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "stale-model": 12345 });
-        process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "stale-model": 999 });
-        process.env.BILI_STRICT_PORT = "1";
+        process.env.TRILLION_LAUNCHER_LANE = "stale-lane";
+        process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "stale-model": 12345 });
+        process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "stale-model": 999 });
+        process.env.TRILLION_STRICT_PORT = "1";
 
         await ensureProxyRunning(
             { host: "127.0.0.1", port: 8787, passthrough: false, debug: false },
@@ -3687,10 +3687,10 @@ test("ensureProxyRunning: #3521 inherited launcher channels never reach the spaw
             deps,
         );
         assert.equal(spawns.length, 2, "lane-mismatch against the recorded stale lane forces a fresh spawn");
-        assert.equal(spawns[1].BILI_LAUNCHER_LANE, "pi", "current lane is injected fresh");
-        assert.equal(spawns[1].BILI_LAUNCHER_MODEL_WINDOWS, JSON.stringify({ "current-model": 200000 }), "current windows replace, not merge with, stale ones");
-        assert.equal(spawns[1].BILI_LAUNCHER_MODEL_MAX_OUTPUTS, JSON.stringify({ "current-model": 64000 }), "current max outputs replace, not merge with, stale ones");
-        assert.equal(spawns[1].BILI_STRICT_PORT, "1", "explicit strict port still crosses the boundary");
+        assert.equal(spawns[1].TRILLION_LAUNCHER_LANE, "pi", "current lane is injected fresh");
+        assert.equal(spawns[1].TRILLION_LAUNCHER_MODEL_WINDOWS, JSON.stringify({ "current-model": 200000 }), "current windows replace, not merge with, stale ones");
+        assert.equal(spawns[1].TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS, JSON.stringify({ "current-model": 64000 }), "current max outputs replace, not merge with, stale ones");
+        assert.equal(spawns[1].TRILLION_STRICT_PORT, "1", "explicit strict port still crosses the boundary");
     } finally {
         for (const k of channelKeys) {
             if (saved[k] === undefined) delete process.env[k];
@@ -3916,7 +3916,7 @@ test("prepareOpencodeHttpRewrite: writes rewritten copy from a JSONC user config
         // #920: the acp entry is stripped from the clone — the thin plugin
         // imports the package as a library; its spec rides along via env.
         assert.deepEqual(rewritten.plugin, []);
-        assert.equal(spawnEnv["BILI_OPENCODE_ACP_SPEC"], "opencode-acp@latest");
+        assert.equal(spawnEnv["TRILLION_OPENCODE_ACP_SPEC"], "opencode-acp@latest");
         assert.deepEqual(rewritten.compaction, { auto: false });
         assert.equal(fs.readFileSync(cfgFile, "utf8"), original);
         // the caller's merged root must stay pristine (rewrite happens on a clone)
@@ -3961,13 +3961,13 @@ test("prepareOpencodeHttpRewrite: strips opencode-acp entries in all spec forms 
         assert.deepEqual(out.plugin, ["my-opencode-acp-fork", "some-other-plugin", "/opt/bili/dist/agent/opencode.js"]);
         assert.deepEqual(out.plugins, []);
         // first stripped spec wins — the copy the host would have loaded first
-        assert.equal(spawnEnv["BILI_OPENCODE_ACP_SPEC"], "opencode-acp@latest");
+        assert.equal(spawnEnv["TRILLION_OPENCODE_ACP_SPEC"], "opencode-acp@latest");
         rmrf(path.dirname(tmpFile));
         // no acp entries → env untouched
         const env2: NodeJS.ProcessEnv = {};
         const plain = prepareOpencodeHttpRewrite({ plugin: ["other"], provider: {} }, "http://127.0.0.1:8787", [], [], "/opt/p.js", false, env2);
         assert.ok(plain);
-        assert.equal(env2["BILI_OPENCODE_ACP_SPEC"], undefined);
+        assert.equal(env2["TRILLION_OPENCODE_ACP_SPEC"], undefined);
         rmrf(path.dirname(plain));
     } finally {
         rmrf(dir);
@@ -4511,8 +4511,8 @@ test("prepareCodexHome: no real config → overlay holds only the bili MCP block
         assert.equal((txt.match(/\[mcp_servers\.bili\]/g) ?? []).length, 1);
         assert.ok(txt.includes(`command = ${JSON.stringify(process.execPath)}`));
         assert.match(txt, /args = \[.*mcp\.js.*\]/);
-        assert.ok(txt.includes(`BILI_MCP_PROXY = ${JSON.stringify(origin)}`));
-        assert.ok(txt.includes(`BILI_CONVERSATION_ID = ${JSON.stringify(cid)}`));
+        assert.ok(txt.includes(`TRILLION_MCP_PROXY = ${JSON.stringify(origin)}`));
+        assert.ok(txt.includes(`TRILLION_CONVERSATION_ID = ${JSON.stringify(cid)}`));
         // the command value must be a quoted TOML basic string — only then does a spaced/quoted Windows path survive being read from the file
         assert.match(txt, /^command = ".+"$/m);
         const authStat = fs.lstatSync(path.join(overlay, "auth.json"));
@@ -4558,7 +4558,7 @@ test("prepareCodexHome: pre-existing [mcp_servers.bili] is replaced, never dupli
                 "[mcp_servers.bili]",
                 "command = \"/old/path/node\"",
                 "args = [\"/old/mcp.js\"]",
-                "env = { BILI_MCP_PROXY = \"http://old:1\" }",
+                "env = { TRILLION_MCP_PROXY = \"http://old:1\" }",
                 "",
                 "[other_table]",
                 "keep = \"me\"",
@@ -4571,7 +4571,7 @@ test("prepareCodexHome: pre-existing [mcp_servers.bili] is replaced, never dupli
         assert.equal((txt.match(/\[mcp_servers\.bili\]/g) ?? []).length, 1, "exactly one bili block");
         assert.ok(!txt.includes("/old/path/node"), "stale install block removed");
         assert.ok(!txt.includes("http://old:1"), "stale proxy origin removed");
-        assert.ok(txt.includes(`BILI_CONVERSATION_ID = ${JSON.stringify("conv-3")}`), "per-spawn conversation id added");
+        assert.ok(txt.includes(`TRILLION_CONVERSATION_ID = ${JSON.stringify("conv-3")}`), "per-spawn conversation id added");
         assert.ok(txt.includes('model = "gpt-5"'), "unrelated top-level key kept");
         assert.ok(txt.includes('[other_table]') && txt.includes('keep = "me"'), "unrelated table kept");
         rmrf(overlay);
@@ -4629,7 +4629,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         return;
     }
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-launch-"));
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevDshHome = process.env.DSH_HOME;
     const prevNoProxy = process.env.NO_PROXY;
     const dshHome = path.join(home, ".dsh");
@@ -4674,7 +4674,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
     assert.equal(writeDshClientShimFiles(path.join(`${dshHome}-bili`, "node_modules", "@mochi-fish", "trillion-context"), hostFixture, clientFixture, "0.1.169"), true);
     const fakeDsh = path.join(dshTree, "bin", process.platform === "win32" ? "fake-dsh.exe" : "fake-dsh");
     fs.writeFileSync(fakeDsh, "");
-    process.env.BILI_CLIENT_BIN = fakeDsh;
+    process.env.TRILLION_CLIENT_BIN = fakeDsh;
     process.env.DSH_HOME = dshHome;
     process.env.NO_PROXY = "localhost,.corp";
 
@@ -4714,7 +4714,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         );
         assert.equal(envSeen.length, 1);
         const seenEnv = envSeen[0];
-        const origin = seenEnv.BILLION_CONTEXT_PROXY;
+        const origin = seenEnv.TRILLION_CONTEXT_PROXY;
         assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)));
         assert.equal(seenEnv.DEEPSEEK_BASE_URL, `${origin}/bili/https://api.deepseek.com`);
         // Session identity for the proxy: forces dsh's pi-ai stack to stamp
@@ -4743,7 +4743,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         assert.ok(fs.lstatSync(path.join(overlay, "profiles")).isSymbolicLink());
         // The MITM whitelist carries the non-loopback https host.
         assert.ok(proxyEnvs.length > 0);
-        assert.ok(String(proxyEnvs[0].BILI_MITM_DOMAINS).split(",").includes("api.anthropic.com"));
+        assert.ok(String(proxyEnvs[0].TRILLION_MITM_DOMAINS).split(",").includes("api.anthropic.com"));
         // /acp command injection: --patch flag spliced before user args, and
         // the patch overlay file exists pointing at our bundled cordis plugin.
         const patchFile = path.join(overlay, ".bili-acp.patch.yml");
@@ -4763,8 +4763,8 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         rmrf(overlay);
     } finally {
         process.exit = prevExit;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevDshHome === undefined) delete process.env.DSH_HOME;
         else process.env.DSH_HOME = prevDshHome;
         if (prevNoProxy === undefined) delete process.env.NO_PROXY;
@@ -4775,7 +4775,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
 
 test("runLaunch dsh: no loopback custom providers — no DSH_HOME overlay (#535 phase 4)", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-launch-"));
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevDshHome = process.env.DSH_HOME;
     const dshHome = path.join(home, ".dsh");
     fs.mkdirSync(dshHome);
@@ -4790,7 +4790,7 @@ test("runLaunch dsh: no loopback custom providers — no DSH_HOME overlay (#535 
     );
     const fakeDsh = path.join(home, process.platform === "win32" ? "fake-dsh.exe" : "fake-dsh");
     fs.writeFileSync(fakeDsh, "");
-    process.env.BILI_CLIENT_BIN = fakeDsh;
+    process.env.TRILLION_CLIENT_BIN = fakeDsh;
     process.env.DSH_HOME = dshHome;
 
     const envSeen: NodeJS.ProcessEnv[] = [];
@@ -4821,7 +4821,7 @@ test("runLaunch dsh: no loopback custom providers — no DSH_HOME overlay (#535 
         );
         assert.equal(envSeen.length, 1);
         const seenEnv = envSeen[0];
-        const origin = seenEnv.BILLION_CONTEXT_PROXY;
+        const origin = seenEnv.TRILLION_CONTEXT_PROXY;
         assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)));
         // The single non-loopback https provider still rides cert MITM...
         assert.equal(seenEnv.HTTPS_PROXY, origin);
@@ -4834,8 +4834,8 @@ test("runLaunch dsh: no loopback custom providers — no DSH_HOME overlay (#535 
         assert.ok(fs.existsSync(path.join(`${dshHome}-bili`, ".bili-acp.patch.yml")));
     } finally {
         process.exit = prevExit;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevDshHome === undefined) delete process.env.DSH_HOME;
         else process.env.DSH_HOME = prevDshHome;
         rmrf(home);
@@ -4847,15 +4847,15 @@ test("resolveNodeRuntime: a live Node executable wins without consulting PATH (#
     assert.equal(resolveNodeRuntime("C:/nodejs/node.exe", {}, "win32", () => false), "C:/nodejs/node.exe");
 });
 
-test("resolveNodeRuntime: non-Node host uses the BILLION_CONTEXT_NODE override when it exists", () => {
+test("resolveNodeRuntime: non-Node host uses the TRILLION_CONTEXT_NODE override when it exists", () => {
     const exists = (p: string): boolean => p === "/opt/runtimes/node";
     assert.equal(
-        resolveNodeRuntime("/usr/bin/opencode", { BILLION_CONTEXT_NODE: "  /opt/runtimes/node ", PATH: "" }, "linux", exists),
+        resolveNodeRuntime("/usr/bin/opencode", { TRILLION_CONTEXT_NODE: "  /opt/runtimes/node ", PATH: "" }, "linux", exists),
         "/opt/runtimes/node",
     );
     // an override pointing at a missing file is ignored — the PATH search still runs
     assert.equal(
-        resolveNodeRuntime("/usr/bin/opencode", { BILLION_CONTEXT_NODE: "/missing/node", PATH: "/usr/local/bin" }, "linux", (p) => p === "/usr/local/bin/node", undefined, undefined, () => 20),
+        resolveNodeRuntime("/usr/bin/opencode", { TRILLION_CONTEXT_NODE: "/missing/node", PATH: "/usr/local/bin" }, "linux", (p) => p === "/usr/local/bin/node", undefined, undefined, () => 20),
         "/usr/local/bin/node",
     );
 });
@@ -4877,7 +4877,7 @@ test("resolveNodeRuntime: PATH search finds node for non-Node hosts (posix + win
 test("resolveNodeRuntime: throws with the actionable message when nothing resolves", () => {
     assert.throws(
         () => resolveNodeRuntime("/usr/bin/opencode", { PATH: "/nonexistent" }, "linux", () => false),
-        /BILLION_CONTEXT_NODE/,
+        /TRILLION_CONTEXT_NODE/,
     );
 });
 
@@ -4929,7 +4929,7 @@ test("resolveNodeRuntime: win32 GUI host finds node in Program Files not on PATH
 test("resolveNodeRuntime: non-Electron host still throws when no Node resolves (#1429)", () => {
     assert.throws(
         () => resolveNodeRuntime("/usr/bin/opencode", { PATH: "/nonexistent" }, "linux", () => false, undefined),
-        /BILLION_CONTEXT_NODE/,
+        /TRILLION_CONTEXT_NODE/,
     );
 });
 
@@ -4999,13 +4999,13 @@ test("resolveNodeRuntime: a live Node executable is returned without probing (#1
     assert.equal(calls, 0);
 });
 
-test("resolveNodeRuntime: an explicit BILLION_CONTEXT_NODE override is honored verbatim, not probed (#1887)", () => {
+test("resolveNodeRuntime: an explicit TRILLION_CONTEXT_NODE override is honored verbatim, not probed (#1887)", () => {
     const override = "C:/pinned/node.exe";
     let calls = 0;
     const probe = (): string | undefined => { calls++; return "x"; };
     const exists = (p: string): boolean => p === override || p === "C:/shim/node.exe";
     assert.equal(
-        resolveNodeRuntime("C:/opencode/opencode.exe", { BILLION_CONTEXT_NODE: override, PATH: "C:/shim" }, "win32", exists, undefined, probe),
+        resolveNodeRuntime("C:/opencode/opencode.exe", { TRILLION_CONTEXT_NODE: override, PATH: "C:/shim" }, "win32", exists, undefined, probe),
         override,
     );
     assert.equal(calls, 0);
@@ -5037,7 +5037,7 @@ test("resolveNodeRuntime: a PATH candidate that cannot prove it is Node is skipp
     // non-Electron host: nothing usable resolves → actionable throw, not a doomed spawn
     assert.throws(
         () => resolveNodeRuntime("C:/opencode/opencode.exe", env, "win32", exists, undefined, probeWrapperStub, probeNodeStub),
-        /BILLION_CONTEXT_NODE/,
+        /TRILLION_CONTEXT_NODE/,
     );
 });
 
@@ -5066,7 +5066,7 @@ test("resolveNodeRuntime: a valid Node below the engines floor is rejected (#338
     const exists = (p: string): boolean => p === old;
     assert.throws(
         () => resolveNodeRuntime("/usr/bin/opencode", { PATH: "/opt/host/bin" }, "linux", exists, undefined, undefined, probeNodeStub),
-        /BILLION_CONTEXT_NODE/,
+        /TRILLION_CONTEXT_NODE/,
     );
 });
 
@@ -5138,7 +5138,7 @@ test("resolveNodeRuntime: an Electron-as-node shim named node is rejected althou
     // non-Electron host: nothing usable resolves → actionable throw, not a doomed spawn
     assert.throws(
         () => resolveNodeRuntime("/usr/bin/opencode", env, "linux", exists, undefined, undefined, probeNodeStub, probeIdentityStub),
-        /BILLION_CONTEXT_NODE/,
+        /TRILLION_CONTEXT_NODE/,
     );
 });
 
@@ -5228,14 +5228,14 @@ test("runLaunch omp: launcher hands per-model windows to the spawned proxy", asy
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mw-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevOmpDir = process.env.PI_CODING_AGENT_DIR;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.PI_CODING_AGENT_DIR;
     const fakeOmp = path.join(home, process.platform === "win32" ? "fake-omp.exe" : "fake-omp");
     fs.writeFileSync(fakeOmp, "");
-    process.env.BILI_CLIENT_BIN = fakeOmp;
+    process.env.TRILLION_CLIENT_BIN = fakeOmp;
     const ompHome = path.join(home, ".omp", "agent");
     fs.mkdirSync(ompHome, { recursive: true });
     fs.writeFileSync(
@@ -5290,15 +5290,15 @@ test("runLaunch omp: launcher hands per-model windows to the spawned proxy", asy
         );
         assert.deepEqual(exitCalls, [0]);
         assert.equal(proxyEnvs.length, 1, "proxy spawned once");
-        const raw = proxyEnvs[0]?.BILI_LAUNCHER_MODEL_WINDOWS;
-        assert.ok(typeof raw === "string", "BILI_LAUNCHER_MODEL_WINDOWS handed to the proxy");
+        const raw = proxyEnvs[0]?.TRILLION_LAUNCHER_MODEL_WINDOWS;
+        assert.ok(typeof raw === "string", "TRILLION_LAUNCHER_MODEL_WINDOWS handed to the proxy");
         const windows = JSON.parse(raw as string) as Record<string, number>;
         assert.equal(windows["qwen3.8-27b"], 262144);
         assert.equal(windows.tiny, 4096);
     } finally {
         process.exit = prevExit;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
@@ -5472,7 +5472,7 @@ test("runLaunch codex: budget args injected for MITM mode (built-in table window
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevCodexHome = process.env.CODEX_HOME;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevAnthropicModel = process.env.ANTHROPIC_MODEL;
     const prevAutoCompact = process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     process.env.HOME = home;
@@ -5482,7 +5482,7 @@ test("runLaunch codex: budget args injected for MITM mode (built-in table window
     delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     const fakeCodex = path.join(home, process.platform === "win32" ? "fake-codex.exe" : "fake-codex");
     fs.writeFileSync(fakeCodex, "");
-    process.env.BILI_CLIENT_BIN = fakeCodex;
+    process.env.TRILLION_CLIENT_BIN = fakeCodex;
     const codexHome = path.join(home, ".codex");
     fs.mkdirSync(codexHome, { recursive: true });
     fs.writeFileSync(path.join(codexHome, "config.toml"), 'model = "gpt-5.5"\n');
@@ -5546,8 +5546,8 @@ test("runLaunch codex: budget args injected for MITM mode (built-in table window
         else process.env.USERPROFILE = prevUserProfile;
         if (prevCodexHome === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = prevCodexHome;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevAnthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
         else process.env.ANTHROPIC_MODEL = prevAnthropicModel;
         if (prevAutoCompact === undefined) delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
@@ -5613,7 +5613,7 @@ test("runLaunch codex: --no-daemon pinned when supported, escape hatches honored
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevCodexHome = process.env.CODEX_HOME;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevAnthropicModel = process.env.ANTHROPIC_MODEL;
     const prevAutoCompact = process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     process.env.HOME = home;
@@ -5625,7 +5625,7 @@ test("runLaunch codex: --no-daemon pinned when supported, escape hatches honored
     const fakeCodex = path.join(home, isWin ? "fake-codex.cmd" : "fake-codex");
     fs.writeFileSync(fakeCodex, isWin ? "@echo Options:\r\n@echo   --no-daemon\r\n@echo       Run without the shared background server\r\n" : "#!/bin/sh\necho \"Options:\"\necho \"  --no-daemon\"\necho \"      Run without the shared background server\"\n");
     if (!isWin) fs.chmodSync(fakeCodex, 0o755);
-    process.env.BILI_CLIENT_BIN = fakeCodex;
+    process.env.TRILLION_CLIENT_BIN = fakeCodex;
     const codexHome = path.join(home, ".codex");
     fs.mkdirSync(codexHome, { recursive: true });
     fs.writeFileSync(path.join(codexHome, "config.toml"), 'model = "gpt-5.5"\n');
@@ -5705,8 +5705,8 @@ test("runLaunch codex: --no-daemon pinned when supported, escape hatches honored
         else process.env.USERPROFILE = prevUserProfile;
         if (prevCodexHome === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = prevCodexHome;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevAnthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
         else process.env.ANTHROPIC_MODEL = prevAnthropicModel;
         if (prevAutoCompact === undefined) delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
@@ -5719,7 +5719,7 @@ test("runLaunch codex: old binary without --no-daemon launches unchanged (#1867)
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-nodaemon-old-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevAnthropicModel = process.env.ANTHROPIC_MODEL;
     const prevAutoCompact = process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     process.env.HOME = home;
@@ -5730,7 +5730,7 @@ test("runLaunch codex: old binary without --no-daemon launches unchanged (#1867)
     const fakeCodex = path.join(home, isWin ? "old-codex.cmd" : "old-codex");
     fs.writeFileSync(fakeCodex, isWin ? "@echo Options:\r\n@echo   --profile <NAME>\r\n" : "#!/bin/sh\necho \"Options:\"\necho \"  --profile <NAME>\"\n");
     if (!isWin) fs.chmodSync(fakeCodex, 0o755);
-    process.env.BILI_CLIENT_BIN = fakeCodex;
+    process.env.TRILLION_CLIENT_BIN = fakeCodex;
     const codexHome = path.join(home, ".codex");
     fs.mkdirSync(codexHome, { recursive: true });
     fs.writeFileSync(path.join(codexHome, "config.toml"), "");
@@ -5774,8 +5774,8 @@ test("runLaunch codex: old binary without --no-daemon launches unchanged (#1867)
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevAnthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
         else process.env.ANTHROPIC_MODEL = prevAnthropicModel;
         if (prevAutoCompact === undefined) delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
@@ -5788,7 +5788,7 @@ test("runLaunch claude: CLAUDE_CODE_AUTO_COMPACT_WINDOW injected (built-in table
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-claude-budget-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevAnthropicModel = process.env.ANTHROPIC_MODEL;
     const prevAutoCompact = process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     process.env.HOME = home;
@@ -5797,7 +5797,7 @@ test("runLaunch claude: CLAUDE_CODE_AUTO_COMPACT_WINDOW injected (built-in table
     delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
     const fakeClaude = path.join(home, process.platform === "win32" ? "fake-claude.exe" : "fake-claude");
     fs.writeFileSync(fakeClaude, "");
-    process.env.BILI_CLIENT_BIN = fakeClaude;
+    process.env.TRILLION_CLIENT_BIN = fakeClaude;
     const claudeDir = path.join(home, ".claude");
     fs.mkdirSync(claudeDir, { recursive: true });
     fs.writeFileSync(path.join(claudeDir, "settings.json"), JSON.stringify({ model: "claude-sonnet-4-5" }));
@@ -5854,8 +5854,8 @@ test("runLaunch claude: CLAUDE_CODE_AUTO_COMPACT_WINDOW injected (built-in table
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevAnthropicModel === undefined) delete process.env.ANTHROPIC_MODEL;
         else process.env.ANTHROPIC_MODEL = prevAnthropicModel;
         if (prevAutoCompact === undefined) delete process.env.CLAUDE_CODE_AUTO_COMPACT_WINDOW;
@@ -5980,7 +5980,7 @@ test("buildCodebuddyEnv: CODEBUDDY_BASE_URL rewrite sets env + keeps HTTPS_PROXY
     const env = buildCodebuddyEnv("http://127.0.0.1:8787", "/tmp/ca.pem", rewrites, [], { PATH: "/usr/bin", CODEBUDDY_API_KEY: "cb-x" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.NODE_EXTRA_CA_CERTS, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.CODEBUDDY_API_KEY, "cb-x");
     assert.equal(env.CODEBUDDY_BASE_URL, "http://127.0.0.1:8787/bili/http://relay.local/cb");
 });
@@ -6121,7 +6121,7 @@ test("runLaunch codebuddy: CODEBUDDY_BASE_URL /bili/ rewrite + budget injected (
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codebuddy-budget-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevBaseUrl = process.env.CODEBUDDY_BASE_URL;
     const prevAutoCompact = process.env.CODEBUDDY_AUTO_COMPACT_WINDOW;
     const prevConfigDir = process.env.CODEBUDDY_CONFIG_DIR;
@@ -6132,7 +6132,7 @@ test("runLaunch codebuddy: CODEBUDDY_BASE_URL /bili/ rewrite + budget injected (
     delete process.env.CODEBUDDY_CONFIG_DIR;
     const fakeCodebuddy = path.join(home, process.platform === "win32" ? "fake-codebuddy.exe" : "fake-codebuddy");
     fs.writeFileSync(fakeCodebuddy, "");
-    process.env.BILI_CLIENT_BIN = fakeCodebuddy;
+    process.env.TRILLION_CLIENT_BIN = fakeCodebuddy;
     const cbDir = path.join(home, ".codebuddy");
     fs.mkdirSync(cbDir, { recursive: true });
     fs.writeFileSync(path.join(cbDir, "settings.json"), JSON.stringify({ model: "claude-sonnet-4-5" }));
@@ -6164,7 +6164,7 @@ test("runLaunch codebuddy: CODEBUDDY_BASE_URL /bili/ rewrite + budget injected (
         assert.equal(clientEnvs.length, 1);
         assert.match(clientEnvs[0]?.CODEBUDDY_BASE_URL ?? "", /^http:\/\/127\.0\.0\.1:\d+\/bili\/https:\/\/tencent\.sso\.codebuddy\.cn\/v2$/);
         assert.equal(clientEnvs[0]?.CODEBUDDY_AUTO_COMPACT_WINDOW, "200000");
-        assert.equal(clientEnvs[0]?.HTTPS_PROXY, clientEnvs[0]?.BILLION_CONTEXT_PROXY);
+        assert.equal(clientEnvs[0]?.HTTPS_PROXY, clientEnvs[0]?.TRILLION_CONTEXT_PROXY);
 
         // user self-aligned (settings autoCompactWindow) → no budget injection
         fs.writeFileSync(path.join(cbDir, "settings.json"), JSON.stringify({ model: "claude-sonnet-4-5", autoCompactWindow: 300000 }));
@@ -6181,8 +6181,8 @@ test("runLaunch codebuddy: CODEBUDDY_BASE_URL /bili/ rewrite + budget injected (
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevBaseUrl === undefined) delete process.env.CODEBUDDY_BASE_URL;
         else process.env.CODEBUDDY_BASE_URL = prevBaseUrl;
         if (prevAutoCompact === undefined) delete process.env.CODEBUDDY_AUTO_COMPACT_WINDOW;
@@ -6293,11 +6293,11 @@ test("discoverRoutes: qoder modelServerHost replaces the default map", () => {
     assert.deepEqual(routes.httpsDomains, ["my-relay.example.com"]);
 });
 
-test("buildQoderEnv: HTTPS_PROXY + NODE_EXTRA_CA_CERTS + BILLION_CONTEXT_PROXY, baseEnv preserved", () => {
+test("buildQoderEnv: HTTPS_PROXY + NODE_EXTRA_CA_CERTS + TRILLION_CONTEXT_PROXY, baseEnv preserved", () => {
     const env = buildQoderEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.NODE_EXTRA_CA_CERTS, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.FOO, "bar");
 });
 
@@ -6352,7 +6352,7 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-qoder-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevModel = process.env.QODER_MODEL;
     const prevWindow = process.env.QODER_AUTOCOMPACT_WINDOW;
     const prevTransport = process.env.QODER_MODEL_TRANSPORT;
@@ -6367,7 +6367,7 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
     fs.writeFileSync(path.join(qoderDir, "settings.json"), JSON.stringify({ model: { name: "claude-sonnet-4-5" } }));
     const fakeQoder = path.join(home, process.platform === "win32" ? "fake-qoder.exe" : "fake-qoder");
     fs.writeFileSync(fakeQoder, "");
-    process.env.BILI_CLIENT_BIN = fakeQoder;
+    process.env.TRILLION_CLIENT_BIN = fakeQoder;
     process.env.NO_PROXY = "localhost,.corp";
 
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
@@ -6399,7 +6399,7 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
         );
         assert.equal(clientEnvs.length, 1);
         const seenEnv = clientEnvs[0]!;
-        const origin = seenEnv.BILLION_CONTEXT_PROXY;
+        const origin = seenEnv.TRILLION_CONTEXT_PROXY;
         assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
         assert.equal(seenEnv.HTTPS_PROXY, origin);
         assert.ok(String(seenEnv.NODE_EXTRA_CA_CERTS).endsWith(path.join("trillion-context", "ca", "root-ca.pem")), String(seenEnv.NODE_EXTRA_CA_CERTS));
@@ -6408,7 +6408,7 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
         assert.equal(seenEnv.QODER_MODEL_TRANSPORT, "http");
         assert.equal(seenEnv.QODER_AUTOCOMPACT_WINDOW, "200000", "budget aligned from built-in table");
         assert.ok(proxyEnvs.length > 0, "proxy child spawned");
-        const mitm = String(proxyEnvs[0]!.BILI_MITM_DOMAINS).split(",");
+        const mitm = String(proxyEnvs[0]!.TRILLION_MITM_DOMAINS).split(",");
         for (const h of QODER_DEFAULT_MODEL_HOSTS) {
             assert.ok(mitm.includes(h), `whitelist has ${h}: ${mitm.join(",")}`);
         }
@@ -6417,8 +6417,8 @@ test("runLaunch qoder: cert-MITM envs, transport forced, budget aligned, default
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevModel === undefined) delete process.env.QODER_MODEL;
         else process.env.QODER_MODEL = prevModel;
         if (prevWindow === undefined) delete process.env.QODER_AUTOCOMPACT_WINDOW;
@@ -6475,19 +6475,19 @@ test("discoverRoutes: trae modelApiHost with :port → hostname only (MITM is SN
     assert.deepEqual(routes.httpsDomains, ["my-relay.example.com"]);
 });
 
-test("buildTraeEnv: HTTPS_PROXY + SSL_CERT_FILE + BILLION_CONTEXT_PROXY, baseEnv preserved", () => {
+test("buildTraeEnv: HTTPS_PROXY + SSL_CERT_FILE + TRILLION_CONTEXT_PROXY, baseEnv preserved", () => {
     const env = buildTraeEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.FOO, "bar");
 });
 
-test("buildJcodeEnv: HTTPS_PROXY + SSL_CERT_FILE + BILLION_CONTEXT_PROXY + NO_PROXY loopback, baseEnv preserved", () => {
+test("buildJcodeEnv: HTTPS_PROXY + SSL_CERT_FILE + TRILLION_CONTEXT_PROXY + NO_PROXY loopback, baseEnv preserved", () => {
     const env = buildJcodeEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(env.no_proxy, "localhost,127.0.0.1,::1");
     assert.equal(env.FOO, "bar");
@@ -6592,7 +6592,7 @@ test("buildAiderEnv: dual CA vars + NO_PROXY loopback + conditional HTTP_PROXY (
     assert.equal(noHttp.HTTP_PROXY, undefined);
     assert.equal(noHttp.SSL_CERT_FILE, "/tmp/combined-ca.pem");
     assert.equal(noHttp.REQUESTS_CA_BUNDLE, "/tmp/combined-ca.pem");
-    assert.equal(noHttp.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(noHttp.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(noHttp.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(noHttp.no_proxy, "localhost,127.0.0.1,::1");
     assert.equal(noHttp.FOO, "bar");
@@ -6612,27 +6612,27 @@ test("resolveClientCommand: aider resolves the `aider` bin generically (#1048)",
     }
 });
 
-test("buildCopilotEnv: HTTPS_PROXY + SSL_CERT_FILE + BILLION_CONTEXT_PROXY, baseEnv preserved (#1049)", () => {
+test("buildCopilotEnv: HTTPS_PROXY + SSL_CERT_FILE + TRILLION_CONTEXT_PROXY, baseEnv preserved (#1049)", () => {
     const env = buildCopilotEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.FOO, "bar");
 });
 
-test("buildAmpEnv: HTTPS_PROXY + SSL_CERT_FILE + BILLION_CONTEXT_PROXY, baseEnv preserved (#1049)", () => {
+test("buildAmpEnv: HTTPS_PROXY + SSL_CERT_FILE + TRILLION_CONTEXT_PROXY, baseEnv preserved (#1049)", () => {
     const env = buildAmpEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.FOO, "bar");
 });
 
-test("buildCrushEnv: HTTPS_PROXY + SSL_CERT_FILE + BILLION_CONTEXT_PROXY, baseEnv preserved (#2340)", () => {
+test("buildCrushEnv: HTTPS_PROXY + SSL_CERT_FILE + TRILLION_CONTEXT_PROXY, baseEnv preserved (#2340)", () => {
     const env = buildCrushEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.FOO, "bar");
 });
 
@@ -6698,7 +6698,7 @@ test("buildZedEnv: HTTPS_PROXY + SSL_CERT_FILE + NO_PROXY loopback bypass (#2340
     const env = buildZedEnv("http://127.0.0.1:8787", "/tmp/ca.pem", { FOO: "bar" });
     assert.equal(env.HTTPS_PROXY, "http://127.0.0.1:8787");
     assert.equal(env.SSL_CERT_FILE, "/tmp/ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
+    assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:8787");
     // loopback providers (ollama/lmstudio) must stay direct
     assert.equal(env.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(env.no_proxy, "localhost,127.0.0.1,::1");
@@ -6875,13 +6875,13 @@ test("runLaunch trae: cert-MITM envs (SSL_CERT_FILE combined bundle), no budget/
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-trae-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevNoProxy = process.env.NO_PROXY;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     const fakeTrae = path.join(home, process.platform === "win32" ? "fake-traecli.exe" : "fake-traecli");
     fs.writeFileSync(fakeTrae, "");
-    process.env.BILI_CLIENT_BIN = fakeTrae;
+    process.env.TRILLION_CLIENT_BIN = fakeTrae;
     process.env.NO_PROXY = "localhost,.corp";
 
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
@@ -6913,7 +6913,7 @@ test("runLaunch trae: cert-MITM envs (SSL_CERT_FILE combined bundle), no budget/
         );
         assert.equal(clientEnvs.length, 1);
         const seenEnv = clientEnvs[0]!;
-        const origin = seenEnv.BILLION_CONTEXT_PROXY;
+        const origin = seenEnv.TRILLION_CONTEXT_PROXY;
         assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
         assert.equal(seenEnv.HTTPS_PROXY, origin);
         assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
@@ -6921,7 +6921,7 @@ test("runLaunch trae: cert-MITM envs (SSL_CERT_FILE combined bundle), no budget/
         assert.equal(seenEnv.HTTP_PROXY, undefined, "inherited HTTP_PROXY stripped");
         assert.equal(seenEnv.NO_PROXY, undefined, "inherited NO_PROXY stripped");
         assert.ok(proxyEnvs.length > 0, "proxy child spawned");
-        const mitm = String(proxyEnvs[0]!.BILI_MITM_DOMAINS).split(",");
+        const mitm = String(proxyEnvs[0]!.TRILLION_MITM_DOMAINS).split(",");
         for (const h of TRAE_DEFAULT_MODEL_HOSTS) {
             assert.ok(mitm.includes(h), `whitelist has ${h}: ${mitm.join(",")}`);
         }
@@ -6930,8 +6930,8 @@ test("runLaunch trae: cert-MITM envs (SSL_CERT_FILE combined bundle), no budget/
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevNoProxy === undefined) delete process.env.NO_PROXY;
         else process.env.NO_PROXY = prevNoProxy;
         rmrf(home);
@@ -6949,7 +6949,7 @@ const INHERITED_PROXY_TEST_VARS = [
     "NO_PROXY",
 ] as const;
 
-// #890 harness: runLaunch under a fake HOME + BILI_CLIENT_BIN shim with every
+// #890 harness: runLaunch under a fake HOME + TRILLION_CLIENT_BIN shim with every
 // generic proxy var inherited from the "shell"; returns the env actually
 // passed to the spawned client.
 async function captureLaunchedClientEnv(client: ClientName): Promise<NodeJS.ProcessEnv> {
@@ -6958,14 +6958,14 @@ async function captureLaunchedClientEnv(client: ClientName): Promise<NodeJS.Proc
     fs.writeFileSync(fakeBin, "");
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevExit = process.exit;
     const savedProxyVars: Record<string, string | undefined> = {};
     for (const k of INHERITED_PROXY_TEST_VARS) savedProxyVars[k] = process.env[k];
-    const prevMarker = process.env.BILI_TEST_MARKER;
+    const prevMarker = process.env.TRILLION_TEST_MARKER;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
-    process.env.BILI_CLIENT_BIN = fakeBin;
+    process.env.TRILLION_CLIENT_BIN = fakeBin;
     process.env.http_proxy = "http://corp-proxy.example:8080";
     process.env.https_proxy = "http://corp-proxy.example:8080";
     process.env.all_proxy = "socks5://corp-proxy.example:1080";
@@ -6973,7 +6973,7 @@ async function captureLaunchedClientEnv(client: ClientName): Promise<NodeJS.Proc
     process.env.ALL_PROXY = "socks5://corp-proxy.example:1080";
     process.env.no_proxy = "localhost,.corp";
     process.env.NO_PROXY = "localhost,.corp";
-    process.env.BILI_TEST_MARKER = "keep";
+    process.env.TRILLION_TEST_MARKER = "keep";
     process.exit = (() => undefined) as typeof process.exit;
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
     const spawnImpl: SpawnFn = (cmd, args, opts) => {
@@ -7001,14 +7001,14 @@ async function captureLaunchedClientEnv(client: ClientName): Promise<NodeJS.Proc
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         for (const [k, v] of Object.entries(savedProxyVars)) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }
-        if (prevMarker === undefined) delete process.env.BILI_TEST_MARKER;
-        else process.env.BILI_TEST_MARKER = prevMarker;
+        if (prevMarker === undefined) delete process.env.TRILLION_TEST_MARKER;
+        else process.env.TRILLION_TEST_MARKER = prevMarker;
         rmrf(home);
     }
     assert.equal(clientEnvs.length, 1, `${client} client spawned exactly once`);
@@ -7031,12 +7031,12 @@ function assertInheritedProxyStripped(
         }
         assert.equal(seenEnv[k], undefined, `inherited ${k} stripped`);
     }
-    assert.equal(seenEnv.BILI_TEST_MARKER, "keep", "unrelated env vars preserved");
+    assert.equal(seenEnv.TRILLION_TEST_MARKER, "keep", "unrelated env vars preserved");
 }
 
 test("runLaunch opencode: inherited proxy vars stripped so traffic cannot bypass bili (#890)", async () => {
     const seenEnv = await captureLaunchedClientEnv("opencode");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.NODE_EXTRA_CA_CERTS).endsWith(path.join("trillion-context", "ca", "root-ca.pem")), String(seenEnv.NODE_EXTRA_CA_CERTS));
     assertInheritedProxyStripped(seenEnv, String(origin));
@@ -7044,7 +7044,7 @@ test("runLaunch opencode: inherited proxy vars stripped so traffic cannot bypass
 
 test("runLaunch pi: inherited proxy vars stripped so traffic cannot bypass bili (#890)", async () => {
     const seenEnv = await captureLaunchedClientEnv("pi");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.NODE_EXTRA_CA_CERTS).endsWith(path.join("trillion-context", "ca", "root-ca.pem")), String(seenEnv.NODE_EXTRA_CA_CERTS));
     assertInheritedProxyStripped(seenEnv, String(origin));
@@ -7052,23 +7052,23 @@ test("runLaunch pi: inherited proxy vars stripped so traffic cannot bypass bili 
 
 test("runLaunch omp: inherited proxy vars stripped so traffic cannot bypass bili (#890)", async () => {
     const seenEnv = await captureLaunchedClientEnv("omp");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.NODE_EXTRA_CA_CERTS).endsWith(path.join("trillion-context", "ca", "root-ca.pem")), String(seenEnv.NODE_EXTRA_CA_CERTS));
     assertInheritedProxyStripped(seenEnv, String(origin));
 });
 
 test("runLaunch codex: inherited proxy vars stripped so traffic cannot bypass bili (#890)", async () => {
-    const prevPlugin = process.env.BILI_LAUNCHER_PLUGIN;
-    process.env.BILI_LAUNCHER_PLUGIN = "0";
+    const prevPlugin = process.env.TRILLION_LAUNCHER_PLUGIN;
+    process.env.TRILLION_LAUNCHER_PLUGIN = "0";
     let seenEnv: NodeJS.ProcessEnv;
     try {
         seenEnv = await captureLaunchedClientEnv("codex");
     } finally {
-        if (prevPlugin === undefined) delete process.env.BILI_LAUNCHER_PLUGIN;
-        else process.env.BILI_LAUNCHER_PLUGIN = prevPlugin;
+        if (prevPlugin === undefined) delete process.env.TRILLION_LAUNCHER_PLUGIN;
+        else process.env.TRILLION_LAUNCHER_PLUGIN = prevPlugin;
     }
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
     assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, undefined, "codex uses SSL_CERT_FILE, not NODE_EXTRA_CA_CERTS");
@@ -7077,7 +7077,7 @@ test("runLaunch codex: inherited proxy vars stripped so traffic cannot bypass bi
 
 test("runLaunch codebuddy: inherited proxy vars stripped so loopback traffic cannot be hijacked (#890)", async () => {
     const seenEnv = await captureLaunchedClientEnv("codebuddy");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.NODE_EXTRA_CA_CERTS).endsWith(path.join("trillion-context", "ca", "root-ca.pem")), String(seenEnv.NODE_EXTRA_CERTS));
     // #3446: codebuddy's base URL is bili's own /bili/ loopback form, so the launcher
@@ -7095,7 +7095,7 @@ async function runAiderLaunch(
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-aider-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const savedProxyVars: Record<string, string | undefined> = {};
     for (const k of INHERITED_PROXY_TEST_VARS) {
         savedProxyVars[k] = process.env[k];
@@ -7111,7 +7111,7 @@ async function runAiderLaunch(
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     const fakeAider = path.join(home, process.platform === "win32" ? "fake-aider.exe" : "fake-aider");
     fs.writeFileSync(fakeAider, "");
-    process.env.BILI_CLIENT_BIN = fakeAider;
+    process.env.TRILLION_CLIENT_BIN = fakeAider;
     let clientEnv: NodeJS.ProcessEnv | undefined;
     let proxyEnv: NodeJS.ProcessEnv | undefined;
     const spawnImpl: SpawnFn = (cmd, args, opts) => {
@@ -7143,8 +7143,8 @@ async function runAiderLaunch(
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         for (const [k, v] of Object.entries(savedProxyVars)) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
@@ -7162,7 +7162,7 @@ async function runAiderLaunch(
 
 test("runLaunch aider: nothing declared → default hosts whitelisted for cert-MITM (#1048)", async () => {
     const { client, proxy } = await runAiderLaunch([]);
-    const origin = String(client.BILLION_CONTEXT_PROXY);
+    const origin = String(client.TRILLION_CONTEXT_PROXY);
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin), `origin: ${origin}`);
     assert.equal(client.HTTPS_PROXY, origin);
     assert.ok(String(client.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(client.SSL_CERT_FILE));
@@ -7170,7 +7170,7 @@ test("runLaunch aider: nothing declared → default hosts whitelisted for cert-M
     assert.equal(client.HTTP_PROXY, undefined, "no plaintext-http route → HTTP_PROXY unset");
     assert.equal(client.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(client.no_proxy, "localhost,127.0.0.1,::1");
-    const mitm = String(proxy.BILI_MITM_DOMAINS).split(",");
+    const mitm = String(proxy.TRILLION_MITM_DOMAINS).split(",");
     for (const h of AIDER_DEFAULT_MODEL_HOSTS) {
         assert.ok(mitm.includes(h), `whitelist has ${h}: ${mitm.join(",")}`);
     }
@@ -7182,21 +7182,21 @@ test("runLaunch aider: env endpoints discovered — https MITM-whitelisted, http
         ANTHROPIC_BASE_URL: "http://lan-gw.example:8080/v1",
         http_proxy: "http://evil.example:3128",
     });
-    const origin = String(client.BILLION_CONTEXT_PROXY);
+    const origin = String(client.TRILLION_CONTEXT_PROXY);
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin), `origin: ${origin}`);
     assert.equal(client.HTTPS_PROXY, origin);
     assert.ok(String(client.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(client.SSL_CERT_FILE));
     assert.equal(client.REQUESTS_CA_BUNDLE, client.SSL_CERT_FILE);
     assert.equal(client.HTTP_PROXY, origin, "plaintext-http route present → HTTP_PROXY set");
     assert.equal(client.http_proxy, undefined, "inherited http_proxy stripped");
-    const mitm = String(proxy.BILI_MITM_DOMAINS).split(",");
+    const mitm = String(proxy.TRILLION_MITM_DOMAINS).split(",");
     assert.ok(mitm.includes("my-relay.example.com"), `whitelist has my-relay.example.com: ${mitm.join(",")}`);
     assert.ok(!mitm.includes("lan-gw.example"), "plaintext-http host rides the forward proxy, not MITM");
 });
 
 test("runLaunch aider: --openai-api-base passed through the launcher updates the whitelist (#1048)", async () => {
     const { proxy } = await runAiderLaunch(["--openai-api-base", "https://arg-relay.example.com/v1"]);
-    const mitm = String(proxy.BILI_MITM_DOMAINS).split(",");
+    const mitm = String(proxy.TRILLION_MITM_DOMAINS).split(",");
     assert.ok(mitm.includes("arg-relay.example.com"), `whitelist has arg-relay.example.com: ${mitm.join(",")}`);
 });
 
@@ -7335,7 +7335,7 @@ test("runLaunch kimi: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA_
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-kimi-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevNoProxy = process.env.NO_PROXY;
     fs.mkdirSync(path.join(home, ".kimi-code"));
     fs.writeFileSync(
@@ -7346,7 +7346,7 @@ test("runLaunch kimi: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA_
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     const fakeKimi = path.join(home, process.platform === "win32" ? "fake-kimi.exe" : "fake-kimi");
     fs.writeFileSync(fakeKimi, "");
-    process.env.BILI_CLIENT_BIN = fakeKimi;
+    process.env.TRILLION_CLIENT_BIN = fakeKimi;
     process.env.NO_PROXY = "localhost,.corp";
 
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
@@ -7384,20 +7384,20 @@ test("runLaunch kimi: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA_
         assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, seenEnv.SSL_CERT_FILE, "combined bundle on both CA vars");
         assert.equal(seenEnv.HTTP_PROXY, undefined, "no plain-http routes → no HTTP_PROXY");
         assert.equal(seenEnv.NO_PROXY, undefined, "inherited NO_PROXY stripped");
-        assert.equal(seenEnv.BILLION_CONTEXT_PROXY, undefined, "kimi has no agent-side plugin consumer");
+        assert.equal(seenEnv.TRILLION_CONTEXT_PROXY, undefined, "kimi has no agent-side plugin consumer");
         assert.ok(proxyEnvs.length > 0, "proxy child spawned");
-        const mitm = String(proxyEnvs[0]!.BILI_MITM_DOMAINS).split(",");
+        const mitm = String(proxyEnvs[0]!.TRILLION_MITM_DOMAINS).split(",");
         assert.ok(mitm.includes("api.kimi.com"), `whitelist has api.kimi.com: ${mitm.join(",")}`);
         assert.ok(!mitm.includes("api.kimi.ai"), "explicit provider present → no managed fallback hosts");
-        const windows = String(proxyEnvs[0]!.BILI_LAUNCHER_MODEL_WINDOWS ?? "");
+        const windows = String(proxyEnvs[0]!.TRILLION_LAUNCHER_MODEL_WINDOWS ?? "");
         assert.ok(windows.includes("kimi-for-coding"), `windows: ${windows}`);
     } finally {
         process.exit = prevExit;
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevNoProxy === undefined) delete process.env.NO_PROXY;
         else process.env.NO_PROXY = prevNoProxy;
         rmrf(home);
@@ -7607,7 +7607,7 @@ test("runLaunch mcode: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-mcode-launch-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevNoProxy = process.env.NO_PROXY;
     fs.mkdirSync(path.join(home, ".minimax"));
     fs.writeFileSync(
@@ -7618,7 +7618,7 @@ test("runLaunch mcode: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     const fakeMcode = path.join(home, process.platform === "win32" ? "fake-mcode.exe" : "fake-mcode");
     fs.writeFileSync(fakeMcode, "");
-    process.env.BILI_CLIENT_BIN = fakeMcode;
+    process.env.TRILLION_CLIENT_BIN = fakeMcode;
     process.env.NO_PROXY = "localhost,.corp";
 
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
@@ -7652,20 +7652,20 @@ test("runLaunch mcode: cert-MITM envs (combined CA on SSL_CERT_FILE + NODE_EXTRA
         assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, seenEnv.SSL_CERT_FILE, "combined bundle on both CA vars");
         assert.equal(seenEnv.HTTP_PROXY, undefined, "no plain-http routes → no HTTP_PROXY");
         assert.equal(seenEnv.NO_PROXY, undefined, "inherited NO_PROXY stripped");
-        assert.equal(seenEnv.BILLION_CONTEXT_PROXY, undefined, "mcode has no agent-side plugin consumer");
+        assert.equal(seenEnv.TRILLION_CONTEXT_PROXY, undefined, "mcode has no agent-side plugin consumer");
         assert.ok(proxyEnvs.length > 0, "proxy child spawned");
-        const mitm = String(proxyEnvs[0]!.BILI_MITM_DOMAINS).split(",");
+        const mitm = String(proxyEnvs[0]!.TRILLION_MITM_DOMAINS).split(",");
         assert.ok(mitm.includes("agent.minimax.io"), `whitelist has agent.minimax.io: ${mitm.join(",")}`);
         assert.ok(mitm.includes("relay.example.com"), `whitelist has relay.example.com: ${mitm.join(",")}`);
-        const windows = String(proxyEnvs[0]!.BILI_LAUNCHER_MODEL_WINDOWS ?? "");
+        const windows = String(proxyEnvs[0]!.TRILLION_LAUNCHER_MODEL_WINDOWS ?? "");
         assert.ok(windows.includes("MiniMax-M3"), `windows: ${windows}`);
     } finally {
         process.exit = prevExit;
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevNoProxy === undefined) delete process.env.NO_PROXY;
         else process.env.NO_PROXY = prevNoProxy;
         rmrf(home);
@@ -7780,7 +7780,7 @@ test("opencodeProjectBypassWarnings: override + project-only warn, routed values
 
 test("runLaunch copilot: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), inherited proxy stripped (#1049)", async () => {
     const seenEnv = await captureLaunchedClientEnv("copilot");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
     assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, undefined);
@@ -7789,7 +7789,7 @@ test("runLaunch copilot: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), i
 
 test("runLaunch kiro: cert-MITM env (HTTPS_PROXY + combined CA on SSL_CERT_FILE and NODE_EXTRA_CA_CERTS), inherited proxy stripped", async () => {
     const seenEnv = await captureLaunchedClientEnv("kiro");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     const combined = path.join("trillion-context", "ca", "combined-ca.pem");
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(combined), String(seenEnv.SSL_CERT_FILE));
@@ -7799,7 +7799,7 @@ test("runLaunch kiro: cert-MITM env (HTTPS_PROXY + combined CA on SSL_CERT_FILE 
 
 test("runLaunch amp: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), inherited proxy stripped (#1049)", async () => {
     const seenEnv = await captureLaunchedClientEnv("amp");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
     assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, undefined);
@@ -7808,7 +7808,7 @@ test("runLaunch amp: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), inher
 
 test("runLaunch crush: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), inherited proxy stripped (#2340)", async () => {
     const seenEnv = await captureLaunchedClientEnv("crush");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
     assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, undefined);
@@ -7817,7 +7817,7 @@ test("runLaunch crush: cert-MITM env (HTTPS_PROXY + combined SSL_CERT_FILE), inh
 
 test("runLaunch zed: cert-MITM env + NO_PROXY loopback bypass, inherited proxy stripped (#2340)", async () => {
     const seenEnv = await captureLaunchedClientEnv("zed");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.ok(String(seenEnv.SSL_CERT_FILE).endsWith(path.join("trillion-context", "ca", "combined-ca.pem")), String(seenEnv.SSL_CERT_FILE));
     assert.equal(seenEnv.NODE_EXTRA_CA_CERTS, undefined);
@@ -7830,12 +7830,12 @@ test("runLaunch zed: cert-MITM env + NO_PROXY loopback bypass, inherited proxy s
         if (k === "HTTPS_PROXY" || k === "NO_PROXY" || k === "no_proxy") continue;
         assert.equal(seenEnv[k], undefined, `inherited ${k} stripped`);
     }
-    assert.equal(seenEnv.BILI_TEST_MARKER, "keep");
+    assert.equal(seenEnv.TRILLION_TEST_MARKER, "keep");
 });
 
 test("runLaunch goose: *_HOST redirects to the proxy, no proxy envs at all (#1049)", async () => {
     const seenEnv = await captureLaunchedClientEnv("goose");
-    const origin = seenEnv.BILLION_CONTEXT_PROXY;
+    const origin = seenEnv.TRILLION_CONTEXT_PROXY;
     assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(String(origin)), `origin: ${origin}`);
     assert.equal(seenEnv.OPENAI_HOST, wrapUpstream(String(origin), "https://api.openai.com"));
     assert.equal(seenEnv.ANTHROPIC_HOST, wrapUpstream(String(origin), "https://api.anthropic.com"));
@@ -7843,7 +7843,7 @@ test("runLaunch goose: *_HOST redirects to the proxy, no proxy envs at all (#104
         assert.equal(seenEnv[k], undefined, `${k} must stay unset — rustls distrusts bili's CA`);
     }
     assert.equal(seenEnv.GOOSE_PATH_ROOT, undefined, "no custom providers → no overlay");
-    assert.equal(seenEnv.BILI_TEST_MARKER, "keep");
+    assert.equal(seenEnv.TRILLION_TEST_MARKER, "keep");
 });
 
 test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT overlay, edits merge back (#1049)", async () => {
@@ -7856,7 +7856,7 @@ test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT ove
     fs.writeFileSync(path.join(cfgDir, "custom_providers", "mine.toml"), 'name = "Mine"\nbase_url = "https://api.custom.example/v1"\n');
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
-    const prevBin = process.env.BILI_CLIENT_BIN;
+    const prevBin = process.env.TRILLION_CLIENT_BIN;
     const prevExit = process.exit;
     const savedProxyVars: Record<string, string | undefined> = {};
     for (const k of INHERITED_PROXY_TEST_VARS) savedProxyVars[k] = process.env[k];
@@ -7868,7 +7868,7 @@ test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT ove
     process.env.XDG_CONFIG_HOME = path.join(home, ".config");
     process.env.XDG_DATA_HOME = path.join(home, ".local", "share");
     process.env.XDG_STATE_HOME = path.join(home, ".local", "state");
-    process.env.BILI_CLIENT_BIN = fakeBin;
+    process.env.TRILLION_CLIENT_BIN = fakeBin;
     for (const k of INHERITED_PROXY_TEST_VARS) delete process.env[k];
     process.exit = (() => undefined) as typeof process.exit;
     const clientEnvs: (NodeJS.ProcessEnv | undefined)[] = [];
@@ -7895,7 +7895,7 @@ test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT ove
         );
         assert.equal(clientEnvs.length, 1, "goose client spawned exactly once");
         const seenEnv = clientEnvs[0]!;
-        const origin = String(seenEnv.BILLION_CONTEXT_PROXY);
+        const origin = String(seenEnv.TRILLION_CONTEXT_PROXY);
         assert.ok(/^http:\/\/127\.0\.0\.1:\d+$/.test(origin), `origin: ${origin}`);
         assert.equal(seenEnv.OPENAI_HOST, wrapUpstream(origin, "https://api.openai.com"));
         assert.equal(seenEnv.GOOSE_PATH_ROOT, path.join(home, ".config", "goose-bili"));
@@ -7912,8 +7912,8 @@ test("runLaunch goose: custom provider rides the regenerated GOOSE_PATH_ROOT ove
         process.env.HOME = prevHome;
         if (prevUserProfile === undefined) delete process.env.USERPROFILE;
         else process.env.USERPROFILE = prevUserProfile;
-        if (prevBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevBin;
+        if (prevBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevBin;
         if (prevXdgConfig === undefined) delete process.env.XDG_CONFIG_HOME;
         else process.env.XDG_CONFIG_HOME = prevXdgConfig;
         if (prevXdgData === undefined) delete process.env.XDG_DATA_HOME;
@@ -8312,7 +8312,7 @@ test("ensureProxyRunning: a healthy squatter on the preferred port is not mistak
     let childToken = "";
     const spawnImpl: SpawnFn = (_cmd, args, options) => {
         spawned.push(...args);
-        childToken = options.env?.BILI_LAUNCH_TOKEN ?? "";
+        childToken = options.env?.TRILLION_LAUNCH_TOKEN ?? "";
         return child;
     };
     let recorded = false;
@@ -8404,7 +8404,7 @@ test("ensureProxyRunning: a squatter without a matching child record ends in a l
 // first read sees nothing, so the #1753 squatter branch provably fires before
 // the handshake settles (gating on read count taken AT SPAWN, immune to
 // however many times pre-spawn discovery reads the file).
-const SQUATTER_MSG = "trillion: port 18787 answers health (pid 875250) but is not the proxy this launcher spawned (child pid 42451) — waiting for the spawned instance to report its real origin; if that never happens, kill pid 875250 or set native.attachExternal=true / BILI_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead";
+const SQUATTER_MSG = "trillion: port 18787 answers health (pid 875250) but is not the proxy this launcher spawned (child pid 42451) — waiting for the spawned instance to report its real origin; if that never happens, kill pid 875250 or set native.attachExternal=true / TRILLION_NATIVE_ATTACH_EXTERNAL=1 to attach to the holder instead";
 function makeSquatterScenario(debug: boolean, attachDiag?: (msg: string) => void) {
     let childToken = "";
     let preSpawnReads = -1;
@@ -8417,7 +8417,7 @@ function makeSquatterScenario(debug: boolean, attachDiag?: (msg: string) => void
         }),
         spawnImpl: (_cmd: string, _args: readonly string[], options: { env?: NodeJS.ProcessEnv }) => {
             preSpawnReads = reads;
-            childToken = options.env?.BILI_LAUNCH_TOKEN ?? "";
+            childToken = options.env?.TRILLION_LAUNCH_TOKEN ?? "";
             return makeFakeChild(42451);
         },
         sleep: () => Promise.resolve(),

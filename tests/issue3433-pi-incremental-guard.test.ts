@@ -52,14 +52,14 @@ function makeFakePi(): FakePi {
 async function harness(): Promise<{ origin: string; close: () => Promise<void> }> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     const savedXdg: Record<string, string | undefined> = {};
-    const savedRollout = process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedRollout = process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) {
         savedXdg[key] = process.env[key];
         process.env[key] = dir;
     }
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -82,7 +82,7 @@ async function harness(): Promise<{ origin: string; close: () => Promise<void> }
     const proxy = await startServer({ port: 0, host: "127.0.0.1", upstream: upstreamUrl, routes: { [upstreamUrl]: { models: { "claude-test": { context: 400000 } } } }, modelContextLimit: 400000, kernelConfig: defaultConfig(400000), compress: { injectTool: true, injectNudge: false }, promptCache: { routing: "auto" }, sessionHeader: "x-acp-session", log: false, debug: false, passthrough: false, autoUpdate: false, mitm: { enabled: false, domains: [] } } as ProxyOptions);
     if (!(proxy as unknown as { listening?: boolean }).listening) await once(proxy, "listening");
     const origin = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
-    process.env.BILLION_CONTEXT_PROXY = origin;
+    process.env.TRILLION_CONTEXT_PROXY = origin;
     return {
         origin,
         close: async () => {
@@ -90,10 +90,10 @@ async function harness(): Promise<{ origin: string; close: () => Promise<void> }
                 if (v === undefined) delete process.env[key];
                 else process.env[key] = v;
             }
-            if (savedRollout === undefined) delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
-            else process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = savedRollout;
-            if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-            else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+            if (savedRollout === undefined) delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+            else process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = savedRollout;
+            if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+            else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
             await new Promise<void>((resolve) => proxy.close(() => resolve()));
             store.closeQuietly();
             await new Promise<void>((resolve) => upstream.close(() => resolve()));

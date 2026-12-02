@@ -32,15 +32,15 @@ import { setLogCapture } from "../src/logger.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5140-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
-delete process.env.BILI_ENCRYPTION_KEY;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
+delete process.env.TRILLION_ENCRYPTION_KEY;
 
 function mkShadow(): UnifiedShadow {
     const dir = fs.mkdtempSync(path.join(HERMETIC, "sh-"));
     // Passthrough loader: record() round-trips the fixture straight into the
     // ingest pipeline (the production seam loads the JSON envelope first).
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow !== null, "hermetic shadow must open (real sqlite engine present)");
     return shadow;
 }

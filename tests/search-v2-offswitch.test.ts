@@ -14,11 +14,11 @@ import { startServer } from "../src/server.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { getSession } from "../src/session.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
-import { BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE, withSearchAroundParam } from "../src/compress-tool.ts";
+import { TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, withSearchAroundParam } from "../src/compress-tool.ts";
 import { SEARCH_V2_META_KEY } from "../src/search-v2.ts";
 import type { CompressSettings, ProxyOptions } from "../src/config.ts";
 
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 type GlobalCompress = CompressSettings & { injectTool?: boolean; injectNudge?: boolean };
 
@@ -139,10 +139,10 @@ test("manifest: byte-identical whether search is unset, planAware-only, or engin
 test("pack: an `around` param description never adds the param by itself", () => {
     const pack = JSON.parse(fs.readFileSync(new URL("./fixtures/fish-pack-030/fish.json", import.meta.url), "utf8")) as { version: string; toolPrompts: ToolPrompts };
     assert.equal(pack.version, "0.3.0");
-    const off = applyAcpToolOverrides(BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE, pack.toolPrompts).find((t) => t.name === "search_context")!;
+    const off = applyAcpToolOverrides(TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, pack.toolPrompts).find((t) => t.name === "search_context")!;
     assert.ok(!("around" in (off.input_schema.properties as Record<string, unknown>)));
     assert.equal(off.description, pack.toolPrompts.search_context!.description);
-    const on = applyAcpToolOverrides(withSearchAroundParam(BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE), pack.toolPrompts).find((t) => t.name === "search_context")!;
+    const on = applyAcpToolOverrides(withSearchAroundParam(TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE), pack.toolPrompts).find((t) => t.name === "search_context")!;
     assert.equal((on.input_schema.properties as Record<string, { description?: string }>).around!.description, pack.toolPrompts.search_context!.paramDescriptions!.around);
     const text = JSON.stringify(pack.toolPrompts.search_context);
     assert.ok(!/他/.test(text.replace(/吉他|其他/g, "")), "the pack text says 兔, never 他");

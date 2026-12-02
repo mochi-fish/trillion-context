@@ -170,12 +170,13 @@ type Ctx = {
 };
 
 function cleanEnv(): NodeJS.ProcessEnv {
-  // This suite may run INSIDE a bili-driven shell (BILLION_CONTEXT_PROXY et
+  // This suite may run INSIDE a bili-driven shell (TRILLION_CONTEXT_PROXY et
   // al. preset): the native lane must bootstrap its OWN proxy, so every bili
   // side-channel has to go. Host opencode overrides leak real sessions too.
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const key of Object.keys(env)) {
     if (
+      key.startsWith("TRILLION") ||
       key.startsWith("BILI") ||
       key.startsWith("BILLION_CONTEXT") ||
       key.startsWith("ACP_") ||

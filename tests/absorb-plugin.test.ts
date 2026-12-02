@@ -12,7 +12,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 import { defaultConfig, DEFAULT_ABSORB_CONFIG, type Config } from "acp-kernel";
 import { startServer } from "../src/server.ts";

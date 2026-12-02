@@ -17,11 +17,11 @@ import { rmrf } from "./tmp-rm.ts";
 // (~20s stall on a ~900MiB database in v0.1.208).
 
 // Plain JSON session files so seeds stay deterministic (#1080)
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: pin the config file so a developer machine's storage /
 // persist knobs cannot leak into these lifecycle assertions.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-4990-hermetic-")),
     "no-config.json",
 );
@@ -53,12 +53,12 @@ function makeSession(id: string, meta: Session["meta"] = {}, patch: Partial<Stat
 test("#4990 first overview rides the engine store — no second SessionStore opens", async () => {
     const dirEngine = mkdtempSync(path.join(tmpdir(), "bili-4990-engine-"));
     const dirEnv = mkdtempSync(path.join(tmpdir(), "bili-4990-env-"));
-    const prevDir = process.env.BILI_SESSIONS_DIR;
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
+    const prevDir = process.env.TRILLION_SESSIONS_DIR;
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     try {
         // Engine side (what the running proxy owns): a full-mode store on its own
         // directory holding one row whose JSON twin vanished.
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         const seeder = new SessionStore({ dir: dirEngine, debounceMs: 0, enabled: true });
         await seeder.writeNow(makeSession("engine-only", { protocol: "openai", title: "Engine Only" }, { requests: 2, contextTokens: 300 }));
         seeder.closeQuietly();
@@ -66,10 +66,10 @@ test("#4990 first overview rides the engine store — no second SessionStore ope
 
         const engine = new SessionStore({ dir: dirEngine, debounceMs: 0, enabled: true });
 
-        // Proxy side: BILI_SESSIONS_DIR points at an EMPTY directory. The pre-fix
+        // Proxy side: TRILLION_SESSIONS_DIR points at an EMPTY directory. The pre-fix
         // web surface constructed its own store here (opening index.db in dirEnv
         // at construction) and listed nothing; the fixed surface must ride `engine`.
-        process.env.BILI_SESSIONS_DIR = dirEnv;
+        process.env.TRILLION_SESSIONS_DIR = dirEnv;
         _resetDiskCacheForTest();
         _setStoreForTest(engine);
 
@@ -82,24 +82,24 @@ test("#4990 first overview rides the engine store — no second SessionStore ope
         assert.equal(overview.requests, 2);
 
         // Structural proof: no second store ever opened against the env dir.
-        assert.ok(!existsSync(path.join(dirEnv, "index.db")), "second store never opened against BILI_SESSIONS_DIR");
+        assert.ok(!existsSync(path.join(dirEnv, "index.db")), "second store never opened against TRILLION_SESSIONS_DIR");
         // Full-mode authoritative path skips the file walk entirely.
         assert.equal(_diskScanStatsForTest().decodedTotal, 0, "no legacy JSON decode happened");
     } finally {
         _resetDiskCacheForTest();
-        if (prevDir === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevDir;
-        if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prevMode;
+        if (prevDir === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevDir;
+        if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         rmrf(dirEngine);
         rmrf(dirEnv);
     }
 });
 
-test("#4990 persistence-disabled engine store degrades to file walk (BILI_PERSIST=0 path)", async () => {
+test("#4990 persistence-disabled engine store degrades to file walk (TRILLION_PERSIST=0 path)", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-4990-off-"));
-    const prevDir = process.env.BILI_SESSIONS_DIR;
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
+    const prevDir = process.env.TRILLION_SESSIONS_DIR;
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
     try {
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         const seeder = new SessionStore({ dir, debounceMs: 0, enabled: true });
         await seeder.writeNow(makeSession("has-file", { protocol: "anthropic", title: "Has File" }, { requests: 3, contextTokens: 500 }));
         await seeder.writeNow(makeSession("fileless", { protocol: "openai", title: "Fileless" }, { requests: 1, contextTokens: 100 }));
@@ -109,7 +109,7 @@ test("#4990 persistence-disabled engine store degrades to file walk (BILI_PERSIS
         // Persistence switched off mid-lifetime: same directory, disabled store —
         // no sidecar, no index-authoritative rows. Overview must fall back to the
         // legacy file walk without crashing and without opening a sidecar.
-        process.env.BILI_SESSIONS_DIR = dir;
+        process.env.TRILLION_SESSIONS_DIR = dir;
         _resetDiskCacheForTest();
         _setStoreForTest(new SessionStore({ dir, enabled: false }));
 
@@ -120,8 +120,8 @@ test("#4990 persistence-disabled engine store degrades to file walk (BILI_PERSIS
         assert.equal(_diskScanStatsForTest().decodedTotal, 1, "surviving session served by decoding its file");
     } finally {
         _resetDiskCacheForTest();
-        if (prevDir === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevDir;
-        if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED; else process.env.BILI_STORAGE_UNIFIED = prevMode;
+        if (prevDir === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevDir;
+        if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED; else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         rmrf(dir);
     }
 });

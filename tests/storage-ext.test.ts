@@ -24,19 +24,19 @@ import type { Session } from "../src/session.ts";
  * checkpoints — it is not part of the legacy load path).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-ext-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function withMode<T>(mode: string, fn: () => T): T {
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     try {
         return fn();
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     }
 }
 

@@ -13,7 +13,7 @@ import { INCREMENTAL_TURN_MARKER_HEADER } from "../src/incremental-lane.ts";
 import { _setStoreForTest, _resetStoreForTest, type SessionStore } from "../src/persist.ts";
 import type { Session } from "../src/session.ts";
 
-process.env.BILI_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "1";
+process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "1";
 
 const LOGS: string[] = [];
 const log = (level: string, msg: string): void => { LOGS.push(`${level} ${msg}`); };
@@ -71,14 +71,14 @@ test("gate off / title-gen / incremental-turn requests are untouched", () => {
     const session = freshSession("pf-gate");
     const body = bodyOf([SYS("s"), USR("a")]);
 
-    process.env.BILI_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "0";
+    process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "0";
     let r = runTurn(session, {}, body);
     assert.equal(r.out.decision, "gate-off");
     assert.equal(r.out.measuredT, undefined);
     assert.deepEqual(r.headers, {});
 
     // feature on, but this request belongs to the incremental lane
-    process.env.BILI_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "1";
     r = runTurn(session, { [INCREMENTAL_TURN_MARKER_HEADER]: "x" }, body);
     assert.equal(r.out.decision, "gate-off");
     assert.equal(r.out.measuredT, undefined);

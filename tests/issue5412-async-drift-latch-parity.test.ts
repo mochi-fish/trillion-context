@@ -27,12 +27,12 @@ import { openSqliteDatabase } from "../src/storage/driver.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Hermeticity pin, same family as the #4323/#5408 suites: a developer
 // machine with storage.unified in its real config must not leak a tier.
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5412-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
 function rmBestEffort(p: string): void {
     try {

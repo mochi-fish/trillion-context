@@ -84,7 +84,7 @@ export function _resetReleaseNotesWatcherForTest(): void {
 }
 
 /** Default source: the companion package's `latest` doc on the SAME
- *  configured registry as the updater (BILI_UPDATE_REGISTRY aware via
+ *  configured registry as the updater (TRILLION_UPDATE_REGISTRY aware via
  *  registryUrlFor) — mirroring the advisory source. An explicit override wins
  *  verbatim. */
 function resolveReleaseNotesUrl(configured: string | undefined): string {
@@ -275,7 +275,7 @@ type ReleaseNotesWatcherOptions = {
      *  updater). */
     currentVersion: string;
     /** Override for the notes document URL (config `releaseNotesUrl` / env
-     *  BILI_RELEASE_NOTES_URL). Absent = companion package on the configured
+     *  TRILLION_RELEASE_NOTES_URL). Absent = companion package on the configured
      *  registry. */
     releaseNotesUrl?: string;
     resolveProxy?: (url: string) => string | undefined;

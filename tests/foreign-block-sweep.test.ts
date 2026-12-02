@@ -9,9 +9,9 @@ import { SessionStore } from "../src/persist.js";
 import { scanForeignBlocks, applyForeignBlockSweep, type ForeignBlockPlan } from "../src/foreign-block-sweep.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-fbs-cfg-")), "no-config.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-fbs-cfg-")), "no-config.json");
 
 /**
  * #5312 D2 — legacy cross-session fold blocks linger forever in a parent

@@ -28,10 +28,10 @@ import { loadLegacyView, planIngest, type LegacySessionLike } from "../src/stora
 import { canonicalize, DIGEST_SKIPPED_KEYS, sha256 } from "../src/storage/canonical.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-canonical-order-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function tmpdir(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -86,7 +86,7 @@ interface StatsView {
 
 function openShadow(dir: string): UnifiedShadow {
     UnifiedStore.open(path.join(dir, "index.db"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow, "shadow mode sidecar must open");
     return shadow;
 }

@@ -17,7 +17,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 import { createCore, defaultConfig, type Config, type CoreMessage } from "acp-kernel";
 import { RELDATE_SHA256, loadRelDate, relDateModule, relDateLoadState, _loadRelDateFromForTest, _resetRelDateForTest, type RelDateModule } from "../src/fish/reldate-load.ts";
@@ -157,10 +157,10 @@ test("配置：fish.dateNotes 严格解析，写坏整块当没写；loadOptions
         assert.ok(r.problems.length > 0);
     }
     const dir = mkdtempSync(path.join(tmpdir(), "fish-dates-cfg-"));
-    const saved = process.env.BILI_CONFIG_FILE;
+    const saved = process.env.TRILLION_CONFIG_FILE;
     try {
         const f = path.join(dir, "billion-context.json");
-        process.env.BILI_CONFIG_FILE = f;
+        process.env.TRILLION_CONFIG_FILE = f;
         writeFileSync(f, JSON.stringify({ fish: { dateNotes: { enabled: true, maxPerResult: 12 } } }));
         assert.deepEqual(loadOptions().fish, { dateNotes: { ...DATE_NOTES_DEFAULTS, enabled: true, maxPerResult: 12 } });
         writeFileSync(f, JSON.stringify({ fish: { dateNotes: { enabled: 1 } } }));
@@ -168,8 +168,8 @@ test("配置：fish.dateNotes 严格解析，写坏整块当没写；loadOptions
         writeFileSync(f, JSON.stringify({ log: false }));
         assert.equal("fish" in loadOptions(), false, "没写 = 不带键");
     } finally {
-        if (saved === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = saved;
+        if (saved === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = saved;
         rmSync(dir, { recursive: true, force: true });
     }
     _resetDateNotesForTest();
@@ -618,8 +618,8 @@ test("D4（G2 复核 F2）：只记正文和她说话的工具调用；工具回
 test("D4 真起代理：recordOccurrence 关着时一个 fish:occ:* 都不写；开着时写当地月的键", async () => {
     const { anthropicJsonReply, anthropicTurn, bringUpProxy, postAnthropic } = await import("./fish-ledger-harness.ts");
     // 测试环境默认关掉了内核的盖章（preload-test-env）；这里要有章，关着时「一个都不写」才有意义
-    const savedTs = process.env.BILI_MESSAGE_TIMESTAMPS;
-    process.env.BILI_MESSAGE_TIMESTAMPS = "1";
+    const savedTs = process.env.TRILLION_MESSAGE_TIMESTAMPS;
+    process.env.TRILLION_MESSAGE_TIMESTAMPS = "1";
     try {
     for (const on of [false, true]) {
         const h = await bringUpProxy(`dates-d4-${on}`, { reply: () => anthropicJsonReply({ input: 40, output: 5 }), extra: on ? ({ fish: { dateNotes: { ...DATE_NOTES_DEFAULTS, recordOccurrence: true } } } as never) : {} });
@@ -655,7 +655,7 @@ test("D4 真起代理：recordOccurrence 关着时一个 fish:occ:* 都不写；
         }
     }
     } finally {
-        if (savedTs === undefined) delete process.env.BILI_MESSAGE_TIMESTAMPS;
-        else process.env.BILI_MESSAGE_TIMESTAMPS = savedTs;
+        if (savedTs === undefined) delete process.env.TRILLION_MESSAGE_TIMESTAMPS;
+        else process.env.TRILLION_MESSAGE_TIMESTAMPS = savedTs;
     }
 });

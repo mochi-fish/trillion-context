@@ -179,11 +179,11 @@ entries:
   - key: compactionOptIn
     type: boolean
     default: "false"
-    env: BILI_NON_HTTP_PROVIDERS
+    env: TRILLION_NON_HTTP_PROVIDERS
     group: providers
     id: cr.optin
     render: route-row
-    desc_en: "Named entries only: opt a non-http(s)-baseUrl provider into compaction ownership (pi/omp lanes); unions with env BILI_NON_HTTP_PROVIDERS."
-    desc_zh: "仅命名条目：把非 http(s) baseUrl 供应商纳入压缩所有权（pi/omp 车道）；与 env BILI_NON_HTTP_PROVIDERS 取并集。"
-    site_en: "Named entries only: opt a non-http(s)-baseUrl provider into compaction ownership (pi/omp lanes); unions with env BILI_NON_HTTP_PROVIDERS."
-    site_zh: "仅命名条目：把非 http(s) baseUrl 供应商纳入压缩所有权（pi/omp 车道）；与 env BILI_NON_HTTP_PROVIDERS 取并集。"
+    desc_en: "Named entries only: opt a non-http(s)-baseUrl provider into compaction ownership (pi/omp lanes); unions with env TRILLION_NON_HTTP_PROVIDERS."
+    desc_zh: "仅命名条目：把非 http(s) baseUrl 供应商纳入压缩所有权（pi/omp 车道）；与 env TRILLION_NON_HTTP_PROVIDERS 取并集。"
+    site_en: "Named entries only: opt a non-http(s)-baseUrl provider into compaction ownership (pi/omp lanes); unions with env TRILLION_NON_HTTP_PROVIDERS."
+    site_zh: "仅命名条目：把非 http(s) baseUrl 供应商纳入压缩所有权（pi/omp 车道）；与 env TRILLION_NON_HTTP_PROVIDERS 取并集。"

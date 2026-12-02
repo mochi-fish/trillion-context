@@ -159,11 +159,11 @@ test("#4816 shadow: throwing corruption leaves every file UNTOUCHED and boots WI
     const dir = tmpDir();
     // The wire reason below resolves `requested` from the REAL process env
     // (runtime-status records it only via SessionStore), and the CI baseline
-    // preload pins BILI_STORAGE_UNIFIED=legacy for the non-storage corpus
+    // preload pins TRILLION_STORAGE_UNIFIED=legacy for the non-storage corpus
     // (#2815) — pin full to match the mode maybeOpen is asked for; restore
     // afterwards.
-    const prevUnified = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prevUnified = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         seedValidDb(join(dir, "index.db"));
         truncateHalf(join(dir, "index.db"));
@@ -173,7 +173,7 @@ test("#4816 shadow: throwing corruption leaves every file UNTOUCHED and boots WI
         // NO legacy fallback AND no refusal — a provably-corrupt index alarms
         // loudly and the open comes back as "no sidecar"; this process then
         // serves from the envelopes until an operator fixes things by hand.
-        const sh = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" }, () => null);
+        const sh = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => null);
         assert.equal(sh, null, "a provably-corrupt index must yield 'no sidecar' (loud alarm) — nothing auto-renames, falls back legacy-only or blocks the boot");
         // Byte-identical file set: NO automatic rename/repair (#4626-era owner
         // decision — checkpoint rows live only inside the index, and with
@@ -186,8 +186,8 @@ test("#4816 shadow: throwing corruption leaves every file UNTOUCHED and boots WI
         assert.match(wire.reason ?? "", /integrity check and was left UNTOUCHED/);
         assert.match(wire.reason ?? "", /starting WITHOUT the index/i);
     } finally {
-        if (prevUnified === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevUnified;
+        if (prevUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
         _resetStorageRuntimeStatusForTest();
         rmSync(dir, { recursive: true, force: true });
     }

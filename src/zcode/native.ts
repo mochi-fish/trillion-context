@@ -36,16 +36,16 @@ type ZcodeNativePlan =
     | { readonly mode: "attach"; readonly attachOrigin: string }
     | { readonly mode: "spawn" };
 
-// Kill-switches > attach (BILLION_CONTEXT_ATTACH ?? BILLION_CONTEXT_PROXY) >
-// spawn. A preset BILLION_CONTEXT_PROXY is the launcher (or a user attach):
+// Kill-switches > attach (TRILLION_CONTEXT_ATTACH ?? TRILLION_CONTEXT_PROXY) >
+// spawn. A preset TRILLION_CONTEXT_PROXY is the launcher (or a user attach):
 // we ATTACH to it instead of spawning. The shared provider store is still
 // rewritten to the attached origin on every bootstrap (#1623: last-writer-
 // wins across all instances; watchdog drift repair keeps the pointer alive),
 // so an external store pin only survives when it matches the attached origin.
 // Same contract as planNativeKimi (#963) / planNativeDsh (#941).
 export function planNativeZcode(env: NodeJS.ProcessEnv = process.env): ZcodeNativePlan {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_ZCODE === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_ZCODE === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
     const attach = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     if (attach !== undefined) return { mode: "attach", attachOrigin: attach };
     return { mode: "spawn" };
@@ -177,12 +177,12 @@ function removeSnapshots(file: string): void {
 /** Policy for entry points that don't thread a resolved policy through
  *  options (mcp-entry watchdog, SessionStart hook, drift repair, exit
  *  handoff): read env + providers table now. Route scope is env-only
- *  (BILI_ZCODE_ROUTE) — the compat escape hatch; exemptions come from
+ *  (TRILLION_ZCODE_ROUTE) — the compat escape hatch; exemptions come from
  *  `direct: true` provider routes (#1622). */
 export function zcodePolicyFromEnv(env: NodeJS.ProcessEnv): ZcodeRoutePolicy {
-    const raw = (env.BILI_ZCODE_ROUTE ?? "").trim().toLowerCase();
+    const raw = (env.TRILLION_ZCODE_ROUTE ?? "").trim().toLowerCase();
     const route = raw === "plans" || raw === "none" ? raw : "all";
-    const signRaw = (env.BILI_ZCODE_SIGNING_FIXED ?? "").trim().toLowerCase();
+    const signRaw = (env.TRILLION_ZCODE_SIGNING_FIXED ?? "").trim().toLowerCase();
     return { route, directPrefixes: zcodeDirectPrefixes(env), assumeSigningFixed: signRaw === "1" || signRaw === "true" };
 }
 
@@ -380,7 +380,7 @@ export type BootstrapMode =
     };
 
 /** Why a session degraded instead of routing (#1892). "off" (kill-switch,
- * BILI_ZCODE_ROUTE=none) is a DECISION; "degraded" is the environment having
+ * TRILLION_ZCODE_ROUTE=none) is a DECISION; "degraded" is the environment having
  * nothing natively routable — the MCP entry still serves (idle) so the
  * client handshake completes instead of the process dying before
  * initialize (the "Connection closed" zcode reports). */
@@ -448,11 +448,11 @@ export async function bootstrapZcodeNative(opts: BootstrapZcodeOptions = {}): Pr
     const plan = planNativeZcode(env);
     if (plan.mode === "off") return { mode: "off" };
 
-    // #1622: routing is on by default; BILI_ZCODE_ROUTE=none is the env-only
+    // #1622: routing is on by default; TRILLION_ZCODE_ROUTE=none is the env-only
     // opt-out (behaves like plan "off"), "plans" the legacy whitelist mode.
     const policy = zcodePolicyFromEnv(env);
     if (policy.route === "none") {
-        log('zcode route is "none" (BILI_ZCODE_ROUTE) — leaving the provider store direct');
+        log('zcode route is "none" (TRILLION_ZCODE_ROUTE) — leaving the provider store direct');
         return { mode: "off" };
     }
 
@@ -488,10 +488,10 @@ export async function bootstrapZcodeNative(opts: BootstrapZcodeOptions = {}): Pr
 }
 
 async function defaultEnsureProxy(): Promise<{ origin: string; attached: boolean }> {
-    // The spawned proxy's parent-gone watchdog (#server.ts BILI_PARENT_PID)
+    // The spawned proxy's parent-gone watchdog (#server.ts TRILLION_PARENT_PID)
     // keys off OUR pid: zcode kills this MCP child when its session ends, so
     // the per-session proxy tears itself down with it. #1660 zone semantics:
-    // BILI_ZCODE_PORT (explicit) keeps strict-port behavior; otherwise the
+    // TRILLION_ZCODE_PORT (explicit) keeps strict-port behavior; otherwise the
     // zcode lane binds its zone preference (sticky record > 18787 base) and
     // the proxy child's EADDRINUSE +1 ladder resolves collisions zero-config
     // — wrappers written by one session stay valid for the next one even

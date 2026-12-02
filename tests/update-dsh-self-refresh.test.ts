@@ -24,9 +24,9 @@ process.env.XDG_CACHE_HOME = path.join(root, "cache");
 // local verdaccio) would leak into this suite and route the mocked registry
 // lookups elsewhere — isolate the config tree too (same as update-policy.test.ts).
 process.env.XDG_CONFIG_HOME = path.join(root, "config");
-process.env.BILI_UPDATE_STAGGER_MIN_MS = "0";
-process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
-process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+process.env.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+process.env.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
+process.env.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
 
 const { refreshDshProfileCopy } = await import("../src/update.ts");
 const { isDshProfileCopy, _setDshRunnersForTest, DSH_PACKAGE } = await import("../src/dsh-channel.ts");
@@ -35,9 +35,9 @@ const { cacheDir } = await import("../src/paths.ts");
 after(() => {
     delete process.env.XDG_CACHE_HOME;
     delete process.env.XDG_CONFIG_HOME;
-    delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-    delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
-    delete process.env.BILI_UPDATE_POLICY_URL;
+    delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+    delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
+    delete process.env.TRILLION_UPDATE_POLICY_URL;
     rmrf(root);
 });
 

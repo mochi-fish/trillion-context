@@ -65,14 +65,14 @@ import { resolveClaudeTranscriptLineage } from "../claude-transcript-lineage.js"
 import { consumePluginRegisterFor, pluginAgentHeader, pluginCompressionProxyHeader, pluginConversationHeader, pluginHeadersMatchModel, pluginReportedContextWindow, pluginReportedMaxOutput, pluginReportedModel, pluginRequestAgentHeader, pluginRuntimeInfoFor, pluginRuntimeInfoForConversation, publicForkInputCheck, recordChainVerdict, recordPluginSession, rememberPluginMessages, resolveConversation, runtimeConversationId, takePendingPluginRegister } from "../plugin.js";
 import { scheduleAffinityPersist } from "../affinity-persist.js";
 import { evaluateChain, extractChainCarriers } from "../chain-checkpoint.js";
-import { BILI_PASSTHROUGH_HEADER, BILI_PLUGIN_BYPASS_HEADER, isLoopbackAddress, normalizeUpstreamOrigin, provenCompletionReserve, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, type WireProtocol } from "../util.js";
+import { TRILLION_PASSTHROUGH_HEADER, TRILLION_PLUGIN_BYPASS_HEADER, isLoopbackAddress, normalizeUpstreamOrigin, provenCompletionReserve, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, type WireProtocol } from "../util.js";
 import { checkTunnelDestination, tunnelAllowlistFromEnv } from "../tunnel-guard.js";
 import { resolveCompatDropFields } from "../compat-drop.js";
 import { DecompressedTooLargeError, decodeRequestBody } from "../content-encoding.js";
 import { autoModeForgeEnabled, dshAuthoredCompactionEnabled, imageRescaleEnabled, limitsDecodedBytes as knobLimitsDecodedBytes, noInjectTool as knobNoInjectTool, rawDumpDir as knobRawDumpDir } from "../knobs.js";
 import { buildForgeResponse, classifierForgeVariant, estimateCjkTokens, isAutoModeClassifier, requestText, summarizeAction } from "../auto-mode-forge.js";
 import { extractConversationId, isV1BackgroundSideRequest, isV1InternalRequest, unwrapV1Internal } from "../v1internal.js";
-import { anthropicBetaContextWindow, BILI_HOP_HEADER, capRegistryWindowByStandard, expandedContextSuffixWindow, launcherContextWindow, launcherMaxOutput, noteUnresolvedModelSession, UNRESOLVED_MODEL_SESSION_THRESHOLD, windowSourceLogged } from "./context-window.js";
+import { anthropicBetaContextWindow, TRILLION_HOP_HEADER, capRegistryWindowByStandard, expandedContextSuffixWindow, launcherContextWindow, launcherMaxOutput, noteUnresolvedModelSession, UNRESOLVED_MODEL_SESSION_THRESHOLD, windowSourceLogged } from "./context-window.js";
 import { NO_IDENTITY_MESSAGE, safeSessionId } from "./headers.js";
 import { demoteGate, hasLeakedBiliToolsOnly, isClaudeCodeTitleRequest, isDshAutoReviewRequest, isDshSingleShotSidecar, isDshTitleRequest, isServerToolUtilityCall, isSideRequest, resolveSideLane, restoreOutputBudget, sideRequestGuard, stripLeakedBiliTools } from "./side-request.js";
 import { DSH_COMPACTION_SHAPE_MSGS, DSH_REFUSAL_STORM_LOG_EVERY, detectPassthroughDshCompactionCall, dshCompactionRefusal, dshPassthroughGuardStats, isDshCompactionCall } from "./dsh-compaction-guard.js";
@@ -375,7 +375,7 @@ async function handleRequest(
     let inboundBytes = 0;
     // #1117: read before the body decode below — a passthrough-marked request
     // must relay its ORIGINAL bytes (content-encoding included) untouched.
-    const passthroughMark = headerValue(req, BILI_PASSTHROUGH_HEADER) === "1";
+    const passthroughMark = headerValue(req, TRILLION_PASSTHROUGH_HEADER) === "1";
     try {
         bodyBuffer = await readBody(req);
         inboundBytes = bodyBuffer.length;
@@ -555,12 +555,12 @@ async function handleRequest(
     // injection, no acp-loop, no session state) and pass the request through
     // verbatim. Clients never send this header, so its presence on an inbound
     // request always means "came from a bili instance".
-    const hopMarker = headerValue(req, BILI_HOP_HEADER);
+    const hopMarker = headerValue(req, TRILLION_HOP_HEADER);
     if (hopMarker !== undefined) {
         const selfLoop = hopMarker === instanceId;
         log("warn", selfLoop
-            ? `[chain] inbound request carries THIS instance's ${BILI_HOP_HEADER} marker (${hopMarker}) — self-loop detected. Passing through without processing; check your upstream config (it may point back to this instance).`
-            : `[chain] inbound request carries ${BILI_HOP_HEADER} from another trillion instance (${hopMarker}) — trillion→trillion chain detected. Passing through without processing to avoid double compression; keep only one trillion instance in the chain.`);
+            ? `[chain] inbound request carries THIS instance's ${TRILLION_HOP_HEADER} marker (${hopMarker}) — self-loop detected. Passing through without processing; check your upstream config (it may point back to this instance).`
+            : `[chain] inbound request carries ${TRILLION_HOP_HEADER} from another trillion instance (${hopMarker}) — trillion→trillion chain detected. Passing through without processing to avoid double compression; keep only one trillion instance in the chain.`);
     }
     // #1086: byte pre-filter for the ACP-artifact content fallback — the only
     // remaining signal when a middlebox strips x-bili-hop. The DECISION is
@@ -569,7 +569,7 @@ async function handleRequest(
     // the kernel (v0.1.133 judged them chains before binding, which stopped
     // compression permanently on single-instance setups).
     // #1100: "no local state ⇒ foreign" is only sound when persistence proves
-    // ownership across a restart. With BILI_PERSIST=0 an instance can't recover
+    // ownership across a restart. With TRILLION_PERSIST=0 an instance can't recover
     // ownership, so "no state" is ambiguous with our own replayed session — a
     // decisive passthrough would re-brick compression (#1086). Skip the fallback
     // entirely when the store is disabled; the hop marker above still catches chains.
@@ -579,7 +579,7 @@ async function handleRequest(
     // plugin stamps this header per request for sessions with acp state on
     // disk; acp owns their context in-process, so binding/injecting/compressing
     // here would double-manage it. Raw forward, zero state touched.
-    if (headerValue(req, BILI_PLUGIN_BYPASS_HEADER) === "1") {
+    if (headerValue(req, TRILLION_PLUGIN_BYPASS_HEADER) === "1") {
         log("debug", `bypass: ${req.method ?? "?"} ${maskUrlForLog(req.url ?? "")} — raw passthrough (legacy in-process compression)`);
         await forward(req, res, opts, scrubCompatDrop(scrubAnthropicPck(protocol, bodyBuffer, log), compatDropPaths, log), null, core, config, log, route, instanceId, undefined, undefined, undefined, googleModel ?? vertexModel);
         return;
@@ -794,7 +794,7 @@ async function handleRequest(
             // plugin's report (the agent's own config — most authoritative, gated
             // on the x-bili-plugin marker so a plain client cannot rewrite the
             // nudge denominator by name); (1b) the launcher's per-model
-            // windows (BILI_LAUNCHER_MODEL_WINDOWS — the client's own
+            // windows (TRILLION_LAUNCHER_MODEL_WINDOWS — the client's own
             // models.json/models.yml contextWindow, authoritative for this
             // deployment, no header trust needed since only the launcher
             // sets the env); (2) the user's per-route per-model declaration —
@@ -1598,7 +1598,7 @@ async function handleRequest(
                 const firstVerdict = recordChainVerdict(sessionId, artifactKind, protocol);
                 if (clientConv !== undefined && clientConv !== sessionId) recordChainVerdict(clientConv, artifactKind, protocol);
                 if (firstVerdict) {
-                    log("warn", `[chain] inbound ${protocol} request carries ACP compression artifacts (${artifactKind}) but neither ${BILI_HOP_HEADER} nor local compression state for session ${sessionId}. Historical ACP content is advisory-only — continuing to processTurn so this session establishes ownership (#1357); a header-stripping trillion→trillion relay may now double-process until both sides ship the request checkpoint (#1421).`);
+                    log("warn", `[chain] inbound ${protocol} request carries ACP compression artifacts (${artifactKind}) but neither ${TRILLION_HOP_HEADER} nor local compression state for session ${sessionId}. Historical ACP content is advisory-only — continuing to processTurn so this session establishes ownership (#1357); a header-stripping trillion→trillion relay may now double-process until both sides ship the request checkpoint (#1421).`);
                 }
             } else if (artifactKind !== null) {
                 log("debug", `[chain] ACP artifacts (${artifactKind}) belong to this instance's own session ${sessionId} — self-produced, processing normally (#1086)`);
@@ -2362,7 +2362,7 @@ async function handleRequest(
         // prepareAnthropic, while the no-stop s2 shape takes the normal lane.
         // Answer locally with a forged allow verdict (zero egress, zero billing
         // for the O(n²) full-transcript-resend lane). Kill switch
-        // (BILI_AUTO_MODE_FORGE=0) or an undecidable flavor falls through to
+        // (TRILLION_AUTO_MODE_FORGE=0) or an undecidable flavor falls through to
         // today's behavior byte-identically — never emit a malformed verdict.
         if (protocol === "anthropic" && !countTokens && !responsesCompact && isAutoModeClassifier(parsed as AnthropicRequestBody)) {
             const amParsed = parsed as AnthropicRequestBody;
@@ -2985,7 +2985,7 @@ async function handleRequest(
                     const { items, replaced, dropped } = replaceBiliCompactionItems(Array.isArray(original.input) ? original.input : []);
                     const normalized = replaced + dropped > 0;
                     const forwardBody = normalized ? Buffer.from(JSON.stringify({ ...original, input: items })) : bodyBuffer;
-                    const why = mode !== "intercept" ? "BILI_CODEX_COMPACT=pass" : !gatePre ? "gate preconditions not met" : "transform/forge failed";
+                    const why = mode !== "intercept" ? "TRILLION_CODEX_COMPACT=pass" : !gatePre ? "gate preconditions not met" : "transform/forge failed";
                     log("info", `[${session.id}] codex compaction_trigger request not intercepted (${why}) — forwarding ${normalized ? `with trillion summaries normalized (replaced=${replaced}, dropped=${dropped})` : "verbatim"} (no preflight, no rebuild, no window clamp)`);
                     logRequestCost(log, session.id, inboundMsgs, inboundBytes, reqT0, forwardBody);
                     return { body: forwardBody, prepared: null };
@@ -3208,7 +3208,7 @@ async function handleRequest(
             // opt-in IS that acknowledgment (byte-untouched, no compression).
             // Refusals are remembered (recordSignedRefusal) so bili startups
             // keep listing unresolved schemes until configured away.
-            // BILI_RESIGN=0 / resign["<scheme>"].enabled=false un-deploy the
+            // TRILLION_RESIGN=0 / resign["<scheme>"].enabled=false un-deploy the
             // guard (pre-#1884 handling: the request rides the normal
             // rewrite path — and clears the scheme's refusal memory).
             const guardScheme = inboundSignedScheme(req.headers);
@@ -3237,7 +3237,7 @@ async function handleRequest(
                 // for those schemes.
                 if (guardScheme === APIG_RESIGN_SCHEME && guardResign.passthrough) {
                     clearSignedRefusal(guardScheme);
-                    log("warn", `[signed-passthrough] built-in-scheme request without a working re-sign arm forwarded byte-untouched, no compression (#1884 escape hatch via resign["sdk-hmac-sha256"].passthrough / BILI_RESIGN_PASSTHROUGH — the user has acknowledged this link runs uncompressed)`);
+                    log("warn", `[signed-passthrough] built-in-scheme request without a working re-sign arm forwarded byte-untouched, no compression (#1884 escape hatch via resign["sdk-hmac-sha256"].passthrough / TRILLION_RESIGN_PASSTHROUGH — the user has acknowledged this link runs uncompressed)`);
                     forwarded = true;
                     await forward(req, res, opts, bodyBuffer, null, core, reqConfig, log, route, instanceId, undefined, undefined, undefined, throttleModel);
                     return;

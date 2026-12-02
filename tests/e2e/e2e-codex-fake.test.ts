@@ -111,7 +111,7 @@ function freePort(): Promise<number> {
 }
 
 function windowEnv(contextWindow: number): Record<string, string> {
-	return { BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow }) };
+	return { TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow }) };
 }
 
 type Ctx = {
@@ -177,7 +177,7 @@ async function startCtx(contextWindow: number, fakeEnv: Record<string, string> =
 				XDG_CONFIG_HOME: ctx.xdg.config,
 				XDG_CACHE_HOME: ctx.xdg.cache,
 				XDG_STATE_HOME: ctx.xdg.state,
-				BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+				TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
 				...windowEnv(contextWindow),
 			},
 			stdio: ["ignore", "ignore", "pipe"],
@@ -415,9 +415,9 @@ test("#1802: a hostile user .env cannot reroute a bili-launched codex", { skip: 
 	// attaching to an outer one.
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 	]) delete childEnv[k];
@@ -433,8 +433,8 @@ test("#1802: a hostile user .env cannot reroute a bili-launched codex", { skip: 
 			XDG_CONFIG_HOME: xdg.config,
 			XDG_CACHE_HOME: xdg.cache,
 			XDG_STATE_HOME: xdg.state,
-			BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-			BILI_CLIENT_BIN: CODEX_BIN,
+			TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+			TRILLION_CLIENT_BIN: CODEX_BIN,
 			E2E_UPSTREAM_KEY: "fake",
 			RUST_LOG: "error",
 			...windowEnv(60_000),
@@ -517,9 +517,9 @@ test("#1965: a clean bili exit writes the run's state back into the real home; n
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 	]) delete childEnv[k];
@@ -535,8 +535,8 @@ test("#1965: a clean bili exit writes the run's state back into the real home; n
 			XDG_CONFIG_HOME: xdg.config,
 			XDG_CACHE_HOME: xdg.cache,
 			XDG_STATE_HOME: xdg.state,
-			BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-			BILI_CLIENT_BIN: CODEX_BIN,
+			TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+			TRILLION_CLIENT_BIN: CODEX_BIN,
 			E2E_UPSTREAM_KEY: "fake",
 			RUST_LOG: "error",
 			...windowEnv(60_000),
@@ -649,9 +649,9 @@ test("#2195: two sequential bili launches keep every thread in the real home", {
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 	]) delete childEnv[k];
@@ -667,8 +667,8 @@ test("#2195: two sequential bili launches keep every thread in the real home", {
 				XDG_CONFIG_HOME: xdg.config,
 				XDG_CACHE_HOME: xdg.cache,
 				XDG_STATE_HOME: xdg.state,
-				BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-				BILI_CLIENT_BIN: CODEX_BIN,
+				TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+				TRILLION_CLIENT_BIN: CODEX_BIN,
 				E2E_UPSTREAM_KEY: "fake",
 				RUST_LOG: "error",
 				...windowEnv(60_000),
@@ -802,9 +802,9 @@ async function runProfileCase(
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 	]) delete childEnv[k];
@@ -818,8 +818,8 @@ async function runProfileCase(
 			XDG_CONFIG_HOME: xdg.config,
 			XDG_CACHE_HOME: xdg.cache,
 			XDG_STATE_HOME: xdg.state,
-			BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-			BILI_CLIENT_BIN: CODEX_BIN,
+			TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+			TRILLION_CLIENT_BIN: CODEX_BIN,
 			E2E_UPSTREAM_KEY: "fake",
 			RUST_LOG: "error",
 			...windowEnv(60_000),
@@ -983,15 +983,15 @@ test("#2222: shared state — the live db stays in the real home across bili and
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 		// This lane pins the SHARED mechanism itself: an inherited mode override
 		// or foreign sqlite home would silently move the db elsewhere and turn
 		// the assertions into noise.
-		"BILI_CODEX_STATE_MODE", "CODEX_SQLITE_HOME",
+		"TRILLION_CODEX_STATE_MODE", "CODEX_SQLITE_HOME",
 	]) delete childEnv[k];
 
 	const launcherRun = (label: string, prompt: string): Promise<void> => new Promise((resolve, reject) => {
@@ -1005,8 +1005,8 @@ test("#2222: shared state — the live db stays in the real home across bili and
 				XDG_CONFIG_HOME: xdg.config,
 				XDG_CACHE_HOME: xdg.cache,
 				XDG_STATE_HOME: xdg.state,
-				BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-				BILI_CLIENT_BIN: CODEX_BIN,
+				TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+				TRILLION_CLIENT_BIN: CODEX_BIN,
 				E2E_UPSTREAM_KEY: "fake",
 				RUST_LOG: "error",
 				...windowEnv(60_000),
@@ -1100,7 +1100,7 @@ test("#2222: shared state — the live db stays in the real home across bili and
 test("#3203: two concurrent bili codex sessions on ONE CODEX_HOME both run and keep their history", { skip: skipReason, timeout: 480_000 }, async (t) => {
 	// Issue #3203: two terminals, same project dir, same CODEX_HOME — both
 	// `bili codex` launches must work. Pre-#3203 the second one died with
-	// BILI_OVERLAY_BUSY because every launch shared the fixed-name overlay
+	// TRILLION_OVERLAY_BUSY because every launch shared the fixed-name overlay
 	// under an exclusive lease. Now each shared-mode launch takes its own
 	// slot (<home>-bili-s<N>) while the state db stays canonical in the real
 	// home (#2222), so both sessions route through their own proxy and land
@@ -1139,14 +1139,14 @@ test("#3203: two concurrent bili codex sessions on ONE CODEX_HOME both run and k
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 		// Pin the mechanism itself: an inherited mode override or foreign
 		// sqlite home would silently move the db and mute the assertions.
-		"BILI_CODEX_STATE_MODE", "CODEX_SQLITE_HOME",
+		"TRILLION_CODEX_STATE_MODE", "CODEX_SQLITE_HOME",
 	]) delete childEnv[k];
 
 	const launcherRun = (label: string, prompt: string): Promise<void> => new Promise((resolve, reject) => {
@@ -1160,8 +1160,8 @@ test("#3203: two concurrent bili codex sessions on ONE CODEX_HOME both run and k
 				XDG_CONFIG_HOME: xdg.config,
 				XDG_CACHE_HOME: xdg.cache,
 				XDG_STATE_HOME: xdg.state,
-				BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-				BILI_CLIENT_BIN: CODEX_BIN,
+				TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+				TRILLION_CLIENT_BIN: CODEX_BIN,
 				E2E_UPSTREAM_KEY: "fake",
 				RUST_LOG: "error",
 				...windowEnv(60_000),
@@ -1233,7 +1233,7 @@ test("#3203: two concurrent bili codex sessions on ONE CODEX_HOME both run and k
 
 	// THE assertion of this issue: BOTH launches start at the same moment and
 	// both must complete — pre-#3203 exactly one of them exited 1 with
-	// BILI_OVERLAY_BUSY before spawning codex.
+	// TRILLION_OVERLAY_BUSY before spawning codex.
 	// Digit suffixes: the fake answers with the FIRST 收到#<digits> it sees in
 	// the request, so each session's marker must be digit-shaped.
 	await Promise.all([
@@ -1245,7 +1245,7 @@ test("#3203: two concurrent bili codex sessions on ONE CODEX_HOME both run and k
 	for (const label of ["cA", "cB"]) {
 		const log = fs.readFileSync(path.join(work, `${label}.log`), "utf8");
 		assert.match(log, /codex state shared/, `${label}: the shared-state mechanism must be active`);
-		assert.ok(!log.includes("BILI_OVERLAY_BUSY"), `${label}: must not be refused by the overlay lease\n${log.slice(-2000)}`);
+		assert.ok(!log.includes("TRILLION_OVERLAY_BUSY"), `${label}: must not be refused by the overlay lease\n${log.slice(-2000)}`);
 		// Each session's proxy runs on its OWN per-session lane — the #3044
 		// twin rule matches same lane+port+build, so a shared "codex" lane is
 		// exactly what made the second concurrent launch die at EADDRINUSE.

@@ -9,10 +9,10 @@ import { planIngest, planIngestDelta, type LegacySessionLike } from "../src/stor
 // backend lands (#3388 step 2) this same file runs against it unchanged.
 import { openBackend, listBackendNames, type StorageBackend } from "../src/storage/backend.ts";
 
-const MYSQL_DSN = process.env.BILI_MYSQL_TEST_DSN ?? "";
+const MYSQL_DSN = process.env.TRILLION_MYSQL_TEST_DSN ?? "";
 
 /** The suite runs against every backend it can reach: sqlite always, mysql
- *  when BILI_MYSQL_TEST_DSN is exported (CI runs a mysql:8.0 service). The
+ *  when TRILLION_MYSQL_TEST_DSN is exported (CI runs a mysql:8.0 service). The
  *  mysql backend needs init() (DDL + schema stamp) once per fresh database. */
 const lanes: { name: string; open: (scratchDir: string) => Promise<StorageBackend> }[] = [
     { name: "sqlite", open: async (dir) => openBackend("sqlite", path.join(dir, "index.db")) },
@@ -300,12 +300,12 @@ test("contract: fork clone copies rows, records lineage, replays idempotently (#
 
 // ---------------------------------------------------------------------------
 // MySQL lane (#3388 step 2): the same contract surface against MySQL 8.0.
-// Runs only when BILI_MYSQL_TEST_DSN is exported (CI starts a mysql:8.0
+// Runs only when TRILLION_MYSQL_TEST_DSN is exported (CI starts a mysql:8.0
 // service; locally `docker run -e MYSQL_ROOT_PASSWORD=… -p 3307:3306 mysql:8.0`).
 // Session ids are suffixed so the shared database stays isolated per run.
 // ---------------------------------------------------------------------------
 
-test("mysql lane: contract surface against MySQL 8.0", { skip: MYSQL_DSN.length === 0 ? "set BILI_MYSQL_TEST_DSN to run" : false }, async (t) => {
+test("mysql lane: contract surface against MySQL 8.0", { skip: MYSQL_DSN.length === 0 ? "set TRILLION_MYSQL_TEST_DSN to run" : false }, async (t) => {
     const backend = await openBackend("mysql", MYSQL_DSN);
     await backend.init?.();
     t.after(async () => {

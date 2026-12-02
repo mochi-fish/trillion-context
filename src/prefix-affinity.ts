@@ -176,7 +176,7 @@ const SKETCH_MAX_CHAINS = 64;
 const SKETCH_MAX_DEPTH = 2048;
 const SKETCH_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** #2265 kill-switch: BILI_AFFINITY_SIMHASH=0 disables the simhash adoption
+/** #2265 kill-switch: TRILLION_AFFINITY_SIMHASH=0 disables the simhash adoption
  *  rung (exact-hash resolution and lineage are unaffected — the ladder simply
  *  falls through to a fresh mint, the pre-#2265 behavior). */
 let simhashAdoptionEnabled = true;

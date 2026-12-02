@@ -121,17 +121,17 @@ test("hint: non-win32 platforms stay silent even on READONLY", () => {
     }
 });
 
-const ENV_KEYS = ["BILI_SESSIONS_DIR", "BILI_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BILI_STORAGE_UNIFIED", "BILI_ENCRYPTION_KEY"] as const;
+const ENV_KEYS = ["TRILLION_SESSIONS_DIR", "TRILLION_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TRILLION_STORAGE_UNIFIED", "TRILLION_ENCRYPTION_KEY"] as const;
 
 function isolateEnv(base: string, sessions: string): Record<string, string | undefined> {
     const snap: Record<string, string | undefined> = {};
     for (const k of ENV_KEYS) snap[k] = process.env[k];
-    process.env.BILI_SESSIONS_DIR = sessions;
-    process.env.BILI_STORAGE_UNIFIED = "shadow";
-    process.env.BILI_CONFIG_FILE = path.join(base, "absent-config.json");
+    process.env.TRILLION_SESSIONS_DIR = sessions;
+    process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+    process.env.TRILLION_CONFIG_FILE = path.join(base, "absent-config.json");
     process.env.XDG_CACHE_HOME = path.join(base, "cache");
     process.env.XDG_STATE_HOME = path.join(base, "state");
-    delete process.env.BILI_ENCRYPTION_KEY;
+    delete process.env.TRILLION_ENCRYPTION_KEY;
     return snap;
 }
 

@@ -164,7 +164,7 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
             { status: 409, json: conflict409({ conversationId: STALE, namedSessionId: STALE, witnessSessions: [LIVE], namedSessionLastSeen: t0, witnessLastSeen: t1 }) },
             { status: 200, json: { ok: true, result: "done" } },
         ]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             const out = await forwardTool("acp_status", {});
@@ -174,7 +174,7 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
             assert.equal(mock.posts[0].conversationId, STALE, "first attempt carries the stale binding");
             assert.equal(mock.posts[1].conversationId, LIVE, "retry carries the adopted binding");
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }
@@ -184,14 +184,14 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
         const mock = await mockProxy([
             { status: 409, json: conflict409({ conversationId: STALE, witnessSessions: [LIVE], namedSessionLastSeen: Date.now(), witnessLastSeen: Date.now() - 3_600_000 }) },
         ]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             await assert.rejects(() => forwardTool("acp_status", {}), /outbound tool witness does not match conversationId/);
             assert.equal(mock.posts.length, 1, "no retry — the loud 409 stands");
             assert.equal(mock.posts[0].conversationId, STALE);
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }
@@ -201,13 +201,13 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
         const mock = await mockProxy([
             { status: 409, json: conflict409({ conversationId: STALE, witnessSessions: [LIVE, "other-4168"], namedSessionLastSeen: Date.now() - 3_600_000, witnessLastSeen: Date.now() }) },
         ]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             await assert.rejects(() => forwardTool("acp_status", {}), /outbound tool witness does not match conversationId/);
             assert.equal(mock.posts.length, 1);
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }
@@ -221,7 +221,7 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
             // loud 409 again, and it must still carry the untouched STALE binding
             { status: 409, json: conflict409({ conversationId: STALE, witnessSessions: ["other-a-4168", "other-b-4168"], namedSessionLastSeen: Date.now() - 3_600_000, witnessLastSeen: Date.now() }) },
         ]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             await assert.rejects(() => forwardTool("acp_status", {}, undefined, "per-call-4168"), /outbound tool witness does not match conversationId/);
@@ -231,7 +231,7 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
             assert.equal(mock.posts[0].conversationId, "per-call-4168");
             assert.equal(mock.posts[1].conversationId, STALE, "global binding must survive a per-call conflict unadopted");
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }
@@ -241,13 +241,13 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
         const mock = await mockProxy([
             { status: 409, json: conflict409() },
         ]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             await assert.rejects(() => forwardTool("acp_status", {}), /outbound tool witness does not match conversationId/);
             assert.equal(mock.posts.length, 1);
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }
@@ -256,14 +256,14 @@ describe("#4168 shim: one-shot adoption of the unique witnessing session on 409 
     test("a second conflict after adoption throws instead of looping", async () => {
         const adoptable = () => ({ status: 409, json: conflict409({ conversationId: STALE, witnessSessions: [LIVE], namedSessionLastSeen: Date.now() - 3_600_000, witnessLastSeen: Date.now() }) });
         const mock = await mockProxy([adoptable(), adoptable()]);
-        process.env.BILI_MCP_PROXY = mock.url;
+        process.env.TRILLION_MCP_PROXY = mock.url;
         try {
             _resetMcpBindingForTest(STALE);
             await assert.rejects(() => forwardTool("acp_status", {}), /outbound tool witness does not match conversationId/);
             assert.equal(mock.posts.length, 2, "at most one retry");
             assert.equal(mock.posts[1].conversationId, LIVE, "the retry did use the adopted binding");
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             _resetMcpBindingForTest(STALE);
             await mock.stop();
         }

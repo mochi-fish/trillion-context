@@ -34,7 +34,7 @@ import { rmrf } from "./tmp-rm.ts";
 // 2026-10-31 withdrew that block (whatever lanes are involved, a second-writer
 // condition never blocks startup — sharing one index.db is the supported
 // topology, #5082/#5091), and this suite restored the serve/guard/converge
-// interleave. Both children now run BILI_STORAGE_UNIFIED=full so they share
+// interleave. Both children now run TRILLION_STORAGE_UNIFIED=full so they share
 // the SAME live index.db, exactly the fleet shape the refusal had bricked.
 
 const SESSION = "mi-live-session";
@@ -176,20 +176,20 @@ test("two live instances over one sessions dir: serve, guard, converge (#394/#40
 
     const childEnv = (p: number): NodeJS.ProcessEnv => ({
         ...process.env,
-        // The global baseline preload pins BILI_STORAGE_UNIFIED=legacy process-wide;
+        // The global baseline preload pins TRILLION_STORAGE_UNIFIED=legacy process-wide;
         // spread into every child it would keep them BOTH legacy — neither would
         // open the shared index.db, and this suite exists precisely to run two
         // unifications over ONE live index.db (the fleet shape the 2026-10-30
         // refusal had bricked, restored per owner decision 2026-10-31). Pin the
         // production default so both children run like real boots.
-        BILI_STORAGE_UNIFIED: "full",
-        BILI_SESSIONS_DIR: sessionsDir,
+        TRILLION_STORAGE_UNIFIED: "full",
+        TRILLION_SESSIONS_DIR: sessionsDir,
         XDG_STATE_HOME: stateDir,
         // #5012: non-TTY pipes now mute once the file leg proves live; this
         // suite asserts the overlap warn over stderr by design - "off" pins the tee
         ACP_LOG_FILE: "off",
-        BILI_PERSIST_DEBOUNCE_MS: "30",
-        BILI_UPDATE_CHECK_INTERVAL_MS: String(60 * 60 * 1000),
+        TRILLION_PERSIST_DEBOUNCE_MS: "30",
+        TRILLION_UPDATE_CHECK_INTERVAL_MS: String(60 * 60 * 1000),
         MI_NOP: String(p),
     });
 

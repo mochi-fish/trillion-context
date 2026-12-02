@@ -66,7 +66,7 @@ function probe(code: string): { retained: number; released?: number } {
     try {
         const result = spawnSync(process.execPath, ["--expose-gc", "--max-old-space-size=192", "--import", "tsx", "--input-type=module", "-e", code], {
             cwd: fileURLToPath(new URL("..", import.meta.url)),
-            env: { ...process.env, NODE_ENV: "test", BILI_PERSIST: "0", XDG_DATA_HOME: dir, XDG_STATE_HOME: dir, XDG_CONFIG_HOME: dir },
+            env: { ...process.env, NODE_ENV: "test", TRILLION_PERSIST: "0", XDG_DATA_HOME: dir, XDG_STATE_HOME: dir, XDG_CONFIG_HOME: dir },
             encoding: "utf8", timeout: 60000,
         });
         assert.equal(result.status, 0, result.stderr);

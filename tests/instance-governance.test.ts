@@ -138,11 +138,11 @@ test("starting marker: garbage file reads as absent but still blocks a claim (#7
 
 test("resolveProxyOrigin: env wins, JSON file parsed, default fallback", () => {
     const st = tmpStateDir();
-    const prevEnv = process.env.BILI_MCP_PROXY;
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
     try {
-        process.env.BILI_MCP_PROXY = "http://10.1.1.1:1";
+        process.env.TRILLION_MCP_PROXY = "http://10.1.1.1:1";
         assert.equal(resolveProxyOrigin(), "http://10.1.1.1:1");
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
         atomicWriteInstanceFile(sampleInstance({ origin: "http://127.0.0.1:4242" }));
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:4242");
         fs.writeFileSync(instanceFilePath(), "http://127.0.0.1:7777");
@@ -150,15 +150,15 @@ test("resolveProxyOrigin: env wins, JSON file parsed, default fallback", () => {
         fs.writeFileSync(instanceFilePath(), "garbage");
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787");
     } finally {
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
         st.restore();
     }
 });
 
 test("resolveProxyOrigin: dead-pid record falls back to default origin, live pid and pid 0 trusted (#405)", () => {
     const st = tmpStateDir();
-    const prevEnv = process.env.BILI_MCP_PROXY;
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
     const origStderrWrite = process.stderr.write;
     const stderrOut: string[] = [];
     process.stderr.write = ((chunk: string | Uint8Array) => {
@@ -166,14 +166,14 @@ test("resolveProxyOrigin: dead-pid record falls back to default origin, live pid
         return true;
     }) as typeof process.stderr.write;
     try {
-        delete process.env.BILI_MCP_PROXY;
+        delete process.env.TRILLION_MCP_PROXY;
 
         atomicWriteInstanceFile(sampleInstance({ origin: "http://127.0.0.1:4242", pid: deadPid() }));
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787", "dead-pid record skipped");
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:8787", "re-resolves on every call");
         const notes = stderrOut.filter((l) => l.includes("is not running"));
         assert.equal(notes.length, 1, "one-time stderr note");
-        assert.match(notes[0], /BILI_MCP_PROXY/);
+        assert.match(notes[0], /TRILLION_MCP_PROXY/);
 
         atomicWriteInstanceFile(sampleInstance({ origin: "http://127.0.0.1:4242" }));
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:4242", "live pid trusted");
@@ -182,8 +182,8 @@ test("resolveProxyOrigin: dead-pid record falls back to default origin, live pid
         assert.equal(resolveProxyOrigin(), "http://127.0.0.1:4242", "pid 0 makes no liveness claim");
     } finally {
         process.stderr.write = origStderrWrite;
-        if (prevEnv === undefined) delete process.env.BILI_MCP_PROXY;
-        else process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv === undefined) delete process.env.TRILLION_MCP_PROXY;
+        else process.env.TRILLION_MCP_PROXY = prevEnv;
         st.restore();
     }
 });
@@ -269,7 +269,7 @@ test("instance registry: #394 warning judges by sessions directory when both rep
         );
         assert.equal(warnings.length, 0);
         assert.equal(infos.length, 0);
-        // Same-lane peer with a DIFFERENT sessions dir (BILI_SESSIONS_DIR isolation):
+        // Same-lane peer with a DIFFERENT sessions dir (TRILLION_SESSIONS_DIR isolation):
         // shares no state → informational only, never the "stop one" advice.
         registerInstanceAndWarn(
             { instanceId: "b", pid: process.pid, port: 2, origin: "http://127.0.0.1:2", startedAt: 2, lane: "dsh", sessionsDir: "/sessions/b" },
@@ -523,10 +523,10 @@ test("dsh overlay: nested generated settings.yaml is never promoted into the rea
 test("plugin install: codex block bakes no origin — nothing to freeze when the proxy is dead or missing (#403/#1660)", () => {
     const st = tmpStateDir();
     const prevCodex = process.env.CODEX_HOME;
-    const prevEnv = process.env.BILI_MCP_PROXY;
+    const prevEnv = process.env.TRILLION_MCP_PROXY;
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-codex-home-"));
     process.env.CODEX_HOME = home;
-    delete process.env.BILI_MCP_PROXY;
+    delete process.env.TRILLION_MCP_PROXY;
     try {
         // #403 refused to bake a dead origin into the block. #1660 removes the
         // baked origin entirely — the MCP shell discovers the live proxy at
@@ -535,22 +535,22 @@ test("plugin install: codex block bakes no origin — nothing to freeze when the
         const msg = pluginInstall("codex");
         assert.match(msg, /codex:/);
         let toml = fs.readFileSync(path.join(home, "config.toml"), "utf8");
-        assert.doesNotMatch(toml, /BILI_MCP_PROXY/);
+        assert.doesNotMatch(toml, /TRILLION_MCP_PROXY/);
 
         atomicWriteInstanceFile(sampleInstance({ pid: deadPid() }));
         pluginInstall("codex");
         toml = fs.readFileSync(path.join(home, "config.toml"), "utf8");
-        assert.doesNotMatch(toml, /BILI_MCP_PROXY/);
+        assert.doesNotMatch(toml, /TRILLION_MCP_PROXY/);
 
         atomicWriteInstanceFile(sampleInstance());
         pluginInstall("codex");
         toml = fs.readFileSync(path.join(home, "config.toml"), "utf8");
-        assert.doesNotMatch(toml, /BILI_MCP_PROXY/);
+        assert.doesNotMatch(toml, /TRILLION_MCP_PROXY/);
         assert.match(toml, /bili/);
     } finally {
         if (prevCodex === undefined) delete process.env.CODEX_HOME;
         else process.env.CODEX_HOME = prevCodex;
-        if (prevEnv !== undefined) process.env.BILI_MCP_PROXY = prevEnv;
+        if (prevEnv !== undefined) process.env.TRILLION_MCP_PROXY = prevEnv;
         st.restore();
         rmrf(home);
     }

@@ -102,14 +102,14 @@ async function withSetup(fn: (host: HostCtx, proxy: { origin: string }) => Promi
     const proxy = await startMockProxy();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-recall-"));
     const saved: Array<[string, string | undefined]> = [];
-    for (const key of ["BILLION_CONTEXT_PROXY", "DSH_HOME", "BILI_PROVIDER_REWRITES", "BILI_NATIVE_DSH", "BILLION_CONTEXT_PLUGIN"]) {
+    for (const key of ["TRILLION_CONTEXT_PROXY", "DSH_HOME", "TRILLION_PROVIDER_REWRITES", "TRILLION_NATIVE_DSH", "TRILLION_CONTEXT_PLUGIN"]) {
         saved.push([key, process.env[key]]);
     }
-    process.env.BILLION_CONTEXT_PROXY = proxy.origin;
+    process.env.TRILLION_CONTEXT_PROXY = proxy.origin;
     process.env.DSH_HOME = home;
-    delete process.env.BILI_PROVIDER_REWRITES;
-    delete process.env.BILI_NATIVE_DSH;
-    delete process.env.BILLION_CONTEXT_PLUGIN;
+    delete process.env.TRILLION_PROVIDER_REWRITES;
+    delete process.env.TRILLION_NATIVE_DSH;
+    delete process.env.TRILLION_CONTEXT_PLUGIN;
     _resetRegisterForTest(proxy.origin);
     const ctx = makeCtx();
     apply(ctx as unknown as PluginContext);

@@ -23,9 +23,9 @@ import { UnifiedStore } from "../src/storage/store.ts";
  * to collect it — which is exactly what used to never happen.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-4796-gc-")),
     "no-config.json",
 );

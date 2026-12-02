@@ -18,12 +18,12 @@ import { UnifiedStore } from "../src/storage/store.ts";
  * replicas/restore keep materializing JSON envelopes for portability.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: pin BOTH tiers so every
 // leg controls its own mode explicitly (absent now defaults to full, #3818).
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -65,9 +65,9 @@ function rmBestEffort(p: string): void {
 }
 
 test("jsonWriter=off (full): no envelope written, index-only session survives restart, replicas still export JSON", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "off";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     try {
         assert.equal(storageStatusLabel(), "storage: full (unified-only, json envelope off)");
         const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
@@ -129,15 +129,15 @@ test("jsonWriter=off (full): no envelope written, index-only session survives re
             rmBestEffort(seed);
         }
     } finally {
-        delete process.env.BILI_STORAGE_JSON_WRITER;
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
     }
 });
 
 test("jsonWriter=off is ignored under shadow (JSON stays the sole source of truth)", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "1"; // shadow
-    process.env.BILI_STORAGE_JSON_WRITER = "off";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "1"; // shadow
+    process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     try {
         assert.equal(storageStatusLabel(), "storage: shadow (dual-write dry-run → index.db)");
         const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
@@ -155,15 +155,15 @@ test("jsonWriter=off is ignored under shadow (JSON stays the sole source of trut
             rmBestEffort(seed);
         }
     } finally {
-        delete process.env.BILI_STORAGE_JSON_WRITER;
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        delete process.env.TRILLION_STORAGE_JSON_WRITER;
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
     }
 });
 
 test("storage.jsonWriter file tier works via the config file (#2960)", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    delete process.env.BILI_STORAGE_UNIFIED; // let the file tier decide
-    fs.writeFileSync(process.env.BILI_CONFIG_FILE!, JSON.stringify({ storage: { unified: "full", jsonWriter: "off" } }));
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    delete process.env.TRILLION_STORAGE_UNIFIED; // let the file tier decide
+    fs.writeFileSync(process.env.TRILLION_CONFIG_FILE!, JSON.stringify({ storage: { unified: "full", jsonWriter: "off" } }));
     try {
         assert.equal(storageStatusLabel(), "storage: full (unified-only, json envelope off)");
         const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-jw-seed-"));
@@ -180,7 +180,7 @@ test("storage.jsonWriter file tier works via the config file (#2960)", async () 
             rmBestEffort(seed);
         }
     } finally {
-        fs.writeFileSync(process.env.BILI_CONFIG_FILE!, "{}");
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        fs.writeFileSync(process.env.TRILLION_CONFIG_FILE!, "{}");
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
     }
 });

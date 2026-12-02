@@ -25,8 +25,8 @@ const prevXdgState = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "bili-1292-state-"));
 
 const inheritedLaunchVars = [
-    "BILI_CLIENT_BIN",
-    "BILLION_CONTEXT_PROXY",
+    "TRILLION_CLIENT_BIN",
+    "TRILLION_CONTEXT_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "SSL_CERT_FILE",
     "HTTPS_PROXY",
@@ -128,9 +128,9 @@ test("#1292 runLaunch claude simulated win32: --settings crosses the .cmd shim b
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
     const prevComspec = process.env.COMSPEC;
-    const prevPlugin = process.env.BILI_LAUNCHER_PLUGIN;
+    const prevPlugin = process.env.TRILLION_LAUNCHER_PLUGIN;
     const prevExit = process.exit;
 
     writeNativeInstallHome(home);
@@ -139,9 +139,9 @@ test("#1292 runLaunch claude simulated win32: --settings crosses the .cmd shim b
     process.env.HOME = home;
     process.env.USERPROFILE = home;
     process.env.CLAUDE_CONFIG_DIR = path.join(home, ".claude");
-    process.env.BILI_CLIENT_BIN = fakeClaude;
+    process.env.TRILLION_CLIENT_BIN = fakeClaude;
     process.env.COMSPEC = "C:\\Windows\\System32\\cmd.exe";
-    process.env.BILI_LAUNCHER_PLUGIN = "0";
+    process.env.TRILLION_LAUNCHER_PLUGIN = "0";
     process.exit = (() => undefined) as typeof process.exit;
 
     const seen: ShimSpawnCapture[] = [];
@@ -199,10 +199,10 @@ test("#1292 runLaunch claude simulated win32: --settings crosses the .cmd shim b
         else process.env.CLAUDE_CONFIG_DIR = prevClaudeConfigDir;
         if (prevComspec === undefined) delete process.env.COMSPEC;
         else process.env.COMSPEC = prevComspec;
-        if (prevPlugin === undefined) delete process.env.BILI_LAUNCHER_PLUGIN;
-        else process.env.BILI_LAUNCHER_PLUGIN = prevPlugin;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevPlugin === undefined) delete process.env.TRILLION_LAUNCHER_PLUGIN;
+        else process.env.TRILLION_LAUNCHER_PLUGIN = prevPlugin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME;
         else process.env.XDG_STATE_HOME = prevXdgState;
         rmrf(home);
@@ -214,8 +214,8 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevClientBin = process.env.BILI_CLIENT_BIN;
-    const prevPlugin = process.env.BILI_LAUNCHER_PLUGIN;
+    const prevClientBin = process.env.TRILLION_CLIENT_BIN;
+    const prevPlugin = process.env.TRILLION_LAUNCHER_PLUGIN;
     const prevExit = process.exit;
 
     writeNativeInstallHome(home);
@@ -224,8 +224,8 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
     process.env.HOME = home;
     process.env.USERPROFILE = home;
     process.env.CLAUDE_CONFIG_DIR = path.join(home, ".claude");
-    process.env.BILI_CLIENT_BIN = fakeClaude;
-    process.env.BILI_LAUNCHER_PLUGIN = "0";
+    process.env.TRILLION_CLIENT_BIN = fakeClaude;
+    process.env.TRILLION_LAUNCHER_PLUGIN = "0";
     process.exit = (() => undefined) as typeof process.exit;
 
     const seen: { args: string[]; env: NodeJS.ProcessEnv }[] = [];
@@ -268,10 +268,10 @@ test("#1292 runLaunch claude posix: --settings stays inline JSON, no temp file c
         else process.env.USERPROFILE = prevUserProfile;
         if (prevClaudeConfigDir === undefined) delete process.env.CLAUDE_CONFIG_DIR;
         else process.env.CLAUDE_CONFIG_DIR = prevClaudeConfigDir;
-        if (prevPlugin === undefined) delete process.env.BILI_LAUNCHER_PLUGIN;
-        else process.env.BILI_LAUNCHER_PLUGIN = prevPlugin;
-        if (prevClientBin === undefined) delete process.env.BILI_CLIENT_BIN;
-        else process.env.BILI_CLIENT_BIN = prevClientBin;
+        if (prevPlugin === undefined) delete process.env.TRILLION_LAUNCHER_PLUGIN;
+        else process.env.TRILLION_LAUNCHER_PLUGIN = prevPlugin;
+        if (prevClientBin === undefined) delete process.env.TRILLION_CLIENT_BIN;
+        else process.env.TRILLION_CLIENT_BIN = prevClientBin;
         if (prevXdgState === undefined) delete process.env.XDG_STATE_HOME;
         else process.env.XDG_STATE_HOME = prevXdgState;
         rmrf(home);

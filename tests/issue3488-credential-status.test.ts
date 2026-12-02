@@ -21,15 +21,15 @@ import { rmrf } from "./tmp-rm.ts";
 const root = path.join(tmpdir(), `bili-issue3488-${process.pid}-${Date.now()}`);
 const biliConfig = path.join(root, "billion-context.json");
 const storePath = `${biliConfig}.summary-credentials.json`;
-const savedConfigFile = process.env.BILI_CONFIG_FILE;
+const savedConfigFile = process.env.TRILLION_CONFIG_FILE;
 
 mkdirSync(root, { recursive: true });
-process.env.BILI_CONFIG_FILE = biliConfig;
+process.env.TRILLION_CONFIG_FILE = biliConfig;
 writeFileSync(biliConfig, "{}\n", "utf8");
 
 test.after(() => {
-    if (savedConfigFile === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = savedConfigFile;
+    if (savedConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = savedConfigFile;
     rmrf(root);
 });
 

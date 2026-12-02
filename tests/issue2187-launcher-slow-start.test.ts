@@ -91,7 +91,7 @@ for (const bindAt of [26, 45]) {
         const clock = fakeClock();
         const spawnImpl: SpawnFn = (_cmd, _args, options) => {
             spawnCalls++;
-            childToken = (options.env?.BILI_LAUNCH_TOKEN as string) ?? "";
+            childToken = (options.env?.TRILLION_LAUNCH_TOKEN as string) ?? "";
             return makeFakeChild(42460);
         };
         const handle = await ensureProxyRunning(

@@ -12,5 +12,5 @@ Run the native billion-context installer for the Claude Code lane, then tell the
 Then instruct the user: **restart Claude Code** — the new environment takes effect on the next launch, and every message then flows through the local billion-context proxy, so month-long sessions compress automatically.
 
 Notes:
-- If the installer reported a foreign `ANTHROPIC_BASE_URL` was left untouched, tell the user to unset it (or set `BILI_CLAUDE_UPSTREAM` to the desired upstream) and run `/bili-setup` again.
+- If the installer reported a foreign `ANTHROPIC_BASE_URL` was left untouched, tell the user to unset it (or set `TRILLION_CLAUDE_UPSTREAM` to the desired upstream) and run `/bili-setup` again.
 - After restart, `/acp-cache` shows compression stats, and the `acp_status` MCP tool reports live state.

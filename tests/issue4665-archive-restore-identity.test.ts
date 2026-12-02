@@ -24,9 +24,9 @@ import { openBackend, type StorageBackend } from "../src/storage/backend.ts";
  * the CAS body (the v8 migration backfill formula).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue4665-")),
     "no-config.json",
 );
@@ -188,9 +188,9 @@ test("#4665: pre-fix dump (no identity/retired_at fields) restores via recompute
     }
 });
 
-const MYSQL_DSN = process.env.BILI_MYSQL_TEST_DSN ?? "";
+const MYSQL_DSN = process.env.TRILLION_MYSQL_TEST_DSN ?? "";
 
-test("mysql lane: #4665 round-trip carries identity + retired_at", { skip: MYSQL_DSN.length === 0 ? "set BILI_MYSQL_TEST_DSN to run" : false }, async () => {
+test("mysql lane: #4665 round-trip carries identity + retired_at", { skip: MYSQL_DSN.length === 0 ? "set TRILLION_MYSQL_TEST_DSN to run" : false }, async () => {
     // The interface hides includeRetired/retiredAt; the concrete backend
     // exposes them (same seam the contract suite asserts through).
     const { MysqlBackend } = await import("../src/storage/mysql.ts");

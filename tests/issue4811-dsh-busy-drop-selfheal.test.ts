@@ -51,8 +51,8 @@ import type { AddressInfo } from "node:net";
 // and static imports hoist above any assignment — so the value must be set
 // first and the modules loaded dynamically (same discipline as the #3654 suite).
 process.env.NODE_TEST_CONTEXT = "1";
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 const STATE_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4811-state-"));
 const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
@@ -465,10 +465,10 @@ test("C: a one-shot bootstrap failure on a fresh context self-heals through the 
     try {
         await withEnv({
             DSH_HOME: home,
-            BILLION_CONTEXT_PROXY: undefined,
-            BILLION_CONTEXT_ATTACH: undefined,
-            BILI_DSH_RECOVERY_INTERVAL_MS: "20",
-            BILI_DSH_RETRY_INTERVAL_MS: "20",
+            TRILLION_CONTEXT_PROXY: undefined,
+            TRILLION_CONTEXT_ATTACH: undefined,
+            TRILLION_DSH_RECOVERY_INTERVAL_MS: "20",
+            TRILLION_DSH_RETRY_INTERVAL_MS: "20",
         }, async () => {
             dsh._resetRegisterForTest(undefined);
             let attempts = 0;

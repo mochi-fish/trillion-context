@@ -22,7 +22,7 @@ import { rewriteGoogleJsonResponseAsync } from "../src/stream-google.ts";
 import { externalQueueDroppedAll, withExternalSummaryTools } from "../src/external-summary-surface.ts";
 import { _executorForTest, configuredSummaryPlan } from "../src/external-summary-runtime.ts";
 import { _setSummaryRetryDelayForTest } from "../src/external-summary-http.ts";
-import { BILI_ACP_TOOLS_ANTHROPIC, BILI_ACP_TOOLS_OPENAI, BILI_ACP_TOOLS_RESPONSES, BILI_ACP_TOOLS_GOOGLE } from "../src/compress-tool.ts";
+import { TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_GOOGLE } from "../src/compress-tool.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 process.env.NODE_ENV = "test";
@@ -56,10 +56,10 @@ type SummarySettings = Record<string, unknown>;
 async function fixture(run: (base: string, externalSummary: SummarySettings) => Promise<void>, handler: Handler): Promise<void> {
     const root = mkdtempSync(join(tmpdir(), "bili-summary-runtime-"));
     const path = join(root, "config.json");
-    const previous = process.env.BILI_CONFIG_FILE;
-    // BILI_CONFIG_FILE only anchors the private credential store; the chain
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    // TRILLION_CONFIG_FILE only anchors the private credential store; the chain
     // itself rides the request config rail, not a side file.
-    process.env.BILI_CONFIG_FILE = path;
+    process.env.TRILLION_CONFIG_FILE = path;
     const server = http.createServer((req, res) => {
         const chunks: Buffer[] = [];
         req.on("data", (chunk: Buffer) => chunks.push(chunk));
@@ -76,8 +76,8 @@ async function fixture(run: (base: string, externalSummary: SummarySettings) => 
     finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = previous;
         rmrf(root);
     }
 }
@@ -501,7 +501,7 @@ test("externalQueueDroppedAll truth table (#2662)", () => {
 });
 
 test("mode-aware tool schemas relax summary only when enabled without mutating constants", () => {
-    const toolSets: readonly (readonly unknown[])[] = [BILI_ACP_TOOLS_ANTHROPIC, BILI_ACP_TOOLS_OPENAI, BILI_ACP_TOOLS_RESPONSES, BILI_ACP_TOOLS_GOOGLE];
+    const toolSets: readonly (readonly unknown[])[] = [TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_GOOGLE];
     for (const tools of toolSets) {
         const original = JSON.stringify(tools);
         const adapted = JSON.stringify(withExternalSummaryTools(tools, true));

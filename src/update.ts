@@ -40,7 +40,7 @@ import type { FetchOptions } from "./fetch-util.js";
 import { updateRegistryBase as knobUpdateRegistryBase, updateCheckIntervalMs as knobUpdateCheckIntervalMs, updatePolicyUrl as knobUpdatePolicyUrl, updateStaggerMinDelayMs as knobUpdateStaggerMinDelayMs, updateStaggerMaxDelayMs as knobUpdateStaggerMaxDelayMs } from "./knobs.js";
 import { POLICY_URL_DEFAULT, ensureStaggerDraw, loadUpdatePolicy, resolveStaggerWindow, resolveUpgradeCandidate, setPlannedUpgrade, staggerKey } from "./update-policy.js";
 
-// BILI_UPDATE_REGISTRY overrides the registry base URL (full URL, e.g. a
+// TRILLION_UPDATE_REGISTRY overrides the registry base URL (full URL, e.g. a
 // loopback verdaccio in the hermetic e2e suite, #1153). Unset = production
 // default, behavior unchanged.
 /** Normalize a configured registry base URL: absent/blank → production default; trailing slashes dropped (npm normalizes them too). */
@@ -60,7 +60,7 @@ export function normalizeUpdateTag(tag: string | undefined): string {
 export function registryUrlFor(packageName: string, tag: string): string {
     return `${REGISTRY_BASE}/${packageName}/${encodeURIComponent(tag)}`;
 }
-// update.checkIntervalMs / BILI_UPDATE_CHECK_INTERVAL_MS override the check
+// update.checkIntervalMs / TRILLION_UPDATE_CHECK_INTERVAL_MS override the check
 // period in ms (must be > 0) so the hermetic e2e suite need not wait 3 minutes
 // (#1153). Unset = default. Resolved once at import: the updater's own cadence
 // is process-lifetime, and the e2e suites set it in the child process env.
@@ -1161,8 +1161,8 @@ export async function fetchRegistryVersion(opts: Pick<UpdateOptions, "resolvePro
  *  exhausts its strikes — each names that lane's manual fix instead of the
  *  generic global-install advice. */
 const DESKTOP_LANE_HINT = "the dsh desktop profile layout is likely broken \u2014 recreate the desktop profile from dsh (or move DSH_HOME to a shorter path if pnpm virtual-store path limits are hit); retries resume automatically";
-const PROFILE_LANE_HINT = "run `dsh plugin --profile <name> add @mochi-fish/trillion-context@<version>` from a shell where `dsh` resolves (or point BILI_DSH_BIN at dsh's executable)";
-const PI_LANE_HINT = `run \`pi update --extension ${PI_NPM_SPEC}\` from a shell where \`pi\` resolves (or point BILI_PI_BIN at pi's executable)`;
+const PROFILE_LANE_HINT = "run `dsh plugin --profile <name> add @mochi-fish/trillion-context@<version>` from a shell where `dsh` resolves (or point TRILLION_DSH_BIN at dsh's executable)";
+const PI_LANE_HINT = `run \`pi update --extension ${PI_NPM_SPEC}\` from a shell where \`pi\` resolves (or point TRILLION_PI_BIN at pi's executable)`;
 
 /** #2192: drive the dsh profile-bundle refresh through the shared #1603
  *  backoff keyed per lane+version. A stale-but-in-cooldown lane is a silent
@@ -1342,7 +1342,7 @@ export async function refreshPiNpmCopy(
         log("info", `[update] pi npm copy refreshed to ${latest} — restart pi to load it`);
     } catch (err) {
         const detail = err instanceof Error ? err.message : String(err);
-        log("warn", `[update] pi npm copy refresh to ${latest} failed: ${detail} — manual fix: run \`pi update --extension ${PI_NPM_SPEC}\` from a shell where \`pi\` resolves (or point BILI_PI_BIN at pi's executable); retries next check cycle`);
+        log("warn", `[update] pi npm copy refresh to ${latest} failed: ${detail} — manual fix: run \`pi update --extension ${PI_NPM_SPEC}\` from a shell where \`pi\` resolves (or point TRILLION_PI_BIN at pi's executable); retries next check cycle`);
         await recordInstallFailure(ownerLaneKey("pi-npm", latest), `pi npm copy refresh to ${latest} failed: ${detail}`, undefined, PI_LANE_HINT);
     } finally {
         await lock.release();
@@ -1809,8 +1809,8 @@ const BOOT_SMOKE_TIMEOUT_MS = 20_000;
  *  clean child process. Loading the module graph and exiting 0 is the smoke;
  *  any non-zero exit, timeout, or spawn failure returns a short reason (with
  *  the last stderr lines) for the caller to log before rolling back.
- *  Env scrub: the child must not inherit the parent's BILLION_CONTEXT_* /
- *  BILI_* knobs (a preset proxy origin would make --version spin up lanes)
+ *  Env scrub: the child must not inherit the parent's TRILLION_* knobs, in
+ *  either spelling (a preset proxy origin would make --version spin up lanes)
  *  nor NODE_OPTIONS / NODE_TEST_CONTEXT interference. */
 async function bootSmoke(installDir: string, env: NodeJS.ProcessEnv): Promise<string | null> {
     let entry: string | undefined;
@@ -1824,7 +1824,7 @@ async function bootSmoke(installDir: string, env: NodeJS.ProcessEnv): Promise<st
     const childEnv: NodeJS.ProcessEnv = {};
     for (const [key, value] of Object.entries(env)) {
         if (value === undefined) continue;
-        if (key.startsWith("BILI_") || key.startsWith("BILLION_CONTEXT_") || key.startsWith("ACP_")) continue;
+        if (key.startsWith("TRILLION_") || key.startsWith("BILI_") || key.startsWith("BILLION_CONTEXT_") || key.startsWith("ACP_")) continue;
         if (key === "NODE_OPTIONS" || key === "NODE_TEST_CONTEXT" || key === "NODE_ENV") continue;
         childEnv[key] = value;
     }

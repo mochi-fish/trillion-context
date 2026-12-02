@@ -327,9 +327,9 @@ function extractEnvNames() {
     /process\.env\.([A-Z][A-Z0-9_]*)/g,
     /process\.env\[\s*["']([A-Z][A-Z0-9_]*)["']\s*\]/g,
     /\benv\.([A-Z][A-Z0-9_]*)/g,
-    /\w+\(\s*["']((?:BILI|ACP)_[A-Z0-9_]+)["']/g,
+    /\w+\(\s*["']((?:TRILLION_(?!CONTEXT_)|ACP_)[A-Z0-9_]+)["']/g,
   ];
-  const quotedName = /["']((?:BILI|ACP)_[A-Z0-9_]+)["']/g;
+  const quotedName = /["']((?:TRILLION_(?!CONTEXT_)|ACP_)[A-Z0-9_]+)["']/g;
   for (const f of walkTs(join(ROOT, "src"), [])) {
     const t = readFileSync(f, "utf8");
     for (const rx of patterns) {
@@ -338,7 +338,7 @@ function extractEnvNames() {
       while ((m = rx.exec(t))) names.add(m[1]);
     }
     // helper calls that pass the name as a LATER argument (envMillis(env, "NAME", d)):
-    // quoted BILI_/ACP_ literals on lines that reference the env object.
+    // quoted TRILLION_/ACP_ literals on lines that reference the env object.
     for (const ln of t.split("\n")) {
       if (/^\s*(\/|\*|#)/.test(ln)) continue;
       if (!/process\.env|\benv\b/.test(ln)) continue;
@@ -347,7 +347,8 @@ function extractEnvNames() {
       while ((m = quotedName.exec(ln))) names.add(m[1]);
     }
   }
-  return [...names].filter((n) => /^(?:BILI|ACP)_/.test(n)).sort();
+  // TRILLION_CONTEXT_* (upstream's BILLION_CONTEXT_*) are host-coordination markers, not knobs: not in the reference
+  return [...names].filter((n) => /^(?:TRILLION_(?!CONTEXT_)|ACP_)/.test(n)).sort();
 }
 
 function knownTopLevelKeys() {
@@ -367,7 +368,7 @@ function checkCoverage(entries) {
     if (e.env) for (const n of e.env) docEnv.add(n);
   }
   const missingEnv = found.filter((n) => !docEnv.has(n));
-  const staleEnv = [...docEnv].filter((n) => /^(?:BILI|ACP)_/.test(n) && !found.includes(n)).sort();
+  const staleEnv = [...docEnv].filter((n) => /^(?:TRILLION_(?!CONTEXT_)|ACP_)/.test(n) && !found.includes(n)).sort();
   const tops = knownTopLevelKeys();
   const knobKeys = entries.filter((e) => e.kind !== "env-only").map((e) => e.key);
   const missingTop = tops.filter((K) => !knobKeys.some((k) => k === K || k.startsWith(K + ".")));

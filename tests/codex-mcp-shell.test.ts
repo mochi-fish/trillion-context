@@ -98,7 +98,7 @@ test("no resolvable entry: exit 1, stderr lists every attempted path", async () 
     PATH: "",
     APPDATA: undefined,
     LOCALAPPDATA: undefined,
-    BILI_MCP_ENTRY: undefined,
+    TRILLION_MCP_ENTRY: undefined,
   });
   const r = await withDeadline("no-entry exit", 15000, p.done);
   assert.equal(r.code, 1, `expected exit 1, got ${r.code}\nstdout: ${p.out()}\nstderr: ${p.err()}`);
@@ -146,7 +146,7 @@ test("stdio is relayed byte-exact from a foreign cwd", async () => {
     "",
   ].join("\n"));
 
-  const p = startShell(path.join(inner, "mcp-server.mjs"), root, { BILI_MCP_ENTRY: stub });
+  const p = startShell(path.join(inner, "mcp-server.mjs"), root, { TRILLION_MCP_ENTRY: stub });
   p.child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize" })}\n`);
   await withDeadline("relay", 10000, waitFor("relayed response", 10000, () => p.out().length > 0));
   p.endStdin();
@@ -176,7 +176,7 @@ test("SIGTERM on the shell reaches the MCP child (POSIX)", {
   ].join("\n"));
 
   const p = startShell(path.join(inner, "mcp-server.mjs"), root, {
-    BILI_MCP_ENTRY: stub,
+    TRILLION_MCP_ENTRY: stub,
     STUB_READY_FILE: readyFile,
     STUB_DIE_FILE: dieFile,
   });

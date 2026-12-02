@@ -25,22 +25,22 @@ function withEnv(key: string, value: string | undefined, fn: () => void): void {
 }
 
 test("resolveCompressAtFoldPoint: env tier wins, garbage falls through, default off", () => {
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: "1" } as NodeJS.ProcessEnv), true);
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: "ON" } as NodeJS.ProcessEnv), true);
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: " 0 " } as NodeJS.ProcessEnv, true), false, "env 0 beats file true");
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: "bogus" } as NodeJS.ProcessEnv, true), true, "garbage env falls to file");
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: "" } as NodeJS.ProcessEnv, false), false);
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: "1" } as NodeJS.ProcessEnv), true);
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: "ON" } as NodeJS.ProcessEnv), true);
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: " 0 " } as NodeJS.ProcessEnv, true), false, "env 0 beats file true");
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: "bogus" } as NodeJS.ProcessEnv, true), true, "garbage env falls to file");
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: "" } as NodeJS.ProcessEnv, false), false);
     assert.equal(resolveCompressAtFoldPoint({} as NodeJS.ProcessEnv), false, "opt-in default off (#5470)");
-    assert.equal(resolveCompressAtFoldPoint({ BILI_COMPRESS_AT_FOLD_POINT: "off" } as NodeJS.ProcessEnv), false, "explicit env off");
+    assert.equal(resolveCompressAtFoldPoint({ TRILLION_COMPRESS_AT_FOLD_POINT: "off" } as NodeJS.ProcessEnv), false, "explicit env off");
     assert.equal(resolveCompressAtFoldPoint({} as NodeJS.ProcessEnv, true), true, "file bool honored");
     assert.equal(resolveCompressAtFoldPoint({} as NodeJS.ProcessEnv, false), false, "file false honored");
     assert.equal(resolveCompressAtFoldPoint({} as NodeJS.ProcessEnv, "yes"), false, "non-bool file falls to default off");
 });
 
 test("resolveCompressAtFoldPointClearThinking: same tiers, default off", () => {
-    assert.equal(resolveCompressAtFoldPointClearThinking({ BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "on" } as NodeJS.ProcessEnv), true);
-    assert.equal(resolveCompressAtFoldPointClearThinking({ BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "off" } as NodeJS.ProcessEnv, true), false);
-    assert.equal(resolveCompressAtFoldPointClearThinking({ BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "?" } as NodeJS.ProcessEnv, true), true);
+    assert.equal(resolveCompressAtFoldPointClearThinking({ TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "on" } as NodeJS.ProcessEnv), true);
+    assert.equal(resolveCompressAtFoldPointClearThinking({ TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "off" } as NodeJS.ProcessEnv, true), false);
+    assert.equal(resolveCompressAtFoldPointClearThinking({ TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING: "?" } as NodeJS.ProcessEnv, true), true);
     assert.equal(resolveCompressAtFoldPointClearThinking({} as NodeJS.ProcessEnv), false);
     assert.equal(resolveCompressAtFoldPointClearThinking({} as NodeJS.ProcessEnv, true), true);
 });
@@ -56,8 +56,8 @@ test("parseCompressSettings: accepts both fold-point booleans, rejects non-boole
 
 test("applyCompressSettings: maps file flags and lets env override", () => {
     const base = defaultConfig(200000);
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT", undefined, () => {
-        withEnv("BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", undefined, () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT", undefined, () => {
+        withEnv("TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", undefined, () => {
             const on = applyCompressSettings(base, 200000, { compressAtFoldPoint: true, compressAtFoldPointClearThinking: true });
             assert.equal(on.compressAtFoldPoint, true);
             assert.equal(on.compressAtFoldPointClearThinking, true);
@@ -66,11 +66,11 @@ test("applyCompressSettings: maps file flags and lets env override", () => {
             assert.equal(unset.compressAtFoldPointClearThinking, false, "clear-thinking stays opt-in");
         });
     });
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT", "0", () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT", "0", () => {
         const out = applyCompressSettings(base, 200000, { compressAtFoldPoint: true });
         assert.equal(out.compressAtFoldPoint, false, "env 0 beats file true");
     });
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT", "1", () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT", "1", () => {
         const out = applyCompressSettings(base, 200000, { compressAtFoldPoint: false });
         assert.equal(out.compressAtFoldPoint, true, "env 1 beats file false");
     });
@@ -80,22 +80,22 @@ test("resolveRequestConfig: env-only fold-point opt-in reaches lanes with zero c
     const base = defaultConfig(200000);
     const model = "model-x";
     // nothing set anywhere -> legacy short-circuit preserved byte-for-byte
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT", undefined, () => {
-        withEnv("BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", undefined, () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT", undefined, () => {
+        withEnv("TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", undefined, () => {
             const resolved = resolveRequestConfig(base, {}, undefined, model, 200000);
             assert.equal(resolved, base, "both-falsy knobs keep returning base untouched");
         });
     });
     // env-only switch-A must still be stamped (env never joins the file
     // cascade, so hasCompressSettings alone cannot see it)
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT", "on", () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT", "on", () => {
         const resolved = resolveRequestConfig(base, {}, undefined, model, 200000);
         assert.notEqual(resolved, base, "env-only opt-in must not die in the short-circuit");
         assert.equal(resolved.compressAtFoldPoint, true);
         assert.equal(resolved.compressAtFoldPointClearThinking, false);
     });
     // env-only switch-B alone must also force the mapping to run
-    withEnv("BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", "on", () => {
+    withEnv("TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING", "on", () => {
         const resolved = resolveRequestConfig(base, {}, undefined, model, 200000);
         assert.notEqual(resolved, base);
         assert.equal(resolved.compressAtFoldPointClearThinking, true);

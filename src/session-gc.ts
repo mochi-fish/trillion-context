@@ -12,7 +12,7 @@ import { gcSettings as knobGcSettings } from "./knobs.js";
 
 /**
  * Session-file garbage collection (#1082). OPT-IN: disabled unless
- * BILI_SESSION_GC is set to 1/true/on. Session files are user data
+ * TRILLION_SESSION_GC is set to 1/true/on. Session files are user data
  * (exportable, resumable), so there is no silent deletion policy — the
  * kernel store never deletes, and this sweep only runs when asked to.
  *
@@ -20,7 +20,7 @@ import { gcSettings as knobGcSettings } from "./knobs.js";
  * (owner requirement #1082: both are load-bearing, neither alone suffices):
  *
  *   1. AGE: last activity (envelope savedAt) older than
- *      BILI_SESSION_GC_MAX_AGE_DAYS (default 7d). The threshold must stay far
+ *      TRILLION_SESSION_GC_MAX_AGE_DAYS (default 7d). The threshold must stay far
  *      beyond any plausible resume window: after deletion a resumed session
  *      restarts numbering from m00001 while a resuming agent's transcript may
  *      still cite old numbers (kernel contract: ids are never reused), so a
@@ -29,7 +29,7 @@ import { gcSettings as knobGcSettings } from "./knobs.js";
  *      blocks, active or inactive, and no blockContents) AND its re-send size
  *      is bounded — deleting it loses no summaries, only bytes:
  *        2a. metadata.rawInputTokens known (recorded per turn since #1082):
- *            rawInputTokens <= BILI_SESSION_GC_MAX_TOKENS (default 1M);
+ *            rawInputTokens <= TRILLION_SESSION_GC_MAX_TOKENS (default 1M);
  *        2b. unknown (legacy/pre-upgrade file): stats.contextTokens <= the
  *            same threshold. A session WITH folds can read small in context
  *            yet carry huge raw history (compressed 300K → 20K) and its
@@ -77,7 +77,7 @@ interface GcConfig {
 // Owner decision (#1082): aggressive by design — a cold rebuild (client re-sends
 // full history, proxy folds via preflight) is acceptable even for large idle
 // sessions, so the size gate rarely bites; the age gate does the work. Defaults
-// live in knobs.gcSettings (config `sessions.gc.*`, env BILI_SESSION_GC* win).
+// live in knobs.gcSettings (config `sessions.gc.*`, env TRILLION_SESSION_GC* win).
 const DAY_MS = 86_400_000;
 
 /** Opt-in only (owner requirement #1082): unset means disabled. */

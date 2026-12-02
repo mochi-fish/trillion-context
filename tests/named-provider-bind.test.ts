@@ -19,18 +19,18 @@ function withConfigFile(t: test.TestContext, providers: unknown): string {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-named-bind-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, JSON.stringify({ providers }, null, 2), "utf8");
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = p;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = p;
     // MITM off: this suite exercises bind/routing semantics; its
     // api.anthropic.com lanes would otherwise earn the #3632 inert-lane
     // warning and muddy the warning-count assertions below.
-    const prevMitm = process.env.BILI_MITM;
-    process.env.BILI_MITM = "0";
+    const prevMitm = process.env.TRILLION_MITM;
+    process.env.TRILLION_MITM = "0";
     t.after(() => {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
-        if (prevMitm === undefined) delete process.env.BILI_MITM;
-        else process.env.BILI_MITM = prevMitm;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
+        if (prevMitm === undefined) delete process.env.TRILLION_MITM;
+        else process.env.TRILLION_MITM = prevMitm;
         rmrf(dir);
     });
     return p;
@@ -209,7 +209,7 @@ test("compactionOptIn is still consumed alongside bind", (t) => {
         "claude-bridge": { bind: "https://api.anthropic.com", compactionOptIn: true, compress: { maxContextLimitPct: 0.75 } },
         "optin-only": { compactionOptIn: true },
     });
-    const ids = resolveNonHttpProviders({ BILI_NON_HTTP_PROVIDERS: "envopt" });
+    const ids = resolveNonHttpProviders({ TRILLION_NON_HTTP_PROVIDERS: "envopt" });
     for (const id of ["claude-bridge", "optin-only", "envopt"]) assert.ok(ids.includes(id));
     const routes = loadRoutes();
     assert.equal((routes["https://api.anthropic.com"]?.compress as unknown as { maxContextLimitPct?: number } | undefined)?.maxContextLimitPct, 0.75);

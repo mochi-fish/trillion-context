@@ -32,19 +32,19 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { handlePluginManifest } from "../src/plugin.ts";
 import {
-    BILI_ACP_TOOLS_ANTHROPIC,
-    BILI_ACP_TOOLS_OPENAI,
-    BILI_ACP_TOOLS_RESPONSES,
-    BILI_ACP_TOOLS_GOOGLE,
-    BILI_ACP_READONLY_TOOLS_RESPONSES,
-    BILI_SEARCH_CONTEXT_TOOL,
-    BILI_SEARCH_CONTEXT_TOOL_OPENAI,
-    BILI_SEARCH_CONTEXT_TOOL_RESPONSES,
-    BILI_SEARCH_CONTEXT_TOOL_GOOGLE,
-    BILI_DECOMPRESS_TOOL,
-    BILI_DECOMPRESS_TOOL_OPENAI,
-    BILI_DECOMPRESS_TOOL_RESPONSES,
-    BILI_DECOMPRESS_TOOL_GOOGLE,
+    TRILLION_ACP_TOOLS_ANTHROPIC,
+    TRILLION_ACP_TOOLS_OPENAI,
+    TRILLION_ACP_TOOLS_RESPONSES,
+    TRILLION_ACP_TOOLS_GOOGLE,
+    TRILLION_ACP_READONLY_TOOLS_RESPONSES,
+    TRILLION_SEARCH_CONTEXT_TOOL,
+    TRILLION_SEARCH_CONTEXT_TOOL_OPENAI,
+    TRILLION_SEARCH_CONTEXT_TOOL_RESPONSES,
+    TRILLION_SEARCH_CONTEXT_TOOL_GOOGLE,
+    TRILLION_DECOMPRESS_TOOL,
+    TRILLION_DECOMPRESS_TOOL_OPENAI,
+    TRILLION_DECOMPRESS_TOOL_RESPONSES,
+    TRILLION_DECOMPRESS_TOOL_GOOGLE,
     ABSORB_TOOL_RESPONSES,
     READ_ORIGINAL_IMAGE_TOOL_NAME,
     RULE_TOOL,
@@ -363,43 +363,43 @@ test("wire-contract A: every kernel-exported tool passes its wire validator", ()
 // Layer B: bili surfaces (supersedes tests/issue1299-anthropic-top-level.test.ts #1301)
 // ---------------------------------------------------------------------------
 
-const BILI_ARRAYS: Array<[string, Wire]> = [
-    ["BILI_ACP_TOOLS_ANTHROPIC", "anthropic"],
-    ["BILI_ACP_TOOLS_OPENAI", "openai-chat"],
-    ["BILI_ACP_TOOLS_RESPONSES", "responses"],
-    ["BILI_ACP_TOOLS_GOOGLE", "google"],
-    ["BILI_ACP_READONLY_TOOLS_RESPONSES", "responses"],
+const TRILLION_ARRAYS: Array<[string, Wire]> = [
+    ["TRILLION_ACP_TOOLS_ANTHROPIC", "anthropic"],
+    ["TRILLION_ACP_TOOLS_OPENAI", "openai-chat"],
+    ["TRILLION_ACP_TOOLS_RESPONSES", "responses"],
+    ["TRILLION_ACP_TOOLS_GOOGLE", "google"],
+    ["TRILLION_ACP_READONLY_TOOLS_RESPONSES", "responses"],
 ];
 
-const BILI_INDIVIDUALS: Array<[string, Wire]> = [
-    ["BILI_SEARCH_CONTEXT_TOOL", "anthropic"], ["BILI_SEARCH_CONTEXT_TOOL_OPENAI", "openai-chat"], ["BILI_SEARCH_CONTEXT_TOOL_RESPONSES", "responses"], ["BILI_SEARCH_CONTEXT_TOOL_GOOGLE", "google"],
-    ["BILI_DECOMPRESS_TOOL", "anthropic"], ["BILI_DECOMPRESS_TOOL_OPENAI", "openai-chat"], ["BILI_DECOMPRESS_TOOL_RESPONSES", "responses"], ["BILI_DECOMPRESS_TOOL_GOOGLE", "google"],
+const TRILLION_INDIVIDUALS: Array<[string, Wire]> = [
+    ["TRILLION_SEARCH_CONTEXT_TOOL", "anthropic"], ["TRILLION_SEARCH_CONTEXT_TOOL_OPENAI", "openai-chat"], ["TRILLION_SEARCH_CONTEXT_TOOL_RESPONSES", "responses"], ["TRILLION_SEARCH_CONTEXT_TOOL_GOOGLE", "google"],
+    ["TRILLION_DECOMPRESS_TOOL", "anthropic"], ["TRILLION_DECOMPRESS_TOOL_OPENAI", "openai-chat"], ["TRILLION_DECOMPRESS_TOOL_RESPONSES", "responses"], ["TRILLION_DECOMPRESS_TOOL_GOOGLE", "google"],
     ["ABSORB_TOOL_RESPONSES", "responses"],
     ["RULE_TOOL", "anthropic"], ["RULE_TOOL_OPENAI", "openai-chat"], ["RULE_TOOL_RESPONSES", "responses"], ["RULE_TOOL_GOOGLE", "google"],
 ];
 
-const BILI_CONSTANTS: Record<string, unknown> = {
-    BILI_ACP_TOOLS_ANTHROPIC, BILI_ACP_TOOLS_OPENAI, BILI_ACP_TOOLS_RESPONSES, BILI_ACP_TOOLS_GOOGLE, BILI_ACP_READONLY_TOOLS_RESPONSES,
-    BILI_SEARCH_CONTEXT_TOOL, BILI_SEARCH_CONTEXT_TOOL_OPENAI, BILI_SEARCH_CONTEXT_TOOL_RESPONSES, BILI_SEARCH_CONTEXT_TOOL_GOOGLE,
-    BILI_DECOMPRESS_TOOL, BILI_DECOMPRESS_TOOL_OPENAI, BILI_DECOMPRESS_TOOL_RESPONSES, BILI_DECOMPRESS_TOOL_GOOGLE,
+const TRILLION_CONSTANTS: Record<string, unknown> = {
+    TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_GOOGLE, TRILLION_ACP_READONLY_TOOLS_RESPONSES,
+    TRILLION_SEARCH_CONTEXT_TOOL, TRILLION_SEARCH_CONTEXT_TOOL_OPENAI, TRILLION_SEARCH_CONTEXT_TOOL_RESPONSES, TRILLION_SEARCH_CONTEXT_TOOL_GOOGLE,
+    TRILLION_DECOMPRESS_TOOL, TRILLION_DECOMPRESS_TOOL_OPENAI, TRILLION_DECOMPRESS_TOOL_RESPONSES, TRILLION_DECOMPRESS_TOOL_GOOGLE,
     ABSORB_TOOL_RESPONSES, RULE_TOOL, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, RULE_TOOL_GOOGLE,
     RETRIEVE_TOOLS: retrieveToolsFor("acp_retrieve"),
 };
 
 test("wire-contract B: every bili-built tool surface passes its wire validator", () => {
     const failures: string[] = [];
-    for (const [constName, wire] of BILI_ARRAYS) {
-        const arr = BILI_CONSTANTS[constName] as ToolShape[];
+    for (const [constName, wire] of TRILLION_ARRAYS) {
+        const arr = TRILLION_CONSTANTS[constName] as ToolShape[];
         for (const t of arr) {
             failures.push(...VALIDATORS[wire](syntheticBody(wire, t)).map((s) => `${constName}[${toolNameOf(wire, t) ?? "?"}]: ${s}`));
         }
     }
-    for (const [constName, wire] of BILI_INDIVIDUALS) {
-        const t = BILI_CONSTANTS[constName] as ToolShape;
+    for (const [constName, wire] of TRILLION_INDIVIDUALS) {
+        const t = TRILLION_CONSTANTS[constName] as ToolShape;
         failures.push(...VALIDATORS[wire](syntheticBody(wire, t)).map((s) => `${constName}: ${s}`));
     }
     // retrieveToolsFor keys are {anthropic, openai, responses, google} — map onto this module's Wire names.
-    const r = BILI_CONSTANTS.RETRIEVE_TOOLS as { anthropic: ToolShape; openai: ToolShape; responses: ToolShape; google: ToolShape };
+    const r = TRILLION_CONSTANTS.RETRIEVE_TOOLS as { anthropic: ToolShape; openai: ToolShape; responses: ToolShape; google: ToolShape };
     const retrieve: [Wire, ToolShape][] = [["anthropic", r.anthropic], ["openai-chat", r.openai], ["responses", r.responses], ["google", r.google]];
     for (const [wire, t] of retrieve) {
         failures.push(...VALIDATORS[wire](syntheticBody(wire, t)).map((s) => `retrieveToolsFor(acp_retrieve).${wire}: ${s}`));
@@ -408,7 +408,7 @@ test("wire-contract B: every bili-built tool surface passes its wire validator",
 });
 
 test("wire-contract B: compress keeps every advertised call-form property", () => {
-    const compress = BILI_ACP_TOOLS_ANTHROPIC.find((t) => t.name === "compress") as ToolShape;
+    const compress = TRILLION_ACP_TOOLS_ANTHROPIC.find((t) => t.name === "compress") as ToolShape;
     assertCompressFormsKept(compress, "served");
 });
 
@@ -447,7 +447,7 @@ test("wire-contract C: default manifest serves only legal base tools", () => {
     const m = captureManifest(defaultConfig(100_000));
     assertManifestLegal(m, "default");
     const anthNames = new Set(m.tools.anthropic.map((t) => t.name));
-    for (const n of BILI_ACP_TOOLS_ANTHROPIC.map((t) => t.name)) assert.ok(anthNames.has(n), `default manifest: base tool ${n} present`);
+    for (const n of TRILLION_ACP_TOOLS_ANTHROPIC.map((t) => t.name)) assert.ok(anthNames.has(n), `default manifest: base tool ${n} present`);
     for (const optIn of ["absorb", "acp_retrieve"]) assert.ok(!anthNames.has(optIn), `default manifest: ${optIn} absent when disabled (#1192)`);
     assert.ok(!anthNames.has("acp_rule"), "default manifest: acp_rule absent — opt-in like absorb (#1192 discipline)");
     const offM = captureManifest({ ...defaultConfig(100_000), rules: { enabled: false } });
@@ -562,10 +562,10 @@ const LANES: Lane[] = [
 // so proxy-injection lanes forward it on every wire (tool-rejecting lanes
 // like codex degrade to size-only notes and never run these rigs).
 const BASE_EXPECTED: Record<Wire, string[]> = {
-    anthropic: [...BILI_ACP_TOOLS_ANTHROPIC.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
-    "openai-chat": [...BILI_ACP_TOOLS_OPENAI.map((t) => t.function.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
-    responses: [...BILI_ACP_TOOLS_RESPONSES.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
-    google: [...BILI_ACP_TOOLS_GOOGLE.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
+    anthropic: [...TRILLION_ACP_TOOLS_ANTHROPIC.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
+    "openai-chat": [...TRILLION_ACP_TOOLS_OPENAI.map((t) => t.function.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
+    responses: [...TRILLION_ACP_TOOLS_RESPONSES.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
+    google: [...TRILLION_ACP_TOOLS_GOOGLE.map((t) => t.name), READ_ORIGINAL_IMAGE_TOOL_NAME],
 };
 
 function extractForwardedNames(wire: Wire, body: unknown): string[] {

@@ -43,7 +43,7 @@ Two lanes, same plugin (#941):
   one instead of doubling; parent-pid watchdog), rewrites model-API traffic
   to `<proxy>/bili/<upstream-url>` via a global fetch patch, registers the
   manifest tools verbatim, and gates plugin-mode headers on tool readiness
-  (round 1 rides wire mode). Opt-out: `BILI_NATIVE_DSH=0`. Remove with
+  (round 1 rides wire mode). Opt-out: `TRILLION_NATIVE_DSH=0`. Remove with
   `bili plugin remove dsh` or `dsh plugin --profile <name> remove
   billion-context` — both go through the same channel. Registry installs
   require a published release that carries `dsh.bundle.patch.yml`; use the
@@ -63,7 +63,7 @@ Two lanes, same plugin (#941):
   Volta, …) and falls back to the app's own binary run as plain Node
   (`ELECTRON_RUN_AS_NODE=1`, forced into the child env), so compression works
   with zero configuration even without a standalone Node on PATH; set
-  `BILLION_CONTEXT_NODE` to force a specific Node (it beats both). Before
+  `TRILLION_CONTEXT_NODE` to force a specific Node (it beats both). Before
   #1429 this path threw before spawning and every session silently degraded
   to direct send (uncompressed), visible only in bili.log.
 - **Auto-update keeps profiles in lockstep:** the refresh has two triggers —
@@ -144,7 +144,7 @@ Two lanes, same plugin (#941):
      and every new/resumed session failed with
      `Unknown agent preset: standard`. The service now lives in the
      separate always-on `bili-compaction-gate` entry: disabling or
-     kill-switching (`BILLION_CONTEXT_PLUGIN=0`) `bili-native` hands the
+     kill-switching (`TRILLION_CONTEXT_PLUGIN=0`) `bili-native` hands the
      lane back to STOCK dsh behavior — presets boot normally and native
      auto-compaction returns; compression is simply off. Do NOT disable
      `bili-compaction-gate` itself — that re-creates the brick. To fully
@@ -226,7 +226,7 @@ small node scripts that do the work around the client:
   record + config restore).
 - **Per-session bootstrap:** kimi spawns the MCP server as a direct child for
   each session; at startup it attaches to a healthy proxy
-  (`BILLION_CONTEXT_PROXY`) or spawns its own on an ephemeral port, then
+  (`TRILLION_CONTEXT_PROXY`) or spawns its own on an ephemeral port, then
   rewrites the client's routing with an idempotent, line-surgical managed
   block in `~/.kimi-code/config.toml`: an own provider `[providers.bili]`
   (`base_url = http://127.0.0.1:<port>/bili/<upstream>`, cloning the active
@@ -258,7 +258,7 @@ small node scripts that do the work around the client:
   sessions (kimi exposes no stable session id; tool calls bind via the
   per-call `conversation_id` argument), and kimi's native auto-compaction is
   NOT pushed out — ACP compression simply fires first, as in launcher mode.
-   Opt-out: `BILI_NATIVE_KIMI=0`.
+   Opt-out: `TRILLION_NATIVE_KIMI=0`.
 - **Model/provider switch leaves the proxy (#2954):** routing covers ONLY the
   default model aliased at bootstrap (`bili-kimi`). A `/model` switch to any
   other model or third-party provider bypasses bili entirely — no compression,
@@ -270,7 +270,7 @@ small node scripts that do the work around the client:
   user content outside the markers" invariant. The alias itself inherits the
   source model's `capabilities` / `support_efforts` / `default_effort`
   verbatim (#2954), and every `[models.*]` window in config.toml reaches the
-  proxy at spawn (`BILI_LAUNCHER_MODEL_WINDOWS`) so per-request window
+  proxy at spawn (`TRILLION_LAUNCHER_MODEL_WINDOWS`) so per-request window
   resolution stays accurate for whatever flows through.
 
 ## Hermes (Nous Research)
@@ -333,9 +333,9 @@ pure-stdlib Python module shipped inside the npm package:
   while the tools keep working.
 - **Known limitations:** requests going out hermes' Codex-wire transport may
   drop the per-request header surface, so such setups stay in wire mode until
-  that transport exposes headers. Inert when `BILLION_CONTEXT_PROXY` is set
-  (the launcher owns the proxy) or `BILI_PROVIDER_REWRITES` is defined.
-  Opt-out: `BILI_NATIVE_HERMES=0`.
+  that transport exposes headers. Inert when `TRILLION_CONTEXT_PROXY` is set
+  (the launcher owns the proxy) or `TRILLION_PROVIDER_REWRITES` is defined.
+  Opt-out: `TRILLION_NATIVE_HERMES=0`.
 
 ## ZCode (Z.ai / bigmodel coding plan)
 
@@ -369,7 +369,7 @@ two small node scripts that do the work around the client:
   minutes; the web UI badges such sessions ("heal").
 - **Per-session bootstrap:** each ZCode session spawns the MCP child as a
   direct process; at startup it attaches to a healthy proxy
-  (`BILLION_CONTEXT_PROXY`) or spawns its own on an ephemeral port, then
+  (`TRILLION_CONTEXT_PROXY`) or spawns its own on an ephemeral port, then
   rewrites the active provider store with idempotent JSON surgery under a
   mkdir lockfile: each routable provider entry's `baseURL` becomes
   `http://127.0.0.1:<port>/bili/<upstream>` (any custom baseURL you set is
@@ -415,10 +415,10 @@ two small node scripts that do the work around the client:
   base `18787`, a per-lane sticky record so a past +1-ladder drift is
   followed automatically, collisions resolved by the child's +1 ladder,
   and the shared store rewritten to the live origin on drift — wrappers
-  survive session restarts even without handoff. `BILI_ZCODE_PORT` pins an
+  survive session restarts even without handoff. `TRILLION_ZCODE_PORT` pins an
   exact port instead (strict-port: a squatter is refused loudly, no hop).
-  `BILI_ZCODE_ROUTE`
-  (`plans`/`none`) is a compat escape hatch, and `BILI_ZCODE_SIGNING_FIXED=1`
+  `TRILLION_ZCODE_ROUTE`
+  (`plans`/`none`) is a compat escape hatch, and `TRILLION_ZCODE_SIGNING_FIXED=1`
   flips the #1621 skips off once a ZCode build ships the signing fix.
 - **Watchdog & lifecycle:** the MCP child probes the proxy every 30 s. In
   attach mode it waits forever (it never touches a user-owned proxy); in spawn
@@ -440,7 +440,7 @@ two small node scripts that do the work around the client:
    respawn and re-route automatically. Boundary: ZCode caches the provider
    baseURL per session, so the repairs above only take effect on FRESH reads
    (new sessions/queries) — an in-flight session keeps retrying its cached old
-   port until it re-reads. To avoid this structurally, pin `BILLION_CONTEXT_PROXY`
+   port until it re-reads. To avoid this structurally, pin `TRILLION_CONTEXT_PROXY`
    at a resident proxy (`bili start`) and let every session attach to it
    (attach mode never touches a user-owned proxy).
 - **Known limitations:** ZCode's anti-fraud fingerprinting (#661) applies to
@@ -455,13 +455,13 @@ two small node scripts that do the work around the client:
   side, so native mode detects the v3.14+ store generation and skips the
   rewrite entirely — it logs the reason and leaves traffic direct; use the GUI
   cert-MITM setup for compression on these accounts until ZCode ships a signing
-  fix; once it does, set `BILI_ZCODE_SIGNING_FIXED=1` and they route again. Under the default
+  fix; once it does, set `TRILLION_ZCODE_SIGNING_FIXED=1` and they route again. Under the default
   `route:"all"` only those accounts are skipped — every other provider on the
   store keeps routing; the whole-store degrade (routing entirely off) now
   only applies under `route:"plans"`, where the plan accounts ARE the signing
   accounts. Pre-3.14 legacy-store clients are unaffected. Inert when
-  `BILLION_CONTEXT_PROXY` is set (attach mode owns the proxy) or
-  `BILI_PROVIDER_REWRITES` is defined. Opt-out: `BILI_NATIVE_ZCODE=0`.
+  `TRILLION_CONTEXT_PROXY` is set (attach mode owns the proxy) or
+  `TRILLION_PROVIDER_REWRITES` is defined. Opt-out: `TRILLION_NATIVE_ZCODE=0`.
 
 ## Codex (OpenAI Codex CLI)
 
@@ -493,24 +493,24 @@ so the plugin can never route codex's own traffic. Three postures:
 |---|---|
 | `bili codex` (launcher) | Full zero-config: a self-managed lane proxy (#1660 zone, sticky port) + cert-MITM env injected into codex — tools *and* compression |
 | `bili plugin install codex` + a running bili + self-exported `HTTPS_PROXY` | Tools + compression for power users who manage their own env |
-| `bili plugin install codex` alone | The four tools appear in codex but no conversation is proxied, so there is nothing for them to act on; `tools/list` fails with -32003 (`bili proxy unreachable … — start bili or set BILI_MCP_PROXY`) when nothing is reachable |
+| `bili plugin install codex` alone | The four tools appear in codex but no conversation is proxied, so there is nothing for them to act on; `tools/list` fails with -32003 (`bili proxy unreachable … — start bili or set TRILLION_MCP_PROXY`) when nothing is reachable |
 
-**Concurrent sessions (#3203).** Several `bili codex` launches may run at once in the same project directory with the same `CODEX_HOME`: each launch takes its own per-session overlay slot (`<CODEX_HOME>-bili-s<N>`, pool of 16) and its own lane proxy, so routing, MCP conversation binding, and compression state never cross between sessions. With the shared-state default (codex ≥ 0.147.0) both sessions' history lands in the ONE live state db in the real home and survives any exit order — see `BILI_CODEX_STATE_MODE` in CONFIGURATION.md. Older binaries, or `BILI_CODEX_STATE_MODE=legacy`, keep one exclusive overlay per home: the second concurrent launch is refused with `BILI_OVERLAY_BUSY`.
+**Concurrent sessions (#3203).** Several `bili codex` launches may run at once in the same project directory with the same `CODEX_HOME`: each launch takes its own per-session overlay slot (`<CODEX_HOME>-bili-s<N>`, pool of 16) and its own lane proxy, so routing, MCP conversation binding, and compression state never cross between sessions. With the shared-state default (codex ≥ 0.147.0) both sessions' history lands in the ONE live state db in the real home and survives any exit order — see `TRILLION_CODEX_STATE_MODE` in CONFIGURATION.md. Older binaries, or `TRILLION_CODEX_STATE_MODE=legacy`, keep one exclusive overlay per home: the second concurrent launch is refused with `TRILLION_OVERLAY_BUSY`.
 
 The install writes a single `[mcp_servers.bili]` block into `~/.codex/config.toml`
 (command = node, args = dist/mcp.js). #1660 removed the install-time origin bake
 (#403: a baked URL went stale after drift/reboot and left the tools pointing at
 a dead port); the shell resolves the proxy at session start — env
-`BILI_MCP_PROXY` > the live-instance record (any lane's proxy, or a
+`TRILLION_MCP_PROXY` > the live-instance record (any lane's proxy, or a
 `bili start` daemon) > the 8787 user-zone default — so a drifted or rebooted
 proxy never strands a dead URL, and the shell simply attaches to whatever is
 alive. Session binding is headless: the launcher passes
-`BILI_CONVERSATION_ID` at spawn time, and the plugin shell binds the next NEW
+`TRILLION_CONVERSATION_ID` at spawn time, and the plugin shell binds the next NEW
 session otherwise; per-call `conversation_id` overrides work as everywhere
 (#760). Codex ≥0.160 additionally stamps the real thread id on every
 `tools/call` via `_meta.threadId`; the shell consumes it per call (strictly
 validated, never written back into the spawn-time binding) and it outranks
-both a stale `BILI_CONVERSATION_ID` residue and the model-transcribed
+both a stale `TRILLION_CONVERSATION_ID` residue and the model-transcribed
 `conversation_id` (#2024).
 
 **Responses native chaining (a caveat).** bili compresses by replaying the full
@@ -571,7 +571,7 @@ parser:
   runs) fails loudly with an actionable error *before* any process starts,
   instead of arriving corrupted or executing unintended commands. Direct-spawn
   `.exe` launches are unaffected: Node encodes their argv losslessly itself.
-- **Workaround / power-user knob:** `BILI_CLIENT_BIN=<path>` still outranks
+- **Workaround / power-user knob:** `TRILLION_CLIENT_BIN=<path>` still outranks
   everything — point it at the real `codex.exe` (or at a script entry run
   under node) to bypass the shim entirely.
 
@@ -742,7 +742,7 @@ shutdown, and yields to a pre-existing entry on same-session conflict
 non-pi runner placements keep today's behavior instead of being rejected.
 When the registry is absent or has a foreign shape (older/newer
 pi-subagents), the extension degrades to the pre-fix behavior and logs once.
-Kill switches `BILLION_CONTEXT_PLUGIN=0` / `BILI_NATIVE_PI=0` also suppress
+Kill switches `TRILLION_CONTEXT_PLUGIN=0` / `TRILLION_NATIVE_PI=0` also suppress
 registration. No new configuration surface.
 
 Post-fix matrix (real-machine verified: pi 0.83.6 + pi-subagents 0.76.0,
@@ -753,7 +753,7 @@ HTTP transports; WS row documented from #2073, no live cell):
 | native × foreground × default config | anonymous `pfa-*` proxy mode; ACP tools only via proxy wire injection | **named child-sid plugin-mode session**; ACP tools registered locally from the first request; compression recorded under the child's own id |
 | native × background × default config | ambient luck — named plugin mode when the settings packages happened to load | same, now deterministic (`required: ["bili"]` in the child's launch-resolved extensions) |
 | native × background × agent def `extensions: []` / `denyExtensions` | **silent direct connect** — zero proxy visibility, no compression | deterministic required-path load; named plugin session. (If a runtime capability ceiling hard-denies extensions, pi-subagents 0.76.0 fails the child launch loudly instead — fail-fast, not silent) |
-| launcher mode (`bili pi`) × background | children inherited the provider rewrite (#535) but loaded bili by ambient luck only | registration active (deliberately **not** gated by `BILI_PROVIDER_REWRITES`); parent and children are named sessions routing through the inherited rewrite |
+| launcher mode (`bili pi`) × background | children inherited the provider rewrite (#535) but loaded bili by ambient luck only | registration active (deliberately **not** gated by `TRILLION_PROVIDER_REWRITES`); parent and children are named sessions routing through the inherited rewrite |
 | any × WebSocket-only transport | out of scope — see the WS gap above | unchanged: client-side WS interception stays owner-gated (#2073) |
 
 Caveats worth knowing:
@@ -793,7 +793,7 @@ Caveats worth knowing:
 
 ## Kiro CLI (AWS)
 
-`bili kiro [opts --] [args]` starts a proxy and launches `kiro-cli` (resolved from `PATH`, else `~/.local/bin/kiro-cli`; `BILI_CLIENT_BIN` overrides). Everything after `--` goes to `kiro-cli`, e.g. `bili kiro -- chat --resume`.
+`bili kiro [opts --] [args]` starts a proxy and launches `kiro-cli` (resolved from `PATH`, else `~/.local/bin/kiro-cli`; `TRILLION_CLIENT_BIN` overrides). Everything after `--` goes to `kiro-cli`, e.g. `bili kiro -- chat --resume`.
 
 **How Kiro talks to its model (observed on kiro-cli 2.37).** The agent's model calls are the **OpenAI Responses wire**: `POST https://runtime.<region>.kiro.dev/v1/responses` with `{ model, input, tools, stream, origin, profileArn, metadata }`, streamed back as `text/event-stream`. Kiro replays the **full history every turn** (its system prompt rides `input[0]` as a `user` item), authenticates with a bearer token (no body signature, so a rewritten body stays valid), and honors `HTTPS_PROXY`. Its other runtime calls (`KiroRuntimeService.*`, AWS-JSON at `/`) are not a model wire and are relayed byte-for-byte; they show up once as an "unrecognized path" in the log, which is expected.
 
@@ -809,7 +809,7 @@ Caveats worth knowing:
 - Kiro's own auto-compaction stays on as a backstop; bili folds earlier, so it rarely triggers. To rely on bili alone: `kiro-cli settings chat.disableAutoCompaction true` (global Kiro setting; undo with `false`).
 - Kiro's stream carries no usage report, so nudge decisions use bili's local token estimates (`upstream success without usage report` in the log is expected).
 - Kiro's `reasoning` items are signed (`encrypted_content`) and are kept verbatim; they fold away with their turn.
-- Manual setup without the launcher: run `bili` with `BILI_MITM_DOMAINS=runtime.us-east-1.kiro.dev`, then start `kiro-cli` with `HTTPS_PROXY=http://127.0.0.1:8787`, `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS` pointing at `~/.local/share/billion-context/ca/combined-ca.pem`.
+- Manual setup without the launcher: run `bili` with `TRILLION_MITM_DOMAINS=runtime.us-east-1.kiro.dev`, then start `kiro-cli` with `HTTPS_PROXY=http://127.0.0.1:8787`, `SSL_CERT_FILE` and `NODE_EXTRA_CA_CERTS` pointing at `~/.local/share/billion-context/ca/combined-ca.pem`.
 
 ## Adopting unlisted clients (any client with a configurable model base URL) (#2340)
 
@@ -845,7 +845,7 @@ This failure mode is now loud instead of silent:
 - `blindTunnels` (count + exact target hosts) in `curl -s http://localhost:8787/__bili/health` and `/__bili/stats` (loopback-only);
 - an `UNDECRYPTED TRAFFIC (instance-level)` section in `acp_status` output while such tunnels exist.
 
-To actually compress such a client: add its model domain to `"mitm".domains` in `billion-context.json` (e.g. `"mitm": { "domains": ["copilot.tencent.com"] }`) or via `BILI_MITM_DOMAINS`, restart bili, and make the client trust bili's root CA (`NODE_EXTRA_CA_CERTS=~/.local/share/billion-context/ca/root-ca.pem` for Node-based clients, or the client's own CA-path setting). The `/bili/` prefix trick does not apply here — there is no URL to change. Details: [CONFIGURATION.md → MITM](CONFIGURATION.md#mitm-transparent-proxy-login-clients).
+To actually compress such a client: add its model domain to `"mitm".domains` in `billion-context.json` (e.g. `"mitm": { "domains": ["copilot.tencent.com"] }`) or via `TRILLION_MITM_DOMAINS`, restart bili, and make the client trust bili's root CA (`NODE_EXTRA_CA_CERTS=~/.local/share/billion-context/ca/root-ca.pem` for Node-based clients, or the client's own CA-path setting). The `/bili/` prefix trick does not apply here — there is no URL to change. Details: [CONFIGURATION.md → MITM](CONFIGURATION.md#mitm-transparent-proxy-login-clients).
 
 ## An unrecognized endpoint goes direct and nothing compresses (#1290)
 
@@ -888,7 +888,7 @@ on `@opencode/cli` 2.0.3 (V1 lane: 1.14.46 and 1.18.31).
 | Native (no launcher) | `bili plugin install opencode` | self-spawning plugin in your real config; start `opencode` as usual |
 | Pure proxy (fallback) | baseURL `/bili/` prefix | no plugin — wire-level tool injection |
 
-These paths are **mutually exclusive** — each one owns routing of the same requests, so exactly one may be active per host instance. A hand-written `/bili/` provider baseURL is the pure-proxy path's marker; writing it while the native plugin is installed is a **conflicting configuration** (#1958): the runtime warns once per session (deduplicated per origin) with a fix-it guide — remove the prefix or remove the plugin — and the requests stay on the plain-proxy path they encode (no plugin session markers). The supported exception is an explicit pin of the **same** origin — `BILLION_CONTEXT_PROXY` pointing at the proxy the URLs already ride — which stays silent.
+These paths are **mutually exclusive** — each one owns routing of the same requests, so exactly one may be active per host instance. A hand-written `/bili/` provider baseURL is the pure-proxy path's marker; writing it while the native plugin is installed is a **conflicting configuration** (#1958): the runtime warns once per session (deduplicated per origin) with a fix-it guide — remove the prefix or remove the plugin — and the requests stay on the plain-proxy path they encode (no plugin session markers). The supported exception is an explicit pin of the **same** origin — `TRILLION_CONTEXT_PROXY` pointing at the proxy the URLs already ride — which stays silent.
 
 ### Launcher — `bili opencode`
 
@@ -945,7 +945,7 @@ At load the plugin bootstraps its own proxy (attaches to a healthy instance
 instead of doubling; parent-pid watchdog kills it when opencode exits),
 routes model-API traffic to `<proxy>/bili/<upstream-url>`, and exposes the
 same native bili tools as launcher mode — no fixed port, no env var, no
-launcher. Opt-out: `BILI_NATIVE_OPENCODE=0`. If no proxy can be made
+launcher. Opt-out: `TRILLION_NATIVE_OPENCODE=0`. If no proxy can be made
 healthy, requests go direct (uncompressed) with a one-time warning and
 recover automatically. Under a `bili opencode` launch this entry is skipped
 entirely (the launcher owns the proxy).

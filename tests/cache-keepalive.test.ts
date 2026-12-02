@@ -125,13 +125,13 @@ async function settle(check: () => boolean, timeoutMs = 5000): Promise<void> {
 // ---- fixtures ------------------------------------------------------------
 
 const ENV_KEYS = [
-    "BILI_CACHE_KEEPALIVE",
-    "BILI_CACHE_KEEPALIVE_TTL_FACTOR",
-    "BILI_CACHE_KEEPALIVE_MAX_DURATION_MS",
-    "BILI_CACHE_KEEPALIVE_MAX_PINGS",
-    "BILI_CACHE_KEEPALIVE_ASSUME_TTL",
-    "BILI_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS",
-    "BILI_CACHE_KEEPALIVE_INTERVAL_MS",
+    "TRILLION_CACHE_KEEPALIVE",
+    "TRILLION_CACHE_KEEPALIVE_TTL_FACTOR",
+    "TRILLION_CACHE_KEEPALIVE_MAX_DURATION_MS",
+    "TRILLION_CACHE_KEEPALIVE_MAX_PINGS",
+    "TRILLION_CACHE_KEEPALIVE_ASSUME_TTL",
+    "TRILLION_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS",
+    "TRILLION_CACHE_KEEPALIVE_INTERVAL_MS",
 ] as const;
 
 function clearEnv(): void {
@@ -198,7 +198,7 @@ beforeEach(() => {
     _resetKeepaliveForTest();
     _resetSessionsForTest();
     clearEnv();
-    process.env["BILI_CACHE_KEEPALIVE"] = "1";
+    process.env["TRILLION_CACHE_KEEPALIVE"] = "1";
     upstreamRequests.length = 0;
     nextReply = { status: 200, body: HIT_BODY };
     killConnections = false;
@@ -270,13 +270,13 @@ test("resolveCacheKeepalive: provider level applies without env", () => {
 
 test("resolveCacheKeepalive: env wins over provider; malformed env falls back", () => {
     const routes: ProviderRoutes = { [upstreamUrl]: { cacheKeepalive: { assumeTtl: "5m", intervalMs: 1000, ttlFactor: 0.5, maxConcurrentPings: 2 } } };
-    process.env["BILI_CACHE_KEEPALIVE_ASSUME_TTL"] = "1h";
-    process.env["BILI_CACHE_KEEPALIVE_INTERVAL_MS"] = "2000";
+    process.env["TRILLION_CACHE_KEEPALIVE_ASSUME_TTL"] = "1h";
+    process.env["TRILLION_CACHE_KEEPALIVE_INTERVAL_MS"] = "2000";
     let r = resolveCacheKeepalive(routes, upstreamUrl);
     assert.equal(r.assumeTtl, "1h");
     assert.equal(r.intervalMs, 2000);
-    process.env["BILI_CACHE_KEEPALIVE_TTL_FACTOR"] = "not-a-number";
-    process.env["BILI_CACHE_KEEPALIVE_MAX_PINGS"] = "0";
+    process.env["TRILLION_CACHE_KEEPALIVE_TTL_FACTOR"] = "not-a-number";
+    process.env["TRILLION_CACHE_KEEPALIVE_MAX_PINGS"] = "0";
     r = resolveCacheKeepalive(routes, upstreamUrl);
     assert.equal(r.ttlFactor, 0.5, "malformed factor falls through to the provider tier");
     assert.equal(r.maxConcurrentPings, 2, "non-positive pings fall through to the provider tier");
@@ -354,7 +354,7 @@ test("arm: no breakpoints and no override → stays un-armed", () => {
 });
 
 test("arm: assumeTtl override arms a breakpoint-less body at the assumed tier", () => {
-    process.env["BILI_CACHE_KEEPALIVE_ASSUME_TTL"] = "1h";
+    process.env["TRILLION_CACHE_KEEPALIVE_ASSUME_TTL"] = "1h";
     noteSuccessfulForward(armInput({ wireBody: BODY_NO_BP }));
     const e = _keepaliveEntryForTest(sid);
     assert.equal(e?.cadenceMs, 3_240_000);
@@ -362,13 +362,13 @@ test("arm: assumeTtl override arms a breakpoint-less body at the assumed tier", 
 });
 
 test("arm: armWithoutBreakpoints alone falls back to the 5m tier", () => {
-    process.env["BILI_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS"] = "1";
+    process.env["TRILLION_CACHE_KEEPALIVE_ARM_WITHOUT_BREAKPOINTS"] = "1";
     noteSuccessfulForward(armInput({ wireBody: BODY_NO_BP }));
     assert.equal(_keepaliveEntryForTest(sid)?.cadenceMs, 270_000);
 });
 
 test("arm: intervalMs wins over everything and implies breakpoint-less arming", () => {
-    process.env["BILI_CACHE_KEEPALIVE_INTERVAL_MS"] = "61000";
+    process.env["TRILLION_CACHE_KEEPALIVE_INTERVAL_MS"] = "61000";
     noteSuccessfulForward(armInput({ wireBody: BODY_1H }));
     const e = _keepaliveEntryForTest(sid);
     assert.equal(e?.cadenceMs, 61_000);
@@ -398,7 +398,7 @@ test("arm: a new forward replaces the snapshot and resets the timer", async () =
 });
 
 test("arm: concurrency cap evicts the oldest armed session", () => {
-    process.env["BILI_CACHE_KEEPALIVE_MAX_PINGS"] = "2";
+    process.env["TRILLION_CACHE_KEEPALIVE_MAX_PINGS"] = "2";
     for (const id of ["ka-old", "ka-mid", "ka-new"]) getSession(id, { protocol: "anthropic" });
     noteSuccessfulForward(armInput({ sessionId: "ka-old" }));
     noteSuccessfulForward(armInput({ sessionId: "ka-mid" }));
@@ -502,7 +502,7 @@ test("ping: dropped session disarms without touching upstream", async () => {
 });
 
 test("ping: max-duration stops the keepalive even while hitting", async () => {
-    process.env["BILI_CACHE_KEEPALIVE_MAX_DURATION_MS"] = "1000";
+    process.env["TRILLION_CACHE_KEEPALIVE_MAX_DURATION_MS"] = "1000";
     noteSuccessfulForward(armInput());
     timers.advance(270_000);
     await settle(() => _keepaliveArmedForTest().length === 0);
@@ -510,8 +510,8 @@ test("ping: max-duration stops the keepalive even while hitting", async () => {
 });
 
 test("ping: pings continue until the max duration elapses", async () => {
-    process.env["BILI_CACHE_KEEPALIVE_INTERVAL_MS"] = "500";
-    process.env["BILI_CACHE_KEEPALIVE_MAX_DURATION_MS"] = "1200";
+    process.env["TRILLION_CACHE_KEEPALIVE_INTERVAL_MS"] = "500";
+    process.env["TRILLION_CACHE_KEEPALIVE_MAX_DURATION_MS"] = "1200";
     noteSuccessfulForward(armInput());
     timers.advance(500);
     await settle(() => _keepaliveEntryForTest(sid)?.pingCount === 1);
@@ -566,8 +566,8 @@ test("arm: the real scheduler unrefs its timer, so short-lived processes exit (#
     };
     const kaUrl = pathToFileURL(fileURLToPath(new URL("../src/cache-keepalive.ts", import.meta.url))).href;
     const code = `
-process.env.BILI_CACHE_KEEPALIVE = "1";
-process.env.BILI_CACHE_KEEPALIVE_ASSUME_TTL = "5m";
+process.env.TRILLION_CACHE_KEEPALIVE = "1";
+process.env.TRILLION_CACHE_KEEPALIVE_ASSUME_TTL = "5m";
 const { noteSuccessfulForward } = await import(${JSON.stringify(kaUrl)});
 noteSuccessfulForward({
     sessionId: "ka-exit", protocol: "anthropic", reqMethod: "POST", sidePassthrough: false, resignLane: false,

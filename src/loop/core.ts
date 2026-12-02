@@ -1753,7 +1753,7 @@ export async function* runCompressLoop(
                     ctx.log(`[acp-loop] 400 mentions a reasoning echo field — learned strict reasoning echo for this session; #651 reasoning-drop disabled (#684/#2169)`);
                     loggerLog("warn", `[acp-loop] learned strictReasoningEcho (session ${ctx.session.id}); reasoning-drop disabled (#684)`);
                 }
-                // #762: persist the exact re-requested body on 4xx (env-gated: BILI_DUMP_4XX=1).
+                // #762: persist the exact re-requested body on 4xx (env-gated: TRILLION_DUMP_4XX=1).
                 if (e.status >= 400 && e.status < 500) {
                     dumpRejectedBody(e.status, ctx.session.id ?? "unknown", JSON.stringify(newBody));
                 }

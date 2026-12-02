@@ -7,31 +7,31 @@ import { applyPosturePins } from "../src/launcher.ts";
 // bili flags must precede the client name; everything after the client name is
 // forwarded to the client.
 
-test("parseArgs: -F before the client sets BILI_UPSTREAM_PROXY (#346)", () => {
+test("parseArgs: -F before the client sets TRILLION_UPSTREAM_PROXY (#346)", () => {
     const r = parseArgs(["-F", "http://127.0.0.1:7897", "codex"]);
     assert.equal(r.client, "codex");
-    assert.equal(r.overrides.BILI_UPSTREAM_PROXY, "http://127.0.0.1:7897");
+    assert.equal(r.overrides.TRILLION_UPSTREAM_PROXY, "http://127.0.0.1:7897");
     assert.deepEqual(r.clientArgs, []);
 });
 
 test("parseArgs: -F after the client is forwarded to the client, not bili (#346)", () => {
     const r = parseArgs(["codex", "-F", "http://127.0.0.1:7897"]);
     assert.equal(r.client, "codex");
-    assert.equal(r.overrides.BILI_UPSTREAM_PROXY, undefined);
+    assert.equal(r.overrides.TRILLION_UPSTREAM_PROXY, undefined);
     assert.deepEqual(r.clientArgs, ["-F", "http://127.0.0.1:7897"]);
 });
 
 test("parseArgs: -F works for the start command too (#346)", () => {
     const r = parseArgs(["-F", "http://127.0.0.1:7897", "start"]);
     assert.equal(r.command, "start");
-    assert.equal(r.overrides.BILI_UPSTREAM_PROXY, "http://127.0.0.1:7897");
+    assert.equal(r.overrides.TRILLION_UPSTREAM_PROXY, "http://127.0.0.1:7897");
 });
 
 test("parseArgs: -F composes with other bili flags before the client (#346)", () => {
     const r = parseArgs(["--port", "9000", "-F", "http://127.0.0.1:7897", "pi"]);
     assert.equal(r.client, "pi");
     assert.equal(r.overrides.ACP_PORT, "9000");
-    assert.equal(r.overrides.BILI_UPSTREAM_PROXY, "http://127.0.0.1:7897");
+    assert.equal(r.overrides.TRILLION_UPSTREAM_PROXY, "http://127.0.0.1:7897");
     assert.deepEqual(r.clientArgs, []);
 });
 
@@ -80,13 +80,13 @@ test("parseArgs: -i/--inline remaps pi/opencode onto their inline lanes (#5428)"
     assert.deepEqual(r.clientArgs, ["--foo", "bar"]);
 });
 
-test("parseArgs: -s/--server pins BILI_PI_INLINE=0 / BILI_OPENCODE_INLINE=0 on the child (#5428)", () => {
+test("parseArgs: -s/--server pins TRILLION_PI_INLINE=0 / TRILLION_OPENCODE_INLINE=0 on the child (#5428)", () => {
     const pi = parseArgs(["-s", "pi"]);
     assert.equal(pi.client, "pi");
-    assert.equal(pi.overrides.BILI_PI_INLINE, "0");
+    assert.equal(pi.overrides.TRILLION_PI_INLINE, "0");
     const oc = parseArgs(["--server", "opencode"]);
     assert.equal(oc.client, "opencode");
-    assert.equal(oc.overrides.BILI_OPENCODE_INLINE, "0");
+    assert.equal(oc.overrides.TRILLION_OPENCODE_INLINE, "0");
 });
 
 test("parseArgs: -i/-s misuse exits 2 with a pointed message (#5428)", () => {
@@ -122,20 +122,20 @@ test("parseArgs: -i/-s misuse exits 2 with a pointed message (#5428)", () => {
 });
 
 test("parseArgs+applyPosturePins: -s pins reach the launcher env the child inherits (#5491)", () => {
-    const origPi = process.env.BILI_PI_INLINE;
-    const origOc = process.env.BILI_OPENCODE_INLINE;
+    const origPi = process.env.TRILLION_PI_INLINE;
+    const origOc = process.env.TRILLION_OPENCODE_INLINE;
     try {
-        delete process.env.BILI_PI_INLINE;
-        delete process.env.BILI_OPENCODE_INLINE;
+        delete process.env.TRILLION_PI_INLINE;
+        delete process.env.TRILLION_OPENCODE_INLINE;
         applyPosturePins(parseArgs(["-s", "pi"]).overrides);
-        assert.equal(process.env.BILI_PI_INLINE, "0");
-        assert.equal(process.env.BILI_OPENCODE_INLINE, undefined, "only the pinned lane's key is set");
-        delete process.env.BILI_PI_INLINE;
+        assert.equal(process.env.TRILLION_PI_INLINE, "0");
+        assert.equal(process.env.TRILLION_OPENCODE_INLINE, undefined, "only the pinned lane's key is set");
+        delete process.env.TRILLION_PI_INLINE;
         applyPosturePins(parseArgs(["pi"]).overrides);
-        assert.equal(process.env.BILI_PI_INLINE, undefined, "no -s → no pin → env untouched");
+        assert.equal(process.env.TRILLION_PI_INLINE, undefined, "no -s → no pin → env untouched");
     } finally {
-        if (origPi === undefined) delete process.env.BILI_PI_INLINE; else process.env.BILI_PI_INLINE = origPi;
-        if (origOc === undefined) delete process.env.BILI_OPENCODE_INLINE; else process.env.BILI_OPENCODE_INLINE = origOc;
+        if (origPi === undefined) delete process.env.TRILLION_PI_INLINE; else process.env.TRILLION_PI_INLINE = origPi;
+        if (origOc === undefined) delete process.env.TRILLION_OPENCODE_INLINE; else process.env.TRILLION_OPENCODE_INLINE = origOc;
     }
 });
 

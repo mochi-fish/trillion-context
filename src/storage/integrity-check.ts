@@ -31,7 +31,7 @@
  *     streamed and resumable, JSON envelopes remain the recovery source,
  *     and the window is observable (runtime-status + logs).
  *
- * BILI_STORAGE_QUICK_CHECK=0 keeps its meaning: no check, no cache IO.
+ * TRILLION_STORAGE_QUICK_CHECK=0 keeps its meaning: no check, no cache IO.
  */
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { Worker } from "node:worker_threads";
@@ -116,8 +116,8 @@ export function writeIntegrityCache(dbPath: string, ok: boolean, detail?: string
 }
 
 /** Decide how open() treats the integrity check for this file set. */
-export function integrityModeFor(dbPath: string, env: { BILI_STORAGE_QUICK_CHECK?: string } = process.env): IntegrityMode {
-    if (env.BILI_STORAGE_QUICK_CHECK === "0") return { kind: "skip" };
+export function integrityModeFor(dbPath: string, env: { TRILLION_STORAGE_QUICK_CHECK?: string } = process.env): IntegrityMode {
+    if (env.TRILLION_STORAGE_QUICK_CHECK === "0") return { kind: "skip" };
     const cache = readIntegrityCache(dbPath);
     if (cache !== null) {
         const key = statKeyOf(dbPath);

@@ -12,13 +12,13 @@ import { rmrf } from "./tmp-rm.ts";
 // a lazy shell; the next touch re-materializes the full set from the store,
 // and a later save persists the SAME set (no thinned-record erase).
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-bc-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_PERSIST_TAIL_TOKENS = "600";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_PERSIST_TAIL_TOKENS = "600";
 
 function makeSession(id: string): Session {
     return {

@@ -39,7 +39,7 @@ export async function main(): Promise<void> {
         const payload = await readStdinPayload();
         const plan = planNativeZcode(process.env);
         if (plan.mode === "off") return;
-        // #1622: pass the resolved policy — routeZcodeConfig's default ignores BILI_ZCODE_ROUTE / providers direct.
+        // #1622: pass the resolved policy — routeZcodeConfig's default ignores TRILLION_ZCODE_ROUTE / providers direct.
         const policy = zcodePolicyFromEnv(process.env);
         if (policy.route === "none") return;
         const origin = plan.mode === "attach" ? plan.attachOrigin : resolveProxyOrigin();

@@ -49,7 +49,7 @@ const DSH_AGENT_PRESET_PACKAGE = "@deepseek-ai/dsh-agent-preset";
  *  gate entry itself leaves them pending (see the bundle patch header).
  *  Coexistence with the upstream plugin is safe: its service name differs and
  *  both overlays are idempotent (disabled:true twice = disabled:true). */
-export const BILI_COMPACTION_DISABLE_SERVICE = "biliBasicCompactionPolicy";
+export const TRILLION_COMPACTION_DISABLE_SERVICE = "biliBasicCompactionPolicy";
 /** The four Web agent presets the overlay must reach (dsh-web-app roster;
  *  preset-minimal ships no compaction group today — the row is a no-op there
  *  and future-proofs it if one lands). */
@@ -62,7 +62,7 @@ const DSH_WEB_PRESET_IDS = ["preset-standard", "preset-ptc", "preset-minimal", "
  *  if a future dsh ships its own inject list on these entries, merge manually
  *  here AND in both patch layers. */
 export function compactionDisablePatchRows(): string {
-    return DSH_WEB_PRESET_IDS.map((id) => `- id: ${id}\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`).join("");
+    return DSH_WEB_PRESET_IDS.map((id) => `- id: ${id}\n  inject: [${TRILLION_COMPACTION_DISABLE_SERVICE}]\n`).join("");
 }
 
 // #3662: process-level verdict between the two entries. They are SEPARATE
@@ -204,7 +204,7 @@ export function registerCompactionDisable(ctx: CompactionDisableHost): void {
         }, { global: true });
     }
     // Publish only after the middleware is registered; the host owns both lifetimes.
-    ctx.reflect?.provide?.(BILI_COMPACTION_DISABLE_SERVICE, Object.freeze({ owner: "billion-context", issue: "#3354" }));
+    ctx.reflect?.provide?.(TRILLION_COMPACTION_DISABLE_SERVICE, Object.freeze({ owner: "billion-context", issue: "#3354" }));
 }
 
 type CompactionOverlayGap = "no-config-hook" | "no-service-provide";

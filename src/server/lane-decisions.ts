@@ -92,7 +92,7 @@ interface WireClientSignals {
     /** The shared codex UA/header detection (isCodexClient). */
     readonly codexUserAgent: boolean;
     /** #5456: host-level opt-out for the instructions-fingerprint split
-     *  (config `personaSplit:false` / env BILI_PERSONA_SPLIT=0). The
+     *  (config `personaSplit:false` / env TRILLION_PERSONA_SPLIT=0). The
      *  fingerprint exists to keep DISJOINT subagent blobs off the main
      *  lane; on a plain-proxy lane whose system prompt legitimately
      *  changes every turn it forks the MAIN conversation instead. */

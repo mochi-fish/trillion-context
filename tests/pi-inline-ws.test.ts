@@ -245,16 +245,16 @@ test("inline WS: wsOrigin settling undefined degrades the codex lane DIRECT (war
     }
 });
 
-test("inline WS: planNativePi accepts the widened truthy/falsy BILI_PI_INLINE set", async () => {
+test("inline WS: planNativePi accepts the widened truthy/falsy TRILLION_PI_INLINE set", async () => {
     const { planNativePi } = await import("../src/agent/pi-native.ts");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "on" }).mode, "inline");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "yes" }).mode, "inline");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "TRUE" }).mode, "inline");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "no" }).mode, "spawn");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "off" }).mode, "spawn");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "on" }).mode, "inline");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "yes" }).mode, "inline");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "TRUE" }).mode, "inline");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "no" }).mode, "spawn");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "off" }).mode, "spawn");
     // file config still honored when env unset, overridden when env off
     assert.equal(planNativePi({}, true).mode, "inline");
-    assert.equal(planNativePi({ BILI_PI_INLINE: "false" }, true).mode, "spawn");
+    assert.equal(planNativePi({ TRILLION_PI_INLINE: "false" }, true).mode, "spawn");
     // #5428: no signals at all = the in-process inline lane (default flipped
     // back on); explicit file opt-out still plans the server
     assert.equal(planNativePi({}).mode, "inline");

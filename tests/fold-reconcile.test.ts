@@ -61,10 +61,10 @@ describe("resolveFoldReconcileMode (#1921)", () => {
     test("env beats config beats default repair", () => {
         assert.equal(resolveFoldReconcileMode({} as NodeJS.ProcessEnv), "repair");
         assert.equal(resolveFoldReconcileMode({}, "warn"), "warn");
-        assert.equal(resolveFoldReconcileMode({ BILI_FOLD_RECONCILE: "off" } as NodeJS.ProcessEnv, "repair"), "off");
+        assert.equal(resolveFoldReconcileMode({ TRILLION_FOLD_RECONCILE: "off" } as NodeJS.ProcessEnv, "repair"), "off");
     });
     test("invalid env falls back to config", () => {
-        assert.equal(resolveFoldReconcileMode({ BILI_FOLD_RECONCILE: "sometimes" } as NodeJS.ProcessEnv, "warn"), "warn");
+        assert.equal(resolveFoldReconcileMode({ TRILLION_FOLD_RECONCILE: "sometimes" } as NodeJS.ProcessEnv, "warn"), "warn");
     });
 });
 

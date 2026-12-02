@@ -242,12 +242,12 @@ export function isFailFastUpstreamKind(kind: UpstreamFailureKind): boolean {
 export const UPSTREAM_FAIL_HINTS: Record<UpstreamFailureKind, string> = {
     "client-abort": "downstream client disconnected — no trillion-side action",
     "upstream-timeout": "idle budget expired (headers/body) — check upstream health; not retried by design",
-    "connect-timeout": "TCP handshake never completed — upstream/proxy unreachable or blackholed; a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
-    "upstream-unreachable": "ICMP no-route rejection (EHOSTUNREACH/ENETUNREACH/EHOSTDOWN) — nothing reached the upstream; check routing/firewall/ACL (on macOS also the Local Network privacy grant for the app that owns the trillion process, #5663); a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
-    "proxy-reset": "proxy dropped the connection before the response — check proxy idle-recycle/payload limits (BILI_PROXY_KEEPALIVE_MAX_MS can shorten our reuse window); a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
-    "upstream-reset": "upstream/network reset before the response — check upstream and local network; a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
+    "connect-timeout": "TCP handshake never completed — upstream/proxy unreachable or blackholed; a bounded transparent replay may be attempted (TRILLION_REPLAY_RETRY_MAX)",
+    "upstream-unreachable": "ICMP no-route rejection (EHOSTUNREACH/ENETUNREACH/EHOSTDOWN) — nothing reached the upstream; check routing/firewall/ACL (on macOS also the Local Network privacy grant for the app that owns the trillion process, #5663); a bounded transparent replay may be attempted (TRILLION_REPLAY_RETRY_MAX)",
+    "proxy-reset": "proxy dropped the connection before the response — check proxy idle-recycle/payload limits (TRILLION_PROXY_KEEPALIVE_MAX_MS can shorten our reuse window); a bounded transparent replay may be attempted (TRILLION_REPLAY_RETRY_MAX)",
+    "upstream-reset": "upstream/network reset before the response — check upstream and local network; a bounded transparent replay may be attempted (TRILLION_REPLAY_RETRY_MAX)",
     "connect-refused": "TCP refused (proxy when configured, else upstream) — endpoint down or wrong port",
-    dns: "name resolution failed — DNS server or hostname typo; a bounded transparent replay may be attempted (BILI_REPLAY_RETRY_MAX)",
+    dns: "name resolution failed — DNS server or hostname typo; a bounded transparent replay may be attempted (TRILLION_REPLAY_RETRY_MAX)",
     tls: "TLS/certificate failure at CONNECT or upstream handshake — CA/proxy MITM config",
     // #2465/#5663: state the fact instead of demanding a report — describeUpstreamFailure
     // already puts the full masked error chain on the same log line.
@@ -297,5 +297,5 @@ export function redactedSkippedProxy(skipped: SkippedProxyInfo): string {
 export function hintWithSkippedProxy(kind: UpstreamFailureKind, skipped: SkippedProxyInfo | undefined): string {
     const base = UPSTREAM_FAIL_HINTS[kind];
     if (!skipped || !isFailFastUpstreamKind(kind)) return base;
-    return `${base}; available proxy ${redactedSkippedProxy(skipped)} (${skipped.source}) was skipped because upstreamProxyMode is unset (direct is the default by design, #346/#357) — follow it with "upstreamProxyMode": "auto" or BILI_UPSTREAM_PROXY_MODE=auto, or give this provider a "proxy" lane`;
+    return `${base}; available proxy ${redactedSkippedProxy(skipped)} (${skipped.source}) was skipped because upstreamProxyMode is unset (direct is the default by design, #346/#357) — follow it with "upstreamProxyMode": "auto" or TRILLION_UPSTREAM_PROXY_MODE=auto, or give this provider a "proxy" lane`;
 }

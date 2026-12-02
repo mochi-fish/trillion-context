@@ -76,7 +76,7 @@ import {
     type GoogleSystemInstruction,
     type GoogleTool,
 } from "acp-kernel/wire";
-import { ABSORB_TOOL_NAME, COMPRESS_TOOL, BILI_ACP_TOOLS_ANTHROPIC, BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE, BILI_ACP_TOOLS_GOOGLE, BILI_ACP_TOOLS_GOOGLE_NO_RANGE, BILI_ACP_TOOLS_OPENAI, BILI_ACP_TOOLS_OPENAI_NO_RANGE, BILI_ACP_TOOLS_RESPONSES, BILI_ACP_TOOLS_RESPONSES_NO_RANGE, BILI_ACP_READONLY_TOOLS_RESPONSES, BILI_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, COMPRESS_TOOL_NAME, RULE_TOOL, RULE_TOOL_GOOGLE, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, absorbToolsFor, retrieveToolsFor, buildAcpTagsOnlyPrompt } from "./compress-tool.js";
+import { ABSORB_TOOL_NAME, COMPRESS_TOOL, TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, TRILLION_ACP_TOOLS_GOOGLE, TRILLION_ACP_TOOLS_GOOGLE_NO_RANGE, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_OPENAI_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, COMPRESS_TOOL_NAME, RULE_TOOL, RULE_TOOL_GOOGLE, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, absorbToolsFor, retrieveToolsFor, buildAcpTagsOnlyPrompt } from "./compress-tool.js";
 import { absorbEnabled, storeEffectiveAbsorb } from "./absorb.js";
 import { ccrEnabled, ccrLoopConfig, ccrPluginWireOk, contentStoreOf, executeRetrieve, pruneExpiredRetrievals, reconcileReloadedRetrievals, renderRetrievalNotes, retrieveToolName, snapshotPendingRetrievals, snapshotRetrievalNotes, storeEffectiveCcr, type CcrSettings } from "./store.js";
 import { buildIncomingImageIndex, pruneRetrieveImgExports } from "./image-restore.js";
@@ -129,9 +129,9 @@ import { consumePluginRegisterFor, flushConversations, handlePluginCompact, hand
 import { setupMitm, readMitmUpstream, getBlindTunnelStats, liveBlindTunnels, MITM_RAW_SOCKET_KEY } from "./mitm.js";
 import { evaluateChain, extractChainCarriers, stripEmbeddedChainCarriers } from "./chain-checkpoint.js";
 import type { BiliMessage } from "acp-kernel/wire";
-import { appendSystemText, applyEstimateCalibration, currentCalibrationFactor, BILI_PASSTHROUGH_HEADER, BILI_PLUGIN_BYPASS_HEADER, hardenOpenaiAssistantContent, isLoopbackAddress, MIN_ASSUMED_WINDOW_TOKENS, normalizeUpstreamOrigin, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, systemToUser, strippedResponseIdWarning, type WireProtocol } from "./util.js";
+import { appendSystemText, applyEstimateCalibration, currentCalibrationFactor, TRILLION_PASSTHROUGH_HEADER, TRILLION_PLUGIN_BYPASS_HEADER, hardenOpenaiAssistantContent, isLoopbackAddress, MIN_ASSUMED_WINDOW_TOKENS, normalizeUpstreamOrigin, reserveOutputHeadroom, resolveOutputHeadroomCap, shouldReserveOutputHeadroom, systemToUser, strippedResponseIdWarning, type WireProtocol } from "./util.js";
 
-import { BILI_TUNNEL_HEADER, checkTunnelDestination, classifyIp, localMachineIps, normalizeIpLiteral, parseIpLiteral, tunnelAllowlistFromEnv } from "./tunnel-guard.js";
+import { TRILLION_TUNNEL_HEADER, checkTunnelDestination, classifyIp, localMachineIps, normalizeIpLiteral, parseIpLiteral, tunnelAllowlistFromEnv } from "./tunnel-guard.js";
 
 import { decodeRequestBody, DecompressedTooLargeError } from "./content-encoding.js";
 import { dropCompatFieldsJson } from "./compat-drop.js";
@@ -154,7 +154,7 @@ import {
     requestWatchdogBudgetMs as knobRequestWatchdogBudgetMs,
     streamKeepAliveMs as knobStreamKeepAliveMs,
 } from "./knobs.js";
-import { BILI_HOP_HEADER, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow, LAUNCHER_MODEL_WINDOWS, LAUNCHER_MODEL_MAX_OUTPUTS, launcherContextWindow, launcherMaxOutput, parseLauncherModelWindows, windowSourceLogged } from "./server/context-window.js";
+import { TRILLION_HOP_HEADER, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow, LAUNCHER_MODEL_WINDOWS, LAUNCHER_MODEL_MAX_OUTPUTS, launcherContextWindow, launcherMaxOutput, parseLauncherModelWindows, windowSourceLogged } from "./server/context-window.js";
 import { connectionNamedHeaders, NO_IDENTITY_MESSAGE, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
 import { installWebSocketBridge } from "./ws-bridge.js";
 import { codexResponsesCodec, responsesCodec } from "./responses-ws.js";
@@ -518,7 +518,7 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
     // the "App frozen" symptom class. A terminal (isTTY) drains by design and
     // keeps the tee; everything else gets the durable bili.log only (a dead
     // file leg still restores the stderr fallback, warnReopenFailed).
-    if (shouldMuteStderrLegAfterFileLive(Boolean(process.env.BILI_LAUNCH_TOKEN?.trim()), process.stderr.isTTY)) {
+    if (shouldMuteStderrLegAfterFileLive(Boolean(process.env.TRILLION_LAUNCH_TOKEN?.trim()), process.stderr.isTTY)) {
         onFileLegLive(() => muteStderrLeg());
     }
     // #4313 toggle (PR #5236): resolved ONCE per instance — stamping/rendering
@@ -542,13 +542,13 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
     // endpoint reports not-ready until registration completes.
     let bootReady = false;
     // #7 (shared stable-port proxy): the parent-gone watchdog watches a SET of
-    // pids, not one. The spawning hook seeds it via BILI_PARENT_PID; every
+    // pids, not one. The spawning hook seeds it via TRILLION_PARENT_PID; every
     // ATTACHING session (POST /__bili/watcher) adds its claude host, so a
     // proxy shared across sessions dies when the LAST owner exits — not when
     // the first spawner does. Per-server like instanceId above; armed here
     // (before listen) so a racing first registration can never observe an
     // unarmed watchdog.
-    const parentWatchPid = Number.parseInt(process.env.BILI_PARENT_PID ?? "", 10);
+    const parentWatchPid = Number.parseInt(process.env.TRILLION_PARENT_PID ?? "", 10);
     const initialWatcherPid = Number.isInteger(parentWatchPid) && parentWatchPid > 0 && parentWatchPid !== process.pid ? parentWatchPid : null;
     const proxyWatchers = new Set<number>();
     if (initialWatcherPid !== null) proxyWatchers.add(initialWatcherPid);
@@ -652,7 +652,7 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
 }
 
 export async function startServer(opts: ProxyOptions): Promise<http.Server> {
-    const launchToken = process.env.BILI_LAUNCH_TOKEN?.trim();
+    const launchToken = process.env.TRILLION_LAUNCH_TOKEN?.trim();
     // #1225: lane identity + code fingerprint recorded into the instance file
     // so later launches can decide reuse by WHO started us and WHICH code we
     // run — not just config shape (same-version stale dist kept serving after
@@ -660,7 +660,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
     // itself comes from our spawner when we have one (#4125): re-hashing under
     // our own feet diverges from every attach/rotate gate the spawner already
     // ran on the script it exec'd.
-    const launcherLane = process.env.BILI_LAUNCHER_LANE?.trim() || undefined;
+    const launcherLane = process.env.TRILLION_LAUNCHER_LANE?.trim() || undefined;
     const ownFingerprint = resolveOwnFingerprint(process.env[SPAWN_FINGERPRINT_ENV], process.argv[1]);
     // #3801: our config shape EXACTLY as the registration below will record
     // it — the byte-stable pair for judging whether a contended-port holder
@@ -836,13 +836,13 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
     // bytes ride the destroy. 0 restores hold-until-peer-death (status quo).
     const clientErrorBackstopMs = knobClientErrorBackstopMs();
     log("info", `[conn] keepAliveTimeout=${keepAliveTimeoutMs}ms clientErrorBackstop=${clientErrorBackstopMs}ms`);
-    // #1714: BILI_STREAM_STALL_MS is retired (#1706 incident: a stale 400ms
+    // #1714: TRILLION_STREAM_STALL_MS is retired (#1706 incident: a stale 400ms
     // export turned every thinking-phase silence into a false truncation).
     // The value is now ignored; name it once at startup so stale shell exports
     // announce themselves instead of silently dying.
-    const retiredStallEnv = process.env.BILI_STREAM_STALL_MS;
+    const retiredStallEnv = process.env.TRILLION_STREAM_STALL_MS;
     if (retiredStallEnv !== undefined && retiredStallEnv.trim() !== "") {
-        log("warn", `[config] BILI_STREAM_STALL_MS=${retiredStallEnv} is no longer read (#1714) — ignored; upstream silence is bounded by the ${Math.round(upstreamTimeoutMs() / 60000)}-minute idle budget (BILI_UPSTREAM_TIMEOUT_MS)`);
+        log("warn", `[config] TRILLION_STREAM_STALL_MS=${retiredStallEnv} is no longer read (#1714) — ignored; upstream silence is bounded by the ${Math.round(upstreamTimeoutMs() / 60000)}-minute idle budget (TRILLION_UPSTREAM_TIMEOUT_MS)`);
     }
     // #1452: per-connection lifecycle ledger — turns "which side closed this
     // socket, and why" from forensic inference into one debug line per
@@ -1173,17 +1173,17 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         const allowRemoteConnect = opts.host === "0.0.0.0" || opts.host === "::" || !isLoopbackAddress(opts.host);
         // #1012: blind tunnels are client AUX traffic (MCP/web), not model
         // egress — they resolve with the aux fallback so the launcher-forwarded
-        // user proxy (BILI_INHERITED_*) applies here and ONLY here; the model
+        // user proxy (TRILLION_INHERITED_*) applies here and ONLY here; the model
         // paths below keep the clean-env direct semantics (e1c6c92).
         setupMitm(server, opts.mitm.domains, (msg) => log("info", msg), (host) => resolveProxy(opts.routes, opts.proxy, `https://${host}`, opts.auxProxyFallback ?? opts.proxyFallback), allowRemoteConnect);
     }
     // Launcher mode handshake (#407): the child self-binds and retries on
     // EADDRINUSE instead of dying, reporting the real origin via the instance
     // file (launchToken match). Manual `bili start` keeps fail-fast semantics.
-    // #964: BILI_STRICT_PORT (claude SessionStart hook) opts OUT of the retry
+    // #964: TRILLION_STRICT_PORT (claude SessionStart hook) opts OUT of the retry
     // — the native posture dials a static baked-in URL, so a port-hop
     // "success" would strand every model request on the dead original port.
-    const strictPort = process.env.BILI_STRICT_PORT === "1";
+    const strictPort = process.env.TRILLION_STRICT_PORT === "1";
     // #3044: a self-restart replacement must own exactly the port its
     // predecessor freed — it fails fast instead of inheriting the +1 ladder
     // (hopping strands it serving no client while the old instance keeps the
@@ -1294,7 +1294,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         try {
             fs.mkdirSync(stateDir(), { recursive: true });
             // #2265: simhash chain-alignment adoption (identity ladder rung 2)
-            //  — on by default; affinitySimhash: false / BILI_AFFINITY_SIMHASH=0
+            //  — on by default; affinitySimhash: false / TRILLION_AFFINITY_SIMHASH=0
             //  restores the pre-#2265 exact-hash-only resolution (hot kill-switch).
             setSimhashAdoptionEnabled(opts.affinitySimhash ?? true);
             hydratePrefixAffinity();
@@ -1442,7 +1442,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                     "warn",
                     `[resign] ${entries.length} signed request scheme(s) were refused earlier and remain UNRESOLVED: ${list}. ` +
                         `Per the compress-or-refuse contract they stay refused until trillion ships a re-signer for each of them — no configuration can pass a signed body through unsigned. Also listed in the web UI: http://${displayHost}:${actualPort}/__bili/ (Configuration → Signed upstreams). ` +
-                        "Set resign[\"<scheme>\"].enabled=false / BILI_RESIGN=0 only if you accept the upstream rejecting rewritten bodies.",
+                        "Set resign[\"<scheme>\"].enabled=false / TRILLION_RESIGN=0 only if you accept the upstream rejecting rewritten bodies.",
                 );
             }
         }
@@ -1465,7 +1465,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         if (process.env.ACP_MODEL_CONTEXT_LIMIT !== undefined) envKnobs.push(`ACP_MODEL_CONTEXT_LIMIT=${process.env.ACP_MODEL_CONTEXT_LIMIT}`);
         if (process.env.ACP_COMPRESS_TOOL !== undefined) envKnobs.push(`ACP_COMPRESS_TOOL=${process.env.ACP_COMPRESS_TOOL}`);
         if (process.env.ACP_COMPRESS_NUDGE !== undefined) envKnobs.push(`ACP_COMPRESS_NUDGE=${process.env.ACP_COMPRESS_NUDGE}`);
-        if (process.env.BILI_PERSIST !== undefined) envKnobs.push(`BILI_PERSIST=${process.env.BILI_PERSIST}`);
+        if (process.env.TRILLION_PERSIST !== undefined) envKnobs.push(`TRILLION_PERSIST=${process.env.TRILLION_PERSIST}`);
         if (envKnobs.length > 0) {
             log("info", `[config] env overrides active (win over the config file): ${envKnobs.join(", ")}`);
         }
@@ -1646,7 +1646,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
                       : busyReason === "upgrade-replacement"
                         ? ` — this process is an upgrade-restart replacement (#3044): it must own port ${lastTriedPort} exactly, but the prior instance still holds it. Exiting instead of hopping to ${lastTriedPort + 1} — a drifted replacement serves no client and leaks while the prior instance keeps serving; the upgrade retries on the next cooldown cycle.`
                         : busyReason === "strict-port"
-                          ? ` — port ${lastTriedPort} is pinned (strict-port mode) but already in use. Free it or point the client at another port (e.g. BILI_CLAUDE_NATIVE_PORT for the claude native posture).`
+                          ? ` — port ${lastTriedPort} is pinned (strict-port mode) but already in use. Free it or point the client at another port (e.g. TRILLION_CLAUDE_NATIVE_PORT for the claude native posture).`
                           : ` — port ${lastTriedPort} is already in use. Stop the other process or use --port <N>.`
                     : err.code === "EACCES"
                       ? ` — port ${lastTriedPort} requires privileges. Use a port >= 1024.`
@@ -2049,11 +2049,11 @@ export type Prepared = {
      *  #460 strip pipes in forward() run with session=undefined. */
     sidePassthrough?: boolean;
     /** Set when a codex native-compaction request was intercepted and a
-     *  success response was forged locally (BILI_CODEX_COMPACT=intercept +
+     *  success response was forged locally (TRILLION_CODEX_COMPACT=intercept +
      *  gate passed). forward() serves `body` without contacting upstream. */
     codexForge?: { kind: "endpoint" | "trigger" | "prompt"; body: string; contentType: string };
     /** #2740: set when a Claude Code auto-mode classifier one-shot was answered
-     *  locally (BILI_AUTO_MODE_FORGE, default on). forward() serves `body`
+     *  locally (TRILLION_AUTO_MODE_FORGE, default on). forward() serves `body`
      *  without contacting upstream — zero egress, zero billing for the lane. */
     autoModeForge?: { variant: "severity" | "block"; body: string; contentType: string };
     /** [#2926] anthropic Threads lane: `thread` bodies hold server-side
@@ -2083,19 +2083,19 @@ export type Prepared = {
 };
 
 
-// #767/#1843: per-request image billing mode — env BILI_IMAGE_BILLING (live)
+// #767/#1843: per-request image billing mode — env TRILLION_IMAGE_BILLING (live)
 // wins over the per-provider route entry, which wins over the global config
 // level; "auto"/unset resolves to pixels for every host (#1843 L2). Every
 // payload-size decision below consults this so one over-estimate cannot block
 // all of them at once.
 export function imageBillingFor(opts: ProxyOptions, upstreamUrl: string | undefined): ResolvedImageBilling {
-    const env = process.env.BILI_IMAGE_BILLING;
+    const env = process.env.TRILLION_IMAGE_BILLING;
     const configured = env === "pixels" || env === "bytes" ? env : findRoute(opts.routes, upstreamUrl)?.imageBilling ?? opts.imageBilling ?? "auto";
     return resolveImageBilling(configured, upstreamUrl);
 }
 
 // #1843 L3: per-request per-image token ceiling — per-route imageTokenCap wins
-// over the global config level; env BILI_IMAGE_TOKEN_CAP wins over both (the
+// over the global config level; env TRILLION_IMAGE_TOKEN_CAP wins over both (the
 // env tier is applied inside image-tokens.ts so callers only resolve config).
 // 0 = no cap.
 export function imageTokenCapFor(opts: ProxyOptions, upstreamUrl: string | undefined): number {
@@ -3182,7 +3182,7 @@ export function buildForwardTarget(
     // over any inbound value (only set when this instance processed the
     // request; a passthrough leaves the inbound marker — if any — intact so it
     // keeps propagating down the chain).
-    if (hopMarker !== undefined) headers[BILI_HOP_HEADER] = hopMarker;
+    if (hopMarker !== undefined) headers[TRILLION_HOP_HEADER] = hopMarker;
     // #409: mark every /bili/ absolute-URL forward so a management plane
     // reached through this tunnel (self, NAT hairpin, chained bili) can
     // recognize and reject it — see the admin gate in handle().
@@ -3204,7 +3204,7 @@ export function buildForwardTarget(
         } catch {
             // unparseable upstream URL — stamp defensively
         }
-        if (!(isLoopbackAddress(req.socket.remoteAddress) && destLoopback && destAdminPath)) headers[BILI_TUNNEL_HEADER] = "1";
+        if (!(isLoopbackAddress(req.socket.remoteAddress) && destLoopback && destAdminPath)) headers[TRILLION_TUNNEL_HEADER] = "1";
     }
     headers["host"] = new URL(upstreamUrl).host;
     // #3073: shared with the WS lane's final egress so probe and turn carry
@@ -4883,6 +4883,6 @@ function logMsg(opts: ProxyOptions, level: string, msg: string): void {
 }
 
 export { getUnrecognizedPathStats, logDumpFailure, logUnrecognizedPath } from "./server/observability.js";
-export { BILI_HOP_HEADER, parseLauncherModelWindows, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow } from "./server/context-window.js";
-export { BILI_TOOL_NAMES, isSideRequest, outputBudgetField, restoreOutputBudget, sideRequestGuard, stripLeakedBiliTools, _resetNoOutputCeilingWarningsForTest, _resetDshMidBandWarningsForTest, OUTPUT_RESTORE_ABSOLUTE_FLOOR, type OutputBudgetField } from "./server/side-request.js";
+export { TRILLION_HOP_HEADER, parseLauncherModelWindows, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow } from "./server/context-window.js";
+export { TRILLION_TOOL_NAMES, isSideRequest, outputBudgetField, restoreOutputBudget, sideRequestGuard, stripLeakedBiliTools, _resetNoOutputCeilingWarningsForTest, _resetDshMidBandWarningsForTest, OUTPUT_RESTORE_ABSOLUTE_FLOOR, type OutputBudgetField } from "./server/side-request.js";
 export { countSystemAndToolsTokens, estimateInputTokens, estimateWireOverhead, clampOutputBudget, emergencyNudge, projectThinkingMass, type ThinkingMassInput } from "./server/budget.js";

@@ -240,8 +240,8 @@ test("another writer's credential lock refuses the update without deleting its l
 
 test("config/credential API never echoes keys, and saves validate recipes and chain references", async () => {
     const path = join(root(), "config.json");
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = path;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = path;
     const recipe = { baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai", apiKeyEnv: "GLM_KEY", models: { "glm-4.9-flash": {} } };
     const claudeRecipe = { baseUrl: "https://api.anthropic.com/v1", api: "anthropic", credentialRef: "primary", models: { "claude-haiku": {} } };
     const writeConfig = (config: unknown) => writeFileSync(path, JSON.stringify(config));
@@ -287,15 +287,15 @@ test("config/credential API never echoes keys, and saves validate recipes and ch
         await new Promise<void>((resolve) => server.close(() => resolve()));
         if (previousEnv === undefined) delete process.env.GLM_KEY;
         else process.env.GLM_KEY = previousEnv;
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = previous;
     }
 });
 
 test("whole-file save accepts documented mitm:// URL lanes but still rejects route fields on named keys (#5620)", async () => {
     const path = join(root(), "config.json");
-    const previous = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = path;
+    const previous = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = path;
     writeFileSync(path, "{}");
     const server = http.createServer((req, res) => {
         const handler = req.method === "GET" ? handleConfigGet(res) : handleConfigPut(req, res);
@@ -321,8 +321,8 @@ test("whole-file save accepts documented mitm:// URL lanes but still rejects rou
     } finally {
         server.closeAllConnections();
         await new Promise<void>((resolve) => server.close(() => resolve()));
-        if (previous === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = previous;
+        if (previous === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = previous;
     }
 });
 

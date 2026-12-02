@@ -33,7 +33,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { listSessions, _resetSessionsForTest } from "../src/session.ts";
 import { DSH_COMPACTION_INSTRUCTION_PREFIX, DSH_CHECKPOINT_OPEN_TAG, DSH_CHECKPOINT_PREAMBLE_PREFIX } from "../src/server/dsh-compaction-guard.ts";
 import {
-    BILI_SNAPSHOT_TAG_PREFIX,
+    SNAPSHOT_TAG_PREFIX,
     buildDshCompactionForgeBody,
     carriesBiliSnapshotCheckpoint,
     renderDshAuthoredCheckpoint,
@@ -57,7 +57,7 @@ test("unit: checkpoint = identity header + kernel-rendered block summaries", () 
     };
     const text = renderDshAuthoredCheckpoint(session as never);
     const lines = text.split("\n");
-    assert.ok(lines[0].startsWith(BILI_SNAPSHOT_TAG_PREFIX), "first line is the identity header");
+    assert.ok(lines[0].startsWith(SNAPSHOT_TAG_PREFIX), "first line is the identity header");
     assert.match(lines[0], /conv="s-3733"/);
     assert.match(lines[0], /seq="42"/);
     assert.match(lines[0], /blocks="b1\+b2"/);
@@ -73,7 +73,7 @@ test("unit: inactive blocks are skipped; empty active set renders header only", 
         state: { messageRefs: { byRaw: {} }, blocks: [{ blockId: "b1", summary: "SECRET-INACTIVE", active: false }] },
     };
     const text = renderDshAuthoredCheckpoint(session as never);
-    assert.ok(text.startsWith(BILI_SNAPSHOT_TAG_PREFIX));
+    assert.ok(text.startsWith(SNAPSHOT_TAG_PREFIX));
     assert.ok(!text.includes("SECRET-INACTIVE"), "inactive block content absent");
 });
 
@@ -127,7 +127,7 @@ test("unit: openai SSE forge body", () => {
     const deltas = frames.filter((f) => (f.data as { choices?: { delta?: { content?: unknown } }[] })?.choices?.[0]?.delta?.content !== undefined);
     assert.ok(deltas.length >= 1, "at least one content delta");
     const joined = deltas.map((f) => (f.data as { choices: { delta: { content: string } }[] }).choices[0].delta.content).join("");
-    assert.ok(joined.includes(BILI_SNAPSHOT_TAG_PREFIX), "checkpoint text delivered");
+    assert.ok(joined.includes(SNAPSHOT_TAG_PREFIX), "checkpoint text delivered");
     const finish = frames.find((f) => (f.data as { choices?: { finish_reason?: string }[] })?.choices?.[0]?.finish_reason === "stop");
     assert.ok(finish, "finish_reason stop frame");
 });
@@ -286,7 +286,7 @@ async function withHarness(fn: (h: Harness) => Promise<void>, optsOverride: Part
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        delete process.env.BILI_DSH_AUTHORED_COMPACTION;
+        delete process.env.TRILLION_DSH_AUTHORED_COMPACTION;
 
     }
 }
@@ -313,7 +313,7 @@ test("e2e: authored compaction answers locally — zero egress, tagged checkpoin
     await withHarness(async (h) => {
         await armBlock(h, "s-auth");
         const before = h.bodies.length;
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const r = await turn(h, "s-auth", [
             { role: "system", content: "sys" },
             { role: "user", content: "x".repeat(600_000) },
@@ -321,7 +321,7 @@ test("e2e: authored compaction answers locally — zero egress, tagged checkpoin
         ]);
         assert.equal(r.status, 200, r.body);
         assert.match(r.contentType, /text\/event-stream/);
-        assert.ok(r.body.includes(BILI_SNAPSHOT_TAG_PREFIX), "identity header in the forged stream");
+        assert.ok(r.body.includes(SNAPSHOT_TAG_PREFIX), "identity header in the forged stream");
         assert.ok(r.body.includes(SUMMARY), "block summary in the forged stream");
         assert.equal(h.bodies.length, before, "upstream never contacted (zero egress)");
         const s = h.sessionOf("s-auth")!;
@@ -334,7 +334,7 @@ test("e2e: authored compaction answers locally — zero egress, tagged checkpoin
 test("e2e: forged usage tracks the checkpoint size, not the replayed envelope (#5811)", async () => {
     await withHarness(async (h) => {
         await armBlock(h, "s-usage");
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const call = (filler: string) => turn(h, "s-usage", [
             { role: "system", content: "sys" },
             { role: "user", content: filler },
@@ -362,14 +362,14 @@ test("e2e: forged usage tracks the checkpoint size, not the replayed envelope (#
 test("e2e: stream:false honored — JSON body with the checkpoint text", async () => {
     await withHarness(async (h) => {
         await armBlock(h, "s-json");
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const r = await turn(h, "s-json", [
             { role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense.` },
         ], {}, false);
         assert.equal(r.status, 200, r.body);
         assert.match(r.contentType, /application\/json/);
         const j = JSON.parse(r.body);
-        assert.ok(j.choices[0].message.content.includes(BILI_SNAPSHOT_TAG_PREFIX));
+        assert.ok(j.choices[0].message.content.includes(SNAPSHOT_TAG_PREFIX));
     });
 });
 
@@ -378,7 +378,7 @@ test("e2e: knob off → the #1729 refusal still stands (status quo pinned)", asy
         await armBlock(h, "s-off");
         // #3901 flip: authored compaction is ON by default since 0.1.203's
         // dogfood window — the off leg must pin the explicit escape hatch.
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "0";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "0";
         const r = await turn(h, "s-off", [
             { role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense.` },
         ]);
@@ -390,7 +390,7 @@ test("e2e: knob off → the #1729 refusal still stands (status quo pinned)", asy
 
 test("e2e: no active blocks → authored mode falls through to refusal", async () => {
     await withHarness(async (h) => {
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const r = await turn(h, "s-cold", [
             { role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense.` },
         ]);
@@ -401,7 +401,7 @@ test("e2e: no active blocks → authored mode falls through to refusal", async (
 test("e2e: a stale allowDshCompaction=true no longer lifts the guard — authored mode answers (#3666)", async () => {
     const staleOptIn: (h: Harness) => Promise<void> = async (h) => {
         await armBlock(h, "s-allow");
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const r = await turn(h, "s-allow", [
             { role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense.` },
         ]);
@@ -418,7 +418,7 @@ test("e2e: a stale allowDshCompaction=true no longer lifts the guard — authore
 test("e2e: landed checkpoint is recognized on replay — rebase + authored-landed mark", async () => {
     await withHarness(async (h) => {
         await armBlock(h, "s-land");
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const forged = await turn(h, "s-land", [
             { role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense.` },
         ]);
@@ -430,7 +430,7 @@ test("e2e: landed checkpoint is recognized on replay — rebase + authored-lande
             .map((j) => j?.choices?.[0]?.delta?.content)
             .filter((c: unknown): c is string => typeof c === "string");
         const payload = deltas.join("");
-        assert.ok(payload.includes(BILI_SNAPSHOT_TAG_PREFIX));
+        assert.ok(payload.includes(SNAPSHOT_TAG_PREFIX));
         const checkpointText = `${DSH_CHECKPOINT_PREAMBLE_PREFIX}:\n\n${DSH_CHECKPOINT_OPEN_TAG}\n${payload}\n\x3c/compacted-summary\x3e`;
         // Next turn: dsh replays [checkpoint, retained tail] against the same session.
         // #2432/#3733 recognition is dsh-lane scoped: the replay carries the
@@ -542,12 +542,12 @@ test("e2e: responses wire — authored answer + landed checkpoint recognized on 
         assert.ok(sessionOf()?.state.blocks.some((b) => b.active), "setup created an active block");
 
         // Authored compaction on dsh desktop's production wire: zero egress, forge body.
-        process.env.BILI_DSH_AUTHORED_COMPACTION = "1";
+        process.env.TRILLION_DSH_AUTHORED_COMPACTION = "1";
         const before = bodies.length;
         const r1 = await post([{ type: "message", role: "user", content: `${DSH_COMPACTION_INSTRUCTION_PREFIX} Condense the conversation above.` }]);
         assert.equal(r1.status, 200);
         const streamText = await r1.text();
-        assert.ok(streamText.includes(BILI_SNAPSHOT_TAG_PREFIX), "identity header in the forged responses stream");
+        assert.ok(streamText.includes(SNAPSHOT_TAG_PREFIX), "identity header in the forged responses stream");
         assert.ok(streamText.includes(SUMMARY), "block summary in the forged responses stream");
         assert.equal(bodies.length, before, "upstream never contacted (zero egress)");
         assert.equal(sessionOf()?.metadata["dshAuthoredCompactions"], 1, "authored counter");
@@ -559,7 +559,7 @@ test("e2e: responses wire — authored answer + landed checkpoint recognized on 
             .find((j): j is Record<string, unknown> & { text: string } => j !== null && j.type === "response.output_text.done" && typeof j.text === "string");
         assert.ok(done, "output_text.done frame present in the forged stream");
         const payload = done.text;
-        assert.ok(payload.includes(BILI_SNAPSHOT_TAG_PREFIX), "checkpoint payload extracted from the real stream");
+        assert.ok(payload.includes(SNAPSHOT_TAG_PREFIX), "checkpoint payload extracted from the real stream");
         const checkpointText = `${DSH_CHECKPOINT_PREAMBLE_PREFIX}:\n\n${DSH_CHECKPOINT_OPEN_TAG}\n${payload}\n\x3c/compacted-summary\x3e`;
         const r2 = await post([
             { type: "message", role: "user", content: checkpointText },
@@ -576,7 +576,7 @@ test("e2e: responses wire — authored answer + landed checkpoint recognized on 
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        delete process.env.BILI_DSH_AUTHORED_COMPACTION;
+        delete process.env.TRILLION_DSH_AUTHORED_COMPACTION;
 
     }
 });

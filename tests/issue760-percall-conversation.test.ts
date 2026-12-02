@@ -326,8 +326,8 @@ function byId(lines: string[], n: number): Record<string, unknown> {
 test("shared shim, no env/meta id: per-call ids route two sessions independently and flip them to plugin mode", async () => {
     const rig = await startRig();
     const h = spawnShell({
-        BILI_MCP_PROXY: rig.proxyUrl(""),
-        BILI_CONVERSATION_ID: "",
+        TRILLION_MCP_PROXY: rig.proxyUrl(""),
+        TRILLION_CONVERSATION_ID: "",
         CLAUDE_CODE_SESSION_ID: "",
     });
     try {
@@ -430,8 +430,8 @@ test("shim: per-call id strips the forwarded arg, routes on the body field, neve
     await listen(mock);
     const mockPort = (mock.address() as { port: number }).port;
     const h = spawnShell({
-        BILI_MCP_PROXY: `http://127.0.0.1:${mockPort}`,
-        BILI_CONVERSATION_ID: "",
+        TRILLION_MCP_PROXY: `http://127.0.0.1:${mockPort}`,
+        TRILLION_CONVERSATION_ID: "",
         CLAUDE_CODE_SESSION_ID: "",
     });
     try {

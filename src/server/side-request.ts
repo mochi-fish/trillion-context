@@ -346,7 +346,7 @@ export function resolveSideLane(s: SideLaneSignals): SideLaneDecision {
 // (an agent turn needs a world to act in). Renamed opt-in tools (absorb.toolName
 // / ccr.toolName) stay out of the set on purpose: only the kernel-fixed names are
 // guaranteed bili-owned, and any host tool vetoes the demotion.
-export const BILI_TOOL_NAMES: ReadonlySet<string> = new Set([
+export const TRILLION_TOOL_NAMES: ReadonlySet<string> = new Set([
     ...ACP_TOOL_NAMES,
     ABSORB_TOOL_NAME,
     RULE_TOOL_NAME,
@@ -401,7 +401,7 @@ export function hasLeakedBiliToolsOnly(parsed: unknown): boolean {
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return false;
     const p = parsed as Record<string, unknown>;
     const names = biliToolNamesIn(p);
-    if (names === null || !names.every((n) => BILI_TOOL_NAMES.has(n))) return false;
+    if (names === null || !names.every((n) => TRILLION_TOOL_NAMES.has(n))) return false;
     const field = outputBudgetField(p);
     if (field) {
         const raw = readOutputBudget(p, field);

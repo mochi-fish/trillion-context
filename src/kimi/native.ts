@@ -23,14 +23,14 @@ type KimiNativePlan =
     | { readonly mode: "attach"; readonly attachOrigin: string }
     | { readonly mode: "spawn" };
 
-// Kill-switches > attach (BILLION_CONTEXT_ATTACH ?? BILLION_CONTEXT_PROXY) >
-// spawn. A preset BILLION_CONTEXT_PROXY is the `bili kimi` launcher (or a user
+// Kill-switches > attach (TRILLION_CONTEXT_ATTACH ?? TRILLION_CONTEXT_PROXY) >
+// spawn. A preset TRILLION_CONTEXT_PROXY is the `bili kimi` launcher (or a user
 // attach): routing is already owned (MITM / /bili/ rewrite), so we attach —
 // stamp headers only, never rewrite, never spawn. Same contract as
 // planNativeDsh (#941).
 export function planNativeKimi(env: NodeJS.ProcessEnv = process.env): KimiNativePlan {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_KIMI === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_KIMI === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
     const attach = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     if (attach !== undefined) return { mode: "attach", attachOrigin: attach };
     return { mode: "spawn" };
@@ -308,7 +308,7 @@ export function kimiConfigModelWindows(env: NodeJS.ProcessEnv = process.env): Re
 }
 
 async function defaultEnsureProxy(): Promise<{ origin: string; attached: boolean }> {
-    // The spawned proxy's parent-gone watchdog (#server.ts BILI_PARENT_PID)
+    // The spawned proxy's parent-gone watchdog (#server.ts TRILLION_PARENT_PID)
     // keys off OUR pid: kimi kills this MCP child when its session ends, so
     // the per-session proxy tears itself down with it.
     // #2954: hand the proxy EVERY model window the client's own config declares

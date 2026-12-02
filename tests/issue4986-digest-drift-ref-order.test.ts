@@ -18,10 +18,10 @@ import { SessionStore } from "../src/persist.ts";
  * key insertion order (#3407/#3113 philosophy).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -45,8 +45,8 @@ function rmBestEffort(p: string): void {
 }
 
 test("ingest verify ignores messageRefs key-order divergence (#4986)", async () => {
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const seed = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-seed-"));
         const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4986-store-"));
@@ -85,7 +85,7 @@ test("ingest verify ignores messageRefs key-order divergence (#4986)", async () 
             rmBestEffort(seed);
         }
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = prevMode;
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode;
         rmBestEffort(hermetic);
     }
 });

@@ -27,7 +27,7 @@ import { dismissUpgradeNotice } from "../pck-notice.js";
 import { mergedNotices, localDismissKey, localDismissMode, markInstanceDismissal } from "../announcements.js";
 import { remoteAnnouncementPayloads, remoteDismissKey, remoteDismissMode } from "../remote-notices.js";
 import { listSessions, memoryReport, peekSession, splitSessionWarnings, totalInFlight } from "../session.js";
-import { BILI_TUNNEL_HEADER } from "../tunnel-guard.js";
+import { TRILLION_TUNNEL_HEADER } from "../tunnel-guard.js";
 import { isLoopbackAddress } from "../util.js";
 import { clearUpstreamAlertsForHost, getUpstreamAlerts, getUpstreamHealthReport } from "../upstream-alerts.js";
 import { pckAblations } from "../pck-probe.js";
@@ -146,7 +146,7 @@ function isTrustedAdminOrigin(origin: string | undefined, host: string | undefin
  *  Exported for handle.ts; returns an error string, or undefined when the
  *  request may proceed. */
 export function adminGateDenial(req: http.IncomingMessage, bindHost: string): string | undefined {
-    if (headerValue(req, BILI_TUNNEL_HEADER) !== undefined) {
+    if (headerValue(req, TRILLION_TUNNEL_HEADER) !== undefined) {
         return "management endpoints are not reachable through the trillion tunnel";
     }
     if (!isLoopbackAddress(req.socket.remoteAddress)) {
@@ -218,7 +218,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
     // tunnel. forward() stamps this marker on every /bili/ absolute-URL
     // forward; clients have no legitimate reason to send it, and a spoofed
     // value only locks the spoofer out of admin paths.
-    if (isAdminPath && headerValue(req, BILI_TUNNEL_HEADER) !== undefined) {
+    if (isAdminPath && headerValue(req, TRILLION_TUNNEL_HEADER) !== undefined) {
         res.writeHead(403, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "management endpoints are not reachable through the trillion tunnel" }));
         return;
@@ -566,7 +566,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
     if (req.method === "POST" && req.url === "/__bili/watcher") {
         // #7: an ATTACHING claude session registers its host pid so the shared
         // proxy outlives the first spawner's exit. Only proxies started in
-        // parent-watch mode (BILI_PARENT_PID) take watchers — daemons stay
+        // parent-watch mode (TRILLION_PARENT_PID) take watchers — daemons stay
         // daemons, and a rejected registration leaves behavior unchanged.
         try {
             const body = await readBody(req);
@@ -619,7 +619,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             const store = getStore();
             if (!store.replicasAvailable()) {
                 res.writeHead(501, { "content-type": "application/json" });
-                res.end(JSON.stringify({ ok: false, error: "storage gc requires the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
+                res.end(JSON.stringify({ ok: false, error: "storage gc requires the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
                 return;
             }
             const qVacuum = (() => { try { return new URL(req.url!, "http://localhost").searchParams.get("vacuum"); } catch { return null; } })();
@@ -662,7 +662,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             const store = getStore();
             if (!store.replicasAvailable()) {
                 res.writeHead(501, { "content-type": "application/json" });
-                res.end(JSON.stringify({ ok: false, error: "storage backup requires the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
+                res.end(JSON.stringify({ ok: false, error: "storage backup requires the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
                 return;
             }
             const dst = typeof parsed.dst === "string" && parsed.dst.length > 0 ? parsed.dst : undefined;
@@ -718,7 +718,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             const store = getStore();
             if (!store.replicasAvailable()) {
                 res.writeHead(501, { "content-type": "application/json" });
-                res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
+                res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)" }));
                 return;
             }
             // Freshest snapshot first: a resident session is force-flushed so
@@ -757,7 +757,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             const store = getStore();
             if (!store.replicasAvailable()) {
                 res.writeHead(501, { "content-type": "application/json" });
-                res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full" }));
+                res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full" }));
                 return;
             }
             let newSessionId: string | undefined;
@@ -798,7 +798,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
         const store = getStore();
         if (!store.replicasAvailable()) {
             res.writeHead(501, { "content-type": "application/json" });
-            res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full" }));
+            res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full" }));
             return;
         }
         const deleted = await store.deleteReplica(cpId);
@@ -1172,7 +1172,7 @@ async function sendReplicasList(res: http.ServerResponse, url: string): Promise<
     const store = getStore();
     if (!store.replicasAvailable()) {
         res.writeHead(501, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full" }));
+        res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full" }));
         return;
     }
     const q = new URL(url, "http://localhost").searchParams.get("sessionId");
@@ -1185,7 +1185,7 @@ async function sendReplicaDetail(res: http.ServerResponse, url: string): Promise
     const store = getStore();
     if (!store.replicasAvailable()) {
         res.writeHead(501, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full" }));
+        res.end(JSON.stringify({ ok: false, error: "replicas require the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full" }));
         return;
     }
     const cpId = replicaIdFromUrl(url);
@@ -1345,7 +1345,7 @@ function sendResignStatus(res: http.ServerResponse): void {
     res.end(JSON.stringify({
         builtinScheme: APIG_RESIGN_SCHEME,
         builtinCredentialSource: "dsh credentials service (jet-hub state.json) — the only scheme trillion re-signs itself",
-        envOverrides: { BILI_RESIGN: process.env.BILI_RESIGN ?? null, BILI_RESIGN_PASSTHROUGH: process.env.BILI_RESIGN_PASSTHROUGH ?? null },
+        envOverrides: { TRILLION_RESIGN: process.env.TRILLION_RESIGN ?? null, TRILLION_RESIGN_PASSTHROUGH: process.env.TRILLION_RESIGN_PASSTHROUGH ?? null },
         schemes,
         pending: readPendingRefusals(),
         unresolved: Object.keys(unresolvedRefusals()),

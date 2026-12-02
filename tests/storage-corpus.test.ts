@@ -25,23 +25,23 @@ import { canonicalize, sha256 } from "./golden-canonical.ts";
  * and commit the diff with a reason.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0"; // read path is codec-agnostic (magic dispatch); keep construction deterministic
+process.env.TRILLION_PERSIST_ZSTD = "0"; // read path is codec-agnostic (magic dispatch); keep construction deterministic
 
 // #2671 hermeticity: loadCase() points SessionStore at the REPO corpus dirs
 // directly (reads must never rewrite pins). Without this, a developer
 // machine whose real billion-context.json sets storage.unified=full (or whose
-// shell exports BILI_STORAGE_UNIFIED) would open the unified sidecar INSIDE
+// shell exports TRILLION_STORAGE_UNIFIED) would open the unified sidecar INSIDE
 // the corpus — minting stray index.db files that break the no-orphans pin and
 // get copied into every cpSync-based test downstream. Point the config-file
 // tier at a missing tmp path and clear the env tier: corpus reads are legacy
 // by construction.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-corpus-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline (per-test legs override it).
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -82,16 +82,16 @@ function loadCase(name: string): Session {
     // Reading a BILIZSTD1-framed file needs the codec constructed
     // (compress:false → createStorageCodec undefined → plain-only reader;
     // decode itself dispatches on magic, so the reader codec is safe).
-    const prevZstd = process.env.BILI_PERSIST_ZSTD;
-    if (name === "zstd") process.env.BILI_PERSIST_ZSTD = "1";
+    const prevZstd = process.env.TRILLION_PERSIST_ZSTD;
+    if (name === "zstd") process.env.TRILLION_PERSIST_ZSTD = "1";
     try {
         const store = new SessionStore({ dir: path.join(CORPUS_ROOT, name), debounceMs: 1, enabled: true });
         const loaded = store.loadSync(meta.id, { protocol: meta.protocol, upstreamOrigin: "http://127.0.0.1:8199" });
         assert.ok(loaded, `${name}: loadSync returned null`);
         return loaded;
     } finally {
-        if (prevZstd === undefined) delete process.env.BILI_PERSIST_ZSTD;
-        else process.env.BILI_PERSIST_ZSTD = prevZstd;
+        if (prevZstd === undefined) delete process.env.TRILLION_PERSIST_ZSTD;
+        else process.env.TRILLION_PERSIST_ZSTD = prevZstd;
     }
 }
 

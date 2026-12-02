@@ -10,7 +10,7 @@
  *     - `~/.local/state/billion-context` / `~/.local/share/billion-context` / `~/.config/billion-context`
  *     - `~/.dsh` / `~/.dsh-fish` / `~/.dsh-fish-ledger`
  *     - `~/onebot-archive`
- *     - `XDG_STATE_HOME/billion-context`, `XDG_DATA_HOME/billion-context`, `BILI_STATE_DIR`, `FISH_LEDGER_DIR`
+ *     - `XDG_STATE_HOME/billion-context`, `XDG_DATA_HOME/billion-context`, `TRILLION_STATE_DIR`, `FISH_LEDGER_DIR`
  *   Checked BEFORE opening SQLite (even read-only SQLite opens can touch `-shm`!).
  */
 
@@ -108,7 +108,7 @@ export function collectForbiddenLiveRoots(env: NodeJS.ProcessEnv = process.env, 
         if (env.XDG_DATA_HOME?.trim()) rawRoots.push(path.join(env.XDG_DATA_HOME.trim(), name));
         if (env.XDG_CONFIG_HOME?.trim()) rawRoots.push(path.join(env.XDG_CONFIG_HOME.trim(), name));
     }
-    if (env.BILI_STATE_DIR?.trim()) rawRoots.push(env.BILI_STATE_DIR.trim());
+    if (env.TRILLION_STATE_DIR?.trim()) rawRoots.push(env.TRILLION_STATE_DIR.trim());
     if (env.FISH_LEDGER_DIR?.trim()) rawRoots.push(env.FISH_LEDGER_DIR.trim());
 
     const out = new Set<string>();

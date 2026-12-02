@@ -68,15 +68,15 @@ test("proxyLedgerRoot: no homedir default without the DSH lane (M3)", () => {
     try {
         const abs = path.join(home, "elsewhere");
         assert.deepEqual(proxyLedgerRoot({ env: { FISH_LEDGER_DIR: abs }, home }), { root: path.resolve(abs), why: "env" });
-        assert.deepEqual(proxyLedgerRoot({ env: { FISH_LEDGER_DIR: "relative/dir", BILI_LAUNCHER_LANE: "dsh" }, home }), { root: null, why: "env-relative" });
+        assert.deepEqual(proxyLedgerRoot({ env: { FISH_LEDGER_DIR: "relative/dir", TRILLION_LAUNCHER_LANE: "dsh" }, home }), { root: null, why: "env-relative" });
         assert.deepEqual(proxyLedgerRoot({ env: {}, home }), { root: null, why: "lane" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "pi" }, home }), { root: null, why: "lane" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "copy", ".dsh") }, home }), { root: null, why: "dsh-home" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", DSH_FISH_HOME: path.join(home, "fish") }, home }), { root: null, why: "fish-home" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "pi" }, home }), { root: null, why: "lane" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "copy", ".dsh") }, home }), { root: null, why: "dsh-home" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", DSH_FISH_HOME: path.join(home, "fish") }, home }), { root: null, why: "fish-home" });
         // DSH_HOME that names the default location (also via ~) still counts as the default.
         mkdirSync(path.join(home, ".dsh"));
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh", DSH_HOME: "~/.dsh" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
-        assert.deepEqual(proxyLedgerRoot({ env: { BILI_LAUNCHER_LANE: "dsh" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh", DSH_HOME: "~/.dsh" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
+        assert.deepEqual(proxyLedgerRoot({ env: { TRILLION_LAUNCHER_LANE: "dsh" }, home }), { root: path.join(home, ".dsh-fish-ledger"), why: "live" });
     } finally {
         rmSync(home, { recursive: true, force: true });
     }
@@ -88,7 +88,7 @@ test("no root configured: startFishLedger opens nothing and a tagged egress writ
     const home = tmp("noroot");
     try {
         const before = tree(home);
-        for (const env of [{}, { BILI_LAUNCHER_LANE: "pi" }, { FISH_LEDGER_DIR: "rel" }, { BILI_LAUNCHER_LANE: "dsh" /* root dir absent */ }, { BILI_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "x") }]) {
+        for (const env of [{}, { TRILLION_LAUNCHER_LANE: "pi" }, { FISH_LEDGER_DIR: "rel" }, { TRILLION_LAUNCHER_LANE: "dsh" /* root dir absent */ }, { TRILLION_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "x") }]) {
             _resetFishLedgerForTest();
             startFishLedger({ version: "0.1.213", commit: "test", env, home });
             noteEgress({ lane: "main", fishReq: "fq-a-b-1", sid: "session-fictional", body: "fictional body" });
@@ -308,7 +308,7 @@ test("contract: pure functions agree with ledger-core.mjs", { skip: coreSkip }, 
         }
         for (const p of [path.join(home, "a", "b"), home, path.join(path.parse(home).root, "elsewhere"), "", null]) assert.equal(maskPath(p, home), core.maskPath(p, home));
         const realpath = (p: string): string => p;
-        const envs: Array<Record<string, string>> = [{}, { FISH_LEDGER_DIR: path.join(home, "r") }, { FISH_LEDGER_DIR: "rel" }, { BILI_LAUNCHER_LANE: "dsh" }, { BILI_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "c") }, { BILI_LAUNCHER_LANE: "dsh", DSH_FISH_HOME: "x" }, { BILI_LAUNCHER_LANE: "dsh", DSH_HOME: "~/.dsh" }, { BILI_LAUNCHER_LANE: "dsh", NODE_ENV: "test" }, { BILI_LAUNCHER_LANE: "dsh", NODE_TEST_CONTEXT: "child-v8" }, { BILI_LAUNCHER_LANE: "dsh", NODE_ENV: "test", FISH_LEDGER_DIR: path.join(home, "t") }];
+        const envs: Array<Record<string, string>> = [{}, { FISH_LEDGER_DIR: path.join(home, "r") }, { FISH_LEDGER_DIR: "rel" }, { TRILLION_LAUNCHER_LANE: "dsh" }, { TRILLION_LAUNCHER_LANE: "dsh", DSH_HOME: path.join(home, "c") }, { TRILLION_LAUNCHER_LANE: "dsh", DSH_FISH_HOME: "x" }, { TRILLION_LAUNCHER_LANE: "dsh", DSH_HOME: "~/.dsh" }, { TRILLION_LAUNCHER_LANE: "dsh", NODE_ENV: "test" }, { TRILLION_LAUNCHER_LANE: "dsh", NODE_TEST_CONTEXT: "child-v8" }, { TRILLION_LAUNCHER_LANE: "dsh", NODE_ENV: "test", FISH_LEDGER_DIR: path.join(home, "t") }];
         for (const env of envs) assert.deepEqual(proxyLedgerRoot({ env, home, realpath }), core.proxyLedgerRoot({ env, home, realpath }));
     } finally {
         rmSync(home, { recursive: true, force: true });

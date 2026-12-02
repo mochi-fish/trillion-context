@@ -19,7 +19,7 @@ import { defaultConfig, type Config } from "acp-kernel";
 import { handlePluginManifest } from "../src/plugin.ts";
 import { fetchManifest, effectiveToolTimeoutMs } from "../src/agent/shared.ts";
 
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 const BASE_FLOOR_MS = 60_000;
 const OVERHEAD_MARGIN_MS = 30_000;

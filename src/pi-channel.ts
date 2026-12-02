@@ -47,7 +47,7 @@ export function _setPiRunnersForTest(runners: { async?: PiRunner } | undefined):
     testRunners = runners;
 }
 
-/** Resolve the pi executable: BILI_PI_BIN override, then PATH plus the usual
+/** Resolve the pi executable: TRILLION_PI_BIN override, then PATH plus the usual
  *  install roots (node dir, /usr/local/bin, homebrew, ~/.local/bin — pi's
  *  documented npm -g home). Mirrors resolveDshBinary. */
 export function resolvePiBinary(
@@ -56,7 +56,7 @@ export function resolvePiBinary(
     existsImpl: (p: string) => boolean = fs.existsSync,
     execPath: string = process.execPath,
 ): string {
-    const override = env.BILI_PI_BIN?.trim();
+    const override = env.TRILLION_PI_BIN?.trim();
     if (override && override.length > 0) return override;
     // Probe both binary names: `pi` is the canonical UX name (what users and
     // distros link), but a stock `npm install -g pi-stable` only lays down
@@ -88,7 +88,7 @@ export function resolvePiBinary(
 function formatPiError(err: unknown, args: readonly string[]): Error {
     const e = err as { code?: string | number; status?: number; stderr?: string | Buffer; message?: string };
     if (e.code === "ENOENT") {
-        return new Error("pi CLI not found (not on PATH, not in the known install locations probed) — set BILI_PI_BIN to its executable path, then retry");
+        return new Error("pi CLI not found (not on PATH, not in the known install locations probed) — set TRILLION_PI_BIN to its executable path, then retry");
     }
     const stderr =
         typeof e.stderr === "string"

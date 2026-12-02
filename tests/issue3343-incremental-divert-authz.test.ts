@@ -37,7 +37,7 @@ interface Harness {
 async function harness(): Promise<Harness> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -81,7 +81,7 @@ async function harness(): Promise<Harness> {
 }
 
 test("marker divert never diverts admin-shaped /__acp/* paths into the lane (#3343)", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     try {
         const h = await harness();
         try {
@@ -101,12 +101,12 @@ test("marker divert never diverts admin-shaped /__acp/* paths into the lane (#33
             await h.close();
         }
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
     }
 });
 
 test("model-shaped paths still divert into the lane (fix is not over-blocking)", async () => {
-    process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
+    process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS = "1";
     try {
         const h = await harness();
         try {
@@ -117,15 +117,15 @@ test("model-shaped paths still divert into the lane (fix is not over-blocking)",
             await h.close();
         }
     } finally {
-        delete process.env.BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
+        delete process.env.TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS;
     }
 });
 
 test("synthetic re-entry carries the caller's real socket identity (#3343)", async () => {
     const dir = mkdtempSync(join(testRoot, "unit-"));
-    const savedUnified = process.env.BILI_STORAGE_UNIFIED;
+    const savedUnified = process.env.TRILLION_STORAGE_UNIFIED;
     const savedXdg = process.env.XDG_STATE_HOME;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     process.env.XDG_STATE_HOME = dir;
     _resetSessionsForTest();
     _resetPluginStateForTest();
@@ -167,8 +167,8 @@ test("synthetic re-entry carries the caller's real socket identity (#3343)", asy
     } finally {
         if (savedXdg === undefined) delete process.env.XDG_STATE_HOME;
         else process.env.XDG_STATE_HOME = savedXdg;
-        if (savedUnified === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = savedUnified;
+        if (savedUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = savedUnified;
         store.closeQuietly();
         rmSync(dir, { recursive: true, force: true });
     }

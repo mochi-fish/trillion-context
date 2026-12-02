@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defaultConfig, ABSORB_TOOL_NAME, RULE_TOOL_NAME, RETRIEVE_TOOL_NAME, type CoreMessage } from "acp-kernel";
 import { settleUsageReport } from "../src/cache-ledger.ts";
-import { startServer, BILI_TOOL_NAMES, effectiveTokenCount } from "../src/server.ts";
+import { startServer, TRILLION_TOOL_NAMES, effectiveTokenCount } from "../src/server.ts";
 import { READ_ORIGINAL_IMAGE_TOOL_NAME } from "../src/compress-tool.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
@@ -389,9 +389,9 @@ test("(H) extracted relay module keeps the side-lane boundary (#1440 P2 cut 4)",
 // src/server/side-request.ts edit per #2170 (lane logic moves ⇔ a dedicated
 // side-lane suite moves with it).
 test("(I) revival (#3402): the absorb tool name is bili-owned again", () => {
-    assert.ok(BILI_TOOL_NAMES.has(ABSORB_TOOL_NAME), "absorb is back in the bili-owned set");
-    assert.ok(BILI_TOOL_NAMES.has(RULE_TOOL_NAME), "rules tool still bili-owned");
-    assert.ok(BILI_TOOL_NAMES.has(RETRIEVE_TOOL_NAME), "retrieve tool still bili-owned");
+    assert.ok(TRILLION_TOOL_NAMES.has(ABSORB_TOOL_NAME), "absorb is back in the bili-owned set");
+    assert.ok(TRILLION_TOOL_NAMES.has(RULE_TOOL_NAME), "rules tool still bili-owned");
+    assert.ok(TRILLION_TOOL_NAMES.has(RETRIEVE_TOOL_NAME), "retrieve tool still bili-owned");
 });
 
 // (#3400): acp_read_original_image is bili's own context-management tool. A
@@ -400,7 +400,7 @@ test("(I) revival (#3402): the absorb tool name is bili-owned again", () => {
 // #2170 the lane-logic move lands with its dedicated suite pinning the
 // membership (same discipline as (I) above for the absorb removal).
 test("(J) post-#3400: acp_read_original_image is bili-owned for #1897 demotion", () => {
-    assert.ok(BILI_TOOL_NAMES.has(READ_ORIGINAL_IMAGE_TOOL_NAME), "acp_read_original_image is in the bili-owned set");
+    assert.ok(TRILLION_TOOL_NAMES.has(READ_ORIGINAL_IMAGE_TOOL_NAME), "acp_read_original_image is in the bili-owned set");
 });
 
 // (#4805/#4720): side-lane usage samples must never pollute the main

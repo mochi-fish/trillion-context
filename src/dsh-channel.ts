@@ -391,7 +391,7 @@ export function _setDshRunnersForTest(r: { sync?: DshSyncRun; async?: DshAsyncRu
 }
 
 /** #1732: resolve the dsh executable to spawn, in priority order:
- *  1. BILI_DSH_BIN override — explicit user choice, used as-is;
+ *  1. TRILLION_DSH_BIN override — explicit user choice, used as-is;
  *  2. PATH lookup (win32 honors PATHEXT ordering);
  *  3. known install locations a GUI-launched process's minimal PATH omits —
  *     same #1429 pattern as launcher.resolveNodeRuntime: a dsh profile
@@ -407,7 +407,7 @@ export function resolveDshBinary(
     existsImpl: (p: string) => boolean = fs.existsSync,
     execPath: string = process.execPath,
 ): string {
-    const override = env.BILI_DSH_BIN?.trim();
+    const override = env.TRILLION_DSH_BIN?.trim();
     if (override && override.length > 0) return override;
     const sep = platform === "win32" ? ";" : ":";
     const extensions = platform === "win32"
@@ -462,7 +462,7 @@ export function planDshSpawn(
         if (reason) throw winCmdRefusalError(
             i === 0 ? "resolved dsh command" : `argument #${i - 1}`,
             reason,
-            "Set BILI_DSH_BIN to the dsh executable, or reword the argument.",
+            "Set TRILLION_DSH_BIN to the dsh executable, or reword the argument.",
         );
     });
     // #4599: sanitized env copies keep original key casing (`ComSpec`) — an
@@ -476,7 +476,7 @@ export function planDshSpawn(
 function formatDshError(err: unknown, args: readonly string[]): Error {
     const e = err as { code?: string | number; status?: number; stderr?: string | Buffer; message?: string };
     if (e.code === "ENOENT") {
-        return new Error("dsh CLI not found (not on PATH, not in the known install locations probed) — install deepseek-harness, or set BILI_DSH_BIN to its executable path, then retry");
+        return new Error("dsh CLI not found (not on PATH, not in the known install locations probed) — install deepseek-harness, or set TRILLION_DSH_BIN to its executable path, then retry");
     }
     const stderr =
         typeof e.stderr === "string"
@@ -686,7 +686,7 @@ export async function refreshDshProfileBundles(
         } catch (err) {
             failed += 1;
             const detail = err instanceof Error ? err.message : String(err);
-            log("warn", `[update] dsh profile ${name}: bundle refresh to ${targetVersion} failed: ${detail} — manual fix: run \`dsh plugin --profile ${name} add @mochi-fish/trillion-context@${targetVersion}\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`);
+            log("warn", `[update] dsh profile ${name}: bundle refresh to ${targetVersion} failed: ${detail} — manual fix: run \`dsh plugin --profile ${name} add @mochi-fish/trillion-context@${targetVersion}\` from a shell where \`dsh\` resolves (or point TRILLION_DSH_BIN at dsh's executable)`);
         }
     }
     // Prune entries whose profile no longer declares a registry-pinned bili,

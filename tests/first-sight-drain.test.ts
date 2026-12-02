@@ -12,14 +12,14 @@ const MARKER_REASON = "context pressure: first-sight mass ready [first-sight mas
 const PLAIN_REASON = "context pressure: growth 51200 tokens since reference";
 
 function withShrinkSwitch(value: string | undefined, fn: () => void): void {
-    const prev = process.env.BILI_MAX_SHRINK_PER_COMPRESS;
+    const prev = process.env.TRILLION_MAX_SHRINK_PER_COMPRESS;
     try {
-        if (value === undefined) delete process.env.BILI_MAX_SHRINK_PER_COMPRESS;
-        else process.env.BILI_MAX_SHRINK_PER_COMPRESS = value;
+        if (value === undefined) delete process.env.TRILLION_MAX_SHRINK_PER_COMPRESS;
+        else process.env.TRILLION_MAX_SHRINK_PER_COMPRESS = value;
         fn();
     } finally {
-        if (prev === undefined) delete process.env.BILI_MAX_SHRINK_PER_COMPRESS;
-        else process.env.BILI_MAX_SHRINK_PER_COMPRESS = prev;
+        if (prev === undefined) delete process.env.TRILLION_MAX_SHRINK_PER_COMPRESS;
+        else process.env.TRILLION_MAX_SHRINK_PER_COMPRESS = prev;
     }
 }
 

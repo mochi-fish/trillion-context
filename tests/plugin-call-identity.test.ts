@@ -11,8 +11,8 @@ import { rmrf } from "./tmp-rm.ts";
 
 const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-call-identity-"));
 for (const key of ["XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME"]) process.env[key] = path.join(home, key);
-process.env.BILI_CONFIG_FILE = path.join(home, "config.json");
-process.env.BILI_SESSIONS_DIR = path.join(home, "sessions");
+process.env.TRILLION_CONFIG_FILE = path.join(home, "config.json");
+process.env.TRILLION_SESSIONS_DIR = path.join(home, "sessions");
 after(() => rmrf(home));
 const { defaultConfig } = await import("acp-kernel");
 const { startServer } = await import("../src/server.ts");

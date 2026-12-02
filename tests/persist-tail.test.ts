@@ -11,23 +11,23 @@ import { rmrf } from "./tmp-rm.ts";
 
 // readRecord() inspects raw on-disk session files directly (bypassing the
 // store codec), so pin the plain-JSON format: #1080 made BILIZSTD1 the default.
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: same pin as storage-unified — this suite asserts legacy
 // persistence shapes via readRecord()/reload; a machine config tier
 // (storage.unified=full) flips loadSync onto index.db and breaks the #401
 // expectations. Pin BOTH tiers to a hermetic legacy baseline.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-tail-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 // #401: the persisted record stores a BOUNDED FOLDED-VIEW snapshot —
 // prune() renders summaries in place of folded ranges, then the oldest
-// messages are dropped until the view fits BILI_PERSIST_TAIL_TOKENS. The raw
+// messages are dropped until the view fits TRILLION_PERSIST_TAIL_TOKENS. The raw
 // full history (63.2% of the 258MB corpus) is no longer duplicated on disk.
 
 function makeSession(id: string): Session {
@@ -69,14 +69,14 @@ function readRecord(dir: string): Record<string, unknown> {
 }
 
 async function withTailEnv<T>(value: string | undefined, fn: () => Promise<T>): Promise<T> {
-    const prev = process.env.BILI_PERSIST_TAIL_TOKENS;
-    if (value === undefined) delete process.env.BILI_PERSIST_TAIL_TOKENS;
-    else process.env.BILI_PERSIST_TAIL_TOKENS = value;
+    const prev = process.env.TRILLION_PERSIST_TAIL_TOKENS;
+    if (value === undefined) delete process.env.TRILLION_PERSIST_TAIL_TOKENS;
+    else process.env.TRILLION_PERSIST_TAIL_TOKENS = value;
     try {
         return await fn();
     } finally {
-        if (prev === undefined) delete process.env.BILI_PERSIST_TAIL_TOKENS;
-        else process.env.BILI_PERSIST_TAIL_TOKENS = prev;
+        if (prev === undefined) delete process.env.TRILLION_PERSIST_TAIL_TOKENS;
+        else process.env.TRILLION_PERSIST_TAIL_TOKENS = prev;
     }
 }
 
@@ -140,7 +140,7 @@ test("#401 budget truncation keeps the newest whole messages and at least one su
     });
 });
 
-test("#401 BILI_PERSIST_TAIL_TOKENS=0 disables message persistence entirely (v2-style record)", async () => {
+test("#401 TRILLION_PERSIST_TAIL_TOKENS=0 disables message persistence entirely (v2-style record)", async () => {
     await withTailEnv("0", async () => {
         const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-"));
         try {
@@ -223,8 +223,8 @@ test("#401 a live request clears lastMessagesFolded (client re-sends full raw hi
 
 test("#2960 ⑤ full mode: the table holds the raw tail even when the envelope truncates it", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-r5-"));
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         await withTailEnv("10", async () => {
             const s = makeSession("r5-raw-tail");
@@ -250,15 +250,15 @@ test("#2960 ⑤ full mode: the table holds the raw tail even when the envelope t
             assert.notEqual(loaded!.lastMessagesFolded, true, "raw tail restores unfolded (export re-prunes)");
         });
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = prevMode ?? "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode ?? "legacy";
         rmrf(dir);
     }
 });
 
 test("#2960 ⑤ convergeToDisk: a tailless disk record never clears the in-memory tail", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-tail-r5c-"));
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     try {
         const s = makeSession("r5-converge");
         s.lastMessages = [
@@ -280,7 +280,7 @@ test("#2960 ⑤ convergeToDisk: a tailless disk record never clears the in-memor
         assert.equal(s.lastMessages?.length, 2, "tailed disk record converges normally");
         store.closeQuietly();
     } finally {
-        process.env.BILI_STORAGE_UNIFIED = prevMode ?? "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = prevMode ?? "legacy";
         rmrf(dir);
     }
 });

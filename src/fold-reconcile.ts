@@ -126,7 +126,7 @@
 // legitimately replaces the covered history (the agent's own compress runs
 // against its private state), so absence there is sanctioned.
 //
-// Modes (config `compress.reconcile`, env BILI_FOLD_RECONCILE):
+// Modes (config `compress.reconcile`, env TRILLION_FOLD_RECONCILE):
 //   "off"    — disabled (pre-#1921 behavior).
 //   "warn"   — compute + log only, no rewrite.
 //   "repair" — rewrite block ids (default).
@@ -522,13 +522,13 @@ export interface FoldBlockCoverage {
 const seenInvalidEnv = new Set<string>();
 
 export function resolveFoldReconcileMode(env: NodeJS.ProcessEnv, configured?: FoldReconcileMode): FoldReconcileMode {
-    const raw = env.BILI_FOLD_RECONCILE;
+    const raw = env.TRILLION_FOLD_RECONCILE;
     if (raw !== undefined && raw !== "") {
         if (raw === "off" || raw === "warn" || raw === "repair") return raw;
         if (!seenInvalidEnv.has(raw)) {
             seenInvalidEnv.add(raw);
             // Never fatal: an operator typo must not take the proxy down.
-            console.warn(`[fold-reconcile] ignoring invalid BILI_FOLD_RECONCILE="${raw}" (expected off|warn|repair)`);
+            console.warn(`[fold-reconcile] ignoring invalid TRILLION_FOLD_RECONCILE="${raw}" (expected off|warn|repair)`);
         }
     }
     if (configured === "off" || configured === "warn" || configured === "repair") return configured;

@@ -12,9 +12,9 @@ import { createInitialState } from "acp-kernel";
 import { planIngest, loadLegacyView, type LegacySessionLike } from "../src/storage/ingest.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "freeze-")), "missing.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "freeze-")), "missing.json");
 
 function mkBlock(blockId: string, refs: string[]) {
     return {

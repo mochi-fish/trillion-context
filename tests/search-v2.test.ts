@@ -12,7 +12,7 @@ import { budgetForModel, resolveSearchV2Settings, SEARCH_V2_DEFAULT_HUBS } from 
 import { classifyRow, compileSettings, cutWindows, ensureCorpus, clearSearchCorpora, type CorpusMessage } from "../src/search-cjk/corpus.ts";
 import { effectiveSearchV2, executeSearchAround, flipPerson, maybeSearchV2, renderSearch, storeEffectiveSearchV2, SEARCH_V2_META_KEY } from "../src/search-v2.ts";
 import { parseCompressSettings } from "../src/config.ts";
-import { withSearchAroundParam, BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE, BILI_ACP_TOOLS_OPENAI_NO_RANGE, BILI_ACP_TOOLS_RESPONSES_NO_RANGE } from "../src/compress-tool.ts";
+import { withSearchAroundParam, TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, TRILLION_ACP_TOOLS_OPENAI_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE } from "../src/compress-tool.ts";
 import { buildZhFixture, ZH_SETTINGS, OWNER_ID, PRIVATE_LANE } from "./helpers/search-zh-fixture.ts";
 import type { SearchRow } from "../src/storage/store.ts";
 
@@ -273,9 +273,9 @@ test("stamp: off writes nothing (no new metadata key)", () => {
 });
 
 test("manifest helper: around is added to search_context only, on every wire", () => {
-    const a = withSearchAroundParam(BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE);
-    const o = withSearchAroundParam(BILI_ACP_TOOLS_OPENAI_NO_RANGE);
-    const r = withSearchAroundParam(BILI_ACP_TOOLS_RESPONSES_NO_RANGE);
+    const a = withSearchAroundParam(TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE);
+    const o = withSearchAroundParam(TRILLION_ACP_TOOLS_OPENAI_NO_RANGE);
+    const r = withSearchAroundParam(TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE);
     const sa = a.find((t) => t.name === "search_context")!;
     assert.ok((sa.input_schema.properties as Record<string, unknown>).around);
     const so = o.find((t) => t.function.name === "search_context")!;
@@ -283,6 +283,6 @@ test("manifest helper: around is added to search_context only, on every wire", (
     const sr = r.find((t) => t.name === "search_context")!;
     assert.ok((sr.parameters.properties as Record<string, unknown>).around);
     // nothing else changes
-    for (let i = 0; i < a.length; i++) if (a[i]!.name !== "search_context") assert.equal(a[i], BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE[i]);
-    assert.ok(!(BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE.find((t) => t.name === "search_context")!.input_schema.properties as Record<string, unknown>).around, "the original arrays are untouched");
+    for (let i = 0; i < a.length; i++) if (a[i]!.name !== "search_context") assert.equal(a[i], TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE[i]);
+    assert.ok(!(TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE.find((t) => t.name === "search_context")!.input_schema.properties as Record<string, unknown>).around, "the original arrays are untouched");
 });

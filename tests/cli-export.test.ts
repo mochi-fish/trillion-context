@@ -77,10 +77,10 @@ test("bili export lists sessions and renders a handoff doc with summaries and or
 });
 
 test("handoff preserves the latest tool call outside request pruning and across storage reloads", async () => {
-    const previous = process.env.BILI_STORAGE_UNIFIED;
+    const previous = process.env.TRILLION_STORAGE_UNIFIED;
     try {
         for (const mode of ["legacy", "full"]) {
-            process.env.BILI_STORAGE_UNIFIED = mode;
+            process.env.TRILLION_STORAGE_UNIFIED = mode;
             const dir = mkdtempSync(path.join(tmpdir(), "bili-handoff-reply-"));
             const store = new SessionStore({ dir, enabled: true, debounceMs: 0 });
             try {
@@ -111,8 +111,8 @@ test("handoff preserves the latest tool call outside request pruning and across 
             }
         }
     } finally {
-        if (previous === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = previous;
+        if (previous === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = previous;
     }
 });
 

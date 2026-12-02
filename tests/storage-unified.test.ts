@@ -29,15 +29,15 @@ import { probeBuiltinSqlite, setPreferredSqliteEngineForTests, type SqliteEngine
  * exactly what the migration may never do.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: this suite cpSyncs the REPO corpus into tmp dirs and
 // asserts index.db presence/absence per test. A developer machine whose real
 // billion-context.json sets storage.unified=full (or whose shell exports
-// BILI_STORAGE_UNIFIED) would leak that tier into every test that clears the
+// TRILLION_STORAGE_UNIFIED) would leak that tier into every test that clears the
 // env expecting legacy. Pin BOTH tiers to a hermetic baseline; the file-tier
-// test below overrides BILI_CONFIG_FILE per-test and restores it.
-process.env.BILI_CONFIG_FILE = path.join(
+// test below overrides TRILLION_CONFIG_FILE per-test and restores it.
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-unified-hermetic-")),
     "no-config.json",
 );
@@ -47,7 +47,7 @@ process.env.BILI_CONFIG_FILE = path.join(
 // index.db presence/absence per test — an implicit shadow sidecar would
 // pollute the golden corpus dirs. Pin the env tier to an explicit legacy
 // baseline; per-test legs override it and restore this value.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -68,16 +68,16 @@ const CASE_META: Record<string, { protocol: string; id: string }> = {
 
 function loadCase(name: string): Session {
     const meta = CASE_META[name]!;
-    const prevZstd = process.env.BILI_PERSIST_ZSTD;
-    if (name === "zstd") process.env.BILI_PERSIST_ZSTD = "1";
+    const prevZstd = process.env.TRILLION_PERSIST_ZSTD;
+    if (name === "zstd") process.env.TRILLION_PERSIST_ZSTD = "1";
     try {
         const store = new SessionStore({ dir: path.join(CORPUS_ROOT, name), debounceMs: 1, enabled: true });
         const loaded = store.loadSync(meta.id, { protocol: meta.protocol, upstreamOrigin: "http://127.0.0.1:8199" });
         assert.ok(loaded, `${name}: loadSync returned null`);
         return loaded;
     } finally {
-        if (prevZstd === undefined) delete process.env.BILI_PERSIST_ZSTD;
-        else process.env.BILI_PERSIST_ZSTD = prevZstd;
+        if (prevZstd === undefined) delete process.env.TRILLION_PERSIST_ZSTD;
+        else process.env.TRILLION_PERSIST_ZSTD = prevZstd;
     }
 }
 
@@ -249,9 +249,9 @@ test("storage unified: re-ingest is idempotent across the whole corpus (digest s
     }
 });
 
-test("storage shadow (BILI_STORAGE_UNIFIED=1): real persist path double-writes and reconciles", async () => {
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "1";
+test("storage shadow (TRILLION_STORAGE_UNIFIED=1): real persist path double-writes and reconciles", async () => {
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "1";
     try {
         for (const name of ["folded", "fork-receipt", "deadrefs", "ccr"]) {
             const meta = CASE_META[name]!;
@@ -343,8 +343,8 @@ test("storage shadow (BILI_STORAGE_UNIFIED=1): real persist path double-writes a
             }
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
     }
 });
 
@@ -364,8 +364,8 @@ test("resolveStorageMode maps every env spelling", () => {
     ];
     for (const [raw, want] of cases) {
         const env: NodeJS.ProcessEnv = {};
-        if (raw !== undefined) env.BILI_STORAGE_UNIFIED = raw;
-        assert.equal(resolveStorageMode(env), want, `BILI_STORAGE_UNIFIED=${JSON.stringify(raw)}`);
+        if (raw !== undefined) env.TRILLION_STORAGE_UNIFIED = raw;
+        assert.equal(resolveStorageMode(env), want, `TRILLION_STORAGE_UNIFIED=${JSON.stringify(raw)}`);
     }
 });
 
@@ -386,26 +386,26 @@ test("resolveStorageMode file tier: storage.unified applies when the env is abse
         assert.equal(resolveStorageMode({}, file), want, `storage.unified=${JSON.stringify(file)}`);
     }
     // Env tier always wins, including explicit legacy-vs-full.
-    assert.equal(resolveStorageMode({ BILI_STORAGE_UNIFIED: "full" }, "shadow"), "full");
-    assert.equal(resolveStorageMode({ BILI_STORAGE_UNIFIED: "legacy" }, "full"), "legacy");
+    assert.equal(resolveStorageMode({ TRILLION_STORAGE_UNIFIED: "full" }, "shadow"), "full");
+    assert.equal(resolveStorageMode({ TRILLION_STORAGE_UNIFIED: "legacy" }, "full"), "legacy");
 });
 
 test("resolveStorageWalJournalSizeLimit: env wins, garbage falls through, file tier, default (#3250)", () => {
     const DEFAULT = 8 * 1024 * 1024; // contract literal, mirrors tests/issue3250-wal-checkpoint.test.ts
     assert.equal(resolveStorageWalJournalSizeLimit({}), DEFAULT, "absent everywhere must give the default cap");
     assert.equal(
-        resolveStorageWalJournalSizeLimit({ BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: "67108864" }, DEFAULT),
+        resolveStorageWalJournalSizeLimit({ TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: "67108864" }, DEFAULT),
         67108864,
         "env tier wins over the file tier",
     );
     assert.equal(
-        resolveStorageWalJournalSizeLimit({ BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: "1048576" }, 67108864),
+        resolveStorageWalJournalSizeLimit({ TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: "1048576" }, 67108864),
         1048576,
         "env tier wins even when smaller than the file tier",
     );
     for (const bad of ["garbage", "", "0", "-1", "1.5"]) {
         assert.equal(
-            resolveStorageWalJournalSizeLimit({ BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: bad }, 4096),
+            resolveStorageWalJournalSizeLimit({ TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES: bad }, 4096),
             4096,
             `env=${JSON.stringify(bad)} must fall through to the file tier (never crash boot)`,
         );
@@ -426,8 +426,8 @@ function alignedLegacyDigest(caseDir: string, meta: { protocol: string; id: stri
         for (const f of fs.readdirSync(path.join(legacyDir, "case"))) {
             if (f.startsWith("index.db") || f.endsWith(".lock")) fs.rmSync(path.join(path.join(legacyDir, "case"), f), { force: true });
         }
-        const prev = process.env.BILI_STORAGE_UNIFIED;
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        const prev = process.env.TRILLION_STORAGE_UNIFIED;
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         let store: InstanceType<typeof SessionStore> | null = null;
         try {
             store = new SessionStore({ dir: path.join(legacyDir, "case"), debounceMs: 1, enabled: true });
@@ -440,8 +440,8 @@ function alignedLegacyDigest(caseDir: string, meta: { protocol: string; id: stri
             return sessionDigest({ ...view, state: state as never });
         } finally {
             store?.closeQuietly();
-            if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-            else process.env.BILI_STORAGE_UNIFIED = prev;
+            if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+            else process.env.TRILLION_STORAGE_UNIFIED = prev;
         }
     } finally {
         try { fs.rmSync(legacyDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
@@ -451,8 +451,8 @@ function alignedLegacyDigest(caseDir: string, meta: { protocol: string; id: stri
 test("storage unified FULL mode: read path serves from the index with organic import + GC parity", async () => {
     const meta = CASE_META["folded"]!;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-full-"));
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), path.join(dir, "folded"), { recursive: true });
         const caseDir = path.join(dir, "folded");
@@ -482,8 +482,8 @@ test("storage unified FULL mode: read path serves from the index with organic im
         assert.equal(sessionDigest(toLegacyLike(again)), expectedDigest, "second full-mode read digest drift");
         store2.cancelAll();
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows: an ephemeral stray handle must not fail CI */ }
     }
 });
@@ -491,8 +491,8 @@ test("storage unified FULL mode: read path serves from the index with organic im
 test("storage unified FULL mode: boot() walks files, imports, and #286 rekey removes the old id from the index", async () => {
     const meta = CASE_META["folded"]!;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-"));
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), path.join(dir, "folded"), { recursive: true });
         const caseDir = path.join(dir, "folded");
@@ -511,8 +511,8 @@ test("storage unified FULL mode: boot() walks files, imports, and #286 rekey rem
             probe.close();
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows: an ephemeral stray handle must not fail CI */ }
     }
 });
@@ -520,10 +520,10 @@ test("storage unified FULL mode: boot() walks files, imports, and #286 rekey rem
 test("storage unified: encryption guard keeps the sidecar closed", () => {
     const meta = CASE_META["folded"]!;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-enc-"));
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    const prevKey = process.env.BILI_ENCRYPTION_KEY;
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_ENCRYPTION_KEY = "a".repeat(64); // 32 bytes hex
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    const prevKey = process.env.TRILLION_ENCRYPTION_KEY;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_ENCRYPTION_KEY = "a".repeat(64); // 32 bytes hex
     try {
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), path.join(dir, "folded"), { recursive: true });
         const caseDir = path.join(dir, "folded");
@@ -534,30 +534,30 @@ test("storage unified: encryption guard keeps the sidecar closed", () => {
         store.closeQuietly();
         assert.ok(!fs.existsSync(path.join(caseDir, "index.db")), "index.db must NOT exist while encryption is active");
     } finally {
-        if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevMode;
-        if (prevKey === undefined) delete process.env.BILI_ENCRYPTION_KEY;
-        else process.env.BILI_ENCRYPTION_KEY = prevKey;
+        if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
+        if (prevKey === undefined) delete process.env.TRILLION_ENCRYPTION_KEY;
+        else process.env.TRILLION_ENCRYPTION_KEY = prevKey;
         try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows: an ephemeral stray handle must not fail CI */ }
     }
 });
 
 // ---------------------------------------------------------------------------
 // #2671 config-file tier: storage.unified=full with NO env must open the
-// unified sidecar (same read path as BILI_STORAGE_UNIFIED=full), and an
+// unified sidecar (same read path as TRILLION_STORAGE_UNIFIED=full), and an
 // explicit env legacy must win over file full.
 
 test("storage unified: file-config storage.unified selects the mode; env tier still wins", () => {
     const meta = CASE_META["folded"]!;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-filecfg-"));
-    const prevMode = process.env.BILI_STORAGE_UNIFIED;
-    const prevConfigFile = process.env.BILI_CONFIG_FILE;
-    delete process.env.BILI_STORAGE_UNIFIED;
+    const prevMode = process.env.TRILLION_STORAGE_UNIFIED;
+    const prevConfigFile = process.env.TRILLION_CONFIG_FILE;
+    delete process.env.TRILLION_STORAGE_UNIFIED;
     try {
         const caseDir = path.join(dir, "folded");
         const cfgPath = path.join(dir, "billion-context.json");
         fs.writeFileSync(cfgPath, JSON.stringify({ storage: { unified: "full" } }));
-        process.env.BILI_CONFIG_FILE = cfgPath;
+        process.env.TRILLION_CONFIG_FILE = cfgPath;
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), caseDir, { recursive: true });
         // File tier alone: full mode — organic import must populate index.db.
         let store = new SessionStore({ dir: caseDir, debounceMs: 1, enabled: true });
@@ -576,7 +576,7 @@ test("storage unified: file-config storage.unified selects the mode; env tier st
         // Env tier wins: explicit env legacy overrides file full on a fresh
         // dir — a file-tier full would have opened the sidecar and imported,
         // leaving index.db behind.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         const caseDir2 = path.join(dir, "folded2");
         fs.cpSync(path.join(CORPUS_ROOT, "folded"), caseDir2, { recursive: true });
         store = new SessionStore({ dir: caseDir2, debounceMs: 1, enabled: true });
@@ -586,10 +586,10 @@ test("storage unified: file-config storage.unified selects the mode; env tier st
         store.closeQuietly();
         assert.ok(!fs.existsSync(path.join(caseDir2, "index.db")), "env legacy must beat file full (index.db was created)");
     } finally {
-        if (prevMode === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevMode;
-        if (prevConfigFile === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfigFile;
+        if (prevMode === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevMode;
+        if (prevConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfigFile;
         try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows: an ephemeral stray handle must not fail CI */ }
     }
 });

@@ -25,7 +25,7 @@ export interface ProxyInstanceFile {
     modelMaxOutputs?: Record<string, number>;
     launchToken?: string;
     /** #1225: which client/lane the launcher that spawned this instance
-     *  belongs to (BILI_LAUNCHER_LANE). Absent for manual `bili start`
+     *  belongs to (TRILLION_LAUNCHER_LANE). Absent for manual `bili start`
      *  daemons and pre-#1225 instances — both stay shareable (wildcard). */
     lane?: string;
     /** #1225: sha256 of the entry script this instance is RUNNING. A missing
@@ -132,8 +132,8 @@ export function writeZonePort(lane: string, port: number, file: string = portZon
 
 /** #1660: the port a lane'd launch should TRY to bind — the lane's sticky
  *  record (a past ladder drift this lane still points at), else the zone
- *  base (BILI_ZONE_PORT override). Explicit user overrides
- *  (BILI_CLAUDE_NATIVE_PORT / BILI_ZCODE_PORT) are resolved separately by
+ *  base (TRILLION_ZONE_PORT override). Explicit user overrides
+ *  (TRILLION_CLAUDE_NATIVE_PORT / TRILLION_ZCODE_PORT) are resolved separately by
  *  the lanes and imply strict-port launches. */
 /** #3654/#3116: append a diagnostic line to the spawner-owned per-port log
  *  (%TMPDIR%/bili-proxy-<port>.log) — the exact file a spawner failure message
@@ -340,12 +340,12 @@ export function entryScriptFingerprint(scriptPath?: string): string | undefined 
 
 /** #4125: env channel carrying the SPAWNER's entry-script hash to its child
  *  (set by the launcher at spawn time). */
-export const SPAWN_FINGERPRINT_ENV = "BILI_SPAWN_FINGERPRINT";
+export const SPAWN_FINGERPRINT_ENV = "TRILLION_SPAWN_FINGERPRINT";
 
 const SHA256_HEX_RE = /^[0-9a-f]{64}$/;
 
 /** #4125: fingerprint a CHILD records for itself — preferring the value its
- *  spawner computed from the very script it exec'd ($BILI_SPAWN_FINGERPRINT)
+ *  spawner computed from the very script it exec'd ($TRILLION_SPAWN_FINGERPRINT)
  *  over re-hashing. Re-hashing is unsafe across the spawn window: an in-place
  *  update (auto-update extraction between the spawner's hash and the child's
  *  own read) changes the bytes under both feet, so spawner-side attach/rotate
@@ -553,10 +553,10 @@ export interface RegistryEntry {
      *  while consumers that wait for the process to EXIT (findSameLanePredecessor
      *  → wait-predecessor) keep counting them. */
     portReleasedAt?: number;
-    /** #5046: resolved sessions directory (BILI_SESSIONS_DIR or the XDG
+    /** #5046: resolved sessions directory (TRILLION_SESSIONS_DIR or the XDG
      *  default) — lets the #394 warning judge by DIRECTORY instead of lane
      *  overlap alone: a peer whose lanes overlap but whose sessions dir
-     *  differs shares no state (isolated via BILI_SESSIONS_DIR), and the
+     *  differs shares no state (isolated via TRILLION_SESSIONS_DIR), and the
      *  "will write the same sessions directory" claim would be factually
      *  wrong for it. Absent in markers written by pre-#5046 builds →
      *  treated as shared (conservative). */

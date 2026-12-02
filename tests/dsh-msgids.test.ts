@@ -25,9 +25,9 @@ import test from "node:test";
 // Same hermetic posture as the sibling dsh suites: nothing here may depend
 // on this machine's real proxy/env wiring (planNativeDsh returns "off" with
 // these set, and the plugin would never register).
-delete process.env.BILI_PROVIDER_REWRITES;
-delete process.env.BILI_NATIVE_DSH;
-delete process.env.BILLION_CONTEXT_PLUGIN;
+delete process.env.TRILLION_PROVIDER_REWRITES;
+delete process.env.TRILLION_NATIVE_DSH;
+delete process.env.TRILLION_CONTEXT_PLUGIN;
 
 import {
     apply,
@@ -149,15 +149,15 @@ async function withSetup(fn: (handle: CtxHandle) => Promise<void>): Promise<void
     const home = mkdtempSync(join(tmpdir(), "dsh-msgids-"));
     const stateHome = mkdtempSync(join(tmpdir(), "dsh-msgids-state-"));
     const saved: Record<string, string | undefined> = {};
-    for (const key of ["BILLION_CONTEXT_PROXY", "DSH_HOME", "XDG_STATE_HOME", "BILLION_CONTEXT_PLUGIN", "BILI_NATIVE_DSH", "BILI_PROVIDER_REWRITES"]) {
+    for (const key of ["TRILLION_CONTEXT_PROXY", "DSH_HOME", "XDG_STATE_HOME", "TRILLION_CONTEXT_PLUGIN", "TRILLION_NATIVE_DSH", "TRILLION_PROVIDER_REWRITES"]) {
         saved[key] = process.env[key];
     }
-    process.env.BILLION_CONTEXT_PROXY = proxy.origin;
+    process.env.TRILLION_CONTEXT_PROXY = proxy.origin;
     process.env.DSH_HOME = home;
     process.env.XDG_STATE_HOME = stateHome;
-    delete process.env.BILLION_CONTEXT_PLUGIN;
-    delete process.env.BILI_NATIVE_DSH;
-    delete process.env.BILI_PROVIDER_REWRITES;
+    delete process.env.TRILLION_CONTEXT_PLUGIN;
+    delete process.env.TRILLION_NATIVE_DSH;
+    delete process.env.TRILLION_PROVIDER_REWRITES;
     _resetRegisterForTest(proxy.origin);
     const handle = makeCtx();
     try {

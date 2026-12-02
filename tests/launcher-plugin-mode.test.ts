@@ -268,12 +268,12 @@ test("launcher identity binding does not leak onto other sessions", async () => 
 
 test("launcher injection builders: direct-URL env, MCP config JSON, codex -c args", () => {
     assert.equal(launcherDirectUrl({}), false, "transparent-MITM route is the default (existing launcher compatibility)");
-    assert.equal(launcherDirectUrl({ BILI_LAUNCHER_DIRECT: "1" }), true, "direct URL is opt-in");
-    assert.equal(launcherDirectUrl({ BILI_LAUNCHER_DIRECT: "0" }), false, "explicit opt-out honored");
+    assert.equal(launcherDirectUrl({ TRILLION_LAUNCHER_DIRECT: "1" }), true, "direct URL is opt-in");
+    assert.equal(launcherDirectUrl({ TRILLION_LAUNCHER_DIRECT: "0" }), false, "explicit opt-out honored");
 
     // MCP injection is ON by default for claude/codex (#290): zero-config
     // native tools, mirroring the pi/omp/opencode auto-injection.
-    // BILI_LAUNCHER_PLUGIN=0 is the kill switch back to pure wire mode for
+    // TRILLION_LAUNCHER_PLUGIN=0 is the kill switch back to pure wire mode for
     // hosts older than the verified builds (claude 2.1.227, codex 0.147.0).
     assert.equal(launcherInjectMcp({}, "claude"), true, "plugin injection on by default (claude)");
     assert.equal(launcherInjectMcp({}, "codex"), true, "plugin injection on by default (codex)");
@@ -284,8 +284,8 @@ test("launcher injection builders: direct-URL env, MCP config JSON, codex -c arg
     assert.equal(launcherInjectMcp({}, "codex", "http://[::1]:8080/v1"), false, "IPv6 loopback falls back");
     assert.equal(launcherInjectMcp({}, "codex", "http://[fd00::1]:8080/v1"), false, "IPv6 ULA falls back");
     assert.equal(launcherInjectMcp({}, "codex", "http://mybox.local:8000/v1"), false, "mDNS name falls back");
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "1" }, "codex", "http://127.0.0.1:8199/v1"), true, "explicit opt-in overrides the local-upstream fallback");
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "0" }, "codex", "http://127.0.0.1:8199/v1"), false, "explicit opt-out still honored");
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "1" }, "codex", "http://127.0.0.1:8199/v1"), true, "explicit opt-in overrides the local-upstream fallback");
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "0" }, "codex", "http://127.0.0.1:8199/v1"), false, "explicit opt-out still honored");
     assert.equal(launcherInjectMcp({}, "codex", "https://api.openai.com/v1"), true, "public codex upstream keeps MCP tools");
     assert.equal(launcherInjectMcp({}, "codex", "https://gwv1701.comfly.org/v1"), true, "public relay keeps MCP tools");
     assert.equal(launcherInjectMcp({}, "codex", "not a url"), true, "unparseable upstream: keep MCP tools (conservative)");
@@ -297,10 +297,10 @@ test("launcher injection builders: direct-URL env, MCP config JSON, codex -c arg
     assert.equal(isPrivateUpstreamHost("http://8.8.8.8/v1"), false);
     assert.equal(isPrivateUpstreamHost("http://[::ffff:10.1.2.3]:9/v1"), true, "IPv4-mapped IPv6");
     assert.equal(isPrivateUpstreamHost("http://[2001:db8::1]:9/v1"), false, "global IPv6");
-    assert.equal(isPrivateUpstreamHost(""), false, "empty string unparseable");    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "0" }, "claude"), false, "explicit opt-out honored (claude)");
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "0" }, "codex"), false, "explicit opt-out honored (codex)");
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "1" }, "claude"), true, "explicit opt-in still works");
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "1" }, "pi"), false, "pi always excluded (native extension #154)");
+    assert.equal(isPrivateUpstreamHost(""), false, "empty string unparseable");    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "0" }, "claude"), false, "explicit opt-out honored (claude)");
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "0" }, "codex"), false, "explicit opt-out honored (codex)");
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "1" }, "claude"), true, "explicit opt-in still works");
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "1" }, "pi"), false, "pi always excluded (native extension #154)");
 
     const env = buildClaudePluginEnv("http://127.0.0.1:8787", true, { HOME: "/h" });
     assert.equal(env.ANTHROPIC_BASE_URL, "http://127.0.0.1:8787/bili/https://api.anthropic.com");
@@ -318,7 +318,7 @@ test("launcher injection builders: direct-URL env, MCP config JSON, codex -c arg
     const mcp = buildMcpConfig("http://127.0.0.1:8787");
     assert.equal(mcp.mcpServers.bili.command, process.execPath);
     assert.match(mcp.mcpServers.bili.args[0]!, /mcp\.js$/);
-    assert.equal(mcp.mcpServers.bili.env.BILI_MCP_PROXY, "http://127.0.0.1:8787");
+    assert.equal(mcp.mcpServers.bili.env.TRILLION_MCP_PROXY, "http://127.0.0.1:8787");
 });
 
 test("mcp stdio shell: manifest → tools/list → tools/call forwards to the plugin tool endpoint", async () => {
@@ -330,8 +330,8 @@ test("mcp stdio shell: manifest → tools/list → tools/call forwards to the pl
     const shell = spawn(process.execPath, ["--import", "tsx", "src/mcp.ts"], {
         env: {
             ...process.env,
-            BILI_MCP_PROXY: rig.proxyUrl(""),
-            BILI_CONVERSATION_ID: "mcp-shell-conv",
+            TRILLION_MCP_PROXY: rig.proxyUrl(""),
+            TRILLION_CONVERSATION_ID: "mcp-shell-conv",
         },
         stdio: ["pipe", "pipe", "pipe"],
     });
@@ -376,9 +376,9 @@ test("mcp stdio shell: manifest → tools/list → tools/call forwards to the pl
     assert.match(call.result?.content?.[0]?.text ?? "", /CONTEXT BREAKDOWN/, "acp_status result forwarded verbatim");
 });
 
-test("mcp stdio shell (codex style): BILI_CONVERSATION_ID self-register → headless binding → tools/call", async () => {
+test("mcp stdio shell (codex style): TRILLION_CONVERSATION_ID self-register → headless binding → tools/call", async () => {
     // The exact flow `bili codex` now produces (default MITM route): the
-    // launcher passes BILI_CONVERSATION_ID, the shell self-registers
+    // launcher passes TRILLION_CONVERSATION_ID, the shell self-registers
     // headlessly on initialize (no manual register, no identity header), the
     // first NEW-session model request consumes the pending registration, and
     // tool calls through the shell resolve.
@@ -389,8 +389,8 @@ test("mcp stdio shell (codex style): BILI_CONVERSATION_ID self-register → head
     const shell = spawn(process.execPath, ["--import", "tsx", "src/mcp.ts"], {
         env: {
             ...process.env,
-            BILI_MCP_PROXY: rig.proxyUrl(""),
-            BILI_CONVERSATION_ID: conv,
+            TRILLION_MCP_PROXY: rig.proxyUrl(""),
+            TRILLION_CONVERSATION_ID: conv,
             // deliberately NO CLAUDE_CODE_SESSION_ID — codex passes none.
         },
         stdio: ["pipe", "pipe", "pipe"],

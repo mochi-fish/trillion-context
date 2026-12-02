@@ -10,9 +10,9 @@ import { UnifiedStore } from "../src/storage/store.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 const root = mkdtempSync(join(tmpdir(), "bili-orphan-recovery-"));
-process.env.BILI_CONFIG_FILE = join(root, "missing.json");
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_JSON_WRITER = "on";
+process.env.TRILLION_CONFIG_FILE = join(root, "missing.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_JSON_WRITER = "on";
 test.after(() => rmrf(root));
 
 function snapshot(requests: number, nextBlockId: number, orphan = true): Session {
@@ -30,7 +30,7 @@ function snapshot(requests: number, nextBlockId: number, orphan = true): Session
 async function fixture(t: TestContext, indexed: Session, envelope?: Session) {
     const dir = mkdtempSync(join(root, "case-"));
     if (envelope) {
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         const writer = new SessionStore({ dir, enabled: true });
         try {
             await writer.writeNow(envelope);
@@ -44,7 +44,7 @@ async function fixture(t: TestContext, indexed: Session, envelope?: Session) {
     } finally {
         db.close();
     }
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const store = new SessionStore({ dir, enabled: true });
     t.after(() => store.closeQuietly());
     return { store, dir };

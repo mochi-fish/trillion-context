@@ -14,7 +14,7 @@
 // full-mode stories (unified store is the read path). Pin the mode so the CI
 // runner's legacy preload cannot flip the story under them; the no-store test
 // builds an explicit enabled:false store and is mode-independent.
-process.env.BILI_STORAGE_UNIFIED = "full";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
@@ -78,7 +78,7 @@ function makeStoredSession(id: string, lastMessages: CoreMessage[]) {
 
 test("compress-from-store: evicted view is recovered from the unified store and the fold lands (#3982)", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cfs-store-"));
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
     _setStoreForTest(store);
     try {
@@ -100,7 +100,7 @@ test("compress-from-store: evicted view is recovered from the unified store and 
         await store.closeQuietly();
         rmSync(dir, { recursive: true, force: true });
         _setStoreForTest(new SessionStore({ enabled: false }));
-        delete process.env.BILI_PERSIST_ZSTD;
+        delete process.env.TRILLION_PERSIST_ZSTD;
     }
 });
 
@@ -116,7 +116,7 @@ test("compress-from-store: no store available → the #3126 refusal stays byte-i
 
 test("compress-from-store: a corrupt stored row refuses instead of guessing", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cfs-bad-"));
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
     _setStoreForTest(store);
     try {
@@ -133,13 +133,13 @@ test("compress-from-store: a corrupt stored row refuses instead of guessing", as
         await store.closeQuietly();
         rmSync(dir, { recursive: true, force: true });
         _setStoreForTest(new SessionStore({ enabled: false }));
-        delete process.env.BILI_PERSIST_ZSTD;
+        delete process.env.TRILLION_PERSIST_ZSTD;
     }
 });
 
 test("compress-from-store: a live view keeps the store out of the path", async () => {
     const dir = mkdtempSync(join(tmpdir(), "cfs-live-"));
-    process.env.BILI_PERSIST_ZSTD = "0";
+    process.env.TRILLION_PERSIST_ZSTD = "0";
     const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
     _setStoreForTest(store);
     try {
@@ -159,6 +159,6 @@ test("compress-from-store: a live view keeps the store out of the path", async (
         await store.closeQuietly();
         rmSync(dir, { recursive: true, force: true });
         _setStoreForTest(new SessionStore({ enabled: false }));
-        delete process.env.BILI_PERSIST_ZSTD;
+        delete process.env.TRILLION_PERSIST_ZSTD;
     }
 });

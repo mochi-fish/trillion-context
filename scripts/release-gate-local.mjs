@@ -17,7 +17,7 @@
 //                            skips in-place self-update, and reads `latest`
 //                            from the configured update registry.
 //
-// Everything is HERMETIC: own DSH_HOME, own BILI_CONFIG_FILE, own sessions /
+// Everything is HERMETIC: own DSH_HOME, own TRILLION_CONFIG_FILE, own sessions /
 // XDG dirs, own ports. It never touches the operator's ~/.dsh, ~/.config or
 // running proxies. The proxy is killed by stored PID only — never pkill
 // patterns (they match the gate's own wrapper; lesson from the v0.1.196
@@ -269,8 +269,8 @@ async function main() {
   const childEnv = {
     ...process.env,
     DSH_HOME: path.join(baseDir, "dsh-home"),
-    BILI_CONFIG_FILE: biliConfig,
-    BILI_SESSIONS_DIR: path.join(baseDir, "sessions"),
+    TRILLION_CONFIG_FILE: biliConfig,
+    TRILLION_SESSIONS_DIR: path.join(baseDir, "sessions"),
     XDG_STATE_HOME: path.join(baseDir, "xdg/state"),
     XDG_CACHE_HOME: path.join(baseDir, "xdg/cache"),
     XDG_DATA_HOME: path.join(baseDir, "xdg/data"),
@@ -285,9 +285,9 @@ async function main() {
     // red off an empty proxy.log fallback. Empty string resolves to the
     // default XDG path above (set-but-empty falls back to config/default).
     ACP_LOG_FILE: "",
-    BILI_PROVIDER_REWRITES: "",
+    TRILLION_PROVIDER_REWRITES: "",
     PI_PROVIDER: "",
-    BILI_GATE_KEY: "gate-local",
+    TRILLION_GATE_KEY: "gate-local",
     ZHIPUAI_GATE_KEY: G.relayKey,
   };
 
@@ -363,7 +363,7 @@ async function main() {
       "  config:",
       "    providers:",
       "      bili-qwen27b:",
-      "        apiKeyEnv: BILI_GATE_KEY",
+      "        apiKeyEnv: TRILLION_GATE_KEY",
       `        baseURL: http://127.0.0.1:${port}/bili/${G.sglangUrl}/v1`,
       "        api: openai-completions",
       "        models:",

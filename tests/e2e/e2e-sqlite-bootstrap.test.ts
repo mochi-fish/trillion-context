@@ -3,7 +3,7 @@
  *
  * Gate: ACP_TEST_SQLITE_BOOTSTRAP=1 (needs network — downloads the pinned
  * better-sqlite3@13.0.3 tarball from the production registry, or the mirror
- * configured via BILI_UPDATE_REGISTRY / update.registry). Outside the default
+ * configured via TRILLION_UPDATE_REGISTRY / update.registry). Outside the default
  * `npm test` glob AND env-gated, so CI stays hermetic. Run it locally before
  * merging any change to the engine pin (version/sha512 in
  * src/storage/engine-bootstrap.ts) or to the minimal tgz extractor:
@@ -49,16 +49,16 @@ test("e2e sqlite bootstrap: pinned artifact downloads, verifies, loads, and driv
     const workDir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-e2e-boot-work-"));
     const cfgFile = path.join(workDir, "no-config.json");
     const prevCache = process.env.XDG_CACHE_HOME;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    const prevUnified = process.env.BILI_STORAGE_UNIFIED;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    const prevUnified = process.env.TRILLION_STORAGE_UNIFIED;
     try {
         // Hermetic config (absent file) + isolated cache; force the probes off
         // so this lane exercises the self-download path even on Node >= 22.5
         // where the builtin would otherwise short-circuit it. Unified mode is
         // on: bootstrap short-circuits to not-needed when storage is legacy.
         process.env.XDG_CACHE_HOME = cacheDir;
-        process.env.BILI_CONFIG_FILE = cfgFile;
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_CONFIG_FILE = cfgFile;
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         resetSeams();
         setSqliteProbeOverridesForTests({ builtin: false, host: false });
 
@@ -100,10 +100,10 @@ test("e2e sqlite bootstrap: pinned artifact downloads, verifies, loads, and driv
     } finally {
         if (prevCache === undefined) delete process.env.XDG_CACHE_HOME;
         else process.env.XDG_CACHE_HOME = prevCache;
-        if (prevCfg === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevCfg;
-        if (prevUnified === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prevUnified;
+        if (prevCfg === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevCfg;
+        if (prevUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
         resetSeams();
         rmrf(cacheDir);
         rmrf(workDir);

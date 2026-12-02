@@ -33,7 +33,7 @@ foreach ($cmd in @('bili', 'codex')) {
     }
 }
 
-$env:BILI_LAUNCHER_PLUGIN = '1'
+$env:TRILLION_LAUNCHER_PLUGIN = '1'
 $sb = New-Object System.Text.StringBuilder
 
 Write-Host "=== [1/2] bili codex mcp list (asserting on codex STDOUT only) ==="
@@ -55,8 +55,8 @@ $failures = New-Object System.Collections.Generic.List[string]
 if ($list -notmatch 'bili') {
     $failures.Add("'codex mcp list' did not show a 'bili' server -> codex likely rejected the CODEX_HOME overlay")
 }
-if ($get -notmatch 'BILI_MCP_PROXY') {
-    Write-Warning "'codex mcp get bili' did not show BILI_MCP_PROXY (soft check; some codex versions lack this subcommand)"
+if ($get -notmatch 'TRILLION_MCP_PROXY') {
+    Write-Warning "'codex mcp get bili' did not show TRILLION_MCP_PROXY (soft check; some codex versions lack this subcommand)"
 }
 
 if ($failures.Count -gt 0) {

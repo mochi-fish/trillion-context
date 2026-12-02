@@ -472,7 +472,7 @@ function rowClaimsByBasename(rows: WebSummaryRow[]): Map<string, WebSummaryRow> 
 const DATA_DIR_INFRA_ENTRIES = new Set(["ca"]);
 
 /** #2180: a top-level ENOENT means "pristine" — no session file can exist
- *  anywhere — only when the DEFAULT layout is in effect: BILI_SESSIONS_DIR
+ *  anywhere — only when the DEFAULT layout is in effect: TRILLION_SESSIONS_DIR
  *  unset AND the XDG data root either absent or holding ONLY bili's own infra
  *  dirs (a fresh install where ensureRootCA() already ran). An explicit
  *  override pointing nowhere, or a data root containing anything else, stays
@@ -480,7 +480,7 @@ const DATA_DIR_INFRA_ENTRIES = new Set(["ca"]);
  *  real sessions sit elsewhere. */
 function isPristineSessionsRoot(error: unknown): boolean {
     if ((error as NodeJS.ErrnoException | undefined)?.code !== "ENOENT") return false;
-    if (process.env.BILI_SESSIONS_DIR) return false;
+    if (process.env.TRILLION_SESSIONS_DIR) return false;
     let entries: string[];
     try {
         statSync(dataDir());
@@ -598,7 +598,7 @@ function ensureIndex(): Promise<Map<string, DiskEntry>> {
 }
 
 /** Test hooks: reset the index (memo + the persist store singleton it rides —
- *  its dir was resolved at construction, so a changed BILI_SESSIONS_DIR needs a
+ *  its dir was resolved at construction, so a changed TRILLION_SESSIONS_DIR needs a
  *  fresh one, #4990) and read decode accounting (decodedTotal = index-scan
  *  decodes, detailDecodes = lazy single-file detail loads — together the
  *  structural proof that steady-state scans cost zero decodes and a detail

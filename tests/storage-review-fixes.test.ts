@@ -27,17 +27,17 @@ import { UnifiedStore } from "../src/storage/store.ts";
  *      (buildRecord drops forkContentStore without a fork receipt).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // #2671 hermeticity (same pin as tests/storage-unified.test.ts): a developer
 // machine may set storage.unified in the real config or export the env; pin
 // BOTH tiers so every test below controls its own mode explicitly.
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-review-fix-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -51,13 +51,13 @@ function loadCorpusCase(dir: string, name: string, id: string, protocol: string)
 }
 
 async function withMode<T>(mode: string, fn: () => Promise<T>): Promise<T> {
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     try {
         return await fn();
     } finally {
         // Restore the hermetic legacy baseline — deleting would land on the
         // shadow DEFAULT and flip later legs.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     }
 }
 
@@ -146,7 +146,7 @@ test("review 3: corrupt index.db alarms loudly — boots envelope-served, files 
             crypto.randomBytes(4096),
         ]));
 
-        process.env.BILI_STORAGE_UNIFIED = "shadow";
+        process.env.TRILLION_STORAGE_UNIFIED = "shadow";
         try {
             // #5124/#4816/#4626 behavior chain (FINAL, 2026-10-30): this
             // corruption shape makes quick_check THROW; classified corruption
@@ -161,19 +161,19 @@ test("review 3: corrupt index.db alarms loudly — boots envelope-served, files 
             assert.ok(!names.some((n) => n.startsWith("index.db.corrupt-")), `no automatic .corrupt-* copy may exist, got ${names.join(", ")}`);
             assert.ok(fs.existsSync(path.join(dir, "index.db")), "the corrupt index.db must stay exactly where it is");
         } finally {
-            delete process.env.BILI_STORAGE_UNIFIED;
+            delete process.env.TRILLION_STORAGE_UNIFIED;
         }
 
         // And a later process behaves identically — a fresh scan of the SAME
         // untouched file set (no FAIL verdict is ever persisted), same loud
         // alarm, same boot-without-index outcome, never silent recovery.
-        process.env.BILI_STORAGE_UNIFIED = "shadow";
+        process.env.TRILLION_STORAGE_UNIFIED = "shadow";
         try {
             const s2 = new SessionStore({ dir, debounceMs: 1, enabled: true });
             s2.closeQuietly();
             assert.ok(fs.existsSync(path.join(dir, "index.db")), "second boot must also leave the corrupt index exactly in place");
         } finally {
-            delete process.env.BILI_STORAGE_UNIFIED;
+            delete process.env.TRILLION_STORAGE_UNIFIED;
         }
     } finally {
         rmBestEffort(dir);

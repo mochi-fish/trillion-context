@@ -1127,7 +1127,7 @@ export function apply(ctx: ClientContext): void {
     // and trajectory (10) tabs and right of dsh-context's Context tab (20)
     // when both are installed. Deferred injection is fail-open on hosts whose
     // build lacks the slot. #4237: dsh.contextTab=false (web settings / config
-    // file / BILI_DSH_CONTEXT_TAB=0) skips this slot entirely — hiding removes
+    // file / TRILLION_DSH_CONTEXT_TAB=0) skips this slot entirely — hiding removes
     // only the top-bar entry; the ledger stays reachable through the settings
     // section, the plugin bundle config face, the Web UI and /acp. A custom
     // label (dsh.contextTabLabel) replaces the built-in name where another

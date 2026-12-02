@@ -22,14 +22,14 @@ import type { Session } from "../src/session.ts";
  * generated artifact — never a source of truth.
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-jsonl-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 
@@ -51,13 +51,13 @@ async function loadCorpusCase(dir: string, name: string, id: string, protocol: s
 async function withMode<T>(mode: string, fn: () => Promise<T> | T): Promise<T> {
     // await fn(): the old `return fn()` released the env at the first await
     // inside an async body — constructing stores after that ran legacy-mode.
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     try {
         return await fn();
     } finally {
         // Restore the hermetic legacy baseline — deleting would land on the
         // shadow DEFAULT and flip later legs.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     }
 }
 
@@ -247,7 +247,7 @@ test("--jsonl enforces the backend selection at open time: the mysql stub fails 
             // all (boot warns; the envelope is the only sink), so this leg
             // ingests under the sqlite default and selects mysql only for the
             // export call, which is the surface under test here.
-            process.env.BILI_STORAGE_BACKEND = "mysql";
+            process.env.TRILLION_STORAGE_BACKEND = "mysql";
 
             await assert.rejects(
                 () => exportSession(session.id, { dir: path.join(dir, "folded"), jsonl: true }),
@@ -258,7 +258,7 @@ test("--jsonl enforces the backend selection at open time: the mysql stub fails 
                 "a deliberate mysql selection must fail at open time, not silently read sqlite",
             );
         } finally {
-            delete process.env.BILI_STORAGE_BACKEND;
+            delete process.env.TRILLION_STORAGE_BACKEND;
             try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows: an ephemeral stray handle must not fail CI */ }
         }
     });

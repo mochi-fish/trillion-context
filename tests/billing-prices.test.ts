@@ -11,7 +11,7 @@ process.env.NODE_ENV = "test";
 // tests/price-profile-stamp.test.ts) and keep the config hermetic — a
 // developer's real billion-context.json must not leak billing overrides in.
 process.env.XDG_STATE_HOME = `${import.meta.dirname ?? "."}/.billing-state-${process.pid}`;
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-billing-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-billing-")), "no-config.json");
 
 import { defaultConfig } from "acp-kernel";
 import {

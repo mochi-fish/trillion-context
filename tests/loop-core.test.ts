@@ -459,7 +459,7 @@ function replayCtx(): ReturnType<typeof makeCtx> {
 }
 
 test("replay retry: transient 400 (captcha) then success → retried, no error surfaced", async () => {
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "1";
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "1";
     let fetchCalls = 0;
     const orig = globalThis.fetch;
     globalThis.fetch = (async () => {
@@ -478,13 +478,13 @@ test("replay retry: transient 400 (captcha) then success → retried, no error s
         assert.ok(!out.includes("upstream error"), "no upstream error surfaced to client");
         assert.ok(/response\.completed/.test(out), "graceful completion after retry");
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_BASE_MS;
+        delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
         globalThis.fetch = orig;
     }
 });
 
 test("replay retry: persistent captcha 400 → bounded retries, error names attempt count", async () => {
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "1";
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "1";
     let fetchCalls = 0;
     const orig = globalThis.fetch;
     globalThis.fetch = (async () => {
@@ -502,7 +502,7 @@ test("replay retry: persistent captcha 400 → bounded retries, error names atte
         assert.ok(out.includes("upstream error 400"), "error surfaced to client");
         assert.ok(out.includes(`after ${REPLAY_MAX_ATTEMPTS} attempt(s)`), "attempt count in error message");
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_BASE_MS;
+        delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
         globalThis.fetch = orig;
     }
 });
@@ -530,7 +530,7 @@ test("replay retry: fatal 400 (invalid model) → NO retry, fail fast", async ()
 });
 
 test("replay retry: 429 then success → retried", async () => {
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "1";
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "1";
     let fetchCalls = 0;
     const orig = globalThis.fetch;
     globalThis.fetch = (async () => {
@@ -548,7 +548,7 @@ test("replay retry: 429 then success → retried", async () => {
         assert.equal(fetchCalls, 2, "429 retried");
         assert.ok(!out.includes("upstream error"), "no upstream error surfaced to client");
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_BASE_MS;
+        delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
         globalThis.fetch = orig;
     }
 });
@@ -591,7 +591,7 @@ test("isTransientUpstreamError: explicit retry declarations (#3606)", () => {
 });
 
 test("replay retry: upstream-declared transient 400 then success → retried (#3606)", async () => {
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "1";
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "1";
     let fetchCalls = 0;
     const orig = globalThis.fetch;
     globalThis.fetch = (async () => {
@@ -609,38 +609,38 @@ test("replay retry: upstream-declared transient 400 then success → retried (#3
         assert.equal(fetchCalls, 2, "declared-transient 400 retried once");
         assert.ok(!out.includes("upstream error"), "no upstream error surfaced to client");
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_BASE_MS;
+        delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
         globalThis.fetch = orig;
     }
 });
 
 test("replayBackoffMs: exponential from env-tunable base", () => {
-    process.env.BILI_REPLAY_RETRY_BASE_MS = "100";
+    process.env.TRILLION_REPLAY_RETRY_BASE_MS = "100";
     try {
         assert.equal(replayBackoffMs(1), 100);
         assert.equal(replayBackoffMs(2), 200);
         assert.equal(replayBackoffMs(3), 400);
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_BASE_MS;
+        delete process.env.TRILLION_REPLAY_RETRY_BASE_MS;
     }
     assert.equal(replayBackoffMs(1), 1500, "default base is 1500ms");
 });
 
 test("replayMaxAttempts: env-tunable total attempts (1 = legacy no-retry)", () => {
     for (const [value, expected] of [["1", 1], ["5", 5], ["0", REPLAY_MAX_ATTEMPTS], ["abc", REPLAY_MAX_ATTEMPTS], ["-2", REPLAY_MAX_ATTEMPTS]] as const) {
-        if (value === "abc") delete process.env.BILI_REPLAY_RETRY_MAX;
-        else process.env.BILI_REPLAY_RETRY_MAX = value;
+        if (value === "abc") delete process.env.TRILLION_REPLAY_RETRY_MAX;
+        else process.env.TRILLION_REPLAY_RETRY_MAX = value;
         try {
-            assert.equal(replayMaxAttempts(), expected, `BILI_REPLAY_RETRY_MAX=${value}`);
+            assert.equal(replayMaxAttempts(), expected, `TRILLION_REPLAY_RETRY_MAX=${value}`);
         } finally {
-            delete process.env.BILI_REPLAY_RETRY_MAX;
+            delete process.env.TRILLION_REPLAY_RETRY_MAX;
         }
     }
     assert.equal(replayMaxAttempts(), REPLAY_MAX_ATTEMPTS, "default is 3");
 });
 
-test("replay retry: BILI_REPLAY_RETRY_MAX=1 → legacy fail-fast (no retry)", async () => {
-    process.env.BILI_REPLAY_RETRY_MAX = "1";
+test("replay retry: TRILLION_REPLAY_RETRY_MAX=1 → legacy fail-fast (no retry)", async () => {
+    process.env.TRILLION_REPLAY_RETRY_MAX = "1";
     let fetchCalls = 0;
     const orig = globalThis.fetch;
     globalThis.fetch = (async () => {
@@ -658,7 +658,7 @@ test("replay retry: BILI_REPLAY_RETRY_MAX=1 → legacy fail-fast (no retry)", as
         assert.ok(out.includes("upstream error 400"), "error surfaced to client");
         assert.ok(!out.includes("attempt(s)"), "no attempt-count suffix on single attempt");
     } finally {
-        delete process.env.BILI_REPLAY_RETRY_MAX;
+        delete process.env.TRILLION_REPLAY_RETRY_MAX;
         globalThis.fetch = orig;
     }
 });

@@ -25,13 +25,13 @@ function withConfigFile(body: string, fn: (file: string) => void): void {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-issue1815-"));
     const file = path.join(dir, "billion-context.json");
     fs.writeFileSync(file, body);
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = file;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         fn(file);
     } finally {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
         rmrf(dir);
     }
 }

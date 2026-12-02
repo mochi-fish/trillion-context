@@ -9,7 +9,7 @@
 //   1. PARITY (#2152 lesson): /__bili/status and /__bili/overview share one
 //      storageStatusWire() payload — byte-identical on both surfaces.
 //   2. degraded=true iff a unified mode was requested AND not intentionally
-//      opted out (BILI_ENCRYPTION_KEY) AND the sidecar carries no data;
+//      opted out (TRILLION_ENCRYPTION_KEY) AND the sidecar carries no data;
 //      explicit legacy or a healthy sidecar → false (banner stays hidden).
 //   3. the generic diagnostics endpoint (/__bili/diagnostics?topic=…) serves
 //      a copyable blob + a prefilled GitHub issues/new URL whose body decodes
@@ -34,9 +34,9 @@ import { VERSION } from "../src/version.ts";
 import { rmrf } from "./tmp-rm.ts";
 import { BANNER_CHECKS, makeOpts, spawnCorruptIndexChild, type StorageWire } from "./corrupt-index-child.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
-const ENV_KEYS = ["BILI_SESSIONS_DIR", "BILI_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BILI_STORAGE_UNIFIED", "BILI_ENCRYPTION_KEY"] as const;
+const ENV_KEYS = ["TRILLION_SESSIONS_DIR", "TRILLION_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TRILLION_STORAGE_UNIFIED", "TRILLION_ENCRYPTION_KEY"] as const;
 type EnvSnap = Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>;
 
 function saveEnv(): EnvSnap {
@@ -58,8 +58,8 @@ function restoreEnv(snap: EnvSnap): void {
  *  status or the diagnostics blob. */
 function isolate(base: string): void {
     mkdirSync(path.join(base, "sessions"), { recursive: true });
-    process.env.BILI_SESSIONS_DIR = path.join(base, "sessions");
-    process.env.BILI_CONFIG_FILE = path.join(base, "absent-config.json");
+    process.env.TRILLION_SESSIONS_DIR = path.join(base, "sessions");
+    process.env.TRILLION_CONFIG_FILE = path.join(base, "absent-config.json");
     process.env.XDG_CACHE_HOME = path.join(base, "cache");
     process.env.XDG_STATE_HOME = path.join(base, "state");
 }
@@ -108,10 +108,10 @@ test("#3040 failed-open surface: status+overview report degraded; diagnostics bl
     try {
         isolate(base);
         resetSeams();
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_ENCRYPTION_KEY;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
         recordEngineBootstrap({ status: "failed", detail: "ECONNREFUSED registry.npmjs.org" });
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         // 2026-10-30 policy change: an unfulfillable unified ask makes BOOT REFUSE
         // (the refusing test below spawns the real throw), so this in-process facet
         // pins the PRE-DEATH wire surface via the exact seam the shadow layer calls
@@ -145,7 +145,7 @@ test("#3040 failed-open surface: status+overview report degraded; diagnostics bl
             assert.ok(d.blob.includes("effective mode: legacy"));
             assert.ok(d.blob.includes("degrade reason:"), "blob carries the failure reason");
             assert.ok(d.blob.includes("engine bootstrap: failed"), "blob carries the ladder outcome");
-            assert.ok(d.blob.includes("BILI_STORAGE_UNIFIED: (unset)"), "blob carries the raw knob values");
+            assert.ok(d.blob.includes("TRILLION_STORAGE_UNIFIED: (unset)"), "blob carries the raw knob values");
             assert.ok(d.blob.includes("sessions on disk:"), "blob carries the session count");
             assert.ok(d.title.startsWith("SQLite unified storage degraded to legacy-only"), "title names the condition");
             assert.ok(d.title.includes(`${process.platform}-${process.arch}`), "title carries the environment");
@@ -184,9 +184,9 @@ test("#3040 healthy sidecar and explicit legacy: no degraded flag (banner stays 
     try {
         isolate(base);
         resetSeams();
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_ENCRYPTION_KEY;
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         const upstreamPort = await freePort();
         const proxy = await startServer(makeOpts(upstreamPort));
@@ -204,7 +204,7 @@ test("#3040 healthy sidecar and explicit legacy: no degraded flag (banner stays 
 
             // explicit opt-out to legacy: requested === effective by choice
             resetSeams();
-            process.env.BILI_STORAGE_UNIFIED = "0";
+            process.env.TRILLION_STORAGE_UNIFIED = "0";
             const legacyDir = path.join(base, "sessions-legacy");
             mkdirSync(legacyDir, { recursive: true });
             legacyStore = new SessionStore({ dir: legacyDir, enabled: false });
@@ -226,16 +226,16 @@ test("#3040 healthy sidecar and explicit legacy: no degraded flag (banner stays 
     }
 });
 
-test("#3040 BILI_ENCRYPTION_KEY opt-out is intentional: reported, never warned", async () => {
+test("#3040 TRILLION_ENCRYPTION_KEY opt-out is intentional: reported, never warned", async () => {
     const snap = saveEnv();
     const base = mkdtempSync(path.join(tmpdir(), "bili-storage-banner-"));
     let store: SessionStore | null = null;
     try {
         isolate(base);
         resetSeams();
-        process.env.BILI_STORAGE_UNIFIED = "1";
-        process.env.BILI_ENCRYPTION_KEY = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
-        store = new SessionStore({ dir: process.env.BILI_SESSIONS_DIR, enabled: true });
+        process.env.TRILLION_STORAGE_UNIFIED = "1";
+        process.env.TRILLION_ENCRYPTION_KEY = "a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90";
+        store = new SessionStore({ dir: process.env.TRILLION_SESSIONS_DIR, enabled: true });
         _setStoreForTest(store);
         const upstreamPort = await freePort();
         const proxy = await startServer(makeOpts(upstreamPort));
@@ -268,13 +268,13 @@ test("#3040 no-engine ask -> boot REFUSES (no degradation in any case, 2026-10-3
         // to serve a degraded page), nothing is left on disk, and the pre-death
         // status wire records the cause for post-crash forensics.
         const childEnv: NodeJS.ProcessEnv = { ...process.env };
-        delete childEnv.BILI_STORAGE_UNIFIED;
-        delete childEnv.BILI_ENCRYPTION_KEY;
-        childEnv.BILI_SESSIONS_DIR = path.join(base, "sessions");
-        childEnv.BILI_CONFIG_FILE = path.join(base, "absent-config.json");
+        delete childEnv.TRILLION_STORAGE_UNIFIED;
+        delete childEnv.TRILLION_ENCRYPTION_KEY;
+        childEnv.TRILLION_SESSIONS_DIR = path.join(base, "sessions");
+        childEnv.TRILLION_CONFIG_FILE = path.join(base, "absent-config.json");
         childEnv.XDG_CACHE_HOME = path.join(base, "cache");
         childEnv.XDG_STATE_HOME = path.join(base, "state");
-        childEnv.BILI_PERSIST_ZSTD = "0";
+        childEnv.TRILLION_PERSIST_ZSTD = "0";
         const verdict = spawnCorruptIndexChild("banner", [base], childEnv);
         assert.equal(verdict.ok, true, verdict.failure ?? "corrupt-index child reported a failed check");
         for (const name of BANNER_CHECKS) {

@@ -23,7 +23,7 @@
 //      the rest) — position claims never swallow changed content.
 //
 // Controls:
-//   - BILI_FOLD_RECONCILE=off (chat wire): the same switch WITHOUT the
+//   - TRILLION_FOLD_RECONCILE=off (chat wire): the same switch WITHOUT the
 //     reconcile engine drops the summary and re-bills the full history —
 //     proving the retention above is Pass 0's work, not an accident.
 //   - Cross-wire client swap (anthropic -> chat, same session, ids re-minted
@@ -869,8 +869,8 @@ test("identity proof (google wire, model switch): thought-part-drop re-serializa
 // the retention above is the reconcile layer's Pass 3/4 work, not an
 // accident, and that this churn class genuinely defeats the old world.
 test("identity proof (control, chat wire): reconcile OFF lets the model-switch churn re-bill the unfolded history (#2636)", { timeout: 180_000 }, async () => {
-    const prev = process.env.BILI_FOLD_RECONCILE;
-    process.env.BILI_FOLD_RECONCILE = "off";
+    const prev = process.env.TRILLION_FOLD_RECONCILE;
+    process.env.TRILLION_FOLD_RECONCILE = "off";
     try {
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "identity-ms-ctl-"));
         const prevXdg = process.env.XDG_STATE_HOME;
@@ -941,8 +941,8 @@ test("identity proof (control, chat wire): reconcile OFF lets the model-switch c
             rmrf(tmp);
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_FOLD_RECONCILE;
-        else process.env.BILI_FOLD_RECONCILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_FOLD_RECONCILE;
+        else process.env.TRILLION_FOLD_RECONCILE = prev;
     }
 });
 
@@ -959,8 +959,8 @@ test("identity proof (control, chat wire): reconcile OFF lets the model-switch c
 // reintroduced id-sensitivity into the canonical seeds (or arg normalization
 // regressed) — both are #3642 contract breaks, not reconcile bugs.
 test("identity proof (control, chat wire): canonical ids absorb the id churn even with reconcile OFF (#3642)", { timeout: 180_000 }, async () => {
-    const prev = process.env.BILI_FOLD_RECONCILE;
-    process.env.BILI_FOLD_RECONCILE = "off";
+    const prev = process.env.TRILLION_FOLD_RECONCILE;
+    process.env.TRILLION_FOLD_RECONCILE = "off";
     try {
         const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "identity-ctl-"));
         const prevXdg = process.env.XDG_STATE_HOME;
@@ -1025,8 +1025,8 @@ test("identity proof (control, chat wire): canonical ids absorb the id churn eve
             rmrf(tmp);
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_FOLD_RECONCILE;
-        else process.env.BILI_FOLD_RECONCILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_FOLD_RECONCILE;
+        else process.env.TRILLION_FOLD_RECONCILE = prev;
     }
 });
 

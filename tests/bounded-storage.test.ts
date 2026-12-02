@@ -134,8 +134,8 @@ test("byte budget pins active state, admits concurrent requests, and releases id
 }));
 
 test("bounded boot preserves unified-first reads when the JSON copy is older", async () => {
-    const previous = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const previous = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         await fixture(async (dir, store) => {
             const session = createSession("ses_unified_bounded", { label: "ses_unified_bounded" });
@@ -155,14 +155,14 @@ test("bounded boot preserves unified-first reads when the JSON copy is older", a
             assert.equal(resumed?.metadata.original, "unified original\r\n");
         });
     } finally {
-        if (previous === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = previous;
+        if (previous === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = previous;
     }
 });
 
 test("warm budget counts decoded bytes, not compressed disk size (#2803 zstd)", async () => {
-    const previous = process.env.BILI_PERSIST_ZSTD;
-    process.env.BILI_PERSIST_ZSTD = "1";
+    const previous = process.env.TRILLION_PERSIST_ZSTD;
+    process.env.TRILLION_PERSIST_ZSTD = "1";
     try {
         await fixture(async (_dir, store) => {
             for (let i = 0; i < 2; i++) {
@@ -176,8 +176,8 @@ test("warm budget counts decoded bytes, not compressed disk size (#2803 zstd)", 
             assert.ok(loaded.size <= 1, `expected <=1 warmed under the decoded-byte budget, got ${loaded.size}`);
         });
     } finally {
-        if (previous === undefined) delete process.env.BILI_PERSIST_ZSTD;
-        else process.env.BILI_PERSIST_ZSTD = previous;
+        if (previous === undefined) delete process.env.TRILLION_PERSIST_ZSTD;
+        else process.env.TRILLION_PERSIST_ZSTD = previous;
     }
 });
 

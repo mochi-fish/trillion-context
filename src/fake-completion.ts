@@ -22,7 +22,7 @@ export const FAKE_COMPLETION_HINT =
 // the client sees it (a fake completion is only knowable at end-of-stream),
 // which defeats incremental streaming. That cost is only worth paying for the
 // low-frequency fake-completion case (small models via gateways), so it is
-// opt-in: set BILI_FAKE_COMPLETION_RETRIES=2 / fakeCompletion.retries=2 to
+// opt-in: set TRILLION_FAKE_COMPLETION_RETRIES=2 / fakeCompletion.retries=2 to
 // enable. 0 = pre-#371 passthrough.
 export function maxFakeCompletionRetries(): number {
     return knobFakeCompletionRetries();

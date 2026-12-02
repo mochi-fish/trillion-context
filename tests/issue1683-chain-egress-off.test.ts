@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
 import { defaultConfig } from "acp-kernel";
-import { startServer, BILI_HOP_HEADER } from "../src/server.ts";
+import { startServer, TRILLION_HOP_HEADER } from "../src/server.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
@@ -14,9 +14,9 @@ import { evaluateChain, stampOutbound } from "../src/chain-checkpoint.ts";
  *  (trailing user message on openai/responses, trailing text part on
  *  anthropic/google), so models read it as phantom user input and burn tokens
  *  commenting on it. Fix: BOTH body-marker heuristics are OFF by default —
- *  egress stamping behind the `chainEgressStamp` opt-in (env BILI_CHAIN_STAMP)
+ *  egress stamping behind the `chainEgressStamp` opt-in (env TRILLION_CHAIN_STAMP)
  *  and inbound body-content detection behind `chainContentDetection` (env
- *  BILI_CHAIN_CONTENT); by default ONLY the x-bili-hop header drives chain
+ *  TRILLION_CHAIN_CONTENT); by default ONLY the x-bili-hop header drives chain
  *  recognition, since scanning the body can false-positive on CCR/file-introduced
  *  text and model-echoed tags. These tests pin the contract:
  *  - default opts → a processed outbound carries NO carrier (openai + google);
@@ -222,7 +222,7 @@ test("#1683 follow-up: x-bili-hop header alone still forces byte-identical passt
         const sentJson = JSON.stringify(OPENAI_BODY);
         const resp = await fetch(`http://127.0.0.1:${port}/v1/chat/completions`, {
             method: "POST",
-            headers: { "content-type": "application/json", "x-acp-session": "issue1683-hop-only", [BILI_HOP_HEADER]: "external-bili" },
+            headers: { "content-type": "application/json", "x-acp-session": "issue1683-hop-only", [TRILLION_HOP_HEADER]: "external-bili" },
             body: sentJson,
         });
         assert.equal(resp.status, 200);

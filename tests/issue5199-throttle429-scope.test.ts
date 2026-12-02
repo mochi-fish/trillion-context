@@ -32,11 +32,11 @@ function throttleReject(url: string, headers: Record<string, string>, now?: numb
 }
 
 const KNOB_ENVS = [
-    "BILI_THROTTLE_429",
-    "BILI_THROTTLE_429_MAX_CONSECUTIVE",
-    "BILI_THROTTLE_429_BASE_DELAY_MS",
-    "BILI_THROTTLE_429_MAX_DELAY_MS",
-    "BILI_THROTTLE_429_SCOPE",
+    "TRILLION_THROTTLE_429",
+    "TRILLION_THROTTLE_429_MAX_CONSECUTIVE",
+    "TRILLION_THROTTLE_429_BASE_DELAY_MS",
+    "TRILLION_THROTTLE_429_MAX_DELAY_MS",
+    "TRILLION_THROTTLE_429_SCOPE",
 ] as const;
 
 // Env beats the config file — pin every knob explicitly so the daemon's own
@@ -58,17 +58,17 @@ function withKnobs(vars: Partial<Record<(typeof KNOB_ENVS)[number], string>>, fn
 test("#5199: knob reads env live and rejects unknown values back to credential", () => {
     withKnobs({}, () => {
         assert.equal(throttle429Scope(), "credential", "default is credential");
-        process.env.BILI_THROTTLE_429_SCOPE = "model";
+        process.env.TRILLION_THROTTLE_429_SCOPE = "model";
         assert.equal(throttle429Scope(), "model", "env flips per read, no restart");
-        process.env.BILI_THROTTLE_429_SCOPE = "Model";
+        process.env.TRILLION_THROTTLE_429_SCOPE = "Model";
         assert.equal(throttle429Scope(), "credential", "value match is exact");
-        process.env.BILI_THROTTLE_429_SCOPE = "";
+        process.env.TRILLION_THROTTLE_429_SCOPE = "";
         assert.equal(throttle429Scope(), "credential", "empty env reads as unset");
     });
 });
 
 test("#5199: default scope keeps marker-less gateway 429s credential-wide (#5696 row)", () => {
-    withKnobs({ BILI_THROTTLE_429: "1" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1" }, () => {
         assert.equal(throttle429ModelScope(429, MODEL, MARKERLESS_RPM), undefined);
         assert.equal(throttle429ModelScope(429, MODEL, MARKERLESS_PREFILL), undefined);
         assert.equal(throttle429ModelScope(429, MODEL, undefined), undefined);
@@ -79,7 +79,7 @@ test("#5199: default scope keeps marker-less gateway 429s credential-wide (#5696
 });
 
 test("#5199: scope=model settles marker-less 429s on the request model", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_SCOPE: "model" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_SCOPE: "model" }, () => {
         assert.equal(throttle429ModelScope(429, MODEL, MARKERLESS_RPM), MODEL);
         assert.equal(throttle429ModelScope(429, MODEL, MARKERLESS_PREFILL), MODEL);
         assert.equal(throttle429ModelScope(429, MODEL, "{malformed"), MODEL, "malformed body cannot identify a wider scope than the send itself");
@@ -94,7 +94,7 @@ test("#5199: scope=model settles marker-less 429s on the request model", () => {
 });
 
 test("#5199: scope=model — a marker-less 429 holds its own model, siblings keep sending", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_SCOPE: "model" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_SCOPE: "model" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0, throttle429ModelScope(429, MODEL, MARKERLESS_RPM));
         assert.equal(activeThrottleHolds()[0].model, MODEL, "the hold is model-scoped");
@@ -111,7 +111,7 @@ test("#5199: scope=model — a marker-less 429 holds its own model, siblings kee
 });
 
 test("#5199: scope=model — a marker-less model-LESS 429 stays credential-wide (protection never widens)", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_SCOPE: "model" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_SCOPE: "model" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0, throttle429ModelScope(429, undefined, MARKERLESS_RPM));
         const st = activeThrottleHolds()[0];
@@ -123,13 +123,13 @@ test("#5199: scope=model — a marker-less model-LESS 429 stays credential-wide 
 });
 
 test("#5199: scope flip is read per settlement — credential-mode account hold stays until cleared", () => {
-    withKnobs({ BILI_THROTTLE_429: "1" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1" }, () => {
         _resetUpstreamThrottleForTest();
         // Armed while scope=credential: a credential-wide hold.
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0, throttle429ModelScope(429, MODEL, MARKERLESS_RPM));
         assert.ok(throttleReject(URL_A, H_CRED_A, T0 + 100, SIBLING));
         // Flipping the knob live changes only FUTURE settlements...
-        process.env.BILI_THROTTLE_429_SCOPE = "model";
+        process.env.TRILLION_THROTTLE_429_SCOPE = "model";
         assert.equal(throttle429ModelScope(429, SIBLING, MARKERLESS_RPM), SIBLING);
         // ...the already-armed credential hold keeps gating until its probe clears.
         assert.ok(throttleReject(URL_A, H_CRED_A, T0 + 150, SIBLING));

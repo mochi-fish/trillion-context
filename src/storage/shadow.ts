@@ -1,7 +1,7 @@
 /**
  * Unified-storage sidecar (#2671).
  *
- * Two opt-in levels via BILI_STORAGE_UNIFIED:
+ * Two opt-in levels via TRILLION_STORAGE_UNIFIED:
  *   - `1`/`true`/`shadow` (Phase 1): double-write dry-run. Every session
  *     record the legacy SessionStore commits is ALSO ingested into
  *     <sessionsDir>/index.db, and the reconstructed view is digest-checked
@@ -317,7 +317,7 @@ export class UnifiedShadow {
                 // quick_check PROVED this file set corrupt. Nothing moves,
                 // nothing is copied, nothing is rebuilt automatically
                 // (auto-recovery from the JSON envelopes was withdrawn too:
-                // with BILI_STORAGE_JSON_WRITER=off the index is the sole
+                // with TRILLION_STORAGE_JSON_WRITER=off the index is the sole
                 // durable copy), and bili STARTS ANYWAY, serving from the
                 // envelopes — with a loud alarm naming the manual fix.
                 // writerOffActive() sees no sidecar, so even a jsonWriter=off
@@ -363,7 +363,7 @@ export class UnifiedShadow {
                 : hint !== "" ? `; ${hint}` : "; check file/OS state (CANTOPEN/readonly) or move index.db{,-wal,-shm} aside after backing up to force a fresh rebuild";
             loggerLog(
                 "error",
-                `[storage] unified sidecar failed to open ${dir}/index.db (${errStr}) — REFUSING TO START (owner policy 2026-10-30: NO degradation in any case — fix the environment or set BILI_STORAGE_UNIFIED=legacy explicitly to serve JSON-only${tail})`,
+                `[storage] unified sidecar failed to open ${dir}/index.db (${errStr}) — REFUSING TO START (owner policy 2026-10-30: NO degradation in any case — fix the environment or set TRILLION_STORAGE_UNIFIED=legacy explicitly to serve JSON-only${tail})`,
             );
             recordSidecarOpenFailure(errStr);
             throw err;
@@ -375,8 +375,8 @@ export class UnifiedShadow {
         loggerLog(
             "info",
             mode === "full"
-                ? `[storage] unified FULL mode ENABLED (storage.unified=full or BILI_STORAGE_UNIFIED=full): index.db is the load path (unified-first, legacy fallback); legacy files keep being written — unset the knob to roll back${engineTag}${walTag}`
-                : `[storage] unified shadow mode ENABLED (storage.unified=shadow or BILI_STORAGE_UNIFIED): every session write is double-ingested into index.db and digest-reconciled${engineTag}${walTag}`,
+                ? `[storage] unified FULL mode ENABLED (storage.unified=full or TRILLION_STORAGE_UNIFIED=full): index.db is the load path (unified-first, legacy fallback); legacy files keep being written — unset the knob to roll back${engineTag}${walTag}`
+                : `[storage] unified shadow mode ENABLED (storage.unified=shadow or TRILLION_STORAGE_UNIFIED): every session write is double-ingested into index.db and digest-reconciled${engineTag}${walTag}`,
         );
         return shadow;
     }
@@ -399,9 +399,9 @@ export class UnifiedShadow {
         if (backendName !== "mysql") return UnifiedShadow.maybeOpen(dir, env, legacyLoad, fileUnified, fileWalLimit, fileBackend);
         const mode = resolveStorageMode(env, fileUnified);
         if (mode === "legacy") return null;
-        const dsn = (env.BILI_MYSQL_DSN ?? fileMysqlDsn ?? "").trim();
+        const dsn = (env.TRILLION_MYSQL_DSN ?? fileMysqlDsn ?? "").trim();
         if (!dsn) {
-            const msg = "[storage] storage.backend=mysql selected but no DSN is configured (BILI_MYSQL_DSN or storage.mysql.dsn) — REFUSING TO START; configure the DSN or unset storage.backend (see the CONFIGURATION storage section)";
+            const msg = "[storage] storage.backend=mysql selected but no DSN is configured (TRILLION_MYSQL_DSN or storage.mysql.dsn) — REFUSING TO START; configure the DSN or unset storage.backend (see the CONFIGURATION storage section)";
             loggerLog("error", msg);
             recordSidecarOpenFailure("mysql backend selected without a DSN");
             throw new Error(msg);

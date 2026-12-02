@@ -30,11 +30,11 @@ function withFile(t: test.TestContext, file: Record<string, unknown>): void {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-issue3632-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, JSON.stringify(file, null, 2), "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = p;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = p;
     t.after(() => {
-        if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevConfig;
+        if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevConfig;
         rmrf(dir);
     });
 }
@@ -66,7 +66,7 @@ test("#3632 A1: https:// key on an explicitly whitelisted MITM host without a tw
         providers: { "https://opencode.ai": { models: { "space-bunny-free": { context: 1048576 } } } },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.equal(warnings.length, 1, `expected exactly one warning, got: ${JSON.stringify(warnings)}`);
@@ -84,7 +84,7 @@ test("#3632 A2: the same entry is quiet once a mitm:// twin exists", (t) => {
         },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.deepEqual(warnings, []);
@@ -95,19 +95,19 @@ test("#3632 A3: default-whitelisted hosts (no explicit mitm.domains needed) warn
     withFile(t, {
         providers: { "https://api.anthropic.com": { compress: { maxContextLimitPct: 0.75 } } },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.equal(warnings.length, 1, `expected exactly one warning, got: ${JSON.stringify(warnings)}`);
     assert.ok(warnings[0].includes('Add a "mitm://api.anthropic.com" entry'), warnings[0]);
 });
 
-test("#3632 A4: BILI_MITM=0 silences the warning (no MITM lane at all)", (t) => {
+test("#3632 A4: TRILLION_MITM=0 silences the warning (no MITM lane at all)", (t) => {
     const warnings = captureWarnings(t);
     withFile(t, {
         providers: { "https://api.anthropic.com": { compress: { maxContextLimitPct: 0.75 } } },
     });
-    setEnv(t, { BILI_MITM: "0" });
+    setEnv(t, { TRILLION_MITM: "0" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.deepEqual(warnings, []);
@@ -122,7 +122,7 @@ test("#3632 A5: path-scoped twins — a pathless mitm:// key covers deeper https
         },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.deepEqual(covered, [], `pathless twin must cover /v1: ${JSON.stringify(covered)}`);
@@ -135,7 +135,7 @@ test("#3632 A5: path-scoped twins — a pathless mitm:// key covers deeper https
         },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.equal(uncovered.length, 1, `sibling-path twin must NOT cover /v1: ${JSON.stringify(uncovered)}`);
@@ -152,7 +152,7 @@ test("#3632 A6: no false positives — non-whitelisted host, http:// scheme, and
         },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     assert.deepEqual(warnings, [], JSON.stringify(warnings));
@@ -164,7 +164,7 @@ test("#3632 A7: the warning fires once per key across repeated loads (hot-reload
         providers: { "https://opencode.ai": { models: { m: { context: 1000 } } } },
         mitm: { domains: ["opencode.ai"] },
     });
-    setEnv(t, { BILI_MITM: "1" });
+    setEnv(t, { TRILLION_MITM: "1" });
     _resetNamedProviderWarningsForTest();
     loadRoutes();
     loadRoutes();
@@ -210,7 +210,7 @@ test("#3632 B4: plain-https misses keep the #2317 message verbatim (no hint)", (
     assert.ok(!lines[0].includes("Scheme mismatch"), lines[0]);
     // The file named is the one this process reads (configFileHint): the conventional
     // ~/.config/trillion-context/trillion-context.json on a fresh host, the old dir's file when
-    // only that exists, or an explicit BILI_CONFIG_FILE as set (A5 leaves one behind).
+    // only that exists, or an explicit TRILLION_CONFIG_FILE as set (A5 leaves one behind).
     assert.ok(lines[0].endsWith(`Add a matching key to the providers block in ${configFileHint()}.`), lines[0]);
 });
 

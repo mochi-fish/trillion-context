@@ -43,7 +43,7 @@ async function deadPid(): Promise<number> {
 }
 function cleanEnv(cacheDir: string): NodeJS.ProcessEnv {
     const env: NodeJS.ProcessEnv = { ...process.env, XDG_CACHE_HOME: cacheDir };
-    delete env.BILI_TEST_FORCE;
+    delete env.TRILLION_TEST_FORCE;
     return env;
 }
 
@@ -55,15 +55,15 @@ test("formatAge renders seconds/minutes/hours", () => {
     assert.equal(lck.formatAge(-5_000), "0s");
 });
 
-test("forceEnabled parses BILI_TEST_FORCE truthy/opt-out table", () => {
+test("forceEnabled parses TRILLION_TEST_FORCE truthy/opt-out table", () => {
     assert.equal(lck.forceEnabled({}), false);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "" }), false);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "0" }), false);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "false" }), false);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "no" }), false);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "1" }), true);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "true" }), true);
-    assert.equal(lck.forceEnabled({ BILI_TEST_FORCE: "yes" }), true);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "" }), false);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "0" }), false);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "false" }), false);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "no" }), false);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "1" }), true);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "true" }), true);
+    assert.equal(lck.forceEnabled({ TRILLION_TEST_FORCE: "yes" }), true);
 });
 
 test("resolveLockPath mirrors paths.ts cacheDir() under XDG_CACHE_HOME", () => {
@@ -205,7 +205,7 @@ test("blockedMessage names pid + age + command + override + orphan hint", () => 
     assert.match(msg, /pid=4242/);
     assert.match(msg, /started 1m 30s ago/);
     assert.match(msg, /npm test/);
-    assert.match(msg, /BILI_TEST_FORCE=1 npm test/);
+    assert.match(msg, /TRILLION_TEST_FORCE=1 npm test/);
     assert.match(msg, /orphan/i);
 });
 
@@ -236,7 +236,7 @@ test("CLI gate: live holder → exit 1 with the fail-fast banner", async () => {
         assert.equal(r.status, 1);
         assert.match(r.stderr, /already running/);
         assert.ok(r.stderr.includes(`pid=${f.pid}`));
-        assert.match(r.stderr, /BILI_TEST_FORCE=1 npm test/);
+        assert.match(r.stderr, /TRILLION_TEST_FORCE=1 npm test/);
     } finally {
         f.kill();
         rmrf(dir);
@@ -254,12 +254,12 @@ test("CLI gate: dead holder → exit 0 (stealable, do not block)", async () => {
     }
 });
 
-test("CLI gate: BILI_TEST_FORCE=1 bypasses a live holder", async () => {
+test("CLI gate: TRILLION_TEST_FORCE=1 bypasses a live holder", async () => {
     const dir = freshCacheDir();
     const f = liveForeign();
     try {
         writeFile(lockFile(dir), { pid: f.pid, ts: Date.now(), cmdline: "npm test" });
-        assert.equal(gateCli(dir, { BILI_TEST_FORCE: "1" }).status, 0);
+        assert.equal(gateCli(dir, { TRILLION_TEST_FORCE: "1" }).status, 0);
     } finally {
         f.kill();
         rmrf(dir);
@@ -289,7 +289,7 @@ test("CLI run: holds the lock while the suite runs, second run fails fast <2s, r
     const dir = freshCacheDir();
     const stub = JSON.stringify([NODE, "-e", "setTimeout(()=>{process.exit(3)},1500)"]);
     const runProc = spawn(NODE, [SCRIPT, "run"], {
-        env: { ...cleanEnv(dir), BILI_TEST_SUITE_CMD: stub },
+        env: { ...cleanEnv(dir), TRILLION_TEST_SUITE_CMD: stub },
         stdio: "ignore",
     });
     try {
@@ -319,12 +319,12 @@ test("CLI run: holds the lock while the suite runs, second run fails fast <2s, r
 test("resolveProductionSessionsDir mirrors paths.ts sessionsDir() (explicit > XDG > ~/.local/share)", () => {
     const explicit = join(tmpdir(), "x", "sessions-explicit");
     assert.equal(
-        lck.resolveProductionSessionsDir({ BILI_SESSIONS_DIR: explicit } as NodeJS.ProcessEnv),
+        lck.resolveProductionSessionsDir({ TRILLION_SESSIONS_DIR: explicit } as NodeJS.ProcessEnv),
         resolve(explicit),
     );
     const xdg = join(tmpdir(), "x", "data-home");
     assert.equal(
-        lck.resolveProductionSessionsDir({ BILI_SESSIONS_DIR: "", XDG_DATA_HOME: xdg } as NodeJS.ProcessEnv),
+        lck.resolveProductionSessionsDir({ TRILLION_SESSIONS_DIR: "", XDG_DATA_HOME: xdg } as NodeJS.ProcessEnv),
         join(resolve(xdg), "trillion-context", "sessions"),
     );
     assert.ok(
@@ -332,12 +332,12 @@ test("resolveProductionSessionsDir mirrors paths.ts sessionsDir() (explicit > XD
     );
 });
 
-test("leakGuardEnabled defaults ON; 0/false/no/off disable (BILI_TEST_LEAK_GUARD)", () => {
+test("leakGuardEnabled defaults ON; 0/false/no/off disable (TRILLION_TEST_LEAK_GUARD)", () => {
     assert.equal(lck.leakGuardEnabled({}), true);
-    assert.equal(lck.leakGuardEnabled({ BILI_TEST_LEAK_GUARD: "" }), true);
-    assert.equal(lck.leakGuardEnabled({ BILI_TEST_LEAK_GUARD: "1" }), true);
+    assert.equal(lck.leakGuardEnabled({ TRILLION_TEST_LEAK_GUARD: "" }), true);
+    assert.equal(lck.leakGuardEnabled({ TRILLION_TEST_LEAK_GUARD: "1" }), true);
     for (const v of ["0", "false", "no", "off"]) {
-        assert.equal(lck.leakGuardEnabled({ BILI_TEST_LEAK_GUARD: v }), false, `v=${v}`);
+        assert.equal(lck.leakGuardEnabled({ TRILLION_TEST_LEAK_GUARD: v }), false, `v=${v}`);
     }
 });
 
@@ -383,11 +383,11 @@ test("leak messages name the tree, list files (capped), and point at the escape 
     assert.ok(fail.includes("/prod/sessions"));
     assert.ok(fail.includes("a.json") && fail.includes("c0.json"));
     assert.match(fail, /…and 12 more/);
-    assert.match(fail, /BILI_TEST_LEAK_GUARD=0 npm test/);
+    assert.match(fail, /TRILLION_TEST_LEAK_GUARD=0 npm test/);
     const warn = lck.leakWarningMessage(["z.json"]);
     assert.match(warn, /modified during the run/);
     assert.ok(warn.includes("z.json"));
-    assert.doesNotMatch(warn, /BILI_TEST_LEAK_GUARD=0/, "warn-only line must not advertise a bypass for itself");
+    assert.doesNotMatch(warn, /TRILLION_TEST_LEAK_GUARD=0/, "warn-only line must not advertise a bypass for itself");
 });
 
 test("realSuiteArgs wires BOTH preloads before tsx (#5107 + #2815)", () => {
@@ -411,7 +411,7 @@ const s = sessionsDir();
 const d = dataDir();
 const st = stateDir();
 const cf = configFile();
-if (s !== env.BILI_SESSIONS_DIR) { console.error("sessionsDir escaped isolation:", s); process.exit(9); }
+if (s !== env.TRILLION_SESSIONS_DIR) { console.error("sessionsDir escaped isolation:", s); process.exit(9); }
 if (!env.XDG_DATA_HOME || !d.startsWith(env.XDG_DATA_HOME)) { console.error("dataDir escaped isolation:", d); process.exit(9); }
 if (!env.XDG_STATE_HOME || !st.startsWith(env.XDG_STATE_HOME)) { console.error("stateDir escaped isolation:", st); process.exit(9); }
 if (!env.XDG_CONFIG_HOME || !cf.startsWith(env.XDG_CONFIG_HOME)) { console.error("configFile escaped isolation:", cf); process.exit(9); }
@@ -422,7 +422,7 @@ console.log(JSON.stringify({ s, d, st }));
     // the preload (wrapper wiring), and an inheriting child would pass even with
     // a broken/renamed preload file — the gate must actually gate (#3617).
     const scrubbed = { ...process.env } as NodeJS.ProcessEnv;
-    for (const k of ["BILI_SESSIONS_DIR", "BILI_CONFIG_FILE", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) {
+    for (const k of ["TRILLION_SESSIONS_DIR", "TRILLION_CONFIG_FILE", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) {
         delete scrubbed[k];
     }
     const r = spawnSync(NODE, ["--import", "tsx", "--input-type=module", "--import", "./tests/preload-test-env.mjs", "-e", probe], {
@@ -438,13 +438,13 @@ console.log(JSON.stringify({ s, d, st }));
 });
 
 // CLI end-to-end for the guard: the stub "suite" writes into the wrapper's
-// BILI_SESSIONS_DIR (its resolved production dir), mirroring a leaking test.
+// TRILLION_SESSIONS_DIR (its resolved production dir), mirroring a leaking test.
 function runCliWithStub(cacheDir: string, prodDir: string, stubScript: string, extraEnv: Record<string, string> = {}) {
     return spawn(NODE, [SCRIPT, "run"], {
         env: {
             ...cleanEnv(cacheDir),
-            BILI_SESSIONS_DIR: prodDir,
-            BILI_TEST_SUITE_CMD: JSON.stringify([NODE, "-e", stubScript]),
+            TRILLION_SESSIONS_DIR: prodDir,
+            TRILLION_TEST_SUITE_CMD: JSON.stringify([NODE, "-e", stubScript]),
             ...extraEnv,
         },
         stdio: ["ignore", "pipe", "pipe"],
@@ -456,8 +456,8 @@ test("CLI run: suite that creates a file in the production sessions dir FAILS th
     const prod = freshCacheDir();
     try {
         const p = runCliWithStub(cache, prod, `
-            require("fs").mkdirSync(require("path").join(process.env.BILI_SESSIONS_DIR, "anthropic"), { recursive: true });
-            require("fs").writeFileSync(require("path").join(process.env.BILI_SESSIONS_DIR, "anthropic", "leak.json"), "{}");
+            require("fs").mkdirSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "anthropic"), { recursive: true });
+            require("fs").writeFileSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "anthropic", "leak.json"), "{}");
             process.exit(0);
         `);
         let err = "";
@@ -466,7 +466,7 @@ test("CLI run: suite that creates a file in the production sessions dir FAILS th
         assert.equal(code, 1, "guard must turn a green leaking suite red");
         assert.match(err, /NEW file\(s\)/);
         assert.ok(err.includes("anthropic/leak.json"), `banner must name the leaked file:\n${err}`);
-        assert.match(err, /BILI_TEST_LEAK_GUARD=0 npm test/);
+        assert.match(err, /TRILLION_TEST_LEAK_GUARD=0 npm test/);
     } finally {
         rmrf(cache);
         rmrf(prod);
@@ -498,7 +498,7 @@ test("CLI run: modifying a PRE-EXISTING session file warns but does not fail (li
     writeFileSync(pre, "old");
     try {
         const p = runCliWithStub(cache, prod, `
-            require("fs").writeFileSync(require("path").join(process.env.BILI_SESSIONS_DIR, "openai", "pre.json"), "rewritten-by-live-instance");
+            require("fs").writeFileSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "openai", "pre.json"), "rewritten-by-live-instance");
             process.exit(0);
         `);
         let err = "";
@@ -514,15 +514,15 @@ test("CLI run: modifying a PRE-EXISTING session file warns but does not fail (li
     }
 });
 
-test("CLI run: BILI_TEST_LEAK_GUARD=0 disables the guard even when the suite leaks (escape hatch)", async () => {
+test("CLI run: TRILLION_TEST_LEAK_GUARD=0 disables the guard even when the suite leaks (escape hatch)", async () => {
     const cache = freshCacheDir();
     const prod = freshCacheDir();
     try {
         const p = runCliWithStub(cache, prod, `
-            require("fs").mkdirSync(process.env.BILI_SESSIONS_DIR, { recursive: true });
-            require("fs").writeFileSync(require("path").join(process.env.BILI_SESSIONS_DIR, "leak.json"), "{}");
+            require("fs").mkdirSync(process.env.TRILLION_SESSIONS_DIR, { recursive: true });
+            require("fs").writeFileSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "leak.json"), "{}");
             process.exit(0);
-        `, { BILI_TEST_LEAK_GUARD: "0" });
+        `, { TRILLION_TEST_LEAK_GUARD: "0" });
         let err = "";
         p.stderr!.on("data", (d) => { err += d; });
         const code = await once(p, "close").then(([c]) => c as number);
@@ -540,8 +540,8 @@ test("CLI run: absent production dir that the suite MATERIALIZES counts as a lea
     assert.equal(existsSync(prod), false);
     try {
         const p = runCliWithStub(cache, prod, `
-            require("fs").mkdirSync(require("path").join(process.env.BILI_SESSIONS_DIR, "_unknown"), { recursive: true });
-            require("fs").writeFileSync(require("path").join(process.env.BILI_SESSIONS_DIR, "_unknown", "new.json"), "{}");
+            require("fs").mkdirSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "_unknown"), { recursive: true });
+            require("fs").writeFileSync(require("path").join(process.env.TRILLION_SESSIONS_DIR, "_unknown", "new.json"), "{}");
             process.exit(0);
         `);
         let err = "";

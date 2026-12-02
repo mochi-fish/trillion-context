@@ -30,7 +30,7 @@ import { ensureRootCA, rootCaPath, mintHostCert, _resetForTest as _resetCaForTes
 // upstream; Node's default trust (built-ins + NODE_EXTRA_CA_CERTS) ignores the OS cert
 // store, so bili's own fetch dies with SELF_SIGNED_CERT_IN_CHAIN and the client only ever
 // saw a generic 502. These tests pin the three fixes: (1) trust-code TLS failures carry a
-// concrete remediation hint on every channel, (2) network.caFile/BILI_CA_FILE merges an
+// concrete remediation hint on every channel, (2) network.caFile/TRILLION_CA_FILE merges an
 // extra root into bili's own fetch trust, (3) the 502 body carries a machine-readable
 // upstreamFailure{kind,code,hint} so users can self-diagnose without reading bili.log.
 
@@ -105,14 +105,14 @@ test("#3776 sub-defect 3: upstreamCircuitLastFailureKind exposes the opener's ki
 // --- sub-defect 2: CA material resolution (merge, never replace; unset = default trust) ---
 
 test("#3776 sub-defect 2: unset caFile => undefined (Node default trust unchanged)", () => {
-    const prevEnv = process.env["BILI_CA_FILE"];
-    delete process.env["BILI_CA_FILE"];
+    const prevEnv = process.env["TRILLION_CA_FILE"];
+    delete process.env["TRILLION_CA_FILE"];
     try {
         _resetUpstreamCaForTest();
         assert.equal(upstreamCaIdentity(), "none");
         assert.equal(upstreamExtraCa(), undefined);
     } finally {
-        if (prevEnv === undefined) delete process.env["BILI_CA_FILE"]; else process.env["BILI_CA_FILE"] = prevEnv;
+        if (prevEnv === undefined) delete process.env["TRILLION_CA_FILE"]; else process.env["TRILLION_CA_FILE"] = prevEnv;
         _resetUpstreamCaForTest();
     }
 });
@@ -122,8 +122,8 @@ test("#3776 sub-defect 2: configured caFile merges built-ins + user PEM (never r
     const pem = "-----BEGIN CERTIFICATE-----\nMIIBfakeuserca\n-----END CERTIFICATE-----\n";
     const caFile = path.join(dir, "extra-ca.pem");
     fs.writeFileSync(caFile, pem);
-    const prevEnv = process.env["BILI_CA_FILE"];
-    process.env["BILI_CA_FILE"] = caFile;
+    const prevEnv = process.env["TRILLION_CA_FILE"];
+    process.env["TRILLION_CA_FILE"] = caFile;
     try {
         _resetUpstreamCaForTest();
         assert.notEqual(upstreamCaIdentity(), "none");
@@ -133,7 +133,7 @@ test("#3776 sub-defect 2: configured caFile merges built-ins + user PEM (never r
         assert.ok(merged!.includes(pem), "user PEM present verbatim");
         assert.ok(merged!.includes(tls.rootCertificates[0]), "built-in roots preserved (merge, not replace)");
     } finally {
-        if (prevEnv === undefined) delete process.env["BILI_CA_FILE"]; else process.env["BILI_CA_FILE"] = prevEnv;
+        if (prevEnv === undefined) delete process.env["TRILLION_CA_FILE"]; else process.env["TRILLION_CA_FILE"] = prevEnv;
         _resetUpstreamCaForTest();
         fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -147,9 +147,9 @@ test("#3776 sub-defect 2: NODE_EXTRA_CA_CERTS entries are folded into the merge 
     const extraPem = "-----BEGIN CERTIFICATE-----\nMIIBenvextra\n-----END CERTIFICATE-----\n";
     const extraPath = path.join(dir, "env-extra.pem");
     fs.writeFileSync(extraPath, extraPem);
-    const prevCa = process.env["BILI_CA_FILE"];
+    const prevCa = process.env["TRILLION_CA_FILE"];
     const prevExtra = process.env["NODE_EXTRA_CA_CERTS"];
-    process.env["BILI_CA_FILE"] = caFile;
+    process.env["TRILLION_CA_FILE"] = caFile;
     process.env["NODE_EXTRA_CA_CERTS"] = extraPath;
     try {
         _resetUpstreamCaForTest();
@@ -165,7 +165,7 @@ test("#3776 sub-defect 2: NODE_EXTRA_CA_CERTS entries are folded into the merge 
         const joined = upstreamExtraCa();
         assert.ok(!joined!.includes(extraPem), "colon-joined env value treated as a single path (mirrors Node)");
     } finally {
-        if (prevCa === undefined) delete process.env["BILI_CA_FILE"]; else process.env["BILI_CA_FILE"] = prevCa;
+        if (prevCa === undefined) delete process.env["TRILLION_CA_FILE"]; else process.env["TRILLION_CA_FILE"] = prevCa;
         if (prevExtra === undefined) delete process.env["NODE_EXTRA_CA_CERTS"]; else process.env["NODE_EXTRA_CA_CERTS"] = prevExtra;
         _resetUpstreamCaForTest();
         fs.rmSync(dir, { recursive: true, force: true });
@@ -217,16 +217,16 @@ async function startTlsScenario(withCaFile: boolean): Promise<{ resp: Response; 
     setLogCapture((level, msg) => captured.push({ level, msg }));
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
-    const prevRetryMax = process.env["BILI_REPLAY_RETRY_MAX"];
-    process.env["BILI_REPLAY_RETRY_MAX"] = "1"; // single attempt: keep the scenario fast
-    const prevCaFile = process.env["BILI_CA_FILE"];
+    const prevRetryMax = process.env["TRILLION_REPLAY_RETRY_MAX"];
+    process.env["TRILLION_REPLAY_RETRY_MAX"] = "1"; // single attempt: keep the scenario fast
+    const prevCaFile = process.env["TRILLION_CA_FILE"];
     if (withCaFile) {
         const caDir = mkTmp("bili-tls-mitm-cafile-");
         const caFile = path.join(caDir, "scanner-root.pem");
         fs.writeFileSync(caFile, rootPem);
-        process.env["BILI_CA_FILE"] = caFile;
+        process.env["TRILLION_CA_FILE"] = caFile;
     } else {
-        delete process.env["BILI_CA_FILE"];
+        delete process.env["TRILLION_CA_FILE"];
     }
     _resetFetchUtilForTest(); // drop any cached dispatcher so the new CA identity takes effect
 
@@ -266,8 +266,8 @@ async function startTlsScenario(withCaFile: boolean): Promise<{ resp: Response; 
         return { resp, body };
     } finally {
         setLogCapture(null);
-        if (prevRetryMax === undefined) delete process.env["BILI_REPLAY_RETRY_MAX"]; else process.env["BILI_REPLAY_RETRY_MAX"] = prevRetryMax;
-        if (prevCaFile === undefined) delete process.env["BILI_CA_FILE"]; else process.env["BILI_CA_FILE"] = prevCaFile;
+        if (prevRetryMax === undefined) delete process.env["TRILLION_REPLAY_RETRY_MAX"]; else process.env["TRILLION_REPLAY_RETRY_MAX"] = prevRetryMax;
+        if (prevCaFile === undefined) delete process.env["TRILLION_CA_FILE"]; else process.env["TRILLION_CA_FILE"] = prevCaFile;
         _resetFetchUtilForTest();
         await close(proxy);
         await close(upstream);

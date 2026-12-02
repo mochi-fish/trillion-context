@@ -39,7 +39,7 @@ const CREATED_AT = 1_700_000_000_000;
 // Corpus default is PLAIN JSON (the recoverability default, #1080): a machine
 // with persist.zstd=true in its config file must not silently re-frame every
 // case. The `zstd` case flips this on for its own writes.
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // ── kernel engine (idioms lifted from tests/pins-storage-refactor.test.ts) ──
 
@@ -440,7 +440,7 @@ async function main(): Promise<void> {
 
     // ── zstd (BILIZSTD1 twin of folded) ─────────────────────────────────────
     {
-        process.env.BILI_PERSIST_ZSTD = "1";
+        process.env.TRILLION_PERSIST_ZSTD = "1";
         const e = newEngine();
         e.messages = makeMsgs(40);
         syncRefs(e);
@@ -458,7 +458,7 @@ async function main(): Promise<void> {
             description: "BILIZSTD1-framed write of the `folded` session — must load to the IDENTICAL digest",
 
         };
-        process.env.BILI_PERSIST_ZSTD = "0";
+        process.env.TRILLION_PERSIST_ZSTD = "0";
     }
 
     } finally {

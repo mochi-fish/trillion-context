@@ -23,7 +23,7 @@ import { sniffScanClient } from "./thirdparty-scan.js";
 // Read directly (wire literal) instead of via plugin.ts — same discipline as
 // codex-compact.ts / session-id.ts: importing plugin.ts back into the request
 // path would close an ESM cycle through loop/tag-echo-filter.ts.
-const BILI_PLUGIN_MARKER = "x-bili-plugin";
+const TRILLION_PLUGIN_MARKER = "x-bili-plugin";
 
 const FAMILY_CAP = 24;
 const UA_CAP_PER_FAMILY = 8;
@@ -47,7 +47,7 @@ function headerString(headers: Record<string, string | string[] | undefined>, na
  * the raw request headers. "mcp" is not a client name (MCP evidence flip,
  * #760b), so it falls through like in conflict-watch. */
 export function clientFamilyOf(headers: Record<string, string | string[] | undefined>): string {
-    const agent = headerString(headers, BILI_PLUGIN_MARKER);
+    const agent = headerString(headers, TRILLION_PLUGIN_MARKER);
     if (agent && agent !== "mcp") return agent;
     const sniffed = sniffScanClient(headers);
     if (sniffed) return sniffed;

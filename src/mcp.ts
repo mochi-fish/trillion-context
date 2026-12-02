@@ -4,7 +4,7 @@
 // exposes the manifest's ACP tools over stdio JSON-RPC, and forwards executes to
 // POST /__bili/plugin/tool. Claude Code passes its session id via the MCP
 // initialize request's _meta.ui.sessionId (documented SessionStart context);
-// we also accept BILI_CONVERSATION_ID env (codex spawn-time registration).
+// we also accept TRILLION_CONVERSATION_ID env (codex spawn-time registration).
 // #760: a fourth channel for hosts that share ONE shim across several
 // concurrent conversations (no env/meta session at all): every tool accepts an
 // optional conversation_id argument the model copies from the proxy's notes,
@@ -58,13 +58,13 @@ type McpToolDef = {
 // Claude Code passes the session id as an env var to MCP children (verified
 // against claude 2.1.227: CLAUDE_CODE_SESSION_ID) — and puts the SAME id on
 // every model request (x-claude-code-session-id), so binding is by identity.
-// BILI_CONVERSATION_ID (launcher-spawned hosts like codex) has no matching
+// TRILLION_CONVERSATION_ID (launcher-spawned hosts like codex) has no matching
 // request id — binding is headless (next NEW session).
 const DEFAULT_PROXY_ORIGIN = "http://127.0.0.1:8787";
 let warnedStaleRecord = false;
 
 export function resolveProxyOrigin(): string {
-    const fromEnv = process.env.BILI_MCP_PROXY?.trim();
+    const fromEnv = process.env.TRILLION_MCP_PROXY?.trim();
     if (fromEnv && fromEnv.length > 0) return fromEnv;
     const discovered = readProxyInstanceFile();
     if (discovered && /^https?:\/\/\S+$/.test(discovered.origin)) {
@@ -76,7 +76,7 @@ export function resolveProxyOrigin(): string {
         if (isProxyInstanceFile(discovered) && discovered.pid > 0 && !isPidAlive(discovered.pid)) {
             if (!warnedStaleRecord) {
                 warnedStaleRecord = true;
-                process.stderr.write(`[trillion-mcp] recorded trillion proxy (${discovered.origin}, pid ${discovered.pid}) is not running — falling back to ${DEFAULT_PROXY_ORIGIN}; set BILI_MCP_PROXY if your proxy listens elsewhere\n`);
+                process.stderr.write(`[trillion-mcp] recorded trillion proxy (${discovered.origin}, pid ${discovered.pid}) is not running — falling back to ${DEFAULT_PROXY_ORIGIN}; set TRILLION_MCP_PROXY if your proxy listens elsewhere\n`);
             }
             return DEFAULT_PROXY_ORIGIN;
         }
@@ -90,16 +90,16 @@ const TOOL_TIMEOUT_MS = 60_000;
 // compress-call HTTP wait — covers the non-budgeted work around the batch outside the
 // totalTimeoutMs clock (same rationale as src/agent/shared.ts).
 const TOOL_TIMEOUT_OVERHEAD_MARGIN_MS = 30_000;
-const CONVERSATION_FROM_ENV = process.env.CLAUDE_CODE_SESSION_ID?.trim() || process.env.BILI_CONVERSATION_ID?.trim() || undefined;
+const CONVERSATION_FROM_ENV = process.env.CLAUDE_CODE_SESSION_ID?.trim() || process.env.TRILLION_CONVERSATION_ID?.trim() || undefined;
 const IDENTITY_BINDING = Boolean(process.env.CLAUDE_CODE_SESSION_ID?.trim());
 // #656: hosts that resume a session (claude --resume forks a NEW session id)
 // do so after MCP children were spawned — the env-captured id goes stale and
 // every tool call 404s forever. When that exact failure is seen, adopt the
 // proxy's most-recent active conversation (status?fallback=latest) and retry
 // once. Only armed for identity-bound hosts (claude code); opt out with
-// BILI_MCP_NO_ORPHAN_ADOPT=1 when several host sessions share one proxy and
+// TRILLION_MCP_NO_ORPHAN_ADOPT=1 when several host sessions share one proxy and
 // the resumed one must not adopt a sibling's conversation.
-const ORPHAN_ADOPT = IDENTITY_BINDING && process.env.BILI_MCP_NO_ORPHAN_ADOPT !== "1";
+const ORPHAN_ADOPT = IDENTITY_BINDING && process.env.TRILLION_MCP_NO_ORPHAN_ADOPT !== "1";
 let manifestTools: McpToolDef[] = [];
 let manifestMaxToolDurationMs: number | undefined;
 let conversationId = CONVERSATION_FROM_ENV;
@@ -347,7 +347,7 @@ async function handleMessage(msg: {
                 await ensureManifest();
                 sendResult(id, { tools: manifestTools });
             } catch (err) {
-                sendError(id, -32003, `trillion proxy unreachable at ${resolveProxyOrigin()} (${err instanceof Error ? err.message : String(err)}) — start trillion or set BILI_MCP_PROXY`);
+                sendError(id, -32003, `trillion proxy unreachable at ${resolveProxyOrigin()} (${err instanceof Error ? err.message : String(err)}) — start trillion or set TRILLION_MCP_PROXY`);
             }
             return;
         }

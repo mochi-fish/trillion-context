@@ -135,7 +135,7 @@ test("buildGeminiEnv: wraps the rewrite target under /bili/, no proxy/CA env (GA
         base,
     );
     assert.equal(env.GOOGLE_GEMINI_BASE_URL, `${ORIGIN}/bili/https://generativelanguage.googleapis.com`);
-    assert.equal(env.BILLION_CONTEXT_PROXY, ORIGIN);
+    assert.equal(env.TRILLION_CONTEXT_PROXY, ORIGIN);
     assert.equal(env.GEMINI_API_KEY, "k");
     assert.equal(env.PATH, "/bin");
     assert.equal(env.HTTPS_PROXY, undefined);
@@ -163,7 +163,7 @@ test("buildIflowEnv: sets BOTH documented env spellings to the /bili/ wrapped up
     );
     assert.equal(env.IFLOW_BASE_URL, `${ORIGIN}/bili/https://apis.iflow.cn/v1`);
     assert.equal(env.IFLOW_baseUrl, env.IFLOW_BASE_URL);
-    assert.equal(env.BILLION_CONTEXT_PROXY, ORIGIN);
+    assert.equal(env.TRILLION_CONTEXT_PROXY, ORIGIN);
     assert.equal(env.HTTPS_PROXY, undefined);
 });
 
@@ -171,7 +171,7 @@ test("buildQwenEnv: HTTPS_PROXY + additive root CA + loopback NO_PROXY (undici E
     const env = buildQwenEnv(ORIGIN, "/ca/root-ca.pem", { HOME: "/home/u" });
     assert.equal(env.HTTPS_PROXY, ORIGIN);
     assert.equal(env.NODE_EXTRA_CA_CERTS, "/ca/root-ca.pem");
-    assert.equal(env.BILLION_CONTEXT_PROXY, ORIGIN);
+    assert.equal(env.TRILLION_CONTEXT_PROXY, ORIGIN);
     assert.equal(env.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(env.no_proxy, "localhost,127.0.0.1,::1");
     assert.equal(env.HOME, "/home/u");
@@ -187,7 +187,7 @@ test("buildAntigravityEnv: wraps CLOUD_CODE_URL under /bili/, no proxy/CA env (t
         base,
     );
     assert.equal(env.CLOUD_CODE_URL, `${ORIGIN}/bili/https://cloudcode-pa.googleapis.com`);
-    assert.equal(env.BILLION_CONTEXT_PROXY, ORIGIN);
+    assert.equal(env.TRILLION_CONTEXT_PROXY, ORIGIN);
     assert.equal(env.PATH, "/bin");
     assert.equal(env.HTTPS_PROXY, undefined);
     assert.equal(env.NODE_EXTRA_CA_CERTS, undefined);
@@ -209,7 +209,7 @@ test("launcherInjectMcp: gemini/iflow/qwen/antigravity stay wire-only (closed/un
         assert.equal(launcherInjectMcp({}, base), false);
     }
     assert.equal(launcherInjectMcp({}, "claude"), true);
-    assert.equal(launcherInjectMcp({ BILI_LAUNCHER_PLUGIN: "0" }, "claude"), false);
+    assert.equal(launcherInjectMcp({ TRILLION_LAUNCHER_PLUGIN: "0" }, "claude"), false);
 });
 
 test("readGeminiEnvConfig: captures user-exported GOOGLE_GEMINI_BASE_URL as relay source", () => {

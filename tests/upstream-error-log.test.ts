@@ -156,15 +156,15 @@ test("non-2xx upstream: oversized body passes through fully; snippet is capped a
 
 test("KeyRing model 429 throttles only the matching model; keyring_all_limited remains account-wide", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const seenModels: string[] = [];
     const modelError = JSON.stringify({
@@ -249,15 +249,15 @@ test("KeyRing model 429 throttles only the matching model; keyring_all_limited r
 
 test("v1internal outer model stays model-scoped after its request envelope is unwrapped", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const seenModels: string[] = [];
     const modelError = JSON.stringify({
@@ -337,15 +337,15 @@ test("v1internal outer model stays model-scoped after its request envelope is un
 
 test("Bili local model hold marker remains model-scoped when received by a chained relay", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const seenModels: string[] = [];
     const upstream = http.createServer((req, res) => {
@@ -402,15 +402,15 @@ test("Bili local model hold marker remains model-scoped when received by a chain
 
 test("passthrough model extraction covers large JSON and model-bearing URL paths", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const seenModels: string[] = [];
     const upstream = http.createServer((req, res) => {
@@ -496,15 +496,15 @@ test("passthrough model extraction covers large JSON and model-bearing URL paths
 });
 test("Anthropic-on-Vertex passthrough keeps the raw model-path throttle scope", async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const limitedModel = "claude-path@2025-01-01";
     const otherModel = "claude-path-b@2025-01-01";
@@ -564,15 +564,15 @@ test("Anthropic-on-Vertex passthrough keeps the raw model-path throttle scope", 
 
 test("an aborted relay probe releases only its owned token while preserving the model hold", { timeout: 5_000 }, async () => {
     const previousThrottle = {
-        BILI_THROTTLE_429: process.env.BILI_THROTTLE_429,
-        BILI_THROTTLE_429_MAX_CONSECUTIVE: process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE,
-        BILI_THROTTLE_429_BASE_DELAY_MS: process.env.BILI_THROTTLE_429_BASE_DELAY_MS,
-        BILI_THROTTLE_429_MAX_DELAY_MS: process.env.BILI_THROTTLE_429_MAX_DELAY_MS,
+        TRILLION_THROTTLE_429: process.env.TRILLION_THROTTLE_429,
+        TRILLION_THROTTLE_429_MAX_CONSECUTIVE: process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE,
+        TRILLION_THROTTLE_429_BASE_DELAY_MS: process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS,
+        TRILLION_THROTTLE_429_MAX_DELAY_MS: process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS,
     };
-    process.env.BILI_THROTTLE_429 = "1";
-    process.env.BILI_THROTTLE_429_MAX_CONSECUTIVE = "5";
-    process.env.BILI_THROTTLE_429_BASE_DELAY_MS = "1000";
-    process.env.BILI_THROTTLE_429_MAX_DELAY_MS = "8000";
+    process.env.TRILLION_THROTTLE_429 = "1";
+    process.env.TRILLION_THROTTLE_429_MAX_CONSECUTIVE = "5";
+    process.env.TRILLION_THROTTLE_429_BASE_DELAY_MS = "1000";
+    process.env.TRILLION_THROTTLE_429_MAX_DELAY_MS = "8000";
     _resetUpstreamThrottleForTest();
     const firstStarted = Promise.withResolvers<void>();
     const firstResponseClosed = Promise.withResolvers<void>();

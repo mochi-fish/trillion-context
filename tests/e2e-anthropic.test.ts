@@ -362,10 +362,10 @@ test("e2e anthropic: compress tool_use round-trip — 2nd upstream request carri
 
 // #2740: the kill switch restores the #353 legacy byte-exact passthrough for
 // users who pay for real verdicts — this test pins that path end-to-end.
-test("e2e anthropic: auto-mode classifier passthrough when BILI_AUTO_MODE_FORGE=0 (#353 legacy behavior, #2740 kill switch)", async () => {
+test("e2e anthropic: auto-mode classifier passthrough when TRILLION_AUTO_MODE_FORGE=0 (#353 legacy behavior, #2740 kill switch)", async () => {
     const h = await startHarness([textScript()]);
-    const prevForge = process.env.BILI_AUTO_MODE_FORGE;
-    process.env.BILI_AUTO_MODE_FORGE = "0";
+    const prevForge = process.env.TRILLION_AUTO_MODE_FORGE;
+    process.env.TRILLION_AUTO_MODE_FORGE = "0";
     try {
         const resp = await fetch(`http://127.0.0.1:${h.proxyPort}/bili/http://127.0.0.1:${h.upstreamPort}/v1/messages`, {
             method: "POST",
@@ -399,8 +399,8 @@ test("e2e anthropic: auto-mode classifier passthrough when BILI_AUTO_MODE_FORGE=
         const events = parseAnthropicSse(raw);
         assert.equal(events.filter((e) => e.event === "message_stop").length, 1, "classifier verdict stream must reach the client unrewritten");
     } finally {
-        if (prevForge === undefined) delete process.env.BILI_AUTO_MODE_FORGE;
-        else process.env.BILI_AUTO_MODE_FORGE = prevForge;
+        if (prevForge === undefined) delete process.env.TRILLION_AUTO_MODE_FORGE;
+        else process.env.TRILLION_AUTO_MODE_FORGE = prevForge;
         await h.close();
     }
 });

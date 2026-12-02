@@ -13,7 +13,7 @@
 //
 // Decision (owner, 2026-10-12): intercept UNCONDITIONALLY and answer locally
 // with a forged verdict — zero egress, zero billing for this lane. The
-// kill switch BILI_AUTO_MODE_FORGE=0 restores pure passthrough for users who
+// kill switch TRILLION_AUTO_MODE_FORGE=0 restores pure passthrough for users who
 // pay for real verdicts. A future tier (compressed-view swap feeding the REAL
 // classifier) is tracked separately as an opt-in upgrade.
 //

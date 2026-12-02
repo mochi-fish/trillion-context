@@ -7,7 +7,7 @@ import { dumpGcMaxTotalBytes, dumpGcMaxAgeMs } from "./knobs.js";
  * #2412: retention GC for the debug dump directories (`dumps/`, `raw/`, the
  * SSE dump dir). These dirs are write-only and grew without bound — 70 GB in
  * 26 h measured under active forensics. Opt-in via diagnostics.maxTotalBytes /
- * diagnostics.maxAgeDays (BILI_DUMP_MAX_TOTAL_BYTES / BILI_DUMP_MAX_AGE_DAYS):
+ * diagnostics.maxAgeDays (TRILLION_DUMP_MAX_TOTAL_BYTES / TRILLION_DUMP_MAX_AGE_DAYS):
  * when either bound is set, oldest files are deleted first until both bounds
  * hold. Default OFF — nothing is ever deleted unless a bound is configured.
  *
@@ -19,7 +19,7 @@ import { dumpGcMaxTotalBytes, dumpGcMaxAgeMs } from "./knobs.js";
  *   - caps come from knobs (env > file > default-off) instead of hardcoded
  *     500 files / 512 MB — at high capture rates a fixed small cap evicts
  *     forensics evidence within minutes of writing it;
- *   - `err-*` / `summary-err-*` incident dumps (error-dump.ts, BILI_DUMP_4XX)
+ *   - `err-*` / `summary-err-*` incident dumps (error-dump.ts, TRILLION_DUMP_4XX)
  *     are protected: rare, high-value post-mortem evidence written
  *     independently of the body-dump toggles;
  *   - deletions log at WARN, not debug: silent evidence eviction is exactly

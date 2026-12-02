@@ -54,8 +54,8 @@ test("planDshSpawn: win32 bare names and .cmd shims ride comspec /d /s /c", () =
 
 // — resolveDshBinary (#1732) ------------------------------------------
 
-test("resolveDshBinary: BILI_DSH_BIN override wins even when the path does not exist", () => {
-    assert.equal(resolveDshBinary({ BILI_DSH_BIN: "C:\\odd\\dsh.exe" }, "win32", () => false), "C:\\odd\\dsh.exe");
+test("resolveDshBinary: TRILLION_DSH_BIN override wins even when the path does not exist", () => {
+    assert.equal(resolveDshBinary({ TRILLION_DSH_BIN: "C:\\odd\\dsh.exe" }, "win32", () => false), "C:\\odd\\dsh.exe");
 });
 
 test("resolveDshBinary: win32 PATH hit returns the full path", () => {
@@ -269,7 +269,7 @@ test("refreshDshProfileBundles: one profile's failure does not stop the rest and
         const failLog = logs.find((l) => l.startsWith("warn") && l.includes("dsh profile a"));
         assert.ok(failLog, "expected a warn log for the failed profile");
         // #1675: error text renders the executed argv — no duplicated "plugin" token
-        assert.ok(failLog.endsWith(`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121 failed: boom — manual fix: run \`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121\` from a shell where \`dsh\` resolves (or point BILI_DSH_BIN at dsh's executable)`), failLog);
+        assert.ok(failLog.endsWith(`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121 failed: boom — manual fix: run \`dsh plugin --profile a add ${DSH_PACKAGE}@0.1.121\` from a shell where \`dsh\` resolves (or point TRILLION_DSH_BIN at dsh's executable)`), failLog);
         assert.ok(!failLog.includes("plugin plugin"), failLog);
         assert.ok(logs.some((l) => l.includes("refreshed 1 dsh profile bundle(s) to 0.1.121")));
     } finally {

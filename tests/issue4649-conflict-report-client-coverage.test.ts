@@ -14,7 +14,7 @@ import * as path from "node:path";
 import { buildDiagnostics } from "../src/web/diagnostics.js";
 import { clientFamilyOf, recentClientUas, recordClientUa, _resetClientUaRegistryForTest } from "../src/client-ua-registry.js";
 
-const ENV_KEYS = ["BILI_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
+const ENV_KEYS = ["TRILLION_CONFIG_FILE", "DSH_HOME", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"] as const;
 
 /** Pin every path-relevant env var (unset ones deleted, so homedir fallbacks
  * can never reach the real machine's dirs); restored in finally. */
@@ -44,7 +44,7 @@ function makeRoot(tag: string): string {
 // prepare-openai.ts + prepare-responses.ts local-auto-compact
 // detection/rebase, both intercepted forge forms, and the forge failure).
 const CODEX_LOG_LINES = [
-    "[ses_codex1] codex compaction_trigger request not intercepted (BILI_CODEX_COMPACT=pass) — forwarding verbatim (no preflight, no rebuild, no window clamp)",
+    "[ses_codex1] codex compaction_trigger request not intercepted (TRILLION_CODEX_COMPACT=pass) — forwarding verbatim (no preflight, no rebuild, no window clamp)",
     "[ses_codex1] codex local auto-compaction detected (320/771 covered ids retained) — rebasing ACP state onto the compacted history (#2372)",
     "[ses_codex1] codex compact intercepted (trigger form); forged SSE with 3 block summary(s), upstream not contacted",
     "[ses_codex1] codex compact intercepted (endpoint); forged history with 12 item(s), upstream not contacted",

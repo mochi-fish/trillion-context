@@ -32,9 +32,9 @@ process.env.XDG_CACHE_HOME = path.join(root, "cache");
 // #3619: the profile/pi lanes now pass through the update-policy gate before
 // the backoff logic — stagger 0/0 + an unroutable policy URL keep this suite
 // hermetic (same discipline as update-dsh-self-refresh.test.ts).
-process.env.BILI_UPDATE_STAGGER_MIN_MS = "0";
-process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
-process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+process.env.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+process.env.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
+process.env.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
 
 const {
     refreshDshDesktopCopy,
@@ -56,9 +56,9 @@ const { setLogCapture } = await import("../src/logger.ts");
 
 after(() => {
     delete process.env.XDG_CACHE_HOME;
-    delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-    delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
-    delete process.env.BILI_UPDATE_POLICY_URL;
+    delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+    delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
+    delete process.env.TRILLION_UPDATE_POLICY_URL;
     rmrf(root);
 });
 
@@ -412,7 +412,7 @@ test("pi lane: bounded retries, existing manual-fix warn preserved, success clea
         await refreshPiNpmCopy(installDir, opts, env, log);
         assert.equal(calls.length, 6);
         assert.equal(_installBackoffStateForTest()[key]?.count, 3, "third strike arms the cooldown");
-        assert.ok(lines.some((l) => l.includes("keeps failing") && l.includes("BILI_PI_BIN")), `expected the pi-specific actionable hint: ${lines.join(" | ")}`);
+        assert.ok(lines.some((l) => l.includes("keeps failing") && l.includes("TRILLION_PI_BIN")), `expected the pi-specific actionable hint: ${lines.join(" | ")}`);
         // the pre-existing manual-fix warn stays intact: one per failed spawn
         // (2 in the first phase + 3 here)
         assert.equal(lines.filter((l) => l.includes("manual fix: run `pi update --extension npm:@mochi-fish/trillion-context`")).length, 5, "every failed spawn keeps its manual-fix warn");

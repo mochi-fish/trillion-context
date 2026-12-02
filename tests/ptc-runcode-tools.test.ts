@@ -18,7 +18,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 import { defaultConfig } from "acp-kernel";
 import { handlePluginManifest } from "../src/plugin.ts";

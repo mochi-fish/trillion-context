@@ -5,7 +5,7 @@
 //   * primary carrier = kv rows {key → {at}} on shadow/full instances;
 //   * the legacy file (stateDir/upgrade-notices.json) stays as the read
 //     fallback until hydration completes AND as the sole carrier on legacy-
-//     only instances (no unified sidecar, e.g. BILI_ENCRYPTION_KEY opt-out);
+//     only instances (no unified sidecar, e.g. TRILLION_ENCRYPTION_KEY opt-out);
 //   * one-time migration: the first hydration imports any file keys into the
 //     store, after which a unified instance never writes the file again (the
 //     stale copy stays on disk, inert).

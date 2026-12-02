@@ -13,19 +13,19 @@ import { rmrf } from "./tmp-rm.ts";
 
 // #1135 wiring tests drive verifyAttachAndRecover against a dead target — cap
 // the routed-evidence grace so the probe fails fast instead of paying the 5s default.
-process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "30";
+process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "30";
 
 // #3501: a dev shell running omp through a launcher exports a live attach
-// target; verifyAttachAndRecover reads BILLION_CONTEXT_ATTACH explicitly, so
+// target; verifyAttachAndRecover reads TRILLION_CONTEXT_ATTACH explicitly, so
 // every suite below must start from a clean slate or it silently binds to the
 // real proxy instead of the mock it set up.
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 // #957 coexistence: markNativeHost must be set synchronously during module
 // evaluation so any in-process bili extension backs off in THIS process.
 test("module evaluation marks the process as a native omp host", () => {
-    assert.equal(process.env.BILLION_CONTEXT_NATIVE, "omp");
+    assert.equal(process.env.TRILLION_CONTEXT_NATIVE, "omp");
 });
 
 test("shouldBootstrapNativeOmp: true in a bare host with no bili env", () => {
@@ -33,24 +33,24 @@ test("shouldBootstrapNativeOmp: true in a bare host with no bili env", () => {
 });
 
 test("shouldBootstrapNativeOmp: false when the plugin or native mode is opted out", () => {
-    assert.equal(shouldBootstrapNativeOmp({ BILLION_CONTEXT_PLUGIN: "0" }), false);
-    assert.equal(shouldBootstrapNativeOmp({ BILI_NATIVE_OMP: "0" }), false);
-    assert.equal(shouldBootstrapNativeOmp({ BILI_NATIVE_PI: "0" }), true, "another host's opt-out does not affect omp");
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_CONTEXT_PLUGIN: "0" }), false);
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_NATIVE_OMP: "0" }), false);
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_NATIVE_PI: "0" }), true, "another host's opt-out does not affect omp");
 });
 
 test("shouldBootstrapNativeOmp: false when a bili launch already owns a proxy", () => {
-    assert.equal(shouldBootstrapNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }), false);
-    assert.equal(shouldBootstrapNativeOmp({ BILLION_CONTEXT_PROXY: "  " }), true);
-    assert.equal(shouldBootstrapNativeOmp({ BILI_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), false);
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }), false);
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_CONTEXT_PROXY: "  " }), true);
+    assert.equal(shouldBootstrapNativeOmp({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), false);
 });
 
 test("ompTrafficRidesBili: true for self-bootstrap, launcher proxy, /bili/ rewrites", () => {
     assert.equal(ompTrafficRidesBili({}), true, "bare host: gate passes, self-bootstrap will own the proxy");
-    assert.equal(ompTrafficRidesBili({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher/MITM launch");
-    assert.equal(ompTrafficRidesBili({ BILI_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), true, "/bili/-rewrite launch");
-    assert.equal(ompTrafficRidesBili({ BILI_NATIVE_OMP: "0", BILLION_CONTEXT_PROXY: "  " }), false, "opted out + blank proxy — traffic goes direct");
-    assert.equal(ompTrafficRidesBili({ BILI_NATIVE_OMP: "0" }), false, "opted out — traffic goes direct");
-    assert.equal(ompTrafficRidesBili({ BILI_NATIVE_OMP: "0", BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher wins over the native opt-out");
+    assert.equal(ompTrafficRidesBili({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher/MITM launch");
+    assert.equal(ompTrafficRidesBili({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), true, "/bili/-rewrite launch");
+    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "  " }), false, "opted out + blank proxy — traffic goes direct");
+    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0" }), false, "opted out — traffic goes direct");
+    assert.equal(ompTrafficRidesBili({ TRILLION_NATIVE_OMP: "0", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), true, "launcher wins over the native opt-out");
 });
 
 test("#1774 first-event timeout value: default when unset, user-pinned values (incl. 0) win", () => {
@@ -188,44 +188,44 @@ test("ompPluginLoadedFrom: launcher skips -e only for a loadable entry (either f
     if (fs.existsSync(NATIVE_ENTRY)) assert.equal(ompPluginLoadedFrom(home), true, "loadable native entry counts");
 }));
 
-// —— #1795: preset BILLION_CONTEXT_PROXY is an attach target, never a stand-down ——
+// —— #1795: preset TRILLION_CONTEXT_PROXY is an attach target, never a stand-down ——
 
 test("planNativeOmp: default is spawn; opt-out and /bili/ launches are off", () => {
     assert.deepEqual(planNativeOmp({}), { mode: "spawn" });
-    assert.deepEqual(planNativeOmp({ BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeOmp({ BILI_NATIVE_OMP: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeOmp({ BILI_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), { mode: "off" });
+    assert.deepEqual(planNativeOmp({ TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeOmp({ TRILLION_NATIVE_OMP: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeOmp({ TRILLION_PROVIDER_REWRITES: '{"vllm":"http://127.0.0.1:1/bili/http://x"}' }), { mode: "off" });
 });
 
-test("planNativeOmp: a preset BILLION_CONTEXT_PROXY is an attach target, not a stand-down", () => {
+test("planNativeOmp: a preset TRILLION_CONTEXT_PROXY is an attach target, not a stand-down", () => {
     // #1795 regression: the pseudo-attach hole used to resolve a preset proxy
     // to "off" (gate closed), disarming the fetch intercept entirely so every
     // model request went direct and uncompressed.
     assert.deepEqual(
-        planNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
+        planNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:36485" },
     );
     assert.deepEqual(
-        planNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485/" }),
+        planNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485/" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:36485" },
     );
     // kill switches and a /bili/ launch still win over the preset
-    assert.deepEqual(planNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILI_PROVIDER_REWRITES: "{}" }), { mode: "off" });
+    assert.deepEqual(planNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_PROVIDER_REWRITES: "{}" }), { mode: "off" });
     // a garbage / blank preset falls back to spawn (self-managed), never dead-off
-    assert.deepEqual(planNativeOmp({ BILLION_CONTEXT_PROXY: "garbage" }), { mode: "spawn" });
-    assert.deepEqual(planNativeOmp({ BILLION_CONTEXT_PROXY: "  " }), { mode: "spawn" });
+    assert.deepEqual(planNativeOmp({ TRILLION_CONTEXT_PROXY: "garbage" }), { mode: "spawn" });
+    assert.deepEqual(planNativeOmp({ TRILLION_CONTEXT_PROXY: "  " }), { mode: "spawn" });
 });
 
-test("planNativeOmp: explicit BILLION_CONTEXT_ATTACH wins over the env preset", () => {
+test("planNativeOmp: explicit TRILLION_CONTEXT_ATTACH wins over the env preset", () => {
     assert.deepEqual(
-        planNativeOmp({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", BILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
+        planNativeOmp({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:36485", TRILLION_CONTEXT_ATTACH: "http://10.0.0.5:9000" }),
         { mode: "attach", attachOrigin: "http://10.0.0.5:9000" },
     );
 });
 
 test("#1135 wiring: a dead attach target falls back to a spawned proxy", async () => {
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     try {
         _resetNativeStateForTest();
         let spawned = 0;
@@ -240,16 +240,16 @@ test("#1135 wiring: a dead attach target falls back to a spawned proxy", async (
         const landed = await _stateRespawnForTest()!();
         assert.equal(landed, "http://127.0.0.1:7777");
         assert.ok(spawned >= 1);
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:7777");
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:7777");
     } finally {
-        if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
         _resetNativeStateForTest();
     }
 });
 
 test("#1135 wiring: a healthy attach target stays attached (no migration, no spawn)", async () => {
-    const savedProxy = process.env.BILLION_CONTEXT_PROXY;
+    const savedProxy = process.env.TRILLION_CONTEXT_PROXY;
     const server = createServer((req, res) => {
         if (req.url === "/__bili/plugin/manifest") {
             res.setHeader("content-type", "application/json");
@@ -272,11 +272,11 @@ test("#1135 wiring: a healthy attach target stays attached (no migration, no spa
         const landed = await _stateRespawnForTest()!();
         assert.equal(landed, `http://127.0.0.1:${port}`, "healthy target resolves to itself");
         assert.equal(spawned, 0, "no fallback spawn for a healthy target");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, `http://127.0.0.1:${port}`);
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, `http://127.0.0.1:${port}`);
     } finally {
         server.close();
-        if (savedProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = savedProxy;
+        if (savedProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = savedProxy;
         _resetNativeStateForTest();
     }
 });
@@ -315,7 +315,7 @@ test("#3501 wiring: pre-planted routed evidence from an admin-gated origin does 
     const model = await startGatedModelOrigin();
     try {
         _resetNativeStateForTest();
-        process.env.BILLION_CONTEXT_ATTACH = attachOrigin;
+        process.env.TRILLION_CONTEXT_ATTACH = attachOrigin;
         _noteRoutedForTest(`${model.origin}/bili/${R3501_UPSTREAM}`);
         let spawned = 0;
         _setSpawnForTest(async () => {
@@ -327,13 +327,13 @@ test("#3501 wiring: pre-planted routed evidence from an admin-gated origin does 
         assert.equal(landed, attachOrigin, "recovery probes the explicit plugin endpoint, not the model-only origin");
         assert.equal(spawned, 0, "a second proxy must not be spawned for an API-only model route");
         assert.equal(model.manifestHits(), 0, "pre-existing model-route evidence must not override explicit attach");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, attachOrigin);
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, attachOrigin);
     } finally {
         attach.closeAllConnections?.();
         attach.close();
         model.close();
-        delete process.env.BILLION_CONTEXT_ATTACH;
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_ATTACH;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         _setSpawnForTest(undefined);
         _resetNativeStateForTest();
     }
@@ -354,7 +354,7 @@ test("#3501 wiring: late routed evidence from an admin-gated origin does not reb
     const model = await startGatedModelOrigin();
     try {
         _resetNativeStateForTest();
-        process.env.BILLION_CONTEXT_ATTACH = attachOrigin;
+        process.env.TRILLION_CONTEXT_ATTACH = attachOrigin;
         let spawned = 0;
         _setSpawnForTest(async () => {
             spawned++;
@@ -369,14 +369,14 @@ test("#3501 wiring: late routed evidence from an admin-gated origin does not reb
             await new Promise((r) => setTimeout(r, 10));
         }
         assert.equal(model.manifestHits(), 1, "the hook liveness-probes the late routed origin exactly once");
-        assert.equal(process.env.BILLION_CONTEXT_PROXY, attachOrigin, "a failing probe must not rebind off the healthy explicit endpoint");
+        assert.equal(process.env.TRILLION_CONTEXT_PROXY, attachOrigin, "a failing probe must not rebind off the healthy explicit endpoint");
         assert.equal(spawned, 0);
     } finally {
         attach.closeAllConnections?.();
         attach.close();
         model.close();
-        delete process.env.BILLION_CONTEXT_ATTACH;
-        delete process.env.BILLION_CONTEXT_PROXY;
+        delete process.env.TRILLION_CONTEXT_ATTACH;
+        delete process.env.TRILLION_CONTEXT_PROXY;
         _setSpawnForTest(undefined);
         _resetNativeStateForTest();
     }

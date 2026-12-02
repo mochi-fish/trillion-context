@@ -11,9 +11,9 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 // #3128: the oversized-decompressed-body 413 below is asserted at the LEGACY caps. Pin the
 // knobs to the old 100/200/100 MiB values so this stays independent of the new 5 GiB shipped
 // defaults (covered by knobs-config-precedence); small bodies in the other tests are unaffected.
-process.env.BILI_RECEIVE_BODY_BYTES = "104857600";
-process.env.BILI_DECODED_BODY_BYTES = "209715200";
-process.env.BILI_OUTBOUND_BODY_BYTES = "104857600";
+process.env.TRILLION_RECEIVE_BODY_BYTES = "104857600";
+process.env.TRILLION_DECODED_BODY_BYTES = "209715200";
+process.env.TRILLION_OUTBOUND_BODY_BYTES = "104857600";
 
 type Captured = { url: string; headers: http.IncomingHttpHeaders; body: Buffer };
 

@@ -28,7 +28,7 @@ import { assertPortDead } from "./port-race.ts";
 // through the proxy against a dead, then recovered, upstream), and the rendered
 // banner (real client IIFE in a VM, including dismiss-per-instance semantics).
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 function close(server: http.Server): Promise<void> {
     return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));

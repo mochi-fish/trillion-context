@@ -4,7 +4,7 @@
 // decision it must be EXPOSED, not silently absorbed, and NOT auto-repaired:
 //   - runtime: the V2 native route warns once per (session, origin) with a
 //     fix-it guide; an explicit pin of the SAME origin
-//     (BILLION_CONTEXT_PROXY pointing at the proxy the URLs already ride)
+//     (TRILLION_CONTEXT_PROXY pointing at the proxy the URLs already ride)
 //     stays silent;
 //   - the request itself is left on the plain-proxy path it already encodes:
 //     no rewrite, no plugin stamping (s.proxyBase stays unset);
@@ -77,8 +77,8 @@ function spawnState(): NativeInterceptState {
 }
 
 test("#1958: conflicting pre-routed URL warns once per (session, origin), request untouched", async () => {
-    const prev = process.env.BILLION_CONTEXT_PROXY;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
+    delete process.env.TRILLION_CONTEXT_PROXY;
     try {
         const route = createNativeRoute(spawnState());
         const s: V2State = {};
@@ -97,14 +97,14 @@ test("#1958: conflicting pre-routed URL warns once per (session, origin), reques
         assert.equal(terminal.length, 0, "#2831: the warning must not reach the terminal surface");
         assert.equal(s.proxyBase, undefined, "the plugin never claims routing of pre-routed URLs");
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prev;
     }
 });
 
 test("#1958: an explicit pin of the SAME origin is the supported attach posture — silent", async () => {
-    const prev = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = BAKED;
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = BAKED;
     try {
         const state: NativeInterceptState = { origin: BAKED, ready: Promise.resolve(BAKED), attach: true };
         const s: V2State = {};
@@ -115,14 +115,14 @@ test("#1958: an explicit pin of the SAME origin is the supported attach posture 
         assert.equal(first.file.length, 0, "benign explicit pin must not warn");
         assert.equal(first.terminal.length, 0, "#2831: nothing reaches the terminal surface");
         // Trailing slash / default-port spelling differences normalize away.
-        process.env.BILLION_CONTEXT_PROXY = `${BAKED}/`;
+        process.env.TRILLION_CONTEXT_PROXY = `${BAKED}/`;
         const s2: V2State = {};
         const second = await capturedWarnings(async () => {
             await createNativeRoute(state)(routedEvent("ses_pin"), s2);
         });
         assert.equal(second.file.length, 0);
         assert.equal(second.terminal.length, 0);
-        process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:80";
+        process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:80";
         const s3: V2State = {};
         const third = await capturedWarnings(async () => {
             await createNativeRoute({ origin: "http://127.0.0.1", ready: Promise.resolve("http://127.0.0.1") })(routedEvent("ses_pin", "http://127.0.0.1:80/bili/http://example.invalid/v1/chat/completions"), s3);
@@ -130,14 +130,14 @@ test("#1958: an explicit pin of the SAME origin is the supported attach posture 
         assert.equal(third.file.length, 0, "default ports fold in URL.origin comparison");
         assert.equal(third.terminal.length, 0);
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prev;
     }
 });
 
 test("#1958: attach to a DIFFERENT origin than the baked URL warns (real conflict)", async () => {
-    const prev = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:7777";
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:7777";
     try {
         const state: NativeInterceptState = { origin: "http://127.0.0.1:7777", ready: Promise.resolve("http://127.0.0.1:7777"), attach: true };
         const s: V2State = {};
@@ -148,14 +148,14 @@ test("#1958: attach to a DIFFERENT origin than the baked URL warns (real conflic
         assert.equal(terminal.length, 0, "#2831: the warning must not reach the terminal surface");
         assert.equal(s.proxyBase, undefined, "the pinned channel is left on its own path — no stamping, no rewrite");
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prev;
     }
 });
 
 test("#1958: non-model /bili/ traffic and /__bili/health never warn", async () => {
-    const prev = process.env.BILLION_CONTEXT_PROXY;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    const prev = process.env.TRILLION_CONTEXT_PROXY;
+    delete process.env.TRILLION_CONTEXT_PROXY;
     try {
         const s: V2State = {};
         const { file, terminal } = await capturedWarnings(async () => {
@@ -165,7 +165,7 @@ test("#1958: non-model /bili/ traffic and /__bili/health never warn", async () =
         assert.equal(file.length, 0, "only model API URLs carry the routing claim");
         assert.equal(terminal.length, 0);
     } finally {
-        if (prev === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prev;
     }
 });

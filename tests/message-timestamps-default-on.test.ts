@@ -1,5 +1,5 @@
 // #4313 default-on follow-up (nails the PRODUCTION default end-to-end):
-// with no BILI_MESSAGE_TIMESTAMPS in the environment and a realistic user
+// with no TRILLION_MESSAGE_TIMESTAMPS in the environment and a realistic user
 // config file that does NOT mention compress.messageTimestamps, every
 // production call site must resolve ON:
 //   - src/server.ts createCore(...) → { timestamps: true }
@@ -23,8 +23,8 @@ const SANDBOX = mkdtempSync(path.join(tmpdir(), "bili-4313-defaulton-"));
 // A believable user config: unrelated keys present, NO messageTimestamps key.
 const USER_CONFIG = path.join(SANDBOX, "billion-context.json");
 
-const PREV_ENV = process.env.BILI_MESSAGE_TIMESTAMPS;
-const PREV_CFG = process.env.BILI_CONFIG_FILE;
+const PREV_ENV = process.env.TRILLION_MESSAGE_TIMESTAMPS;
+const PREV_CFG = process.env.TRILLION_CONFIG_FILE;
 
 before(() => {
     writeFileSync(USER_CONFIG, JSON.stringify({
@@ -34,16 +34,16 @@ before(() => {
 });
 
 after(() => {
-    if (PREV_ENV === undefined) delete process.env.BILI_MESSAGE_TIMESTAMPS;
-    else process.env.BILI_MESSAGE_TIMESTAMPS = PREV_ENV;
-    if (PREV_CFG === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = PREV_CFG;
+    if (PREV_ENV === undefined) delete process.env.TRILLION_MESSAGE_TIMESTAMPS;
+    else process.env.TRILLION_MESSAGE_TIMESTAMPS = PREV_ENV;
+    if (PREV_CFG === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = PREV_CFG;
     rmSync(SANDBOX, { recursive: true, force: true });
 });
 
 test("production default: scrubbed env + config without the key ⇒ ON at every exit", () => {
-    delete process.env.BILI_MESSAGE_TIMESTAMPS; // defeat the suite's ambient pin
-    process.env.BILI_CONFIG_FILE = USER_CONFIG;
+    delete process.env.TRILLION_MESSAGE_TIMESTAMPS; // defeat the suite's ambient pin
+    process.env.TRILLION_CONFIG_FILE = USER_CONFIG;
     try {
         const fileCompress = loadConfigFile().compress;
         // the exact production expression (server.ts / stream.ts / external-summary-surface.ts)
@@ -54,20 +54,20 @@ test("production default: scrubbed env + config without the key ⇒ ON at every 
         assert.equal(sections?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED);
         assert.equal(sections?.howToCompress, LEAN_HOW_TO_COMPRESS_TIMESTAMPED);
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
     }
 });
 
 test("opt-out still honored through the same production expression (file false, no env)", () => {
     writeFileSync(USER_CONFIG, JSON.stringify({ compress: { promptPack: "lean", messageTimestamps: false } }), "utf8");
-    delete process.env.BILI_MESSAGE_TIMESTAMPS;
-    process.env.BILI_CONFIG_FILE = USER_CONFIG;
+    delete process.env.TRILLION_MESSAGE_TIMESTAMPS;
+    process.env.TRILLION_CONFIG_FILE = USER_CONFIG;
     try {
         assert.equal(resolveMessageTimestamps(loadConfigFile().compress), false);
         // and zero prompt divergence when off
         const sections = { howToCompress: LEAN_HOW_TO_COMPRESS };
         assert.equal(messageTimestampSections(sections), sections);
     } finally {
-        process.env.BILI_CONFIG_FILE = path.join(SANDBOX, "absent.json");
+        process.env.TRILLION_CONFIG_FILE = path.join(SANDBOX, "absent.json");
     }
 });

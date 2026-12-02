@@ -61,9 +61,9 @@ function assertTestOwned(file: string, root: string): void {
 
 test("conflictScanEnabled defaults on, honors 0/false", () => {
     assert.equal(conflictScanEnabled({}), true);
-    assert.equal(conflictScanEnabled({ BILI_CONFLICT_SCAN: "1" }), true);
-    assert.equal(conflictScanEnabled({ BILI_CONFLICT_SCAN: "0" }), false);
-    assert.equal(conflictScanEnabled({ BILI_CONFLICT_SCAN: "false" }), false);
+    assert.equal(conflictScanEnabled({ TRILLION_CONFLICT_SCAN: "1" }), true);
+    assert.equal(conflictScanEnabled({ TRILLION_CONFLICT_SCAN: "0" }), false);
+    assert.equal(conflictScanEnabled({ TRILLION_CONFLICT_SCAN: "false" }), false);
 });
 
 test("sniffScanClient identifies clients from wire headers", () => {
@@ -281,7 +281,7 @@ test("#920/#2045: bili's own sibling compressors are design-benign only under th
     assert.equal(isDesignBenign(ocKnown, undefined), false, "wire mode: still a conflict");
     assert.equal(isDesignBenign(ocKnown, "pi"), false);
     const piKnown: ThirdPartyFinding = { client: "pi", entry: "npm:billion-context-pi", source: "/h/.pi/agent/settings.json", match: "known", knownId: "billion-context-pi" };
-    assert.equal(isDesignBenign(piKnown, "pi"), true, "#2045: stands down via BILLION_CONTEXT_NATIVE/PROXY — no web popup");
+    assert.equal(isDesignBenign(piKnown, "pi"), true, "#2045: stands down via TRILLION_CONTEXT_NATIVE/PROXY — no web popup");
     assert.equal(isDesignBenign(piKnown, undefined), false, "wire/plain-proxy mode: still a conflict");
     assert.equal(isDesignBenign(piKnown, "opencode"), false);
     const suspected: ThirdPartyFinding = { client: "opencode", entry: "acp-helper", source: "global", match: "keyword" };

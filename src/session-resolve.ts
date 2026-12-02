@@ -163,13 +163,13 @@ function maxAlignedFragRun(kindsA: string[], fragsA: string[], kindsB: string[],
 const CONTINUATION_MIN_RUN = 8;
 
 // #5719 E5: the #3733 authored-checkpoint identity header, as FORGED by
-// src/server/dsh-authored-compaction.ts (BILI_SNAPSHOT_TAG_PREFIX). Pinned
+// src/server/dsh-authored-compaction.ts (SNAPSHOT_TAG_PREFIX). Pinned
 // locally instead of imported: this module must stay server-free (the wiring
 // direction is handle.ts → here), and the version-pin doctrine
 // (src/server/dsh-compaction-guard.ts header) wants detector constants local.
 // If the producer's bytes drift the scan degrades to a MISS — the pre-#5719
 // fork behavior — never to a false claim.
-const BILI_SNAPSHOT_CONV_RE = /\x3c(?:bili|trillion)-snapshot v1 [^\x3e]*\bconv="([^"]+)"/;
+const TRILLION_SNAPSHOT_CONV_RE = /\x3c(?:bili|trillion)-snapshot v1 [^\x3e]*\bconv="([^"]+)"/;
 
 /** #5719 E5: does the FIRST user message carry our own authored-checkpoint
  *  identity header declaring exactly `rawId`? A full compaction erases every
@@ -197,7 +197,7 @@ function selfCheckpointDeclares(history: unknown, rawId: string): boolean {
                 }
             }
         }
-        const hit = BILI_SNAPSHOT_CONV_RE.exec(text);
+        const hit = TRILLION_SNAPSHOT_CONV_RE.exec(text);
         return hit !== null && hit[1] === rawId;
     }
     return false;

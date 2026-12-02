@@ -26,7 +26,7 @@ export const CONFLICT_LEDGER_MAX = 20;
 /** #2102: events newer than this count as ACTIVE (live double-compression
  *  risk); older ones are historical stock. Internal constant — deliberately
  *  NOT a config knob (config surface is owner-gated). The 7-day yardstick
- *  matches BILI_SESSION_GC_MAX_AGE_DAYS so "stale" means the same thing
+ *  matches TRILLION_SESSION_GC_MAX_AGE_DAYS so "stale" means the same thing
  *  everywhere in bili. */
 export const CONFLICT_ACTIVE_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -124,7 +124,7 @@ export const CONFLICT_DOCS_POINTER = 'CONFIGURATION.md → "Detecting other comp
 
 // #2219: one-line per-client remediation for the conflict surfaces. Each entry
 // mirrors its doc anchor (README opencode section / CONFIGURATION.md claude
-// auto-compact alignment + BILI_CODEX_COMPACT / pi·omp carriage evidence
+// auto-compact alignment + TRILLION_CODEX_COMPACT / pi·omp carriage evidence
 // #851/#1382); keep each entry ONE line — these render inline in acp_status
 // text, the web banner, and launcher stderr.
 export function conflictRemediation(client: string | undefined): string {
@@ -134,7 +134,7 @@ export function conflictRemediation(client: string | undefined): string {
         case "claude":
             return "launch through trillion claude (it aligns CLAUDE_CODE_AUTO_COMPACT_WINDOW automatically), or set CLAUDE_CODE_AUTO_COMPACT_WINDOW to trillion's effective window yourself";
         case "codex":
-            return "BILI_CODEX_COMPACT=intercept by default: trillion intercepts codex compaction in every form — explicit (/compact, /responses/compact, compaction_trigger) and the inline auto-compact that transits as an ordinary turn detected by its SUMMARIZATION_PROMPT template (#3008) — if you set pass, remove the override; a compaction trillion merely observed (pass/gate) is rebased post-hoc (#2372)";
+            return "TRILLION_CODEX_COMPACT=intercept by default: trillion intercepts codex compaction in every form — explicit (/compact, /responses/compact, compaction_trigger) and the inline auto-compact that transits as an ordinary turn detected by its SUMMARIZATION_PROMPT template (#3008) — if you set pass, remove the override; a compaction trillion merely observed (pass/gate) is rebased post-hoc (#2372)";
         case "pi":
         case "omp":
             return "the trillion extension cancels the client's native auto-compaction while it carries the conversation — seeing this suggests missing carriage evidence or an old version; report client + trillion version";
@@ -226,7 +226,7 @@ export function formatConflictSection(events: ConflictEvent[], now: number = Dat
     //   unconfirmed signals      -> "cause not identified" framing, never imperative
     let advice: string;
     if (meaningful.length === 0) {
-        advice = "Every event above names trillion's OWN sibling extension (billion-context-pi / opencode-acp) or a verified non-compressing plugin (a read-only viewer/tool, or a protocol adapter whose name merely collides with a compression keyword — e.g. 'acp' meaning Agent Client Protocol): while trillion drives the session the sibling stands down automatically (BILLION_CONTEXT_NATIVE marker in native mode, /bili/ baseUrl self-check otherwise) and the verified plugin does not compress anything, so no second compressor is active. Verify your bili/sibling versions are recent, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear.";
+        advice = "Every event above names trillion's OWN sibling extension (billion-context-pi / opencode-acp) or a verified non-compressing plugin (a read-only viewer/tool, or a protocol adapter whose name merely collides with a compression keyword — e.g. 'acp' meaning Agent Client Protocol): while trillion drives the session the sibling stands down automatically (TRILLION_CONTEXT_NATIVE marker in native mode, /bili/ baseUrl self-check otherwise) and the verified plugin does not compress anything, so no second compressor is active. Verify your bili/sibling versions are recent, then clear this ledger — Web UI conflict banner / session page, or POST /__bili/conflicts/clear.";
     } else if (foreignConfirmed) {
         advice = activeConfirmed
             ? "Keep exactly ONE compressor per conversation: remove/disable the other plugin (or its native auto-compaction), then start a fresh session."

@@ -16,7 +16,7 @@ const DSH_PKG = "node_modules/@deepseek-ai/dsh/package.json";
 
 test("DSH_BUILD_CHECK matches the CI e2e anchor identity", () => {
     assert.equal(DSH_BUILD_CHECK.pkgId, "@deepseek-ai/dsh");
-    assert.equal(DSH_BUILD_CHECK.knobEnv, "BILI_DSH_MAX_TESTED_VERSION");
+    assert.equal(DSH_BUILD_CHECK.knobEnv, "TRILLION_DSH_MAX_TESTED_VERSION");
     assert.equal(DSH_BUILD_CHECK.defaultMaxTested, "0.2.0-rc.2"); // ci-e2e-dsh-native.yml anchor
 });
 

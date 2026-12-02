@@ -31,7 +31,7 @@ import { renderForgedSummary, buildPromptForgeBody } from "../codex-compact.js";
 
 /** Identity header prefix of an authored checkpoint. Angle brackets
  *  hex-escaped per KDD #2 (see dsh-compaction-guard.ts). */
-export const BILI_SNAPSHOT_TAG_PREFIX = "\x3cbili-snapshot v1 ";
+export const SNAPSHOT_TAG_PREFIX = "\x3cbili-snapshot v1 ";
 /** trillion-context: the spelling a later release may write; recognised now,
  *  never written by this one (history keeps whatever was written). */
 const TRILLION_SNAPSHOT_TAG_PREFIX = "\x3ctrillion-snapshot v1 ";
@@ -46,7 +46,7 @@ const TRILLION_SNAPSHOT_TAG_PREFIX = "\x3ctrillion-snapshot v1 ";
 export function renderDshAuthoredCheckpoint(session: { id: string; state: { messageRefs: { byRaw: Record<string, unknown> }; blocks: readonly { blockId: string; active: boolean; summary: string; topic?: string }[] } }): string {
     const active = session.state.blocks.filter((b) => b.active);
     const seq = Object.keys(session.state.messageRefs.byRaw).length;
-    const header = `${BILI_SNAPSHOT_TAG_PREFIX}conv="${session.id}" seq="${seq}" blocks="${active.map((b) => b.blockId).join("+")}" />`;
+    const header = `${SNAPSHOT_TAG_PREFIX}conv="${session.id}" seq="${seq}" blocks="${active.map((b) => b.blockId).join("+")}" />`;
     if (active.length === 0) return header;
     return [header, ...active.map((b) => renderForgedSummary(b))].join("\n\n");
 }
@@ -64,7 +64,7 @@ export function carriesBiliSnapshotCheckpoint(
         if (m.role !== "user" || (m.contentType !== undefined && m.contentType !== "text")) continue;
         if (knownIds !== undefined && typeof m.id === "string" && knownIds.has(m.id)) continue;
         const text = typeof m.text === "string" && m.text !== "" ? m.text : contentText(m.content);
-        if (text !== "" && (text.includes(BILI_SNAPSHOT_TAG_PREFIX) || text.includes(TRILLION_SNAPSHOT_TAG_PREFIX))) return true;
+        if (text !== "" && (text.includes(SNAPSHOT_TAG_PREFIX) || text.includes(TRILLION_SNAPSHOT_TAG_PREFIX))) return true;
     }
     return false;
 }

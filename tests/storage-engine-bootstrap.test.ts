@@ -23,7 +23,7 @@
  *                      runtime never inherits the wrong binding.
  *   EXTRACTOR        — include filtering, required-file validation, path
  *                      traversal rejection, symlink rejection, non-gzip input.
- *   KNOB             — BILI_SQLITE_AUTO_DOWNLOAD > storage.sqliteAutoDownload
+ *   KNOB             — TRILLION_SQLITE_AUTO_DOWNLOAD > storage.sqliteAutoDownload
  *                      > default-true precedence matrix.
  *
  * Everything is local: the registry is a loopback HTTP server serving a
@@ -72,13 +72,13 @@ import { resolveSqliteAutoDownload } from "../src/knobs.ts";
 // Same hermeticity contract as storage-engine-proofs.test.ts: a developer
 // machine's real config/cache/env must not leak into these tests.
 const HERMETIC_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "bili-boot-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC_ROOT, "no-config.json");
 // Absent everywhere now resolves to the full DEFAULT (#3818 flip; before that the
 // #2815 rollout flip made shadow the default);
 // this suite needs the explicit legacy baseline (per-test legs override it).
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-delete process.env.BILI_SQLITE_AUTO_DOWNLOAD;
-delete process.env.BILI_UPDATE_REGISTRY;
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+delete process.env.TRILLION_SQLITE_AUTO_DOWNLOAD;
+delete process.env.TRILLION_UPDATE_REGISTRY;
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -225,21 +225,21 @@ function resetAllSeams(): void {
     resetEngineBootstrapForTests();
 }
 
-const UNIFIED_ENV = { BILI_STORAGE_UNIFIED: "full" };
+const UNIFIED_ENV = { TRILLION_STORAGE_UNIFIED: "full" };
 
 async function withRegistry(base: string, fn: () => Promise<void>): Promise<void> {
     // #3338: the engine download now walks a mirror list (configured first,
     // then builtin npm + npmmirror). Pin the list to this one mock so the
     // pre-mirror-era tests stay hermetic — a failing configured mock must
     // fail the bootstrap instead of falling through to the real registries.
-    const prev = process.env.BILI_UPDATE_REGISTRY;
-    process.env.BILI_UPDATE_REGISTRY = base;
+    const prev = process.env.TRILLION_UPDATE_REGISTRY;
+    process.env.TRILLION_UPDATE_REGISTRY = base;
     setEngineMirrorsForTests([base]);
     try {
         await fn();
     } finally {
-        if (prev === undefined) delete process.env.BILI_UPDATE_REGISTRY;
-        else process.env.BILI_UPDATE_REGISTRY = prev;
+        if (prev === undefined) delete process.env.TRILLION_UPDATE_REGISTRY;
+        else process.env.TRILLION_UPDATE_REGISTRY = prev;
         setEngineMirrorsForTests(null);
     }
 }
@@ -635,7 +635,7 @@ test("bootstrap: disabled knob gates the fetch (cached copies would still be use
         setSqliteProbeOverridesForTests({ builtin: false, host: false });
         reg = await startMockRegistry(tgz);
         await withRegistry(reg.base, async () => {
-            const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV, BILI_SQLITE_AUTO_DOWNLOAD: "0" } });
+            const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV, TRILLION_SQLITE_AUTO_DOWNLOAD: "0" } });
             assert.equal(out.status, "disabled");
             assert.equal(reg!.requests(), 0, "disabled knob must not touch the network");
         });
@@ -659,7 +659,7 @@ test("bootstrap: legacy mode short-circuits before any probe or fetch", async ()
         await withRegistry(reg.base, async () => {
             // Absent-everywhere now resolves to the full DEFAULT (#3818 flip; #2815 rollout
             // flip), so the short-circuit needs an EXPLICIT legacy opt-out.
-            const out = await ensureSqliteEngine({ env: { BILI_STORAGE_UNIFIED: "legacy" } });
+            const out = await ensureSqliteEngine({ env: { TRILLION_STORAGE_UNIFIED: "legacy" } });
             assert.equal(out.status, "not-needed");
             assert.match(out.detail ?? "", /unified storage disabled/);
             assert.equal(reg!.requests(), 0);
@@ -841,17 +841,17 @@ test("extractor: symlink entries are rejected (fail loud, no half-extract)", asy
 // KNOB PRECEDENCE
 // ---------------------------------------------------------------------------
 
-test("knob: BILI_SQLITE_AUTO_DOWNLOAD > storage.sqliteAutoDownload > default true", () => {
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "1" }, false), true, "env 1 beats file false");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "true" }, false), true, "env true beats file false");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "0" }, true), false, "env 0 beats file true");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "false" }, true), false, "env false beats file true");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "yes" }, false), false, "garbage env falls through to file");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "yes" }, true), true, "garbage env falls through to file");
+test("knob: TRILLION_SQLITE_AUTO_DOWNLOAD > storage.sqliteAutoDownload > default true", () => {
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "1" }, false), true, "env 1 beats file false");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "true" }, false), true, "env true beats file false");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "0" }, true), false, "env 0 beats file true");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "false" }, true), false, "env false beats file true");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "yes" }, false), false, "garbage env falls through to file");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "yes" }, true), true, "garbage env falls through to file");
     assert.equal(resolveSqliteAutoDownload({}, false), false, "file tier honored when env absent");
     assert.equal(resolveSqliteAutoDownload({}, true), true, "file tier honored when env absent");
     assert.equal(resolveSqliteAutoDownload({}, undefined), true, "default is enabled");
-    assert.equal(resolveSqliteAutoDownload({ BILI_SQLITE_AUTO_DOWNLOAD: "" }, undefined), true, "blank env = absent");
+    assert.equal(resolveSqliteAutoDownload({ TRILLION_SQLITE_AUTO_DOWNLOAD: "" }, undefined), true, "blank env = absent");
 });
 
 // ---------------------------------------------------------------------------
@@ -938,15 +938,15 @@ test("mirror list: a configured registry is attempted before the builtins (#3338
         // before ever reaching the builtin production registries (no network).
         // If the ordering regressed (builtins first), CI's real egress would
         // serve the tarball and this mock would record zero requests.
-        const prev = process.env.BILI_UPDATE_REGISTRY;
-        process.env.BILI_UPDATE_REGISTRY = reg.base;
+        const prev = process.env.TRILLION_UPDATE_REGISTRY;
+        process.env.TRILLION_UPDATE_REGISTRY = reg.base;
         try {
             const out = await ensureSqliteEngine({ env: { ...UNIFIED_ENV } });
             assert.equal(out.status, "downloaded", `expected configured-first success, got ${JSON.stringify(out)}`);
             assert.equal(reg!.requests(), 1, "the configured registry was the one (and only) mirror hit");
         } finally {
-            if (prev === undefined) delete process.env.BILI_UPDATE_REGISTRY;
-            else process.env.BILI_UPDATE_REGISTRY = prev;
+            if (prev === undefined) delete process.env.TRILLION_UPDATE_REGISTRY;
+            else process.env.TRILLION_UPDATE_REGISTRY = prev;
         }
     } finally {
         await reg?.close();
@@ -963,7 +963,7 @@ test("nodeSqliteUpgradeHint: pins the Node >= 22.5 threshold and the levers (#33
     const old = nodeSqliteUpgradeHint("20.20.2");
     assert.match(old, /Node\.js >= 22\.5/, "the #3385 node version gets the upgrade lever");
     assert.match(old, /npmmirror/, "the hint names the builtin mirrors");
-    assert.match(old, /BILI_UPDATE_REGISTRY/, "the hint names the registry override");
+    assert.match(old, /TRILLION_UPDATE_REGISTRY/, "the hint names the registry override");
     assert.match(nodeSqliteUpgradeHint("22.4.9"), /Node\.js >= 22\.5/, "22.4.x predates node:sqlite");
     assert.match(nodeSqliteUpgradeHint("19.9.9"), /Node\.js >= 22\.5/, "19.x predates node:sqlite");
     assert.equal(nodeSqliteUpgradeHint("22.5.1"), "", "22.5.1 ships node:sqlite — no hint");

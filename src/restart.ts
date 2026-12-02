@@ -23,7 +23,7 @@
  *    version flap can never loop-restart. A successful re-exec cannot
  *    re-trigger either way: the child runs the new version and is not stale.
  *
- * The replacement always inherits env (BILI_PARENT_PID / BILI_LAUNCH_TOKEN, so
+ * The replacement always inherits env (TRILLION_PARENT_PID / TRILLION_LAUNCH_TOKEN, so
  * the launcher liveness watcher keeps working). Spawn options are split by
  * platform (#2095): on win32 the child is spawned DETACHED + windowsHide with
  * ignored stdio — a NON-detached child of a console-attached parent rides
@@ -35,10 +35,10 @@
  * On POSIX the child stays NON-detached with inherited stdio: it joins this
  * process's group so a launcher's stopProxy() group kill still reaches it
  * (#414) and logs wherever the parent does. The #414 group-kill rationale is
- * moot on win32 — stopProxy() relies on the BILI_PARENT_PID watchdog there,
+ * moot on win32 — stopProxy() relies on the TRILLION_PARENT_PID watchdog there,
  * never a group kill — so detaching costs nothing there.
  *
- * #3044 handover contract: the replacement is marked BILI_UPGRADE_REPLACEMENT
+ * #3044 handover contract: the replacement is marked TRILLION_UPGRADE_REPLACEMENT
  * so it binds-or-dies on exactly the port freed here (no +1 ladder — hopping
  * stranded replacements serving no client while the prior instance kept the
  * real port). The parent verifies the child through its OWN registry record
@@ -165,7 +165,7 @@ function probeReady(host: string, port: number): Promise<boolean> {
  *  durable log file (logger.ts) is independent of stderr, mirroring the
  *  launcher's own proxy spawn (detached + windowsHide + redirected stdio). The
  *  #414 group-kill rationale does not apply here: on win32 stopProxy() relies on
- *  the BILI_PARENT_PID watchdog, never a group kill.
+ *  the TRILLION_PARENT_PID watchdog, never a group kill.
  *  posix: unchanged — non-detached + inherited stdio keeps the replacement in
  *  this process's group so a launcher's stopProxy() group kill reaches it
  *  (#414) and it logs wherever the parent does. Exported pure so tests can pin

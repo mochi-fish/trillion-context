@@ -136,7 +136,7 @@ test("#3373: the admin relay stays fail-closed while security.adminRelay is off 
     try {
         // register.base points at a port with nothing listening: if the relay
         // ever left the fail-closed branch it would 502, not 404.
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, "{}") }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, "{}") }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const route = relayRoute(collectRoutes());
             const res = new RelayRes();
@@ -152,7 +152,7 @@ test("#3373: the admin relay stays fail-closed while security.adminRelay is off 
 test("#3373: with the gate on but no proxy bound, the relay answers 503 instead of pretending", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
             _resetRegisterForTest(undefined);
             const route = relayRoute(collectRoutes());
             const res = new RelayRes();
@@ -169,7 +169,7 @@ test("#3373: gate on + proxy bound — the relay forwards to loopback as a local
     const stub = await startAdminStub();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
             _resetRegisterForTest(stub.origin);
             const route = relayRoute(collectRoutes());
 
@@ -212,7 +212,7 @@ test("#3373: gate on + proxy bound — the relay forwards to loopback as a local
 test("#3373: an unreachable proxy behind the gate surfaces as 502 JSON, not a crash", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const route = relayRoute(collectRoutes());
             const res = new RelayRes();
@@ -229,7 +229,7 @@ test("#3373 review: dot-segment traversal is contained — literal and %2e-encod
     const stub = await startAdminStub();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
             _resetRegisterForTest(stub.origin);
             const route = relayRoute(collectRoutes());
             // apply() itself probes the bound proxy — baseline after mount so
@@ -252,7 +252,7 @@ test("#3373 review: dot-segment traversal is contained — literal and %2e-encod
 test("#3373 review: gate off + proxy unbound still presents 404 (fail-closed beats state disclosure)", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, "{}") }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, "{}") }, async () => {
             _resetRegisterForTest(undefined);
             const route = relayRoute(collectRoutes());
             const res = new RelayRes();
@@ -269,7 +269,7 @@ test("#3373 review: oversized bodies are rejected with 413 before any upstream h
     const stub = await startAdminStub();
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-relay-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_CONFIG_FILE: writeConfig(home, JSON.stringify({ security: { adminRelay: true } })) }, async () => {
             _resetRegisterForTest(stub.origin);
             const route = relayRoute(collectRoutes());
             const baseline = stub.seen.length;

@@ -17,20 +17,20 @@ import type { ProxyOptions } from "../src/config.ts";
 const root = path.join(tmpdir(), `bili-web-updates-${process.pid}-${Date.now()}`);
 mkdirSync(root, { recursive: true });
 const prevCache = process.env.XDG_CACHE_HOME;
-const prevConfig = process.env.BILI_CONFIG_FILE;
+const prevConfig = process.env.TRILLION_CONFIG_FILE;
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 const biliConfig = path.join(root, "billion-context.json");
 writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-process.env.BILI_CONFIG_FILE = biliConfig;
+process.env.TRILLION_CONFIG_FILE = biliConfig;
 // #4791: point the remote update policy at the in-process mock registry so the
 // check-only tests' policy fetch is a deterministic local 404 (fail-open), not
 // a real network call.
-const prevPolicyUrl = process.env.BILI_UPDATE_POLICY_URL;
-process.env.BILI_UPDATE_POLICY_URL = "https://registry.test/policy.json";
+const prevPolicyUrl = process.env.TRILLION_UPDATE_POLICY_URL;
+process.env.TRILLION_UPDATE_POLICY_URL = "https://registry.test/policy.json";
 after(() => {
     if (prevCache === undefined) delete process.env.XDG_CACHE_HOME; else process.env.XDG_CACHE_HOME = prevCache;
-    if (prevConfig === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevConfig;
-    if (prevPolicyUrl === undefined) delete process.env.BILI_UPDATE_POLICY_URL; else process.env.BILI_UPDATE_POLICY_URL = prevPolicyUrl;
+    if (prevConfig === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevConfig;
+    if (prevPolicyUrl === undefined) delete process.env.TRILLION_UPDATE_POLICY_URL; else process.env.TRILLION_UPDATE_POLICY_URL = prevPolicyUrl;
 });
 
 // #3719 phase 2: web 更新/Updates tab actions. The guard tests land every

@@ -52,7 +52,7 @@ const PI_SUBAGENT_CHILD_MARKER_RE = /\x3cactive_agent name="([^"]+)"/;
  *  default names (absorb.toolName / ccr.toolName are config-renamable — a
  *  renamed extra colliding with a role-whitelisted name is an accepted residual
  *  edge, see PR #2268 discussion). */
-const BILI_INJECTABLE_TOOL_NAMES = new Set([
+const TRILLION_INJECTABLE_TOOL_NAMES = new Set([
     "compress",
     "decompress",
     "search_context",
@@ -96,7 +96,7 @@ export function detectPiSubagentChildSignal(bodyBuffer: Buffer): PiSubagentChild
 }
 
 function isInjectableName(v: unknown): boolean {
-    return typeof v === "string" && BILI_INJECTABLE_TOOL_NAMES.has(v);
+    return typeof v === "string" && TRILLION_INJECTABLE_TOOL_NAMES.has(v);
 }
 
 const TOOL_WALK_MAX_DEPTH = 8;

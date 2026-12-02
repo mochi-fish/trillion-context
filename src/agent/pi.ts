@@ -116,7 +116,7 @@ type ExtensionAPI = {
 
 function agentName(override: string | undefined): string {
     if (override) return override;
-    return process.env.BILLION_CONTEXT_PLUGIN_AGENT === "omp" ? "omp" : "pi";
+    return process.env.TRILLION_CONTEXT_PLUGIN_AGENT === "omp" ? "omp" : "pi";
 }
 
 // pi 0.99+ virtual models (`pi.registerVirtualModel`, e.g. router/auto): the
@@ -126,9 +126,9 @@ function agentName(override: string | undefined): string {
 // answered; resolve the proxy from that evidence instead: the latest non-failed
 // assistant response's registry entry (launcher httpRewrites and manually
 // /bili/-wrapped models.json both land there), then the launcher's
-// BILI_PROVIDER_REWRITES manifest entry for its provider, then the plain env
+// TRILLION_PROVIDER_REWRITES manifest entry for its provider, then the plain env
 // fallback. Every candidate passes through detectProxyBase so the
-// BILLION_CONTEXT_PLUGIN kill switch and URL validation apply uniformly, and
+// TRILLION_CONTEXT_PLUGIN kill switch and URL validation apply uniformly, and
 // any shape mismatch degrades to today's behavior. Downstream carriage gates
 // (#1382/#1392) still decide ownership — this only fixes WHICH proxy is asked.
 const VIRTUAL_MODEL_API = "pi-virtual";
@@ -203,7 +203,7 @@ export async function reportAgentProviders(ctx: Ctx, agent: string): Promise<boo
         // origin, and in MITM form detectProxyBase(baseUrl) resolves EVERY
         // url through the env base, so compare origins instead of just
         // testing detectProxyBase() !== undefined (which would skip the
-        // whole table whenever BILLION_CONTEXT_PROXY is set).
+        // whole table whenever TRILLION_CONTEXT_PROXY is set).
         let selfLoop = true;
         try {
             const u = new URL(baseUrl);
@@ -503,7 +503,7 @@ export function stampPromptCacheKey(event: unknown, ctx: Ctx, agent: string): Re
     if (!profile.stampsBodyPromptCacheKey) return undefined;
     // #2583 (hoisted): the Cowork withhold must gate EVERY stamp path, not
     // just the unrouted fallback below. On the launcher cert-MITM lane
-    // (HTTPS_PROXY + BILI_MITM_HOSTS) destinationRoutedThroughProxy() is
+    // (HTTPS_PROXY + TRILLION_MITM_HOSTS) destinationRoutedThroughProxy() is
     // true, which skipped this check entirely — yet Cowork traffic never
     // rides globalThis.fetch on that lane either, so the stamp could fire
     // on a transport the fetch intercept cannot consume and ride verbatim
@@ -517,7 +517,7 @@ export function stampPromptCacheKey(event: unknown, ctx: Ctx, agent: string): Re
     if (!destinationRoutedThroughProxy(ctx.model?.baseUrl)) {
         // #1579: native omp mode routes at the FETCH layer — the model
         // baseUrl stays the real upstream, so the launcher-shaped checks
-        // (a /bili/-wrapped URL, the BILLION_CONTEXT_PROXY origin, the MITM
+        // (a /bili/-wrapped URL, the TRILLION_CONTEXT_PROXY origin, the MITM
         // whitelist) can never match and #1403's gate silently killed the
         // identity stamp for EVERY native session. Mirror the interceptor's
         // own predicate instead: when the native intercept is installed it
@@ -530,7 +530,7 @@ export function stampPromptCacheKey(event: unknown, ctx: Ctx, agent: string): Re
         // rewrite keeps #1403's guarantee — never stamp where the proxy
         // cannot see it. The install flag alone is not routing evidence — it
         // outlives routing (failed bootstrap, or proxy death + respawn
-        // give-up: onGiveUp clears BILLION_CONTEXT_PROXY but not the flag),
+        // give-up: onGiveUp clears TRILLION_CONTEXT_PROXY but not the flag),
         // and an un-routed stamped request rides verbatim into strict-schema
         // upstreams (#1403's 400). Live claim = same env-keyed signal
         // ownsCompaction / registerTools / runtime-info use; bootstrap
@@ -606,7 +606,7 @@ function manifestToTool(proxyBase: string, tool: ManifestTool, agent: string): T
             try {
                 // #2416: read the LIVE base — a native respawn after a proxy
                 // death moves the origin (the interceptor rewrites
-                // BILLION_CONTEXT_PROXY), and a captured base would keep
+                // TRILLION_CONTEXT_PROXY), and a captured base would keep
                 // firing at a dead port for the whole session while the model
                 // channel recovers on its next dispatch. Same precedence as
                 // registration (baseUrl /bili/ first, env second); the
@@ -639,13 +639,13 @@ function manifestToTool(proxyBase: string, tool: ManifestTool, agent: string): T
 }
 
 function parseProviderRewrites(env: NodeJS.ProcessEnv): Record<string, string> | undefined {
-    const raw = env.BILI_PROVIDER_REWRITES;
+    const raw = env.TRILLION_PROVIDER_REWRITES;
     if (raw === undefined || raw.trim().length === 0) return undefined;
     let parsed: unknown;
     try {
         parsed = JSON.parse(raw);
     } catch {
-        console.error("trillion-plugin: BILI_PROVIDER_REWRITES is not valid JSON — provider URLs left untouched");
+        console.error("trillion-plugin: TRILLION_PROVIDER_REWRITES is not valid JSON — provider URLs left untouched");
         return undefined;
     }
     if (parsed === null || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
@@ -898,7 +898,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         const state: RegisterState = { retryIntervalMs: opts?.retryIntervalMs ?? RETRY_INTERVAL_MS };
         // #3066/#3516: tool-output guardrails (output cap / bash timeout /
         // repetition loop-break); knobs resolve env > file > default so the
-        // documented BILI_GUARDRAIL_* / guardrails.* switches work end-to-end.
+        // documented TRILLION_GUARDRAIL_* / guardrails.* switches work end-to-end.
         // maxBytes maps knob-undefined(disabled) → 0(no cap): wireToolGuardrails
         // treats undefined as its 50KB default, not as "off".
         wireToolGuardrails(pi, {
@@ -919,7 +919,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         // proxy-mode session. Prime the fetch at load time: the launcher
         // health-checks the proxy before spawning pi, so by session_start the
         // prime has almost always settled and toolsReady flips in microtasks
-        // — ahead of round 1. Native mode (#519) sets BILLION_CONTEXT_PROXY
+        // — ahead of round 1. Native mode (#519) sets TRILLION_CONTEXT_PROXY
         // only after async bootstrap, so no prime exists there and round 1
         // stays on wire mode (residual; the host would have to await us).
         const primeBase = detectProxyBase(undefined);
@@ -933,7 +933,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         const rewrites = parseProviderRewrites(process.env);
         if (rewrites !== undefined && typeof pi.registerProvider !== "function") {
             console.error(
-                "trillion-plugin: BILI_PROVIDER_REWRITES is set but this pi build has no registerProvider API — " +
+                "trillion-plugin: TRILLION_PROVIDER_REWRITES is set but this pi build has no registerProvider API — " +
                     "provider traffic goes DIRECT (uncompressed). Update pi, or reinstall the trillion plugin: `trillion plugin install pi`.",
             );
         }
@@ -962,13 +962,13 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         // blocks on session_compact (#395).
         // Whether we own compression is decided at EVENT time, not load time:
         // in native mode (#519) the proxy origin lands in
-        // BILLION_CONTEXT_PROXY only after the async bootstrap finishes, so a
+        // TRILLION_CONTEXT_PROXY only after the async bootstrap finishes, so a
         // load-time check would leave the cancel disarmed for the whole
         // session. Plain pi/omp with the plugin installed but NO reachable
         // proxy (incl. a failed bootstrap) stays fully native.
         // #1382: a proxy EXISTING is not enough — the evidence must be that
         // THIS conversation's traffic reaches it. Native mode sets
-        // BILLION_CONTEXT_PROXY for the whole process, but extension-provided
+        // TRILLION_CONTEXT_PROXY for the whole process, but extension-provided
         // models like pi-claude-bridge run their own child processes (the
         // model's baseUrl is literally "claude-bridge") and call upstream
         // directly: the fetch intercept never sees those requests, so the
@@ -981,7 +981,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         // AND a request routed through the proxy), or omp's identity register
         // succeeded; (2) remote — the proxy confirms it carries the
         // conversation id (/__bili/plugin/status ok). A non-http(s) baseUrl
-        // vetoes by default (opt-in via BILI_NON_HTTP_PROVIDERS below only
+        // vetoes by default (opt-in via TRILLION_NON_HTTP_PROVIDERS below only
         // widens the candidate set; carriage evidence still decides). Hosts
         // exposing no stable session id keep the
         // historical cancel (the proxy may carry them under a derived
@@ -998,7 +998,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             if (typeof baseUrl === "string" && baseUrl.length > 0 && !/^https?:\/\//i.test(baseUrl)) {
                 // #1392: an opaque-scheme baseUrl (e.g. pi-claude-bridge's "claude-bridge")
                 // vetoes compaction ownership UNLESS its provider is explicitly opted in via
-                // BILI_NON_HTTP_PROVIDERS. Opt-in only widens the candidate set — the carriage
+                // TRILLION_NON_HTTP_PROVIDERS. Opt-in only widens the candidate set — the carriage
                 // evidence below (carriedSids / status probe) still decides, so unrouted traffic
                 // never cancels and #1382 cannot recur for a newly-opted-in provider class.
                 const provider = ctx?.model?.provider;
@@ -1303,7 +1303,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
         pi.on("before_provider_headers", async (event, ctx) => {
             try {
                 // #1243: on the native lane the proxy origin lands via an async
-                // bootstrap that writes BILLION_CONTEXT_PROXY only after the spawn;
+                // bootstrap that writes TRILLION_CONTEXT_PROXY only after the spawn;
                 // a one-shot (-p) fires this event exactly once, inside that
                 // window. Await the writer's ready promise instead of racing it —
                 // hosts without a native entry register no waiter and fall
@@ -1384,7 +1384,7 @@ export function createBiliPlugin(agentOverride?: string, opts?: { retryIntervalM
             if (state.toolsReady !== true) return;
             const modelId = ctx.model?.id;
             if (typeof modelId !== "string" || modelId.length === 0) return;
-            // #1243 pattern: native bootstrap writes BILLION_CONTEXT_PROXY
+            // #1243 pattern: native bootstrap writes TRILLION_CONTEXT_PROXY
             // asynchronously — await the writer instead of racing it.
             let proxyBase = proxyBaseForCtx(ctx);
             if (proxyBase === undefined) proxyBase = await awaitNativeProxyOrigin();

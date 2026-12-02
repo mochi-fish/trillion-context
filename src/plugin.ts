@@ -11,7 +11,7 @@ import { cloneStoreForRefs } from "./store.js";
 import { acquireInFlight, createSession, getSessionAsync, publishForkSession, diagnoseSuccessWithoutUsage, effectiveConfig, findSessionByCanonicalId, listSessions, markCompactionBoundary, markDirty, noteAbortedTurn, peekSession, releaseInFlight, statusInputBaseline, withSessionLock, type Session } from "./session.js";
 import { clientConversationHeader } from "./session-id.js";
 import { buildContextView } from "./context-view.js";
-import { ABSORB_TOOL_NAME, BILI_ACP_TOOLS_ANTHROPIC, BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE, BILI_ACP_TOOLS_OPENAI, BILI_ACP_TOOLS_OPENAI_NO_RANGE, BILI_ACP_TOOLS_RESPONSES_NO_RANGE, PROXY_TOOL_NAMES, READ_ORIGINAL_IMAGE_TOOL, READ_ORIGINAL_IMAGE_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL_OPENAI, READ_ORIGINAL_IMAGE_TOOL_RESPONSES, RETRIEVE_TOOL_NAME, RULE_TOOL, RULE_TOOL_NAME, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, SEARCH_CONTEXT_TOOL_NAME, absorbToolsFor, retrieveToolsFor, withAcpNotes, withAcpNotesOpenAI, withSearchAroundParam } from "./compress-tool.js";
+import { ABSORB_TOOL_NAME, TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_OPENAI_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, PROXY_TOOL_NAMES, READ_ORIGINAL_IMAGE_TOOL, READ_ORIGINAL_IMAGE_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL_OPENAI, READ_ORIGINAL_IMAGE_TOOL_RESPONSES, RETRIEVE_TOOL_NAME, RULE_TOOL, RULE_TOOL_NAME, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, SEARCH_CONTEXT_TOOL_NAME, absorbToolsFor, retrieveToolsFor, withAcpNotes, withAcpNotesOpenAI, withSearchAroundParam } from "./compress-tool.js";
 import { externalSummaryEnabled, externalSummaryMaxToolDurationMs, withExternalSummaryTools } from "./external-summary-surface.js";
 import { salvageCompressArgs } from "./plugin-compress-salvage.js";
 import { absorbEnabled, effectiveAbsorbConfig, isProxyToolFor } from "./absorb.js";
@@ -975,13 +975,13 @@ export function handlePluginManifest(res: import("node:http").ServerResponse, co
         const step1 = searchAround ? withSearchAroundParam(tools) : tools;
         return decompressHierarchyOn ? withDecompressPaginationParams(step1) : step1;
     };
-    const acpAnthropic = withAcpNotes(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? BILI_ACP_TOOLS_ANTHROPIC : BILI_ACP_TOOLS_ANTHROPIC_NO_RANGE), toolPrompts), externalSummary), "binding");
-    const acpOpenai = withAcpNotesOpenAI(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? BILI_ACP_TOOLS_OPENAI : BILI_ACP_TOOLS_OPENAI_NO_RANGE), toolPrompts), externalSummary), "binding");
+    const acpAnthropic = withAcpNotes(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? TRILLION_ACP_TOOLS_ANTHROPIC : TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE), toolPrompts), externalSummary), "binding");
+    const acpOpenai = withAcpNotesOpenAI(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(ccrOn ? TRILLION_ACP_TOOLS_OPENAI : TRILLION_ACP_TOOLS_OPENAI_NO_RANGE), toolPrompts), externalSummary), "binding");
     // Responses wire: plugin mode structurally disarms CCR there (#1271 —
     // PLUGIN_CCR_WIRES excludes it), so range restore can never execute for a
     // registered agent on that wire — always the no-range variant, mirroring
     // how ccrTools above is never spread into the responses array.
-    const acpResponses = withAcpNotes(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(BILI_ACP_TOOLS_RESPONSES_NO_RANGE), toolPrompts), externalSummary), "binding");
+    const acpResponses = withAcpNotes(withExternalSummaryTools(applyAcpToolOverrides(aroundOf(TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE), toolPrompts), externalSummary), "binding");
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({
         ok: true,
@@ -1321,7 +1321,7 @@ function forkSnapshot(session: Session, source?: CoreMessage[] | null) {
     const messages = source ?? session.pluginSnapshot ?? reconstructRawTailForFork(session);
     if (!messages) {
         const capped = session.metadata.publicSnapshotCapped === true;
-        const base = capped ? "raw snapshot exceeded the retention cap (BILI_PUBLIC_SNAPSHOT_CAP_BYTES); fork is refused rather than retaining an unbounded raw copy" : "raw snapshot unavailable; send a fresh plugin model request";
+        const base = capped ? "raw snapshot exceeded the retention cap (TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES); fork is refused rather than retaining an unbounded raw copy" : "raw snapshot unavailable; send a fresh plugin model request";
         // the capped base names the refusal itself; a gate recorded under it is
         // incidental (reconstruction may bail before reaching the cap check)
         const why = capped ? undefined : reconMissReason(session.id);
@@ -2191,7 +2191,7 @@ export async function handlePluginTool(
         }
     } else if (witnessIds.size > 1 && !conversationId) {
         res.writeHead(400, { "content-type": "application/json" });
-        res.end(JSON.stringify({ ok: false, error: `cannot route tool "${tool}": its (name, arguments) was witnessed in ${witnessIds.size} sessions and the request carries no conversationId — refuse to guess. Re-send with a conversationId, or bind the MCP shim (CLAUDE_CODE_SESSION_ID / BILI_CONVERSATION_ID).` }));
+        res.end(JSON.stringify({ ok: false, error: `cannot route tool "${tool}": its (name, arguments) was witnessed in ${witnessIds.size} sessions and the request carries no conversationId — refuse to guess. Re-send with a conversationId, or bind the MCP shim (CLAUDE_CODE_SESSION_ID / TRILLION_CONVERSATION_ID).` }));
         return;
     }
     if (!session && !conversationId) {
@@ -2213,7 +2213,7 @@ export async function handlePluginTool(
             if (session) routedBy = "arb";
         } else {
             res.writeHead(400, { "content-type": "application/json" });
-            res.end(JSON.stringify({ ok: false, error: `cannot route tool "${tool}": no conversationId, no outbound witness match, and ${fresh} conversation${fresh === 1 ? "" : "s"} active on this proxy — refuse to guess. Send a model message first, or bind the MCP shim (CLAUDE_CODE_SESSION_ID / BILI_CONVERSATION_ID).` }));
+            res.end(JSON.stringify({ ok: false, error: `cannot route tool "${tool}": no conversationId, no outbound witness match, and ${fresh} conversation${fresh === 1 ? "" : "s"} active on this proxy — refuse to guess. Send a model message first, or bind the MCP shim (CLAUDE_CODE_SESSION_ID / TRILLION_CONVERSATION_ID).` }));
             return;
         }
     }

@@ -254,7 +254,7 @@ export function leanHowToCompress(languagePreservation = false): string {
 // #4313 (toggle, PR #5236): the timeline rule line and its time-aware
 // composite, exported for hosts that enable message timestamps (bili
 // swaps them in at the prompt exit when compress.messageTimestamps /
-// BILI_MESSAGE_TIMESTAMPS is on; off ships LEAN_HOW_TO_COMPRESS, byte-
+// TRILLION_MESSAGE_TIMESTAMPS is on; off ships LEAN_HOW_TO_COMPRESS, byte-
 // identical to pre-#4313 masters). The line inserts directly AFTER the
 // "Message refs of key anchors" bullet — exactly where #4313 first
 // shipped it — so the composite equals the once-hardcoded text.

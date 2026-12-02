@@ -14,7 +14,7 @@ import { envMillis } from "./native-bootstrap.js";
 import { mediaBytesOfWireBody } from "./media-bytes.js";
 import * as pfChannel from "./pf-channel.js";
 import { probeLiveness, type LivenessVerdict } from "../liveness.js";
-import { BILI_PASSTHROUGH_HEADER, CALIBRATED_TEXT_TOKEN_RATIO, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
+import { TRILLION_PASSTHROUGH_HEADER, CALIBRATED_TEXT_TOKEN_RATIO, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { DSH_COMPACTION_MARKER_SNIFF, isDshCompactionCall } from "../server/dsh-compaction-guard.js";
 import { APIG_RESIGN_HEADER, APIG_RESIGN_CREDENTIAL_HEADER, APIG_RESIGN_SCHEME, clearSignedRefusal, encodeApigCredential, inboundSignedScheme, recordSignedRefusal, resignEnabled, resignPassthroughEnabled, signedRefusal } from "../apig-resign.js";
 import { containsOwnAdminPath, isOwnTunnelSegment } from "../own-route.js";
@@ -59,7 +59,7 @@ export interface NativeInterceptState {
     respawn?: () => Promise<string | undefined>;
     /** Owner hook: fired once when a respawn attempt fails and the session
      *  degrades to direct sends for good — clear proxy-owned state (e.g. the
-     *  BILLION_CONTEXT_PROXY env) so event-time ownership checks disarm with
+     *  TRILLION_CONTEXT_PROXY env) so event-time ownership checks disarm with
      *  the traffic. */
     onGiveUp?: () => void;
     /** #3654: set before createLiveOriginResolver returns undefined — why
@@ -78,7 +78,7 @@ export interface NativeInterceptState {
     spawnWaitMs?: number;
     /** Attach mode (#809): route through a user-supplied external proxy at
      *  state.origin instead of a spawned one. Set by the host entry when a
-     *  BILLION_CONTEXT_ATTACH / launcher-preset BILLION_CONTEXT_PROXY is
+     *  TRILLION_CONTEXT_ATTACH / launcher-preset TRILLION_CONTEXT_PROXY is
      *  present. Rewrites model URLs to the attach origin exactly like spawn
      *  mode (opencode V1's fetch patch and #809's probe+rewrite semantics
      *  depend on it); already-routed `/bili/` URLs still pass through except
@@ -805,11 +805,11 @@ const CONTEXT_WINDOW_HEADER = "x-bili-plugin-context-window";
  *  of MB, so 8 MiB still stops them. */
 export const MAX_SILENT_DIRECT_BODY_BYTES = 8 * 1024 * 1024;
 
-/** #5826-review knob: `BILI_SILENT_DIRECT_MAX_MB` (megabytes, > 0; fractions
+/** #5826-review knob: `TRILLION_SILENT_DIRECT_MAX_MB` (megabytes, > 0; fractions
  *  allowed). Resolved per call so env edits apply without a reload; missing or
  *  invalid values fall back to the default above. */
 function silentDirectBodyCapBytes(): number {
-    const mb = Number(process.env.BILI_SILENT_DIRECT_MAX_MB ?? "");
+    const mb = Number(process.env.TRILLION_SILENT_DIRECT_MAX_MB ?? "");
     return Number.isFinite(mb) && mb > 0 ? Math.floor(mb * 1024 * 1024) : MAX_SILENT_DIRECT_BODY_BYTES;
 }
 
@@ -974,9 +974,9 @@ const EVIDENCE_GRACE_POLL_MS = 100;
  *  channel shape declare itself. Returns the observed origin (pinned channel:
  *  never spawn) or undefined (no routed traffic within the window — the
  *  channel is presumed raw and may follow a replacement, legacy behavior).
- *  BILI_ATTACH_EVIDENCE_GRACE_MS overrides the default; unset = unchanged. */
+ *  TRILLION_ATTACH_EVIDENCE_GRACE_MS overrides the default; unset = unchanged. */
 export async function observeRoutedOrigin(state: NativeInterceptState): Promise<string | undefined> {
-    const limit = envMillis(process.env, "BILI_ATTACH_EVIDENCE_GRACE_MS", EVIDENCE_GRACE_DEFAULT_MS);
+    const limit = envMillis(process.env, "TRILLION_ATTACH_EVIDENCE_GRACE_MS", EVIDENCE_GRACE_DEFAULT_MS);
     const startedAt = Date.now();
     for (;;) {
         const observed = state.routedOrigin;
@@ -1589,7 +1589,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                     return verdict === "refuse-oversized" ? oversizeRefusal(url) : unattributedOversizeRefusal(url);
                 }
                 if (verdict !== true) {
-                    const stamped = withHeaders(input, init, { [BILI_PASSTHROUGH_HEADER]: "1" });
+                    const stamped = withHeaders(input, init, { [TRILLION_PASSTHROUGH_HEADER]: "1" });
                     return directSendOrRefuse(url, stamped.input, stamped.init);
                 }
             }
@@ -1667,7 +1667,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                     // transient blip, not a loss — the proxy is alive and the
                     // baked URL still points at it, so retry there instead of
                     // giving up (the old give-up fired onGiveUp, which deletes
-                    // BILLION_CONTEXT_PROXY process-wide in the omp/pi lanes).
+                    // TRILLION_CONTEXT_PROXY process-wide in the omp/pi lanes).
                     const u = new URL(target);
                     const retried = `${again}${u.pathname}${u.search}`;
                     const restamped = withHeaders(makeTarget(retried), init, fishRetryExtra(state, allExtra, again));
@@ -1711,13 +1711,13 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
         // signed body through un-compressed would hide the bypass from the
         // user, which is exactly what the ruling forbids. The sole exception
         // is the pre-existing #1884 escape hatch on the BUILT-IN scheme itself
-        // (resign["sdk-hmac-sha256"].passthrough / BILI_RESIGN_PASSTHROUGH) —
+        // (resign["sdk-hmac-sha256"].passthrough / TRILLION_RESIGN_PASSTHROUGH) —
         // its refusal has a user-side fix (provide the credential), so an
         // explicit opt-in there is a real decision, not a cop-out; for every
         // OTHER scheme passthrough settings are INERT and the request is
         // always refused. Refusals are remembered (recordSignedRefusal) so
         // bili startups keep listing unresolved schemes until bili ships
-        // their re-signer. BILI_RESIGN=0 or `resign["<scheme>"].enabled=false`
+        // their re-signer. TRILLION_RESIGN=0 or `resign["<scheme>"].enabled=false`
         // un-deploy the branch entirely (pre-#1884 behavior: signed bodies
         // ride the normal takeover path) and clear the scheme's refusal
         // memory.
@@ -1778,7 +1778,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                 if (fetchMethodOf(input, init) === "POST" && await dshCompactionMarkerInBody(input, init)) {
                     const compactionOrigin = await readyOrigin(state);
                     if (compactionOrigin !== undefined) {
-                        const stamped = withHeaders(makeTarget(`${compactionOrigin}/bili/${url}`), init, { [BILI_PASSTHROUGH_HEADER]: "1" });
+                        const stamped = withHeaders(makeTarget(`${compactionOrigin}/bili/${url}`), init, { [TRILLION_PASSTHROUGH_HEADER]: "1" });
                         state.onDispatch?.(`${compactionOrigin}/bili/${url}`, "rewrite");
                         return send(stamped.input, stamped.init);
                     }

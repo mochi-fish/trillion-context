@@ -2,7 +2,7 @@
 // gates/validation the remote GitHub-raw source (C, src/remote-notices.ts)
 // reuses verbatim. One plain-JSON file per record in
 // ~/.config/billion-context/announcements/*.json (dirname of the effective
-// config file, so BILI_CONFIG_FILE relocates it too). This module is read-only
+// config file, so TRILLION_CONFIG_FILE relocates it too). This module is read-only
 // and never throws: a missing dir yields nothing, a bad file is skipped so one
 // typo can never blank the other entries. Dismissal semantics per record:
 // persistent (default, stored as id@content-hash16 so edited content re-nags

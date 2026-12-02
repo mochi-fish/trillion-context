@@ -27,7 +27,7 @@ test("config epoch: same-source stamp still wins (merge semantics unchanged)", (
     const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-same-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
-    process.env.BILI_CONFIG_FILE = file;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         const session = makeSession();
         const stamped = defaultConfig(200_000);
@@ -36,7 +36,7 @@ test("config epoch: same-source stamp still wins (merge semantics unchanged)", (
         const read = effectiveConfig(session, defaultConfig(200_000));
         assert.equal(read.modelContextLimit, 123_456, "live stamp must win over the fallback");
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
         rmSync(dir, { recursive: true, force: true });
     }
 });
@@ -45,7 +45,7 @@ test("config epoch: edited file refuses the stamp and re-resolves the live compr
     const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-edit-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
-    process.env.BILI_CONFIG_FILE = file;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         const session = makeSession();
         const stamped = defaultConfig(200_000);
@@ -57,7 +57,7 @@ test("config epoch: edited file refuses the stamp and re-resolves the live compr
         assert.notEqual(read.modelContextLimit, 123_456, "a stamp from a replaced source must not win");
         assert.equal(read.modelContextLimit, 777_000, "the live file's compress tier is re-resolved onto the fallback");
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
         rmSync(dir, { recursive: true, force: true });
     }
 });
@@ -66,7 +66,7 @@ test("config epoch: a retired externalSummary chain cannot ride a stale stamp (t
     const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-ext-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { externalSummary: { enabled: true, targets: [{ baseUrl: "https://sum.example", apiKeyEnv: "env:NOPE", model: "m" }] } } }));
-    process.env.BILI_CONFIG_FILE = file;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         const session = makeSession();
         const stamped = defaultConfig(200_000) as Config & { externalSummary?: { enabled: boolean } };
@@ -79,7 +79,7 @@ test("config epoch: a retired externalSummary chain cannot ride a stale stamp (t
         const read = effectiveConfig(session, defaultConfig(200_000));
         assert.equal(externalSummaryEnabled(read), false, "stale stamp refused — the deleted chain stays deleted");
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
         rmSync(dir, { recursive: true, force: true });
     }
 });
@@ -92,7 +92,7 @@ test("config epoch: byte-identical files at different paths are the same source 
     const content = JSON.stringify({ compress: { modelContextLimit: 200_000 } });
     writeFileSync(fileA, content);
     writeFileSync(fileB, content); // byte-identical, DIFFERENT path
-    process.env.BILI_CONFIG_FILE = fileA;
+    process.env.TRILLION_CONFIG_FILE = fileA;
     try {
         const session = makeSession();
         const stamped = defaultConfig(200_000);
@@ -100,14 +100,14 @@ test("config epoch: byte-identical files at different paths are the same source 
         storeEffectiveConfig(session, stamped);
         // A second instance resolving the SAME bytes under a different lane
         // path: identical file tier → the stamp is still a valid resolution.
-        process.env.BILI_CONFIG_FILE = fileB;
+        process.env.TRILLION_CONFIG_FILE = fileB;
         const read = effectiveConfig(session, defaultConfig(200_000));
         assert.equal(read.modelContextLimit, 123_456, "content identity, not path identity — same bytes validate");
         // But once either file diverges, the stamp goes stale.
         writeFileSync(fileB, JSON.stringify({ compress: { modelContextLimit: 200_001 } }));
         assert.notEqual(effectiveConfig(session, defaultConfig(200_000)).modelContextLimit, 123_456, "diverged content refuses the stamp");
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
         rmSync(dirA, { recursive: true, force: true });
         rmSync(dirB, { recursive: true, force: true });
     }
@@ -117,7 +117,7 @@ test("config epoch: stamps without an epoch keep the legacy behavior (stamp wins
     const dir = mkdtempSync(path.join(tmpdir(), "bili-epoch-legacy-"));
     const file = pinnedConfigFile(dir);
     writeFileSync(file, JSON.stringify({ compress: { modelContextLimit: 200_000 } }));
-    process.env.BILI_CONFIG_FILE = file;
+    process.env.TRILLION_CONFIG_FILE = file;
     try {
         const session = makeSession();
         const legacy = defaultConfig(200_000);
@@ -128,7 +128,7 @@ test("config epoch: stamps without an epoch keep the legacy behavior (stamp wins
         const read = effectiveConfig(session, defaultConfig(200_000));
         assert.equal(read.modelContextLimit, 123_456, "legacy stamps (no epoch) keep the documented merge semantics");
     } finally {
-        delete process.env.BILI_CONFIG_FILE;
+        delete process.env.TRILLION_CONFIG_FILE;
         rmSync(dir, { recursive: true, force: true });
     }
 });

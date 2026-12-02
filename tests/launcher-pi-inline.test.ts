@@ -31,26 +31,26 @@ interface SpawnRecord {
 }
 
 // `bili pi-inline` (#3278/#4526): the launcher must start NO proxy, hand the
-// child a clean env with BILI_PI_INLINE=1 (no BILLION_CONTEXT_PROXY/HTTPS_PROXY
+// child a clean env with TRILLION_PI_INLINE=1 (no TRILLION_CONTEXT_PROXY/HTTPS_PROXY
 // — planNativePi would otherwise attach instead of arming the in-process
 // engine), and follow the same single-load rule as the proxy lane for `-e`.
-test("runLaunch pi-inline: no proxy spawned, BILI_PI_INLINE=1, attach/proxy env stripped, -e only when plugin not installed", async () => {
+test("runLaunch pi-inline: no proxy spawned, TRILLION_PI_INLINE=1, attach/proxy env stripped, -e only when plugin not installed", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-piinline-"));
     const prevHome = process.env.HOME;
     const prevUserProfile = process.env.USERPROFILE;
     const prevPiBin = process.env.PI_BIN;
     const prevPiDir = process.env.PI_CODING_AGENT_DIR;
-    const prevBcp = process.env.BILLION_CONTEXT_PROXY;
+    const prevBcp = process.env.TRILLION_CONTEXT_PROXY;
     const prevHttpsProxy = process.env.HTTPS_PROXY;
-    const prevMitmHosts = process.env.BILI_MITM_HOSTS;
+    const prevMitmHosts = process.env.TRILLION_MITM_HOSTS;
     process.env.HOME = home;
     if (prevUserProfile !== undefined) process.env.USERPROFILE = home;
     delete process.env.PI_CODING_AGENT_DIR;
     // Hostile inherited posture: these would flip planNativePi to attach (or
     // MITM-shape routing) if the launcher failed to strip them.
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:9";
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:9";
     process.env.HTTPS_PROXY = "http://127.0.0.1:9";
-    process.env.BILI_MITM_HOSTS = "example.com";
+    process.env.TRILLION_MITM_HOSTS = "example.com";
     const fakePi = path.join(home, process.platform === "win32" ? "fake-pi.exe" : "fake-pi");
     fs.writeFileSync(fakePi, "");
     process.env.PI_BIN = fakePi;
@@ -108,10 +108,10 @@ test("runLaunch pi-inline: no proxy spawned, BILI_PI_INLINE=1, attach/proxy env 
         assert.equal(spawns[0].command, fakePi);
         assert.deepEqual(spawns[0].args.slice(0, 2), ["-e", distAgent], "plugin injected via -e when settings.json has no entry");
         const env = spawns[0].env!;
-        assert.equal(env.BILI_PI_INLINE, "1");
-        assert.equal(env.BILLION_CONTEXT_PROXY, undefined, "inherited BILLION_CONTEXT_PROXY must be stripped (attach would win)");
+        assert.equal(env.TRILLION_PI_INLINE, "1");
+        assert.equal(env.TRILLION_CONTEXT_PROXY, undefined, "inherited TRILLION_CONTEXT_PROXY must be stripped (attach would win)");
         assert.equal(env.HTTPS_PROXY, undefined, "inherited HTTPS_PROXY must be stripped (no MITM lane)");
-        assert.equal(env.BILI_MITM_HOSTS, undefined);
+        assert.equal(env.TRILLION_MITM_HOSTS, undefined);
         assert.deepEqual(fetched, [], "no proxy health/fetch traffic on the inline lane");
         assert.deepEqual(exitCalls, [0]);
 
@@ -125,7 +125,7 @@ test("runLaunch pi-inline: no proxy spawned, BILI_PI_INLINE=1, attach/proxy env 
         );
         assert.equal(spawns.length, 1);
         assert.ok(!spawns[0].args.includes("-e"), "no double-register when settings.json already loads the plugin");
-        assert.equal(spawns[0].env!.BILI_PI_INLINE, "1");
+        assert.equal(spawns[0].env!.TRILLION_PI_INLINE, "1");
         assert.deepEqual(exitCalls, [0]);
     } finally {
         process.exit = prevExit;
@@ -136,12 +136,12 @@ test("runLaunch pi-inline: no proxy spawned, BILI_PI_INLINE=1, attach/proxy env 
         else process.env.PI_BIN = prevPiBin;
         if (prevPiDir === undefined) delete process.env.PI_CODING_AGENT_DIR;
         else process.env.PI_CODING_AGENT_DIR = prevPiDir;
-        if (prevBcp === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevBcp;
+        if (prevBcp === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevBcp;
         if (prevHttpsProxy === undefined) delete process.env.HTTPS_PROXY;
         else process.env.HTTPS_PROXY = prevHttpsProxy;
-        if (prevMitmHosts === undefined) delete process.env.BILI_MITM_HOSTS;
-        else process.env.BILI_MITM_HOSTS = prevMitmHosts;
+        if (prevMitmHosts === undefined) delete process.env.TRILLION_MITM_HOSTS;
+        else process.env.TRILLION_MITM_HOSTS = prevMitmHosts;
         if (stubbed) fs.rmSync(distAgent, { force: true });
         rmrf(home);
     }

@@ -39,9 +39,9 @@ import { MESSAGES } from "../src/web/i18n.ts";
 import { makeOpts } from "./corrupt-index-child.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
-const ENV_KEYS = ["BILI_SESSIONS_DIR", "BILI_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "BILI_LAUNCHER_LANE", "BILI_STORAGE_UNIFIED", "BILI_ENCRYPTION_KEY"] as const;
+const ENV_KEYS = ["TRILLION_SESSIONS_DIR", "TRILLION_CONFIG_FILE", "XDG_CACHE_HOME", "XDG_STATE_HOME", "TRILLION_LAUNCHER_LANE", "TRILLION_STORAGE_UNIFIED", "TRILLION_ENCRYPTION_KEY"] as const;
 type EnvSnap = Partial<Record<(typeof ENV_KEYS)[number], string | undefined>>;
 
 function saveEnv(): EnvSnap {
@@ -59,8 +59,8 @@ function restoreEnv(snap: EnvSnap): void {
 
 function isolate(base: string): void {
     fs.mkdirSync(path.join(base, "sessions"), { recursive: true });
-    process.env.BILI_SESSIONS_DIR = path.join(base, "sessions");
-    process.env.BILI_CONFIG_FILE = path.join(base, "absent-config.json");
+    process.env.TRILLION_SESSIONS_DIR = path.join(base, "sessions");
+    process.env.TRILLION_CONFIG_FILE = path.join(base, "absent-config.json");
     process.env.XDG_CACHE_HOME = path.join(base, "cache");
     process.env.XDG_STATE_HOME = path.join(base, "state");
 }
@@ -195,9 +195,9 @@ test("#3959/#5082 D2: every live foreign pid is informational — cross-lane, sa
     try {
         isolate(base);
         resetSeams();
-        delete process.env.BILI_STORAGE_UNIFIED;
-        delete process.env.BILI_ENCRYPTION_KEY;
-        process.env.BILI_LAUNCHER_LANE = "pi";
+        delete process.env.TRILLION_STORAGE_UNIFIED;
+        delete process.env.TRILLION_ENCRYPTION_KEY;
+        process.env.TRILLION_LAUNCHER_LANE = "pi";
         const child = spawnLiveChild();
         await waitPidAlive(child.pid!);
         try {

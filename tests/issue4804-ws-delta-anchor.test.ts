@@ -14,9 +14,9 @@
  */
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "full";
-process.env.BILI_ROLLOUT_WS_DELTA_CONTINUATION = "1";
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
+process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION = "1";
 
 import assert from "node:assert/strict";
 import net from "node:net";
@@ -27,7 +27,7 @@ import path from "node:path";
 import http from "node:http";
 import test from "node:test";
 
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-ws-delta-anchor-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-ws-delta-anchor-")), "no-config.json");
 
 import type { BiliMessage } from "acp-kernel/wire";
 import { buildAnchoredView, identitySig, SnapshotAnchorFallbackError, WS_ANCHORED_REQ_PROP } from "../src/server/snapshot-render.ts";
@@ -241,8 +241,8 @@ test("#4804 session: anchor fallback error becomes the client's standard 400 rec
 });
 
 test("#4804 session: rollout off takes the legacy full-reconstruction path", async () => {
-    const prior = process.env.BILI_ROLLOUT_WS_DELTA_CONTINUATION;
-    delete process.env.BILI_ROLLOUT_WS_DELTA_CONTINUATION;
+    const prior = process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION;
+    delete process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION;
     try {
         const turns: Array<{ body: Item; anchored: boolean }> = [];
         const s = makeSession(async (req, res) => {
@@ -263,7 +263,7 @@ test("#4804 session: rollout off takes the legacy full-reconstruction path", asy
             s.shutdown();
         }
     } finally {
-        if (prior !== undefined) process.env.BILI_ROLLOUT_WS_DELTA_CONTINUATION = prior;
+        if (prior !== undefined) process.env.TRILLION_ROLLOUT_WS_DELTA_CONTINUATION = prior;
     }
 });
 

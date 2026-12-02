@@ -219,7 +219,7 @@ test("认尾巴（B1）：带上来的行没有工具名、或者是截屏工具
     assert.ok(!renderHostImagePathNote(parseHostImagePathNote(`x\n\n${again}`, env)!)!.text.includes("~/"), "再带上来一次也不会变回路径");
 });
 
-test("S1 家目录配错（BILI_HOST_HOME 写成 C:\\Users、盘符根）不漏用户名：另查 os.userInfo().username 那几样，家目录太浅一律不留", () => {
+test("S1 家目录配错（TRILLION_HOST_HOME 写成 C:\\Users、盘符根）不漏用户名：另查 os.userInfo().username 那几样，家目录太浅一律不留", () => {
     const copy = objWin(HOME, SHA_A); // C:\Users\User\.dsh\attachments\v1\objects\..\<sha>
     const one = (env: HostImagePathEnv) => hostImageEntries(trCore("bili_humanism_read", [{ type: "text", text: handleText(SHA_A, copy) }, fileImg("f")]), env)[0]!;
     const env = (home: string, userNames?: string[]): HostImagePathEnv => ({ home, tempRoots: [TEMP], exists: () => true, win: true, ...(userNames ? { userNames } : {}) });
@@ -350,17 +350,17 @@ test("开关：两个都 true 才算开；配置三级 / 按会话都能写，�
     assert.deepEqual(sanitizeSessionCompressOverride({ foldHostFileImagePaths: "x" }).problems, ["foldHostFileImagePaths must be a boolean"]);
 });
 
-test("真环境：家目录取 BILI_HOST_HOME 或 os.homedir()；临时目录含 TEMP/TMP", () => {
-    const saved = process.env.BILI_HOST_HOME;
+test("真环境：家目录取 TRILLION_HOST_HOME 或 os.homedir()；临时目录含 TEMP/TMP", () => {
+    const saved = process.env.TRILLION_HOST_HOME;
     try {
-        delete process.env.BILI_HOST_HOME;
+        delete process.env.TRILLION_HOST_HOME;
         const e1 = hostImagePathEnv();
         assert.ok(e1.home.length > 0);
         assert.ok(e1.tempRoots.length >= 1);
-        process.env.BILI_HOST_HOME = "D:\\elsewhere\\home";
+        process.env.TRILLION_HOST_HOME = "D:\\elsewhere\\home";
         assert.equal(hostImagePathEnv().home, "D:\\elsewhere\\home");
     } finally {
-        if (saved === undefined) delete process.env.BILI_HOST_HOME; else process.env.BILI_HOST_HOME = saved;
+        if (saved === undefined) delete process.env.TRILLION_HOST_HOME; else process.env.TRILLION_HOST_HOME = saved;
     }
 });
 
@@ -426,9 +426,9 @@ function segRefs(ctx: ReturnType<typeof foldCtx>, i: number): { start: string; e
     return { start, end };
 }
 async function withHostHome<T>(home: string, fn: () => Promise<T>): Promise<T> {
-    const saved = process.env.BILI_HOST_HOME;
-    process.env.BILI_HOST_HOME = home;
-    try { return await fn(); } finally { if (saved === undefined) delete process.env.BILI_HOST_HOME; else process.env.BILI_HOST_HOME = saved; }
+    const saved = process.env.TRILLION_HOST_HOME;
+    process.env.TRILLION_HOST_HOME = home;
+    try { return await fn(); } finally { if (saved === undefined) delete process.env.TRILLION_HOST_HOME; else process.env.TRILLION_HOST_HOME = saved; }
 }
 
 test("建块：开着路径时尾巴逐张列出 ~/ 路径（临时目录那张不留）；回执附同一段，指纹 tail 里没有路径；计数记进会话", async () => {
@@ -728,8 +728,8 @@ function anthropicSse(event: string, data: unknown): string {
 
 test("真起代理：她的条目里开 ④ + 路径；compress 回执附尾巴，下一轮出站的块摘要带 ~/ 路径、没有家目录；建块以后连续两次出站逐字节相同；decompress 取图给路径", async () => {
     const hh = makeHostHome(["a", "b"]);
-    const savedHome = process.env.BILI_HOST_HOME;
-    process.env.BILI_HOST_HOME = hh.home;
+    const savedHome = process.env.TRILLION_HOST_HOME;
+    process.env.TRILLION_HOST_HOME = hh.home;
     const outbound: string[] = [];
     const upstream = http.createServer((req, res) => {
         const chunks: Buffer[] = [];
@@ -831,7 +831,7 @@ test("真起代理：她的条目里开 ④ + 路径；compress 回执附尾巴�
         assert.equal(counts.listed, 2);
         assert.equal(counts.decompressPaths, 1);
     } finally {
-        if (savedHome === undefined) delete process.env.BILI_HOST_HOME; else process.env.BILI_HOST_HOME = savedHome;
+        if (savedHome === undefined) delete process.env.TRILLION_HOST_HOME; else process.env.TRILLION_HOST_HOME = savedHome;
         proxy.close(); proxy.closeIdleConnections?.(); await once(proxy, "close");
         upstream.close(); upstream.closeIdleConnections?.();
         hh.cleanup();

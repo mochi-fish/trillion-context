@@ -21,7 +21,7 @@ import { shedWireImages, shedEgressIfOverBudget, extractWsOversizeError } from "
 import { markWsLaneTransport, withFetchTransport } from "../src/fetch-transport.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { createSession, peekSession } from "../src/session.ts";
-import { BILI_ACP_TOOLS_RESPONSES, READ_ORIGINAL_IMAGE_TOOL_NAME } from "../src/compress-tool.ts";
+import { TRILLION_ACP_TOOLS_RESPONSES, READ_ORIGINAL_IMAGE_TOOL_NAME } from "../src/compress-tool.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import type { ProxyOptions } from "../src/config.ts";
 
@@ -202,7 +202,7 @@ test("#3701 shedEgressIfOverBudget: WS-lane only, records metadata, honors disab
     const input: Item[] = [];
     for (let i = 0; i < 12; i++) input.push(userImage(`image ${i}`, fakeB64(i + 1)));
     const big = JSON.stringify({ model: "m", input });
-    process.env.BILI_WS_OUTBOUND_BYTES = String(1_000_000);
+    process.env.TRILLION_WS_OUTBOUND_BYTES = String(1_000_000);
     try {
         const logs: string[] = [];
         // markWsLaneTransport: only a WS-tagged transport triggers the shed (#3701
@@ -232,11 +232,11 @@ test("#3701 shedEgressIfOverBudget: WS-lane only, records metadata, honors disab
         assert.equal(managedHttp.stats.changed, false);
         assert.equal(managedHttp.stats.archived, 0);
 
-        process.env.BILI_WS_OUTBOUND_BYTES = "0";
+        process.env.TRILLION_WS_OUTBOUND_BYTES = "0";
         const off = await withFetchTransport(markWsLaneTransport(async () => new Response("unused")), () => shedEgressIfOverBudget(big, "responses", {}));
         assert.equal(off.body, big, "budget 0 disables shedding");
     } finally {
-        delete process.env.BILI_WS_OUTBOUND_BYTES;
+        delete process.env.TRILLION_WS_OUTBOUND_BYTES;
     }
 });
 
@@ -415,7 +415,7 @@ async function shedProxyFixture(): Promise<ShedFixture> {
         };
         client.on("message", onMessage);
         client.once("close", onClose);
-        client.send(JSON.stringify({ type: "response.create", model: "gpt-5.2", store: false, input, tools: BILI_ACP_TOOLS_RESPONSES }));
+        client.send(JSON.stringify({ type: "response.create", model: "gpt-5.2", store: false, input, tools: TRILLION_ACP_TOOLS_RESPONSES }));
     });
     return {
         frames, turn, sid, logPath: path.join(tmp, "bili.log"),
@@ -431,7 +431,7 @@ async function shedProxyFixture(): Promise<ShedFixture> {
 test("#3701 e2e: oversized WS frame is shed pre-send, and a 1009 triggers one strictly smaller resend", { timeout: 180_000 }, async t => {
     const f = await shedProxyFixture();
     const budget = 10 * 1024 * 1024;
-    process.env.BILI_WS_OUTBOUND_BYTES = String(budget);
+    process.env.TRILLION_WS_OUTBOUND_BYTES = String(budget);
     try {
         const input: Item[] = [];
         for (let i = 0; i < 16; i++) input.push(userImage(`screenshot ${i}`, noisePng(900, 700, i + 1).toString("base64")));
@@ -449,14 +449,14 @@ test("#3701 e2e: oversized WS frame is shed pre-send, and a 1009 triggers one st
         assert.equal(meta?.phase, "post-1009");
         assert.ok((meta?.fromBytes as number) > (meta?.toBytes as number));
     } finally {
-        delete process.env.BILI_WS_OUTBOUND_BYTES;
+        delete process.env.TRILLION_WS_OUTBOUND_BYTES;
         await f.close();
     }
 });
 
 test("#3701 e2e: unsheddable oversize surfaces an actionable error instead of infinite resends", { timeout: 120_000 }, async t => {
     const f = await shedProxyFixture();
-    process.env.BILI_WS_OUTBOUND_BYTES = String(64 * 1024);
+    process.env.TRILLION_WS_OUTBOUND_BYTES = String(64 * 1024);
     try {
         const input: Item[] = [];
         for (let i = 0; i < 4; i++) input.push(userImage(`shot ${i}`, fakeB64(i + 1)));
@@ -472,7 +472,7 @@ test("#3701 e2e: unsheddable oversize surfaces an actionable error instead of in
         const logText = await waitForLogLine(f.logPath, "cannot be reduced further");
         assert.ok(logText.includes("sending as-is"), "pre-send warn explains why the frame went out full-size");
     } finally {
-        delete process.env.BILI_WS_OUTBOUND_BYTES;
+        delete process.env.TRILLION_WS_OUTBOUND_BYTES;
         await f.close();
     }
 });

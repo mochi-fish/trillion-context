@@ -227,7 +227,7 @@ test("concurrent shared-mode launches claim distinct slots (#3203)", { timeout: 
             const rec = JSON.parse(fs.readFileSync(path.join(slot, ".bili-launch.lock", "owner.json"), "utf8")) as { pid?: number };
             assert.equal(rec.pid, kid.child.pid, `owner of ${path.basename(slot)} must be its launcher`);
         }
-        for (const k of kids) assert.ok(!k.stderr().includes("BILI_OVERLAY_BUSY"), `no refusal expected, got: ${k.stderr()}`);
+        for (const k of kids) assert.ok(!k.stderr().includes("TRILLION_OVERLAY_BUSY"), `no refusal expected, got: ${k.stderr()}`);
     } finally {
         for (const k of kids) k.kill();
         for (const k of kids) await k.wait();
@@ -246,7 +246,7 @@ test("every slot held by a live launch refuses the next shared launch (#3203 exh
         for (let n = 1; n <= 16; n++) plantLease(`${home}-bili-s${n}`, holder.pid);
         const code = await kid.wait();
         assert.notEqual(code, 0, "an exhausted pool must refuse the launch");
-        assert.ok(kid.stderr().includes("BILI_OVERLAY_BUSY"), `expected the busy error code, got: ${kid.stderr()}`);
+        assert.ok(kid.stderr().includes("TRILLION_OVERLAY_BUSY"), `expected the busy error code, got: ${kid.stderr()}`);
         assert.ok(kid.stderr().includes("all 16 per-session codex slots"), `expected the exhaustion detail, got: ${kid.stderr()}`);
     } finally {
         kid.kill();
@@ -344,7 +344,7 @@ test("a live legacy-era launch holding the fixed overlay refuses the shared laun
     try {
         const code = await kid.wait();
         assert.notEqual(code, 0, "a live legacy holder must refuse the shared launch");
-        assert.ok(kid.stderr().includes("BILI_OVERLAY_BUSY"), `expected the busy error code, got: ${kid.stderr()}`);
+        assert.ok(kid.stderr().includes("TRILLION_OVERLAY_BUSY"), `expected the busy error code, got: ${kid.stderr()}`);
         assert.ok(kid.stderr().includes(String(holder.pid)), `expected the holder pid in the message, got: ${kid.stderr()}`);
         assert.ok(!fs.existsSync(path.join(root, "out.json")), "no slot may be recorded before the refusal");
     } finally {

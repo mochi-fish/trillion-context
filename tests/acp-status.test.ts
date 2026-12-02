@@ -235,7 +235,7 @@ test("#3925: acp_status names a skipped fork adoption and stays quiet once block
     assert.ok(skipped.includes("FORK ADOPTION SKIPPED"), "line appears while zero active blocks");
     assert.ok(skipped.includes("pfa-parent-1"), "line names the parent session");
     assert.ok(skipped.includes("7 parent block(s)"), "line names the skipped inventory");
-    assert.ok(skipped.includes("BILI_FORK_ADOPTION=1"), "line carries the recovery knob");
+    assert.ok(skipped.includes("TRILLION_FORK_ADOPTION=1"), "line carries the recovery knob");
 
     // Malformed marker must not render (shape validation on the way out).
     ctx.session.metadata.forkAdoptionSkipped = { parentId: 42 };

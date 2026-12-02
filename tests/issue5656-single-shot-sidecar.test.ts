@@ -28,7 +28,7 @@ import { getSession, peekSession, _resetSessionsForTest } from "../src/session.t
 import { isDshSingleShotSidecar } from "../src/server/side-request.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 const MODEL = "claude-sonnet-4-5";
 const MAIN_SYSTEM = "You are DeepSeek Harness, the main coding agent.\nWorkspace: /tmp.";

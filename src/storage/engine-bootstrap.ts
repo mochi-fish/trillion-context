@@ -38,7 +38,7 @@
  * the process. We pin version + sha512 + floor + per-target prebuild digests
  * in-repo; bumping any of them is a human-visible PR. Download egress honors
  * the same proxy decision chain as model traffic (#609) and the configured
- * registry mirror (BILI_UPDATE_REGISTRY / update.registry).
+ * registry mirror (TRILLION_UPDATE_REGISTRY / update.registry).
  *
  * Failure policy: every path is fail-safe — offline, integrity mismatch,
  * unsupported platform, disk errors all degrade to "no self-downloaded
@@ -438,7 +438,7 @@ async function runBootstrap(opts: EnsureSqliteEngineOptions): Promise<BootstrapO
  * Builtin registry mirrors for the engine tarball (#3338 directive 2): npm
  * canonical + npmmirror (CN network reality — the #3338/#3385 machines were
  * win32 boxes whose single-default-registry fetch timed out). A configured
- * registry (BILI_UPDATE_REGISTRY / update.registry) is tried FIRST (user
+ * registry (TRILLION_UPDATE_REGISTRY / update.registry) is tried FIRST (user
  * intent wins), then the builtins as fallback. Dedup preserves order.
  * Overridable for tests via setEngineMirrorsForTests.
  */
@@ -502,7 +502,7 @@ export function nodeSqliteUpgradeHint(nodeVersion: string = process.versions.nod
     const minor = parts[1];
     const hasBuiltin = typeof major === "number" && typeof minor === "number" && !Number.isNaN(major) && !Number.isNaN(minor) && (major > 22 || (major === 22 && minor >= 5));
     if (hasBuiltin) return "";
-    return " — node:sqlite needs Node.js >= 22.5; upgrade Node.js for the builtin engine (engine tarball mirrors tried in order: npm + npmmirror; set BILI_UPDATE_REGISTRY or update.registry to pin one)";
+    return " — node:sqlite needs Node.js >= 22.5; upgrade Node.js for the builtin engine (engine tarball mirrors tried in order: npm + npmmirror; set TRILLION_UPDATE_REGISTRY or update.registry to pin one)";
 }
 
 /** v12 and earlier construct with `(file, { nativeBinding })`; the extra option

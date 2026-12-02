@@ -17,8 +17,8 @@
  */
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "shadow";
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -28,9 +28,9 @@ import path from "node:path";
 
 // Point the config resolver at a non-existent temp file so no real user
 // config can leak into these cases.
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-snap-chain-")), "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-snap-chain-")), "no-config.json");
 // Force the D lane on for this process regardless of bucket.
-process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "100";
+process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "100";
 
 import type { BiliMessage } from "acp-kernel/wire";
 import { maybeSnapshotView } from "../src/server/snapshot-render.ts";

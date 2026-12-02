@@ -36,12 +36,12 @@ import { sha256 } from "../src/storage/canonical.ts";
  *   - the jsonWriter=off gate stays sqlite-only on mysql (the #4936 gate).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-mysql-seam-hermetic-")),
     "no-config.json",
 );
-for (const k of ["BILI_STORAGE_BACKEND", "BILI_STORAGE_UNIFIED", "BILI_STORAGE_JSON_WRITER", "BILI_MYSQL_DSN"]) delete process.env[k];
+for (const k of ["TRILLION_STORAGE_BACKEND", "TRILLION_STORAGE_UNIFIED", "TRILLION_STORAGE_JSON_WRITER", "TRILLION_MYSQL_DSN"]) delete process.env[k];
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 const CORPUS_ID = "corpus-folded";
@@ -529,9 +529,9 @@ test("seam: plugin conversation resolution materializes DB-only sessions through
 
 test("gate: jsonWriter=off stays ignored on mysql; DSN-less mysql ask REFUSES at ready() (2026-10-30)", async () => {
     const prev = {
-        BILI_STORAGE_BACKEND: process.env.BILI_STORAGE_BACKEND,
-        BILI_STORAGE_UNIFIED: process.env.BILI_STORAGE_UNIFIED,
-        BILI_STORAGE_JSON_WRITER: process.env.BILI_STORAGE_JSON_WRITER,
+        TRILLION_STORAGE_BACKEND: process.env.TRILLION_STORAGE_BACKEND,
+        TRILLION_STORAGE_UNIFIED: process.env.TRILLION_STORAGE_UNIFIED,
+        TRILLION_STORAGE_JSON_WRITER: process.env.TRILLION_STORAGE_JSON_WRITER,
     };
     const logs: string[] = [];
     // Seed FIRST: under the refusal policy the loader store built inside
@@ -543,9 +543,9 @@ test("gate: jsonWriter=off stays ignored on mysql; DSN-less mysql ask REFUSES at
     // attach is async), the #4936 gate warning fires at construct time, and
     // ready() must REJECT with the actionable message instead of silently
     // degrading (#5046 chain, 2026-10-30 owner policy).
-    process.env.BILI_STORAGE_BACKEND = "mysql";
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    process.env.BILI_STORAGE_JSON_WRITER = "off";
+    process.env.TRILLION_STORAGE_BACKEND = "mysql";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_JSON_WRITER = "off";
     const seamDir = tmpDir("bili-seam-gate-store-");
     const store = new SessionStore({ dir: seamDir, debounceMs: 1, enabled: true, log: (_l, m) => logs.push(m) });
     try {

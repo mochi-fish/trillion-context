@@ -38,7 +38,7 @@ import { chooseWatchdogParentPid, claudeNativeRoutingCheck, isClaudeHostArgv, is
 import { caDir, claudeRoutingWarningFile } from "../src/paths.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-// #3182: under the CI zone-slot preload this file gets its own BILI_ZONE_PORT
+// #3182: under the CI zone-slot preload this file gets its own TRILLION_ZONE_PORT
 // band. Helpers that resolve from process.env (claudeNativeBaseUrl(), the
 // installer, planEnv spreads) follow the band; planClaudeNativeBootstrap({})
 // — literally "no environment at all" — stays on the exported default.
@@ -46,7 +46,7 @@ import { rmrf } from "./tmp-rm.ts";
 // daemons and the attach scan all stay inside the band — concurrent live
 // files never see each other's zone (#3182/#3184/#3188).
 const ZONE_BAND_BASE = resolveZonePortBase();
-const ZONE_ENV = process.env.BILI_ZONE_PORT ? { BILI_ZONE_PORT: process.env.BILI_ZONE_PORT } : {};
+const ZONE_ENV = process.env.TRILLION_ZONE_PORT ? { TRILLION_ZONE_PORT: process.env.TRILLION_ZONE_PORT } : {};
 
 // #1248: the live tests below spawn real proxies/processes and observe real
 // /proc, ps output and network ports. On loaded shared machines (multi-agent
@@ -110,9 +110,9 @@ test("applyClaudeManagedBlock: leaves DISABLE_AUTO_COMPACT untouched when ANTHRO
     assert.ok(notes.some((n) => n.includes("DISABLE_AUTO_COMPACT left untouched")));
 });
 
-test("applyClaudeManagedBlock: pins ANTHROPIC_BASE_URL when BILI_CLAUDE_UPSTREAM matches foreign relay (#5369)", () => {
-    const prev = process.env.BILI_CLAUDE_UPSTREAM;
-    process.env.BILI_CLAUDE_UPSTREAM = "http://127.0.0.1:3425";
+test("applyClaudeManagedBlock: pins ANTHROPIC_BASE_URL when TRILLION_CLAUDE_UPSTREAM matches foreign relay (#5369)", () => {
+    const prev = process.env.TRILLION_CLAUDE_UPSTREAM;
+    process.env.TRILLION_CLAUDE_UPSTREAM = "http://127.0.0.1:3425";
     try {
         const settings = { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:3425" } };
         const wrapped = baseUrlForPort(48787).replace(/\/+$/, "") + "/bili/http://127.0.0.1:3425";
@@ -121,8 +121,8 @@ test("applyClaudeManagedBlock: pins ANTHROPIC_BASE_URL when BILI_CLAUDE_UPSTREAM
         assert.equal((data.env as Record<string, string>).DISABLE_AUTO_COMPACT, "1");
         assert.ok(notes.some((n) => n.includes("env.ANTHROPIC_BASE_URL pinned")));
     } finally {
-        if (prev === undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
-        else process.env.BILI_CLAUDE_UPSTREAM = prev;
+        if (prev === undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        else process.env.TRILLION_CLAUDE_UPSTREAM = prev;
     }
 });
 
@@ -144,9 +144,9 @@ test('applyClaudeManagedBlock: keeps a non-"1" DISABLE_AUTO_COMPACT when the URL
     assert.ok(notes.some((n) => n.includes("DISABLE_AUTO_COMPACT left untouched")));
 });
 
-test("applyClaudeManagedBlock: a foreign relay NOT named by BILI_CLAUDE_UPSTREAM stays untouched, compaction stays on (#5369)", () => {
-    const prev = process.env.BILI_CLAUDE_UPSTREAM;
-    process.env.BILI_CLAUDE_UPSTREAM = "http://other-relay.example";
+test("applyClaudeManagedBlock: a foreign relay NOT named by TRILLION_CLAUDE_UPSTREAM stays untouched, compaction stays on (#5369)", () => {
+    const prev = process.env.TRILLION_CLAUDE_UPSTREAM;
+    process.env.TRILLION_CLAUDE_UPSTREAM = "http://other-relay.example";
     try {
         const settings = { env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:3425" } };
         const { data, notes } = applyClaudeManagedBlock(settings, { baseUrl: baseUrlForPort(48787), hookCommand: HOOK_COMMAND });
@@ -154,25 +154,25 @@ test("applyClaudeManagedBlock: a foreign relay NOT named by BILI_CLAUDE_UPSTREAM
         assert.equal((data.env as Record<string, string>).DISABLE_AUTO_COMPACT, undefined);
         assert.ok(notes.some((n) => n.includes("DISABLE_AUTO_COMPACT left untouched")));
     } finally {
-        if (prev === undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
-        else process.env.BILI_CLAUDE_UPSTREAM = prev;
+        if (prev === undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        else process.env.TRILLION_CLAUDE_UPSTREAM = prev;
     }
 });
 
-test("claudeInstallUpstream: preserves an existing relay unless BILI_CLAUDE_UPSTREAM overrides (#5369)", () => {
+test("claudeInstallUpstream: preserves an existing relay unless TRILLION_CLAUDE_UPSTREAM overrides (#5369)", () => {
     const baked = "http://127.0.0.1:48787/bili/http://127.0.0.1:3425";
     assert.equal(claudeInstallUpstream(baked, {}), "http://127.0.0.1:3425");
     assert.equal(claudeInstallUpstream("http://127.0.0.1:3425", {}), "http://127.0.0.1:3425");
-    assert.equal(claudeInstallUpstream(baked, { BILI_CLAUDE_UPSTREAM: "http://relay-b.example" }), undefined);
-    assert.equal(claudeInstallUpstream("http://127.0.0.1:3425", { BILI_CLAUDE_UPSTREAM: "http://relay-b.example" }), undefined);
-    assert.equal(claudeInstallUpstream(baked, { BILI_CLAUDE_UPSTREAM: "   " }), "http://127.0.0.1:3425");
+    assert.equal(claudeInstallUpstream(baked, { TRILLION_CLAUDE_UPSTREAM: "http://relay-b.example" }), undefined);
+    assert.equal(claudeInstallUpstream("http://127.0.0.1:3425", { TRILLION_CLAUDE_UPSTREAM: "http://relay-b.example" }), undefined);
+    assert.equal(claudeInstallUpstream(baked, { TRILLION_CLAUDE_UPSTREAM: "   " }), "http://127.0.0.1:3425");
     assert.equal(claudeInstallUpstream("not-a-url", {}), undefined);
     assert.equal(claudeInstallUpstream(undefined, {}), undefined);
 });
 
 test("claudeInstallUpstream: env override wins over an existing relay on reinstall (#5369)", () => {
     const baked = "http://127.0.0.1:48787/bili/http://127.0.0.1:3425";
-    const env = { BILI_CLAUDE_UPSTREAM: "http://relay-b.example" };
+    const env = { TRILLION_CLAUDE_UPSTREAM: "http://relay-b.example" };
     assert.equal(
         claudeNativeBaseUrlForOrigin("http://127.0.0.1:49999", claudeInstallUpstream(baked, env), env),
         "http://127.0.0.1:49999/bili/http://relay-b.example",
@@ -354,30 +354,30 @@ test("isBiliClaudeBaseUrl: only loopback /bili/ wraps match", () => {
     assert.equal(isBiliClaudeBaseUrl(undefined), false);
 });
 
-test("claudeNativeBaseUrl: default wraps api.anthropic.com; BILI_CLAUDE_UPSTREAM wraps the relay", () => {
-    const prev = process.env.BILI_CLAUDE_UPSTREAM;
-    const prevPort = process.env.BILI_CLAUDE_NATIVE_PORT;
+test("claudeNativeBaseUrl: default wraps api.anthropic.com; TRILLION_CLAUDE_UPSTREAM wraps the relay", () => {
+    const prev = process.env.TRILLION_CLAUDE_UPSTREAM;
+    const prevPort = process.env.TRILLION_CLAUDE_NATIVE_PORT;
     try {
-        delete process.env.BILI_CLAUDE_UPSTREAM;
-        delete process.env.BILI_CLAUDE_NATIVE_PORT;
+        delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        delete process.env.TRILLION_CLAUDE_NATIVE_PORT;
         // #1660: no explicit override → the claude lane's zone preference
         // (sticky record > 18787 base) — readZonePort has no record in tests.
         assert.equal(claudeNativeBaseUrl().includes(`/bili/https://api.anthropic.com`), true);
         assert.equal(claudeNativeBaseUrl(), `http://127.0.0.1:${ZONE_BAND_BASE}/bili/https://api.anthropic.com`);
-        process.env.BILI_CLAUDE_UPSTREAM = "https://relay.example/";
+        process.env.TRILLION_CLAUDE_UPSTREAM = "https://relay.example/";
         assert.equal(claudeNativeBaseUrl(), `http://127.0.0.1:${ZONE_BAND_BASE}/bili/https://relay.example`);
     } finally {
-        if (prev === undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
-        else process.env.BILI_CLAUDE_UPSTREAM = prev;
-        if (prevPort === undefined) delete process.env.BILI_CLAUDE_NATIVE_PORT;
-        else process.env.BILI_CLAUDE_NATIVE_PORT = prevPort;
+        if (prev === undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        else process.env.TRILLION_CLAUDE_UPSTREAM = prev;
+        if (prevPort === undefined) delete process.env.TRILLION_CLAUDE_NATIVE_PORT;
+        else process.env.TRILLION_CLAUDE_NATIVE_PORT = prevPort;
     }
 });
 
 test("claudeNativeBaseUrlForOrigin: wraps an arbitrary origin; explicit upstream preserved (#1660)", () => {
     assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788", undefined, {}), "http://127.0.0.1:18788/bili/https://api.anthropic.com");
     assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788/", "https://relay.example/", {}), "http://127.0.0.1:18788/bili/https://relay.example");
-    assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788", "https://api.anthropic.com", { BILI_CLAUDE_UPSTREAM: "https://env.example" }), "http://127.0.0.1:18788/bili/https://api.anthropic.com");
+    assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788", "https://api.anthropic.com", { TRILLION_CLAUDE_UPSTREAM: "https://env.example" }), "http://127.0.0.1:18788/bili/https://api.anthropic.com");
     // already-wrapped input is not double-wrapped
     assert.equal(claudeNativeBaseUrlForOrigin("http://127.0.0.1:18788", "http://127.0.0.1:18788/bili/https://api.anthropic.com", {}), "http://127.0.0.1:18788/bili/https://api.anthropic.com");
 });
@@ -430,12 +430,12 @@ test("buildForwardHeaders drops expect so undici fetch does not throw UND_ERR_NO
 
 test("resolveClaudeNativePort: env only, undefined without an explicit override (#1660)", () => {
     assert.equal(resolveClaudeNativePort({}), undefined);
-    assert.equal(resolveClaudeNativePort({ BILI_CLAUDE_NATIVE_PORT: "49999" }), 49999);
-    assert.equal(resolveClaudeNativePort({ BILI_CLAUDE_NATIVE_PORT: "0" }), undefined);
-    assert.equal(resolveClaudeNativePort({ BILI_CLAUDE_NATIVE_PORT: "not-a-number" }), undefined);
+    assert.equal(resolveClaudeNativePort({ TRILLION_CLAUDE_NATIVE_PORT: "49999" }), 49999);
+    assert.equal(resolveClaudeNativePort({ TRILLION_CLAUDE_NATIVE_PORT: "0" }), undefined);
+    assert.equal(resolveClaudeNativePort({ TRILLION_CLAUDE_NATIVE_PORT: "not-a-number" }), undefined);
 });
 
-// #1335: the attach-gate escape hatch — env BILI_NATIVE_ATTACH_EXTERNAL wins
+// #1335: the attach-gate escape hatch — env TRILLION_NATIVE_ATTACH_EXTERNAL wins
 // over the config file's native.attachExternal; the file value must be exactly
 // true (garbage leaves the gate closed); default false.
 test("resolveNativeAttachExternal: env parsing (1/true open, 0/false close, junk falls through)", () => {
@@ -444,13 +444,13 @@ test("resolveNativeAttachExternal: env parsing (1/true open, 0/false close, junk
     process.env.XDG_CONFIG_HOME = dir;
     try {
         assert.equal(resolveNativeAttachExternal({}), false, "no env, no file → gate closed");
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "" }), false, "blank env falls through to file");
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "1" }), true);
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "true" }), true);
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: " TRUE " }), true, "case-insensitive and trimmed");
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "0" }), false);
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "false" }), false);
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "yes" }), false, "junk env is not a truthy answer");
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "" }), false, "blank env falls through to file");
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "1" }), true);
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "true" }), true);
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: " TRUE " }), true, "case-insensitive and trimmed");
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "0" }), false);
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "false" }), false);
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "yes" }), false, "junk env is not a truthy answer");
     } finally {
         if (prev === undefined) delete process.env.XDG_CONFIG_HOME;
         else process.env.XDG_CONFIG_HOME = prev;
@@ -468,7 +468,7 @@ test("resolveNativeAttachExternal: file native.attachExternal requires exact tru
     try {
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachExternal: true } }));
         assert.equal(resolveNativeAttachExternal({}), true, "file opens the gate");
-        assert.equal(resolveNativeAttachExternal({ BILI_NATIVE_ATTACH_EXTERNAL: "0" }), false, "env 0 overrides a permissive file");
+        assert.equal(resolveNativeAttachExternal({ TRILLION_NATIVE_ATTACH_EXTERNAL: "0" }), false, "env 0 overrides a permissive file");
 
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachExternal: "true" } }));
         assert.equal(resolveNativeAttachExternal({}), false, "string 'true' in the file is not a boolean true");
@@ -519,16 +519,16 @@ test("resolveNativeAttachPolicy: default own-lane; env/file select global-fallba
     process.env.XDG_CONFIG_HOME = dir;
     try {
         assert.equal(resolveNativeAttachPolicy({}), "own-lane", "no env, no file → own-lane default");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "global-fallback" }), "global-fallback");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "GLOBAL-FALLBACK" }), "global-fallback", "case-insensitive + trimmed");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "global" }), "global-fallback", "shorthand alias");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "own-lane" }), "own-lane");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "strict" }), "own-lane", "strict == own-lane");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "bogus" }), "own-lane", "junk env falls back to default");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "global-fallback" }), "global-fallback");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "GLOBAL-FALLBACK" }), "global-fallback", "case-insensitive + trimmed");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "global" }), "global-fallback", "shorthand alias");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "own-lane" }), "own-lane");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "strict" }), "own-lane", "strict == own-lane");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "bogus" }), "own-lane", "junk env falls back to default");
 
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachPolicy: "global-fallback" } }));
         assert.equal(resolveNativeAttachPolicy({}), "global-fallback", "file selects global-fallback");
-        assert.equal(resolveNativeAttachPolicy({ BILI_NATIVE_ATTACH_POLICY: "strict" }), "own-lane", "env wins over file");
+        assert.equal(resolveNativeAttachPolicy({ TRILLION_NATIVE_ATTACH_POLICY: "strict" }), "own-lane", "env wins over file");
 
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachPolicy: "nonsense" } }));
         assert.equal(resolveNativeAttachPolicy({}), "own-lane", "junk file value → default own-lane");
@@ -542,7 +542,7 @@ test("resolveNativeAttachPolicy: default own-lane; env/file select global-fallba
     }
 });
 
-test("resolveNativeAttachUrl: env BILI_MCP_PROXY wins over file native.attachUrl; blank → unset", () => {
+test("resolveNativeAttachUrl: env TRILLION_MCP_PROXY wins over file native.attachUrl; blank → unset", () => {
     const prev = process.env.XDG_CONFIG_HOME;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-attachurl-"));
     const cfgDir = path.join(dir, "billion-context");
@@ -551,12 +551,12 @@ test("resolveNativeAttachUrl: env BILI_MCP_PROXY wins over file native.attachUrl
     process.env.XDG_CONFIG_HOME = dir;
     try {
         assert.equal(resolveNativeAttachUrl({}), undefined, "no env, no file → unset (discover)");
-        assert.equal(resolveNativeAttachUrl({ BILI_MCP_PROXY: "http://127.0.0.1:9999" }), "http://127.0.0.1:9999", "env pin");
-        assert.equal(resolveNativeAttachUrl({ BILI_MCP_PROXY: "   " }), undefined, "blank env → unset");
+        assert.equal(resolveNativeAttachUrl({ TRILLION_MCP_PROXY: "http://127.0.0.1:9999" }), "http://127.0.0.1:9999", "env pin");
+        assert.equal(resolveNativeAttachUrl({ TRILLION_MCP_PROXY: "   " }), undefined, "blank env → unset");
 
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachUrl: "http://remote.example:8787" } }));
         assert.equal(resolveNativeAttachUrl({}), "http://remote.example:8787", "file value used when env absent");
-        assert.equal(resolveNativeAttachUrl({ BILI_MCP_PROXY: "http://127.0.0.1:18788" }), "http://127.0.0.1:18788", "env wins over file");
+        assert.equal(resolveNativeAttachUrl({ TRILLION_MCP_PROXY: "http://127.0.0.1:18788" }), "http://127.0.0.1:18788", "env wins over file");
 
         fs.writeFileSync(cfgFile, JSON.stringify({ native: { attachUrl: "   " } }));
         assert.equal(resolveNativeAttachUrl({}), undefined, "whitespace file value → unset");
@@ -573,15 +573,15 @@ test("resolveNativeAttachUrl: env BILI_MCP_PROXY wins over file native.attachUrl
 // — hook planner ————————————————————————————————————————————
 
 test("planClaudeNativeBootstrap: launcher-owned / opt-out / start", () => {
-    assert.deepEqual(planClaudeNativeBootstrap({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:39000" }).action, "exit");
-    assert.deepEqual(planClaudeNativeBootstrap({ BILI_PROVIDER_REWRITES: "x" }).action, "exit");
-    assert.deepEqual(planClaudeNativeBootstrap({ BILI_NATIVE_CLAUDE: "0" }).action, "passthrough");
-    assert.deepEqual(planClaudeNativeBootstrap({ BILLION_CONTEXT_PLUGIN: "0" }).action, "passthrough");
+    assert.deepEqual(planClaudeNativeBootstrap({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:39000" }).action, "exit");
+    assert.deepEqual(planClaudeNativeBootstrap({ TRILLION_PROVIDER_REWRITES: "x" }).action, "exit");
+    assert.deepEqual(planClaudeNativeBootstrap({ TRILLION_NATIVE_CLAUDE: "0" }).action, "passthrough");
+    assert.deepEqual(planClaudeNativeBootstrap({ TRILLION_CONTEXT_PLUGIN: "0" }).action, "passthrough");
     // #1660: no explicit override → zone preference, non-strict launch.
     const start = planClaudeNativeBootstrap({});
     assert.deepEqual(start, { action: "start", port: ZONE_PORT_BASE, strict: false });
     // explicit override → same port, strict-port (#964 preserved).
-    assert.deepEqual(planClaudeNativeBootstrap({ BILI_CLAUDE_NATIVE_PORT: "49999" }), { action: "start", port: 49999, strict: true });
+    assert.deepEqual(planClaudeNativeBootstrap({ TRILLION_CLAUDE_NATIVE_PORT: "49999" }), { action: "start", port: 49999, strict: true });
 });
 
 // — claude host pid resolution (parent-gone regression) —————————————————
@@ -914,15 +914,15 @@ function sandbox(): { dir: string; settings: string; mcpJson: string; biliConfig
     // config path is still sandboxed so tests never touch the real user
     // config (loadConfigFile reads it for other keys).
     const biliConfig = path.join(dir, "billion-context.json");
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     return { dir, settings: path.join(dir, "settings.json"), mcpJson: path.join(dir, ".claude.json"), biliConfig };
 }
 
-function unsandbox(prev: string | undefined, prevCfg: string | undefined = process.env.BILI_CONFIG_FILE): void {
+function unsandbox(prev: string | undefined, prevCfg: string | undefined = process.env.TRILLION_CONFIG_FILE): void {
     if (prev === undefined) delete process.env.CLAUDE_CONFIG_DIR;
     else process.env.CLAUDE_CONFIG_DIR = prev;
-    if (prevCfg === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = prevCfg;
+    if (prevCfg === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = prevCfg;
 }
 
 test("claudeSettingsFile: CLAUDE_CONFIG_DIR replaces the whole .claude dir", () => {
@@ -975,12 +975,12 @@ test("resolveClaudeCli: bare names resolve via where.exe on Windows, untouched e
 
 test("installer round-trip: managed block + MCP face, then removal restores", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         assert.equal(claudeNativeInstalled(), false);
 
@@ -1015,8 +1015,8 @@ test("installer round-trip: managed block + MCP face, then removal restores", ()
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
@@ -1026,12 +1026,12 @@ test("claudeAcpCacheCommandFile: CLAUDE_CONFIG_DIR replaces the whole .claude di
 
 test("installer writes and removes the model-mediated /acp-cache command file (#1146)", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         const note = pluginInstall("claude");
         const cmdFile = claudeAcpCacheCommandFile(process.env);
@@ -1046,19 +1046,19 @@ test("installer writes and removes the model-mediated /acp-cache command file (#
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
 test("installer leaves a foreign acp-cache.md untouched on install and removal (#1146)", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         const cmdFile = claudeAcpCacheCommandFile(process.env);
         fs.mkdirSync(path.dirname(cmdFile), { recursive: true });
@@ -1073,19 +1073,19 @@ test("installer leaves a foreign acp-cache.md untouched on install and removal (
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
 test("installer preserves foreign settings.json keys end-to-end", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         fs.writeFileSync(box.settings, JSON.stringify({ permissions: { allow: ["Bash"] }, env: { THEME: "dark" } }, null, 2));
         pluginInstall("claude");
@@ -1101,21 +1101,21 @@ test("installer preserves foreign settings.json keys end-to-end", () => {
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
 test("installer automatically wraps an existing custom ANTHROPIC_BASE_URL (such as magpie) into the bili proxy URL (#5369)", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
-    const prevUpstream = process.env.BILI_CLAUDE_UPSTREAM;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
+    const prevUpstream = process.env.TRILLION_CLAUDE_UPSTREAM;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
-        if (prevUpstream !== undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
+        if (prevUpstream !== undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
         process.env.CLAUDE = fakeClaude(box.dir);
         // User already has magpie or a custom gateway in settings.json
         fs.writeFileSync(box.settings, JSON.stringify({ env: { ANTHROPIC_BASE_URL: "http://127.0.0.1:3425" } }, null, 2));
@@ -1128,22 +1128,22 @@ test("installer automatically wraps an existing custom ANTHROPIC_BASE_URL (such 
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
-        if (prevUpstream === undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
-        else process.env.BILI_CLAUDE_UPSTREAM = prevUpstream;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
+        if (prevUpstream === undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        else process.env.TRILLION_CLAUDE_UPSTREAM = prevUpstream;
     }
 });
 
 test("install with an explicit port bakes it; without env the hook rides the zone (#1660)", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
-    const prevPortEnv = process.env.BILI_CLAUDE_NATIVE_PORT;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
+    const prevPortEnv = process.env.TRILLION_CLAUDE_NATIVE_PORT;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         // Live failure shape (#964): install with an explicit port, then
         // claude later runs the hook WITHOUT that env (claude does not inject
@@ -1151,21 +1151,21 @@ test("install with an explicit port bakes it; without env the hook rides the zon
         // copy anymore — without the env the hook resolves the zone
         // preference (non-strict), and its SessionStart repin pass rewrites
         // the baked URL to the live origin so the two can never stay desynced.
-        process.env.BILI_CLAUDE_NATIVE_PORT = "49999";
+        process.env.TRILLION_CLAUDE_NATIVE_PORT = "49999";
         pluginInstall("claude");
         const settings = JSON.parse(fs.readFileSync(box.settings, "utf8")) as { env?: Record<string, string> };
         assert.equal(settings.env?.ANTHROPIC_BASE_URL, baseUrlForPort(49999));
         assert.equal(fs.existsSync(box.biliConfig), false, "no claude.nativePort persisted anymore");
-        delete process.env.BILI_CLAUDE_NATIVE_PORT;
+        delete process.env.TRILLION_CLAUDE_NATIVE_PORT;
         // plan on a SANITIZED env copy: the dev/CI harness may itself run under
-        // a bili proxy (BILLION_CONTEXT_PROXY / BILI_PROVIDER_REWRITES force
+        // a bili proxy (TRILLION_CONTEXT_PROXY / TRILLION_PROVIDER_REWRITES force
         // "exit"), and a fresh XDG_STATE_HOME keeps the zone preference at the
         // base instead of following this machine's sticky record.
         const planEnv: NodeJS.ProcessEnv = { ...process.env, XDG_STATE_HOME: path.join(box.dir, "state") };
-        delete planEnv.BILLION_CONTEXT_PROXY;
-        delete planEnv.BILI_PROVIDER_REWRITES;
-        delete planEnv.BILI_NATIVE_CLAUDE;
-        delete planEnv.BILLION_CONTEXT_PLUGIN;
+        delete planEnv.TRILLION_CONTEXT_PROXY;
+        delete planEnv.TRILLION_PROVIDER_REWRITES;
+        delete planEnv.TRILLION_NATIVE_CLAUDE;
+        delete planEnv.TRILLION_CONTEXT_PLUGIN;
         assert.deepEqual(planClaudeNativeBootstrap(planEnv), { action: "start", port: ZONE_BAND_BASE, strict: false }, "hook (no env) rides the zone, non-strict");
         pluginRemove("claude");
         assert.equal(claudeNativeInstalled(), false);
@@ -1173,20 +1173,20 @@ test("install with an explicit port bakes it; without env the hook rides the zon
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
-        if (prevPortEnv === undefined) delete process.env.BILI_CLAUDE_NATIVE_PORT;
-        else process.env.BILI_CLAUDE_NATIVE_PORT = prevPortEnv;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
+        if (prevPortEnv === undefined) delete process.env.TRILLION_CLAUDE_NATIVE_PORT;
+        else process.env.TRILLION_CLAUDE_NATIVE_PORT = prevPortEnv;
     }
 });
 
 test("repinClaudeManagedBaseUrl: follows a drifted origin, preserves the relay, never touches a foreign URL (#1660)", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    const prevUp = process.env.BILI_CLAUDE_UPSTREAM;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    const prevUp = process.env.TRILLION_CLAUDE_UPSTREAM;
     const box = sandbox();
     try {
-        delete process.env.BILI_CLAUDE_UPSTREAM;
+        delete process.env.TRILLION_CLAUDE_UPSTREAM;
         // A store left over from an install that baked 48787 + a custom relay.
         fs.writeFileSync(
             box.settings,
@@ -1214,35 +1214,35 @@ test("repinClaudeManagedBaseUrl: follows a drifted origin, preserves the relay, 
         assert.equal(foreign.env?.ANTHROPIC_BASE_URL, "https://corporate-gateway.example");
     } finally {
         unsandbox(prevDir, prevCfg);
-        if (prevUp === undefined) delete process.env.BILI_CLAUDE_UPSTREAM;
-        else process.env.BILI_CLAUDE_UPSTREAM = prevUp;
+        if (prevUp === undefined) delete process.env.TRILLION_CLAUDE_UPSTREAM;
+        else process.env.TRILLION_CLAUDE_UPSTREAM = prevUp;
     }
 });
 
-test("installer refuses under BILI_NATIVE_CLAUDE=0", () => {
+test("installer refuses under TRILLION_NATIVE_CLAUDE=0", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        process.env.BILI_NATIVE_CLAUDE = "0";
+        process.env.TRILLION_NATIVE_CLAUDE = "0";
         assert.throws(() => pluginInstall("claude"), /refused/);
         assert.equal(fs.existsSync(box.settings), false);
     } finally {
         unsandbox(prevDir, prevCfg);
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
 test("installer refuses malformed settings.json instead of overwriting", () => {
     const prevDir = process.env.CLAUDE_CONFIG_DIR;
-    const prevCfg = process.env.BILI_CONFIG_FILE;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
     const prevClaude = process.env.CLAUDE;
-    const prevOpt = process.env.BILI_NATIVE_CLAUDE;
+    const prevOpt = process.env.TRILLION_NATIVE_CLAUDE;
     const box = sandbox();
     try {
-        delete process.env.BILI_NATIVE_CLAUDE;
+        delete process.env.TRILLION_NATIVE_CLAUDE;
         process.env.CLAUDE = fakeClaude(box.dir);
         fs.writeFileSync(box.settings, "{ not json");
         assert.throws(() => pluginInstall("claude"), /not valid JSON/);
@@ -1251,8 +1251,8 @@ test("installer refuses malformed settings.json instead of overwriting", () => {
         unsandbox(prevDir, prevCfg);
         if (prevClaude === undefined) delete process.env.CLAUDE;
         else process.env.CLAUDE = prevClaude;
-        if (prevOpt === undefined) delete process.env.BILI_NATIVE_CLAUDE;
-        else process.env.BILI_NATIVE_CLAUDE = prevOpt;
+        if (prevOpt === undefined) delete process.env.TRILLION_NATIVE_CLAUDE;
+        else process.env.TRILLION_NATIVE_CLAUDE = prevOpt;
     }
 });
 
@@ -1478,7 +1478,7 @@ function runHook(distScript: string, port: number, xdg: Record<string, string>):
                 XDG_STATE_HOME: xdg.state,
                 XDG_CACHE_HOME: xdg.cache,
                 XDG_DATA_HOME: xdg.data,
-                BILI_CLAUDE_NATIVE_PORT: String(port),
+                TRILLION_CLAUDE_NATIVE_PORT: String(port),
                 NO_COLOR: "1",
                 TMPDIR: tmp,
                 TEMP: tmp,
@@ -1724,7 +1724,7 @@ test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", 
     fs.writeFileSync(
         claudeBin,
         '#!/usr/bin/env node\nconst { spawn } = require("node:child_process");\n' +
-            'spawn("/bin/sh", ["-c", process.env.BILI_FAKE_HOOK_CMD], { stdio: "ignore" });\n' +
+            'spawn("/bin/sh", ["-c", process.env.TRILLION_FAKE_HOOK_CMD], { stdio: "ignore" });\n' +
             "setInterval(() => {}, 60000);\n",
     );
     fs.chmodSync(claudeBin, 0o755);
@@ -1738,12 +1738,12 @@ test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", 
             XDG_STATE_HOME: xdg.state,
             XDG_CACHE_HOME: xdg.cache,
             XDG_DATA_HOME: xdg.data,
-            BILI_CLAUDE_NATIVE_PORT: String(port),
+            TRILLION_CLAUDE_NATIVE_PORT: String(port),
             NO_COLOR: "1",
             TMPDIR: tmp,
             TEMP: tmp,
             TMP: tmp,
-            BILI_FAKE_HOOK_CMD: `"${process.execPath}" '${distScript}'`,
+            TRILLION_FAKE_HOOK_CMD: `"${process.execPath}" '${distScript}'`,
         },
         stdio: "ignore",
         detached: true,
@@ -1790,7 +1790,7 @@ test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", 
 // every owner is gone. This test pins the route contract against a real
 // dist proxy, no fake claude needed (platform-neutral):
 //   - armed proxies accept registrations (200) and reject garbage (400);
-//   - daemon proxies (no BILI_PARENT_PID) NEVER take watchers (409) —
+//   - daemon proxies (no TRILLION_PARENT_PID) NEVER take watchers (409) —
 //     registering one must not arm a lifetime watchdog on a daemon;
 //   - an armed proxy exits when its registered keeper dies.
 test("watcher route: shared proxies take watcher registrations, daemons refuse (#7)", { timeout: 120_000, skip: liveSkip }, async () => {
@@ -1824,7 +1824,7 @@ test("watcher route: shared proxies take watcher registrations, daemons refuse (
     let armed = 0;
     let daemon = 0;
     try {
-        armed = spawnProxy(distCli, port, { ...baseEnv, BILI_PARENT_PID: String(keeperPid) });
+        armed = spawnProxy(distCli, port, { ...baseEnv, TRILLION_PARENT_PID: String(keeperPid) });
         assert.ok(await waitForPort(port, 60_000), "armed proxy up");
         // The watcher route MUST sit inside the /__bili/ admin family: a URL
         // outside isAdminPath (e.g. a /__bili__/ spelling) silently skips the
@@ -1868,7 +1868,7 @@ test("watcher route: shared proxies take watcher registrations, daemons refuse (
         while (Date.now() < deadline && (await canConnect(port))) await new Promise((r) => setTimeout(r, 250));
         assert.equal(await canConnect(port), false, "armed proxy exits when its watcher dies");
 
-        // Daemon mode: no BILI_PARENT_PID → registrations refused, and a
+        // Daemon mode: no TRILLION_PARENT_PID → registrations refused, and a
         // refused registration must not arm a watchdog that kills it later.
         daemon = spawnProxy(distCli, port, baseEnv);
         assert.ok(await waitForPort(port, 60_000), "daemon proxy up on the same port");
@@ -1965,7 +1965,7 @@ test("hook e2e: manual `bili start` on the pinned port is refused loudly with gu
             { mode: 0o755 },
         );
         claudePid = spawn(claudeBin, [], {
-            env: { ...baseEnv, BILI_CLAUDE_NATIVE_PORT: String(port), HOOK_CMD: `"${process.execPath}" "${distScript}"`, HOOK_ERRFILE: errFile, HOOK_DONE: doneFile },
+            env: { ...baseEnv, TRILLION_CLAUDE_NATIVE_PORT: String(port), HOOK_CMD: `"${process.execPath}" "${distScript}"`, HOOK_ERRFILE: errFile, HOOK_DONE: doneFile },
             detached: true,
             stdio: "ignore",
         }).pid ?? 0;
@@ -2024,7 +2024,7 @@ test("hook e2e: shared proxy survives the first session's exit, dies after the l
     fs.writeFileSync(
         claudeBin,
         '#!/usr/bin/env node\nconst { spawn } = require("node:child_process");\n' +
-            'spawn("/bin/sh", ["-c", process.env.BILI_FAKE_HOOK_CMD], { stdio: "ignore" });\n' +
+            'spawn("/bin/sh", ["-c", process.env.TRILLION_FAKE_HOOK_CMD], { stdio: "ignore" });\n' +
             "setInterval(() => {}, 60000);\n",
     );
     fs.chmodSync(claudeBin, 0o755);
@@ -2036,12 +2036,12 @@ test("hook e2e: shared proxy survives the first session's exit, dies after the l
         XDG_STATE_HOME: xdg.state,
         XDG_CACHE_HOME: xdg.cache,
         XDG_DATA_HOME: xdg.data,
-        BILI_CLAUDE_NATIVE_PORT: String(port),
+        TRILLION_CLAUDE_NATIVE_PORT: String(port),
         NO_COLOR: "1",
         TMPDIR: tmp,
         TEMP: tmp,
         TMP: tmp,
-        BILI_FAKE_HOOK_CMD: `"${process.execPath}" '${distScript}'`,
+        TRILLION_FAKE_HOOK_CMD: `"${process.execPath}" '${distScript}'`,
     };
     const spawnClaude = (): number => {
         const proc = spawn(claudeBin, [], { env: sessionEnv, stdio: "ignore", detached: true });

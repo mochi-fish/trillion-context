@@ -34,7 +34,7 @@ function anthropicData(message: BiliMessage): string {
 
 test.beforeEach(() => {
     clearRescaleEncodeCache();
-    delete process.env.BILI_IMAGE_RESCALE;
+    delete process.env.TRILLION_IMAGE_RESCALE;
 });
 
 const carriers: Array<{ name: string; message: () => BiliMessage; read: (m: BiliMessage) => string }> = [
@@ -135,12 +135,12 @@ test("#7146 repeated same-dimension encodes remain byte-identical with and witho
 });
 
 test("#7146 disabling rescale keeps byte-heavy images unchanged", async () => {
-    process.env.BILI_IMAGE_RESCALE = "0";
+    process.env.TRILLION_IMAGE_RESCALE = "0";
     try {
         const input = [anthropicMessage(pngBase64)];
         assert.equal(await applyImageRescalePass(input, context("byte-trigger-disabled")), input);
     } finally {
-        delete process.env.BILI_IMAGE_RESCALE;
+        delete process.env.TRILLION_IMAGE_RESCALE;
     }
 });
 

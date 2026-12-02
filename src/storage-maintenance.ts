@@ -24,7 +24,7 @@ interface LsRow {
     status: string;
 }
 
-const UNIFIED_REQUIRED = "requires the unified store — start this instance with BILI_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)";
+const UNIFIED_REQUIRED = "requires the unified store — start this instance with TRILLION_STORAGE_UNIFIED=shadow|full (or storage.unified in the config file)";
 
 function formatBytes(n: number): string {
     if (n < 1024) return `${n} B`;

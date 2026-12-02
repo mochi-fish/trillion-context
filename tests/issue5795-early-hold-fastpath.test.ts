@@ -44,10 +44,10 @@ const H_CRED_B: Record<string, string> = { authorization: "Bearer BBB" };
 const T0 = 1_000_000;
 
 const KNOB_ENVS = [
-    "BILI_THROTTLE_429",
-    "BILI_THROTTLE_429_MAX_CONSECUTIVE",
-    "BILI_THROTTLE_429_BASE_DELAY_MS",
-    "BILI_THROTTLE_429_MAX_DELAY_MS",
+    "TRILLION_THROTTLE_429",
+    "TRILLION_THROTTLE_429_MAX_CONSECUTIVE",
+    "TRILLION_THROTTLE_429_BASE_DELAY_MS",
+    "TRILLION_THROTTLE_429_MAX_DELAY_MS",
 ] as const;
 
 function withKnobs(vars: Partial<Record<(typeof KNOB_ENVS)[number], string>>, fn: () => void): void {
@@ -79,10 +79,10 @@ async function withKnobsAsync(vars: Partial<Record<(typeof KNOB_ENVS)[number], s
 }
 
 const KNOWN_KNOBS: Partial<Record<(typeof KNOB_ENVS)[number], string>> = {
-    BILI_THROTTLE_429: "1",
-    BILI_THROTTLE_429_MAX_CONSECUTIVE: "5",
-    BILI_THROTTLE_429_BASE_DELAY_MS: "2000",
-    BILI_THROTTLE_429_MAX_DELAY_MS: "30000",
+    TRILLION_THROTTLE_429: "1",
+    TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5",
+    TRILLION_THROTTLE_429_BASE_DELAY_MS: "2000",
+    TRILLION_THROTTLE_429_MAX_DELAY_MS: "30000",
 };
 
 // ---------------------------------------------------------------------------
@@ -103,7 +103,7 @@ test("#5795: peek is byte-parity with the gate's reject branch (active hold)", (
 });
 
 test("#5795: peek parity on a TERMINAL hold (424, no Retry-After)", () => {
-    withKnobs({ ...KNOWN_KNOBS, BILI_THROTTLE_429_MAX_CONSECUTIVE: "2" }, () => {
+    withKnobs({ ...KNOWN_KNOBS, TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "2" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
@@ -172,7 +172,7 @@ test("#5795: disabled governor — peek is inert even with an armed hold", () =>
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         assert.ok(upstreamThrottlePeekReject(URL_A, H_EMPTY, T0 + 100), "enabled: refuses");
     });
-    withKnobs({ ...KNOWN_KNOBS, BILI_THROTTLE_429: "0" }, () => {
+    withKnobs({ ...KNOWN_KNOBS, TRILLION_THROTTLE_429: "0" }, () => {
         assert.equal(upstreamThrottlePeekReject(URL_A, H_EMPTY, T0 + 100), undefined, "disabled: inert");
     });
 });
@@ -256,7 +256,7 @@ test("#5795: tryAnswerEarlyHold answers a held send with the exact local 429 sha
 });
 
 test("#5795: tryAnswerEarlyHold answers a TERMINAL hold with 424 (no Retry-After, non-retryable)", () => {
-    withKnobs({ ...KNOWN_KNOBS, BILI_THROTTLE_429_MAX_CONSECUTIVE: "2" }, () => {
+    withKnobs({ ...KNOWN_KNOBS, TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "2" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);

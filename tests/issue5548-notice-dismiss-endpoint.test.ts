@@ -11,7 +11,7 @@ import { Readable } from "node:stream";
 // resolver+store, so an endpoint-glue regression slips past that pin. Shapes:
 // persistent LOCAL, built-in (bare allowlist), unknown (400), persistent REMOTE.
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "notice-dismiss-endpoint-"));
-process.env.BILI_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
+process.env.TRILLION_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
 process.env.XDG_STATE_HOME = path.join(root, "state");
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 const annDir = path.join(root, "announcements");

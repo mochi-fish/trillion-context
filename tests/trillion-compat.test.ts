@@ -4,9 +4,11 @@
 //     new dir → new; only the old one → old in place; neither → new; new dir
 //     EMPTY while the old one holds data → old, loudly; never copy/move/delete;
 //     the config and log file names follow the dir;
-//   - TRILLION_* / TRILLION_CONTEXT_* fold onto BILI_* / BILLION_CONTEXT_*
-//     (new name wins, TRILLION_* removed, legacy-only use logged once), and
-//     every node entry imports the fold first;
+//   - the code reads TRILLION_* / TRILLION_CONTEXT_*; a legacy BILI_* /
+//     BILLION_CONTEXT_* is copied onto its unset trillion name (new name wins,
+//     legacy entries stay, legacy-only use logged once), every node entry
+//     imports the copy first, and our own names written for a child carry
+//     their legacy twins;
 //   - /__trillion/ and /trillion/ are aliases at the request entry, and every
 //     own-address check accepts both spellings;
 //   - markers: inherited written forms stay, the trillion forms are recognised;
@@ -34,7 +36,7 @@ import {
     stateDir,
 } from "../src/paths.ts";
 import { _resetStartupNoticesForTest, startupNoticeHistory, takeStartupNotices } from "../src/startup-notices.ts";
-import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, trillionEnvName } from "../src/env-compat.ts";
+import { applyEnvCompat, ENV_COMPAT_MARKER, legacyEnvName, setOwnEnv, trillionEnvName, unsetOwnEnv, withLegacyEnvTwins } from "../src/env-compat.ts";
 import {
     canonicalRouteUrl,
     containsOwnAdminPath,
@@ -63,7 +65,7 @@ import {
     replaceBiliCompactionItems,
 } from "../src/codex-compact.ts";
 import { claudeLaneTokenIn, LANE_TOKEN_MARKER } from "../src/claude-lane-token.ts";
-import { BILI_SNAPSHOT_TAG_PREFIX, carriesBiliSnapshotCheckpoint } from "../src/server/dsh-authored-compaction.ts";
+import { SNAPSHOT_TAG_PREFIX, carriesBiliSnapshotCheckpoint } from "../src/server/dsh-authored-compaction.ts";
 import { declaresMcpBiliToolsOnWire } from "../src/session-self-heal.ts";
 import { isMcpBiliCompress } from "../src/config.ts";
 import { isNudgeEchoText, MARKER_INTEGRITY_NOTE, MARKER_INTEGRITY_NOTE_LEGACY } from "../src/marker/anchors.ts";
@@ -238,12 +240,13 @@ describe("directories: four roots, decided once per process", () => {
         } finally { rmrf(root); }
     });
 
-    test("TRILLION_CONFIG_FILE and BILI_CONFIG_FILE take priority; the trillion name wins", () => {
+    test("TRILLION_CONFIG_FILE takes priority; a legacy BILI_CONFIG_FILE counts once copied at start; the trillion name wins", () => {
         const root = tmp("cfgenv");
         try {
             withXdg(root, (bases) => {
                 fs.mkdirSync(path.join(bases.config, "billion-context"), { recursive: true });
                 process.env.BILI_CONFIG_FILE = path.join(root, "legacy.json");
+                applyEnvCompat(process.env); // what every entry does at start
                 assert.equal(configFile(), path.resolve(root, "legacy.json"));
                 process.env.TRILLION_CONFIG_FILE = path.join(root, "new.json");
                 assert.equal(configFile(), path.resolve(root, "new.json"));
@@ -263,7 +266,7 @@ describe("directories: four roots, decided once per process", () => {
                 fs.mkdirSync(path.join(bases.data, "billion-context"), { recursive: true });
                 assert.equal(configFileHint(), "~/.config/billion-context/billion-context.json");
                 assert.equal(dataDirName(), "billion-context");
-                process.env.BILI_CONFIG_FILE = path.join(root, "legacy.json");
+                process.env.TRILLION_CONFIG_FILE = path.join(root, "legacy.json");
                 assert.equal(configFileHint(), path.resolve(root, "legacy.json"), "an explicit config file is named as is");
             });
         } finally { rmrf(root); }
@@ -309,38 +312,77 @@ describe("environment names", () => {
         assert.equal(trillionEnvName("ACP_DUMP_DIR"), undefined);
     });
 
-    test("fold: the new name wins, every TRILLION_* entry is removed, the marker is set", () => {
+    test("copy: legacy names land on unset trillion names, the trillion name wins, legacy entries stay, the marker is set", () => {
         const env: NodeJS.ProcessEnv = {
             TRILLION_SESSIONS_DIR: "/new",
             BILI_SESSIONS_DIR: "/old",
-            TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1",
-            TRILLION_LOG: "1",
-            BILI_DEBUG: "1",
+            BILLION_CONTEXT_PROXY: "http://127.0.0.1:1",
+            BILI_LOG: "1",
+            TRILLION_DEBUG: "1",
             ACP_AUTO_UPDATE: "0",
         };
         const r = applyEnvCompat(env);
-        assert.equal(env.BILI_SESSIONS_DIR, "/new");
+        assert.equal(env.TRILLION_SESSIONS_DIR, "/new");
+        assert.equal(env.BILI_SESSIONS_DIR, "/old", "legacy entries are never deleted (an upstream build in the same host reads them)");
+        assert.equal(env.TRILLION_CONTEXT_PROXY, "http://127.0.0.1:1");
         assert.equal(env.BILLION_CONTEXT_PROXY, "http://127.0.0.1:1");
-        assert.equal(env.BILI_LOG, "1");
-        assert.deepEqual(Object.keys(env).filter((k) => k.startsWith("TRILLION_")), []);
+        assert.equal(env.TRILLION_LOG, "1");
+        assert.equal(env.TRILLION_DEBUG, "1");
+        assert.equal(env.BILI_DEBUG, undefined, "the copy runs one way only");
+        assert.equal(ENV_COMPAT_MARKER, "TRILLION_ENV_COMPAT");
         assert.equal(env[ENV_COMPAT_MARKER], "1");
         assert.equal(env.ACP_AUTO_UPDATE, "0");
-        assert.deepEqual(r.folded.find((f) => f.from === "TRILLION_SESSIONS_DIR"), { from: "TRILLION_SESSIONS_DIR", to: "BILI_SESSIONS_DIR", overrode: true });
-        assert.deepEqual(r.legacyOnly, ["BILI_DEBUG"], "only the legacy name without a trillion counterpart is reported");
+        assert.deepEqual(r.copied, [{ from: "BILI_LOG", to: "TRILLION_LOG" }, { from: "BILLION_CONTEXT_PROXY", to: "TRILLION_CONTEXT_PROXY" }]);
+        assert.deepEqual(r.shadowed, [{ legacy: "BILI_SESSIONS_DIR", trillion: "TRILLION_SESSIONS_DIR" }]);
+        assert.deepEqual(r.legacyOnly, ["BILI_LOG", "BILLION_CONTEXT_PROXY"], "only legacy names without a trillion counterpart are reported");
     });
 
-    test("a value the parent set for its child is not overridden by an inherited copy", () => {
-        const parent: NodeJS.ProcessEnv = { TRILLION_SESSIONS_DIR: "/user-choice" };
+    test("the marker of the unreleased stage-1 build (BILI_ENV_COMPAT) is not taken for ours", () => {
+        const env: NodeJS.ProcessEnv = { BILI_ENV_COMPAT: "1", BILI_FOO: "c" };
+        const r = applyEnvCompat(env);
+        assert.deepEqual(r.legacyOnly, ["BILI_FOO"]);
+        assert.equal(env.TRILLION_FOO, "c");
+        assert.equal(env.TRILLION_ENV_COMPAT, "1");
+    });
+
+    test("a value the parent set for its child (setOwnEnv) reaches it under both names; a removed one is not copied back", () => {
+        const parent: NodeJS.ProcessEnv = { BILI_SESSIONS_DIR: "/user-choice" };
         applyEnvCompat(parent);
-        parent.BILI_SESSIONS_DIR = "/set-for-the-child";
+        setOwnEnv(parent, "TRILLION_SESSIONS_DIR", "/set-for-the-child");
+        assert.equal(parent.BILI_SESSIONS_DIR, "/set-for-the-child", "the legacy twin moves with it");
         const child = { ...parent };
         const r = applyEnvCompat(child);
-        assert.equal(child.BILI_SESSIONS_DIR, "/set-for-the-child");
-        assert.deepEqual(r.folded, [], "no TRILLION_* reached the child");
+        assert.equal(child.TRILLION_SESSIONS_DIR, "/set-for-the-child");
+        assert.deepEqual(r.copied, []);
+        assert.deepEqual(r.shadowed, []);
         assert.deepEqual(r.legacyOnly, [], "the marker keeps the child from reporting the parent's names again");
+        unsetOwnEnv(parent, "TRILLION_SESSIONS_DIR");
+        assert.equal(parent.BILI_SESSIONS_DIR, undefined);
+        const child2 = { ...parent };
+        applyEnvCompat(child2);
+        assert.equal(child2.TRILLION_SESSIONS_DIR, undefined, "a removed name does not come back from a stale legacy twin");
     });
 
-    test("a fresh process: the fold runs at import, legacy-only names are logged once, overrides are logged", () => {
+    test("withLegacyEnvTwins: each trillion name gets its legacy twin; a legacy name whose trillion name is gone is dropped", () => {
+        const out = withLegacyEnvTwins({
+            TRILLION_LAUNCH_TOKEN: "t",
+            BILI_LAUNCH_TOKEN: "stale",
+            TRILLION_CONTEXT_PROXY: "http://p",
+            BILI_PARENT_PID: "1",
+            ACP_X: "a",
+            PATH: "/bin",
+        });
+        assert.deepEqual(out, {
+            TRILLION_LAUNCH_TOKEN: "t",
+            BILI_LAUNCH_TOKEN: "t",
+            TRILLION_CONTEXT_PROXY: "http://p",
+            BILLION_CONTEXT_PROXY: "http://p",
+            ACP_X: "a",
+            PATH: "/bin",
+        });
+    });
+
+    test("a fresh process: the copy runs at import, legacy-only names are logged once, overrides are logged", () => {
         const env: NodeJS.ProcessEnv = {};
         for (const [k, v] of Object.entries(process.env)) {
             if (/^(TRILLION_|BILI_|BILLION_CONTEXT_)/.test(k)) continue;
@@ -360,7 +402,7 @@ describe("environment names", () => {
         const r = spawnSync(process.execPath, ["--import", "tsx", "--input-type=module", "-e", script], { cwd: ROOT, env, encoding: "utf8", timeout: 60_000 });
         assert.equal(r.status, 0, r.stderr);
         const out = JSON.parse(r.stdout.trim().split("\n").pop()!) as { env: Record<string, string>; startup: { legacyOnly: string[] }; notices: string[] };
-        assert.deepEqual(out.env, { BILI_ENV_COMPAT: "1", BILI_FOO: "c", BILI_SESSIONS_DIR: "/a" });
+        assert.deepEqual(out.env, { BILI_FOO: "c", BILI_SESSIONS_DIR: "/b", TRILLION_ENV_COMPAT: "1", TRILLION_FOO: "c", TRILLION_SESSIONS_DIR: "/a" });
         assert.deepEqual(out.startup.legacyOnly, ["BILI_FOO"]);
         assert.ok(out.notices.some((s) => s.includes("legacy billion-context names in use (BILI_FOO)")), JSON.stringify(out.notices));
         assert.ok(out.notices.some((s) => s === "environment: TRILLION_SESSIONS_DIR overrides BILI_SESSIONS_DIR"), JSON.stringify(out.notices));
@@ -489,7 +531,7 @@ describe("markers", () => {
     });
 
     test("DSH snapshot checkpoint: both tags recognised, the written tag unchanged", () => {
-        assert.equal(BILI_SNAPSHOT_TAG_PREFIX, "<bili-snapshot v1 ");
+        assert.equal(SNAPSHOT_TAG_PREFIX, "<bili-snapshot v1 ");
         assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<bili-snapshot v1 conv="a">' }]), true);
         assert.equal(carriesBiliSnapshotCheckpoint([{ role: "user", text: '<trillion-snapshot v1 conv="a">' }]), true);
         assert.equal(carriesBiliSnapshotCheckpoint([{ role: "assistant", text: '<trillion-snapshot v1 conv="a">' }]), false);

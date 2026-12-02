@@ -43,7 +43,7 @@ const TARGET = decPatch(START);
 const ADV_ID = "e2e-1588-rollback";
 const ADV_AFFECTED = `>=${START} <${bumpPatch(LATEST)}`;
 const ADV_REASON = "e2e rollback-form advisory (#1588)";
-const CYCLE_MS = 2_500; // fast watcher cadence via BILI_UPDATE_CHECK_INTERVAL_MS
+const CYCLE_MS = 2_500; // fast watcher cadence via TRILLION_UPDATE_CHECK_INTERVAL_MS
 
 function bumpPatch(v: string): string {
     const m = v.match(/^(\d+)\.(\d+)\.(\d+)/);
@@ -231,14 +231,14 @@ test("e2e: rollback-form advisory (#1588) — forced rollback, no ping-pong, per
     const envBase = isolatedEnv(work);
     const biliEnv = {
         ...envBase,
-        BILI_UPDATE_REGISTRY: reg.url,
-        BILI_UPDATE_CHECK_INTERVAL_MS: String(CYCLE_MS),
+        TRILLION_UPDATE_REGISTRY: reg.url,
+        TRILLION_UPDATE_CHECK_INTERVAL_MS: String(CYCLE_MS),
         // #3619 pins: this suite drives version sequencing via advisory
         // force-installs and periodic checks with tight waits — keep the
         // stagger rollout at legacy immediate and the policy file unreachable.
-        BILI_UPDATE_STAGGER_MIN_MS: "0",
-        BILI_UPDATE_STAGGER_MAX_MS: "0",
-        BILI_UPDATE_POLICY_URL: "http://127.0.0.1:1/no-policy.json",
+        TRILLION_UPDATE_STAGGER_MIN_MS: "0",
+        TRILLION_UPDATE_STAGGER_MAX_MS: "0",
+        TRILLION_UPDATE_POLICY_URL: "http://127.0.0.1:1/no-policy.json",
     };
 
     const startTgz = await makeFixtureTarball(work, START);

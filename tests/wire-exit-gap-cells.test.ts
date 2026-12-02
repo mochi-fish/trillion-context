@@ -6,10 +6,10 @@ import test from "node:test";
 process.env.NODE_ENV = "test";
 // Fail fast on the very first 429 instead of the default 3 attempts with
 // exponential backoff — the in-band-error tests want the failure immediately.
-process.env.BILI_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
 // Shrink the preflight hold grace so a 1.5s-slow summarization call reliably
 // outlives it (default is 30s — too slow for a test).
-process.env.BILI_PREFLIGHT_HOLD_MS = "300";
+process.env.TRILLION_PREFLIGHT_HOLD_MS = "300";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

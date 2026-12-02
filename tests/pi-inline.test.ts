@@ -273,7 +273,7 @@ test("#3278 engine: boot is TUI-safe — zero stderr writes while the interactiv
     // away — the inline engine runs INSIDE the host process, so the tee
     // logger's stderr leg printed every [storage]/[persist]/[inline] line
     // straight onto the interactive terminal. The engine must mute that leg
-    // (file-only; BILI_INLINE_DEBUG opts back in) at boot.
+    // (file-only; TRILLION_INLINE_DEBUG opts back in) at boot.
     const ie = await import("../src/inline-engine.ts");
     ie._setEngineFactoryForTest(undefined);
     ie._resetInlineEngineForTest();

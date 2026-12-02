@@ -32,7 +32,7 @@
  *    BEHIND the lock are still processed (enumeration happens after acquire,
  *    not before).
  *
- * The sqlite lane always runs; the mysql lane needs BILI_MYSQL_TEST_DSN (CI:
+ * The sqlite lane always runs; the mysql lane needs TRILLION_MYSQL_TEST_DSN (CI:
  * the mysql-contract job, same service as storage-backend-contract) and runs
  * in an isolated throwaway database so the shared CI database is untouched.
  */
@@ -49,13 +49,13 @@ import { identityOfStoredContent } from "../src/storage/identity.ts";
 import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
 import { openBackend, type StorageBackend } from "../src/storage/backend.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage settings in its real config must not leak into these tests.
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4666-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 
-const MYSQL_DSN = process.env.BILI_MYSQL_TEST_DSN ?? "";
+const MYSQL_DSN = process.env.TRILLION_MYSQL_TEST_DSN ?? "";
 
 type RawDb = ReturnType<typeof openSqliteDatabase>["db"];
 
@@ -265,7 +265,7 @@ test("#4666 sqlite: verifyProjections catches projection drift on RETIRED rows",
 });
 
 // ---------------------------------------------------------------------------
-// MySQL lane: same pins against a real MySQL 8.0 (BILI_MYSQL_TEST_DSN).
+// MySQL lane: same pins against a real MySQL 8.0 (TRILLION_MYSQL_TEST_DSN).
 // Each test runs in its own throwaway database — the surgery below mutates
 // table shapes, so the shared CI database stays untouched.
 // ---------------------------------------------------------------------------
@@ -363,7 +363,7 @@ async function seedDirtyFixtureMysql(H: MysqlHarness, session: string): Promise<
 }
 
 test("#4666 mysql: v8 upgrade collapses duplicates, crash-safe stamp gate, retired-row verification",
-    { skip: MYSQL_DSN.length === 0 ? "set BILI_MYSQL_TEST_DSN to run" : false },
+    { skip: MYSQL_DSN.length === 0 ? "set TRILLION_MYSQL_TEST_DSN to run" : false },
     async (t) => {
         const H = await createMysqlHarness(t);
         let be: StorageBackend | undefined;
@@ -454,7 +454,7 @@ test("#4666 mysql: v8 upgrade collapses duplicates, crash-safe stamp gate, retir
 );
 
 test("#4666 mysql: backfill streams across the 500-row page boundary",
-    { skip: MYSQL_DSN.length === 0 ? "set BILI_MYSQL_TEST_DSN to run" : false },
+    { skip: MYSQL_DSN.length === 0 ? "set TRILLION_MYSQL_TEST_DSN to run" : false },
     async (t) => {
         const H = await createMysqlHarness(t);
         let be: StorageBackend | undefined;
@@ -496,7 +496,7 @@ test("#4666 mysql: backfill streams across the 500-row page boundary",
 );
 
 test("#4666 mysql: concurrent boots serialize on the migration lock",
-    { skip: MYSQL_DSN.length === 0 ? "set BILI_MYSQL_TEST_DSN to run" : false },
+    { skip: MYSQL_DSN.length === 0 ? "set TRILLION_MYSQL_TEST_DSN to run" : false },
     async (t) => {
         const H = await createMysqlHarness(t);
         let be: StorageBackend | undefined;

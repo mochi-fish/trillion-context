@@ -10,7 +10,7 @@ import { startServer } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
-import { BILI_PLUGIN_BYPASS_HEADER } from "../src/util.ts";
+import { TRILLION_PLUGIN_BYPASS_HEADER } from "../src/util.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 /** #2421: diagnostics.dumpBody wrote dumps/req-*.json only for STRING wire
@@ -111,7 +111,7 @@ test("#2421: Buffer passthrough lane (x-bili-plugin-bypass) gets a dumps/req-*.j
             method: "POST",
             headers: {
                 "content-type": "application/json",
-                [BILI_PLUGIN_BYPASS_HEADER]: "1",
+                [TRILLION_PLUGIN_BYPASS_HEADER]: "1",
             },
             body: JSON.stringify({ model: "gpt-test", messages: [{ role: "user", content: BODY_MARKER }] }),
         });
@@ -143,7 +143,7 @@ test("#2421: non-JSON Buffer body stays skipped by dumps/ (valid-JSON-only contr
             method: "POST",
             headers: {
                 "content-type": "text/plain",
-                [BILI_PLUGIN_BYPASS_HEADER]: "1",
+                [TRILLION_PLUGIN_BYPASS_HEADER]: "1",
             },
             body: `plain payload ${NON_JSON_MARKER}`,
         });

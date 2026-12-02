@@ -5,12 +5,12 @@ import os from "node:os";
 import path from "node:path";
 
 // #5548 P2: local announcements (owner-dropped JSON next to the config file).
-// Hermetic: BILI_CONFIG_FILE relocates the announcements dir to a temp tree,
+// Hermetic: TRILLION_CONFIG_FILE relocates the announcements dir to a temp tree,
 // XDG_STATE_HOME isolates the dismissal store. Every gate below asserts both
 // directions (triggers when it should, NOT when it should not — #3617).
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "local-ann-"));
-process.env.BILI_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
+process.env.TRILLION_CONFIG_FILE = path.join(root, "cfg.json"); // absent ⇒ defaults
 process.env.XDG_STATE_HOME = path.join(root, "state");
 const annDir = path.join(root, "announcements");
 

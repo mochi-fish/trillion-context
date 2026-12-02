@@ -17,11 +17,11 @@ function withRawConfig(t: test.TestContext, rawText: string): string {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-web-jsonc-"));
     const p = path.join(dir, "billion-context.json");
     writeFileSync(p, rawText, "utf8");
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = p;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = p;
     t.after(() => {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
         rmrf(dir);
     });
     return p;

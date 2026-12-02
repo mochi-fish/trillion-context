@@ -17,15 +17,15 @@ import { rmrf } from "./tmp-rm.ts";
 // lazy fields must restore through narrow reads instead of two full-session
 // rebuilds per saved record.
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 // Keep the persisted tail SMALL relative to the seeded history so the
 // pointer set is a strict subset of the message table.
-process.env.BILI_PERSIST_TAIL_TOKENS = "600";
+process.env.TRILLION_PERSIST_TAIL_TOKENS = "600";
 
 function makeSession(id: string): Session {
     return {
@@ -75,8 +75,8 @@ function findEnvelope(root: string, id: string): string | null {
 }
 
 test("full mode: viewFor decodes only pointer rows and matches the full-log decode", async () => {
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-view-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
@@ -140,15 +140,15 @@ test("full mode: viewFor decodes only pointer rows and matches the full-log deco
         assert.equal(delta, expectedPointers, `viewFor read ${delta} message rows for ${expectedPointers} pointer seqs (full log = ${liveSeqs.size})`);
     } finally {
         store.closeQuietly();
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
 
 test("full mode: dropped metadata restores from the index alone (narrow read, no envelope)", async () => {
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4739-md-"));
     const store = new SessionStore({ dir, debounceMs: 60_000, enabled: true });
     try {
@@ -179,8 +179,8 @@ test("full mode: dropped metadata restores from the index alone (narrow read, no
         assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(again, "utf8")).payload.metadata as object).sort(), persistedKeys);
     } finally {
         store.closeQuietly();
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });

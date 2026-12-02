@@ -6,8 +6,8 @@
 // be consumed by the wait loop. This file runs in its own node --test process
 // so the module-level constants pick up the env set below.
 
-process.env.BILI_SPAWN_WAIT_MS = "5000";
-process.env.BILI_SLOW_START_GRACE_MS = "3000";
+process.env.TRILLION_SPAWN_WAIT_MS = "5000";
+process.env.TRILLION_SLOW_START_GRACE_MS = "3000";
 
 import test, { after } from "node:test";
 import assert from "node:assert/strict";
@@ -51,7 +51,7 @@ function fakeClock() {
     };
 }
 
-test("BILI_SPAWN_WAIT_MS / BILI_SLOW_START_GRACE_MS resolve the spawn budget at module load", () => {
+test("TRILLION_SPAWN_WAIT_MS / TRILLION_SLOW_START_GRACE_MS resolve the spawn budget at module load", () => {
     assert.equal(SPAWN_BUDGET_MS, 5000 + 3000);
 });
 

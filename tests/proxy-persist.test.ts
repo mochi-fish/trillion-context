@@ -2,7 +2,7 @@ import { test } from "node:test";
 // #4004/#4242: this file pins the LEGACY envelope layer (guard semantics,
 // directory shape). Full mode adds index.db to the dir and serves
 // unified-first — both would make these assertions nondeterministic.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
@@ -16,7 +16,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 // These tests inspect raw on-disk session files directly (bypassing the store
 // codec), so pin the plain-JSON format: #1080 made BILIZSTD1 the default.
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 /** Recursively collect *.json files under dir (sessions are namespaced into
  *  protocol/ subdirs). */

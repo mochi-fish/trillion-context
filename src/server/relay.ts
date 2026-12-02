@@ -196,7 +196,7 @@ function wsOversizeDiagnosis(sentBytes: number, stats: ShedStats | undefined, bu
     const why = !stats || (!stats.archived && !stats.downscaled)
         ? "no sheddable images outside the protected recent messages"
         : `shedding removed ${formatMiB(Math.max(0, sentBytes - stats.finalBytes))} MiB but the remainder is protected recent content`;
-    return `WS upstream rejected the ${formatMiB(sentBytes)} MiB request with close 1009 (zero events received) and the payload cannot be reduced further (${why}). Trim older images/history so the frame fits under the wire limit (current pre-send budget: ${budget > 0 ? `${formatMiB(budget)} MiB` : "disabled"} — network.wsOutboundBytes / BILI_WS_OUTBOUND_BYTES).`;
+    return `WS upstream rejected the ${formatMiB(sentBytes)} MiB request with close 1009 (zero events received) and the payload cannot be reduced further (${why}). Trim older images/history so the frame fits under the wire limit (current pre-send budget: ${budget > 0 ? `${formatMiB(budget)} MiB` : "disabled"} — network.wsOutboundBytes / TRILLION_WS_OUTBOUND_BYTES).`;
 }
 
 // #3434: upstream accepted the request then sent no bytes — the log shows
@@ -1831,7 +1831,7 @@ async function forwardCaptured(
                 noteUpstreamThrottleResolved(upstreamUrl, headers, upstream.status, Date.now(), throttleModel, throttleProbeToken);
             }
         }
-        // #762: persist the exact forwarded body on 4xx (env-gated: BILI_DUMP_4XX=1).
+        // #762: persist the exact forwarded body on 4xx (env-gated: TRILLION_DUMP_4XX=1).
         if (upstream.status >= 400 && upstream.status < 500) {
             dumpRejectedBody(upstream.status, errSid, wireBody);
         }

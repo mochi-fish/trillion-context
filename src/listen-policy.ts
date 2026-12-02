@@ -24,7 +24,7 @@
  */
 /** Internal spawn-channel env set by performSelfRestart onto its replacement
  *  (#3044): the marked process must bind-or-die on exactly the freed port. */
-export const UPGRADE_REPLACEMENT_ENV = "BILI_UPGRADE_REPLACEMENT";
+export const UPGRADE_REPLACEMENT_ENV = "TRILLION_UPGRADE_REPLACEMENT";
 
 /** #3654: the exit code a twin-collision loser reports to its spawner. The
  *  duplicate still LOSES (#3044 — it cannot bind the port the serving twin
@@ -51,7 +51,7 @@ type EaddrinuseAction =
     | { kind: "fail-fast"; reason: "upgrade-replacement" | "strict-port" | "port-busy" | "twin-collision" };
 
 export interface EaddrinuseContext {
-    /** #3044: this process is a self-restart replacement (BILI_UPGRADE_REPLACEMENT). */
+    /** #3044: this process is a self-restart replacement (TRILLION_UPGRADE_REPLACEMENT). */
     upgradeReplacement: boolean;
     /** #3044 follow-up: a live same-lane instance running our build holds the port. */
     twinHolds: boolean;

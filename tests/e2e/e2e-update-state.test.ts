@@ -206,7 +206,7 @@ async function toolCompress(port: number, conversation: string, fold: { startId:
 }
 
 /** On-disk session snapshot: the persisted envelope for our conversation id.
- * Reads the plain-JSON codec directly (no BILI_ENCRYPTION_KEY in this test),
+ * Reads the plain-JSON codec directly (no TRILLION_ENCRYPTION_KEY in this test),
  * skipping the content-store sidecars. */
 type SessionSnapshot = {
     relPath: string;
@@ -288,17 +288,17 @@ test("self-update keeps live compression state: folds survive the OLD→NEW hop 
         assert.equal(await readPkgVersion(installDir), OLD_VERSION);
 
         const envBase = isolatedEnv(work);
-        envBase.BILI_UPDATE_REGISTRY = registry.url;
-        envBase.BILI_UPDATE_CHECK_INTERVAL_MS = "1000";
+        envBase.TRILLION_UPDATE_REGISTRY = registry.url;
+        envBase.TRILLION_UPDATE_CHECK_INTERVAL_MS = "1000";
         // #3619 pins: this suite asserts PERIODIC update mechanics, not stagger
         // timing — pin the rollout knobs to legacy immediate and point the
         // policy fetch at an unroutable URL so the remote policy can never
         // inject a delay/hold into the observed upgrade.
-        envBase.BILI_UPDATE_STAGGER_MIN_MS = "0";
-        envBase.BILI_UPDATE_STAGGER_MAX_MS = "0";
-        envBase.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
-        envBase.BILI_PERSIST_DEBOUNCE_MS = "200";
-        envBase.BILI_SESSIONS_DIR = sessionsDir;
+        envBase.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+        envBase.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
+        envBase.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+        envBase.TRILLION_PERSIST_DEBOUNCE_MS = "200";
+        envBase.TRILLION_SESSIONS_DIR = sessionsDir;
 
         const port = await freePort();
         proxy = spawnProxy(installDir, port, envBase);

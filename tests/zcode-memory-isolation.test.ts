@@ -15,7 +15,7 @@ after(() => envKeys.forEach((key, i) => {
     else process.env[key] = previous[i];
 }));
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 const { defaultConfig } = await import("acp-kernel");
 const { startServer } = await import("../src/server.ts");

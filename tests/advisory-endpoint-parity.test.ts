@@ -20,7 +20,7 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { _resetAdvisoryWatcherForTest, _setAdvisoryStateForTest } from "../src/advisory.ts";
 import { rmrf } from "./tmp-rm.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 function close(server: http.Server): Promise<void> {
     return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
@@ -58,9 +58,9 @@ test("#2152: /__bili/overview carries the same advisory field as /__bili/status 
     // Hermetic sessions dir: /__bili/overview walks the disk store, and a missing
     // dir rejects loudly by design (#1937) — on a fresh CI runner the ambient
     // default has never existed, so pin an existing temp dir (#2152 went red).
-    const prevSessionsDir = process.env.BILI_SESSIONS_DIR;
+    const prevSessionsDir = process.env.TRILLION_SESSIONS_DIR;
     const sessionsDir = mkdtempSync(path.join(tmpdir(), "bili-advisory-parity-"));
-    process.env.BILI_SESSIONS_DIR = sessionsDir;
+    process.env.TRILLION_SESSIONS_DIR = sessionsDir;
     _setStoreForTest(new SessionStore({ enabled: false }));
     setRegistryForTest({});
     const upstreamPort = await freePort(); // never contacted — management endpoints only
@@ -129,7 +129,7 @@ test("#2152: /__bili/overview carries the same advisory field as /__bili/status 
         assert.equal(o.advisory!.id, "bc-2026-002");
         assert.equal(o.advisory!.targetFailed, true);
     } finally {
-        if (prevSessionsDir === undefined) delete process.env.BILI_SESSIONS_DIR; else process.env.BILI_SESSIONS_DIR = prevSessionsDir;
+        if (prevSessionsDir === undefined) delete process.env.TRILLION_SESSIONS_DIR; else process.env.TRILLION_SESSIONS_DIR = prevSessionsDir;
         rmrf(sessionsDir);
         _setAdvisoryStateForTest({});
         _resetAdvisoryWatcherForTest();

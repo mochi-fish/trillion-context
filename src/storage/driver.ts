@@ -24,7 +24,7 @@
  *                     registerSelfDownloadedBetterSqlite3().
  *   none             — no engine: openSqliteDatabase throws and a unified/full
  *                     ask REFUSES TO START loudly (2026-10-30: no degradation in
- *                     any case; JSON-only serve = explicit BILI_STORAGE_UNIFIED=
+ *                     any case; JSON-only serve = explicit TRILLION_STORAGE_UNIFIED=
  *                     legacy). Pre-policy contract was #2825 legacy-only degrade.
  *
  * The invariant: engine acquisition NEVER depends on host install-time build-script

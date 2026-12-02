@@ -123,7 +123,7 @@ function freePort(): Promise<number> {
 }
 
 function windowEnv(contextWindow: number): Record<string, string> {
-	return { BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow, [MODEL_B]: contextWindow, [MODEL_C]: contextWindow }) };
+	return { TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow, [MODEL_B]: contextWindow, [MODEL_C]: contextWindow }) };
 }
 
 /** Shared assertions: the compression state survived the perturbation turns.
@@ -272,7 +272,7 @@ async function startUrlCtx(contextWindow: number): Promise<UrlCtx> {
 			XDG_CONFIG_HOME: ctx.xdg.config,
 			XDG_CACHE_HOME: ctx.xdg.cache,
 			XDG_STATE_HOME: ctx.xdg.state,
-			BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+			TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
 			...windowEnv(contextWindow),
 		},
 		stdio: ["ignore", "ignore", "pipe"],
@@ -435,9 +435,9 @@ async function launchTurn(ctx: LaunchCtx, prompt: string, extraArgs: string[] = 
 
 	const childEnv: NodeJS.ProcessEnv = { ...process.env };
 	for (const k of [
-		"BILLION_CONTEXT_PROXY", "BILI_PROVIDER_REWRITES", "BILI_MITM_HOSTS", "BILI_MCP_PROXY",
-		"BILI_NATIVE_CLAUDE", "BILLION_CONTEXT_PLUGIN", "BILI_ZONE_PORT", "BILI_CLAUDE_NATIVE_PORT",
-		"BILI_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
+		"TRILLION_CONTEXT_PROXY", "TRILLION_PROVIDER_REWRITES", "TRILLION_MITM_HOSTS", "TRILLION_MCP_PROXY",
+		"TRILLION_NATIVE_CLAUDE", "TRILLION_CONTEXT_PLUGIN", "TRILLION_ZONE_PORT", "TRILLION_CLAUDE_NATIVE_PORT",
+		"TRILLION_UPSTREAM_PROXY", "ACP_PORT", "SSL_CERT_FILE",
 		"HTTP_PROXY", "HTTPS_PROXY", "ALL_PROXY", "NO_PROXY",
 		"http_proxy", "https_proxy", "all_proxy", "no_proxy",
 	]) delete childEnv[k];
@@ -450,8 +450,8 @@ async function launchTurn(ctx: LaunchCtx, prompt: string, extraArgs: string[] = 
 			XDG_CONFIG_HOME: ctx.xdg.config,
 			XDG_CACHE_HOME: ctx.xdg.cache,
 			XDG_STATE_HOME: ctx.xdg.state,
-			BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
-			BILI_CLIENT_BIN: CODEX_BIN,
+			TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+			TRILLION_CLIENT_BIN: CODEX_BIN,
 			E2E_UPSTREAM_KEY: "fake",
 			RUST_LOG: "error",
 			...windowEnv(60_000),

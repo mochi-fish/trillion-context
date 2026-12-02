@@ -9,10 +9,10 @@ import path from "node:path";
 process.env.NODE_ENV = "test";
 // Hermetic config: point at a per-process absent file so these tests never read
 // a developer machine's real billion-context.json.
-process.env.BILI_CONFIG_FILE = path.join(tmpdir(), `issue3226-absent-${process.pid}.json`);
+process.env.TRILLION_CONFIG_FILE = path.join(tmpdir(), `issue3226-absent-${process.pid}.json`);
 // Fail fast on rejected summaries so the 401 surfaces immediately (no budget burn).
-process.env.BILI_REPLAY_RETRY_MAX = "1";
-process.env.BILI_REPLAY_RETRY_BASE_MS = "0";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_REPLAY_RETRY_BASE_MS = "0";
 
 import {
     APIG_RESIGN_CREDENTIAL_HEADER,

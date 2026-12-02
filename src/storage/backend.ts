@@ -354,7 +354,7 @@ export async function openBackend(name: string, indexPath: string, engine?: Sqli
     if (name === "mysql") {
         if (typeof indexPath !== "string" || indexPath.trim().length === 0) {
             throw new Error(
-                `[storage] backend "mysql" needs a DSN — set BILI_MYSQL_DSN or storage.mysql.dsn (mysql://user:pass@host:3306/db); runs on "sqlite" until then (#3388/#3931)`,
+                `[storage] backend "mysql" needs a DSN — set TRILLION_MYSQL_DSN or storage.mysql.dsn (mysql://user:pass@host:3306/db); runs on "sqlite" until then (#3388/#3931)`,
             );
         }
         // #4008: literal dynamic import of an EXTERNAL specifier — it survives
@@ -379,26 +379,26 @@ export async function openBackend(name: string, indexPath: string, engine?: Sqli
  *  anything). Callers that judge the SELECTION (boot notices, export's open
  *  gate) use this — by the time resolveBackendName returns, unknown names
  *  are already collapsed to sqlite and invisible to it. */
-export function selectedBackendRaw(env: { BILI_STORAGE_BACKEND?: string | undefined } | undefined, file: string | undefined): string {
-    const envRaw = env?.BILI_STORAGE_BACKEND;
+export function selectedBackendRaw(env: { TRILLION_STORAGE_BACKEND?: string | undefined } | undefined, file: string | undefined): string {
+    const envRaw = env?.TRILLION_STORAGE_BACKEND;
     const fromEnv = typeof envRaw === "string" ? envRaw.trim().toLowerCase() : "";
     if (fromEnv.length > 0) return fromEnv;
     return typeof file === "string" ? file.trim().toLowerCase() : "";
 }
 
-/** env BILI_MYSQL_DSN > file storage.mysql.dsn > "" (empty = mysql cannot
+/** env TRILLION_MYSQL_DSN > file storage.mysql.dsn > "" (empty = mysql cannot
  *  open; the documented error above names both knobs). */
-export function resolveMysqlDsn(env: { BILI_MYSQL_DSN?: string | undefined } | undefined, file: string | undefined): string {
-    const fromEnv = env?.BILI_MYSQL_DSN;
+export function resolveMysqlDsn(env: { TRILLION_MYSQL_DSN?: string | undefined } | undefined, file: string | undefined): string {
+    const fromEnv = env?.TRILLION_MYSQL_DSN;
     if (typeof fromEnv === "string" && fromEnv.trim().length > 0) return fromEnv.trim();
     if (typeof file === "string" && file.trim().length > 0) return file.trim();
     return "";
 }
 
-/** env BILI_STORAGE_BACKEND > file storage.backend > "sqlite". Unknown
+/** env TRILLION_STORAGE_BACKEND > file storage.backend > "sqlite". Unknown
  *  values fall back to the default (the complaint rides the selection
  *  notice; the hard error lives at open time for the paths that open). */
-export function resolveBackendName(env: { BILI_STORAGE_BACKEND?: string | undefined } | undefined, file: string | undefined): string {
+export function resolveBackendName(env: { TRILLION_STORAGE_BACKEND?: string | undefined } | undefined, file: string | undefined): string {
     const raw = selectedBackendRaw(env, file);
     if (raw.length > 0) return (REGISTERED_BACKENDS as readonly string[]).includes(raw) ? raw : "sqlite";
     return "sqlite";

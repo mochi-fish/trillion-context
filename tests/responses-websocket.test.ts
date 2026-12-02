@@ -21,7 +21,7 @@ import { validateResponsesWsCreate } from "./wire-contract-fakes.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { peekSession } from "../src/session.ts";
-import { BILI_ACP_TOOLS_RESPONSES } from "../src/compress-tool.ts";
+import { TRILLION_ACP_TOOLS_RESPONSES } from "../src/compress-tool.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { createOpencodeV2Setup, type V2HttpRequestEvent } from "../src/agent/opencode-v2.ts";
 import { createNativeRoute } from "../src/agent/opencode-native.ts";
@@ -239,7 +239,7 @@ async function fixture(terminalOutput: "full" | "empty" | "omitted" | "partial" 
             };
             client.on("message", onMessage);
             client.once("close", onClose);
-            client.send(JSON.stringify({ type: "response.create", model: "gpt-5.2", store: false, input, tools: BILI_ACP_TOOLS_RESPONSES, ...(previous ? { previous_response_id: previous } : {}), ...extra }));
+            client.send(JSON.stringify({ type: "response.create", model: "gpt-5.2", store: false, input, tools: TRILLION_ACP_TOOLS_RESPONSES, ...(previous ? { previous_response_id: previous } : {}), ...extra }));
         });
     }
     return { rows, sid, proxyOrigin, upstreamOrigin, proxy, peer, turn, openPeer,
@@ -733,7 +733,7 @@ test("Responses WS faults: refused handshake falls back to HTTP egress without l
 test("Responses WS: a first-turn all-bili tools frame is a main turn, not an #1897 side demotion", { timeout: 30000 }, async () => {
     const f = await fixture();
     try {
-        // turn() stamps tools: BILI_ACP_TOOLS_RESPONSES and no max_tokens, so the
+        // turn() stamps tools: TRILLION_ACP_TOOLS_RESPONSES and no max_tokens, so the
         // frame matches the #1897 omp leak shape exactly — but it arrives through
         // the WS lane (x-bili-ws-lane stamped by the bridge), whose envelopes are
         // the conversation mainline: the demotion must be vetoed, the kernel must

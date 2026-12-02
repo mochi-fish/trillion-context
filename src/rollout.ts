@@ -14,7 +14,7 @@
 //      the base feature's enabled cohort (灰度 A 的用户里再灰度 B; C→D the
 //      same), so a nested percent is relative to the base population, not
 //      everyone. Base chains of any depth; cycles fail closed (off).
-//   4. PRECEDENCE — env `BILI_ROLLOUT_<FEATURE>` ("0"/"false" = off, any
+//   4. PRECEDENCE — env `TRILLION_ROLLOUT_<FEATURE>` ("0"/"false" = off, any
 //      other value = on) > config `rollout.features.<name>.enabled` >
 //      bucketing over percent (config `percent` override > registry default).
 //      A feature absent from the registry AND from the config block is OFF.
@@ -51,7 +51,7 @@ export const ROLLOUT_FEATURES: Record<string, RolloutPlan> = {
     // once enabled for this install. Default 0% — every client keeps the
     // byte-identical full-resend behavior. Operators force it on with
     // `rollout.features.pluginIncrementalTurns: true` (or a percent), or
-    // `BILI_ROLLOUT_PLUGIN_INCREMENTAL_TURNS=1`.
+    // `TRILLION_ROLLOUT_PLUGIN_INCREMENTAL_TURNS=1`.
     pluginIncrementalTurns: { percent: 0 },
     // #5403/#5418 full-resend watermark fastpath: plugin-lane turns re-send
     // the ENTIRE history each turn; on a verified hit (count watermark
@@ -62,7 +62,7 @@ export const ROLLOUT_FEATURES: Record<string, RolloutPlan> = {
     // 2026-11-02: default off, small cohort first, web switch + one-time
     // intro notice ship alongside); force it per install with
     // `rollout.features.pluginFullResendWatermark: true|false` (or a percent)
-    // / `BILI_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK=1|0`.
+    // / `TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK=1|0`.
     pluginFullResendWatermark: { percent: 5 },
     // #4804 WS delta continuation: codex/opencode WebSocket clients that keep a
     // previous_response_id checkpoint stop reconstructing full history on every
@@ -72,7 +72,7 @@ export const ROLLOUT_FEATURES: Record<string, RolloutPlan> = {
     // legacy full-reconstruction path or the 400 the client answers with a
     // full replay (lossless). Requires storage.unified=full (reads); default
     // 0% — force on with `rollout.features.wsDeltaContinuation: true` or
-    // `BILI_ROLLOUT_WS_DELTA_CONTINUATION=1`.
+    // `TRILLION_ROLLOUT_WS_DELTA_CONTINUATION=1`.
     wsDeltaContinuation: { percent: 0 },
     // #2926 anthropic Threads reforge: when the mirrored thread history
     // crosses the window on a `continue`, swap it for a fresh `create`
@@ -80,7 +80,7 @@ export const ROLLOUT_FEATURES: Record<string, RolloutPlan> = {
     // stays byte-faithful passthrough. Mirror capture itself is always on
     // wherever the unified sidecar is available. Force on with
     // `rollout.features.anthropicThreadsReforge: true` or
-    // `BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE=1`.
+    // `TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE=1`.
     anthropicThreadsReforge: { percent: 0 },
     // #3756 snapshot render: assemble the outbound prefix from the server-side
     // canonical transcript (unified storage) instead of re-deriving message
@@ -88,20 +88,20 @@ export const ROLLOUT_FEATURES: Record<string, RolloutPlan> = {
     // codec/identity upgrades (#3752) and to client-side head
     // deletion/checkpointing (#3723). Degrades to the legacy path whenever the
     // rollout is off or the unified transcript cannot resolve. Default 0% —
-    // force on with `BILI_ROLLOUT_SNAPSHOT_RENDER=1`.
+    // force on with `TRILLION_ROLLOUT_SNAPSHOT_RENDER=1`.
     snapshotRender: { percent: 0 },
     // #4491 plugin-lane server history: pin message identity to client-supplied
     // message ids (the `biliMsgIds` body field on plugin-wire traffic) and
     // serve the outbound prefix from the server-owned transcript
     // (POST /__bili/plugin/render). The id-set algebra classifies vanishing
     // cohorts (compressed vs deleted) and detects generation switches.
-    // Default 0% — force on with `BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY=1`.
+    // Default 0% — force on with `TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY=1`.
     pluginLaneServerHistory: { percent: 0 },
     // #5825 identity-channel harvest seam (registry in identity-harvest.ts):
     // loopback clients without an explicit body channel get stable session+
     // message identity aligned from their OWN local transcript/sqlite
     // (claude-code / codebuddy / mcode adapters). The per-install env switch
-    // BILI_IDENTITY_HARVEST alone already enables it; this key exists for a
+    // TRILLION_IDENTITY_HARVEST alone already enables it; this key exists for a
     // COHORT-WIDE ramp that never touches anyone's env. Decoupled from
     // pluginLaneServerHistory on purpose (owner ruling 2026-11-07): that flag
     // governs whether stamped ids get PINNED to rows, this one governs where
@@ -127,11 +127,11 @@ export interface RolloutDecision {
     base?: string;
 }
 
-/** Env var for one feature: `BILI_ROLLOUT_` + name as UPPER_SNAKE
+/** Env var for one feature: `TRILLION_ROLLOUT_` + name as UPPER_SNAKE
  *  (camelCase / kebab-case both fold: "simhashV2" and "fold-guard" →
- *  BILI_ROLLOUT_SIMHASH_V2 / BILI_ROLLOUT_FOLD_GUARD). */
+ *  TRILLION_ROLLOUT_SIMHASH_V2 / TRILLION_ROLLOUT_FOLD_GUARD). */
 export function rolloutEnvName(feature: string): string {
-    return "BILI_ROLLOUT_" + feature
+    return "TRILLION_ROLLOUT_" + feature
         .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
         .replace(/[-\s]+/g, "_")
         .replace(/[^A-Za-z0-9_]/g, "")
@@ -196,7 +196,7 @@ function resolveInternal(feature: string, ctx: RolloutCtx, visited: Set<string>)
     });
 
     // Tier 1: env force. "0"/"false" = off, anything else set = on (same
-    // family as BILI_PERSIST / ACP_PASSTHROUGH).
+    // family as TRILLION_PERSIST / ACP_PASSTHROUGH).
     const envRaw = env[rolloutEnvName(feature)];
     if (envRaw !== undefined) return decided(envRaw !== "0" && envRaw !== "false", "env");
 

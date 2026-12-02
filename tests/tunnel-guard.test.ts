@@ -118,7 +118,7 @@ test("checkTunnelDestination: mixed link-local + routable hostname drops the fe8
     const allowed = await checkTunnelDestination("http://lanbox.local:8080/v1", {
         ...base, clientLoopback: false, allowlist: ["lanbox.local"], resolveHost: stubResolve(mdns),
     });
-    assert.equal(allowed.ok, true, "BILI_TUNNEL_ALLOWED_HOSTS applies to the surviving private record");
+    assert.equal(allowed.ok, true, "TRILLION_TUNNEL_ALLOWED_HOSTS applies to the surviving private record");
     // fe80 + PUBLIC: the public record passes for any client (was wrongly denied before).
     for (const clientLoopback of [true, false]) {
         const pub = await checkTunnelDestination("https://box.example.com/v1", {
@@ -316,9 +316,9 @@ test("checkTunnelDestination: unresolvable surfaces the raw resolver code + reme
 });
 
 test("tunnelAllowlistFromEnv: comma parsing, case normalization, blanks dropped", () => {
-    assert.deepEqual(tunnelAllowlistFromEnv({ BILI_TUNNEL_ALLOWED_HOSTS: "127.0.0.1:8199, LANRELAY.EXAMPLE , ,10.0.0.5" }), ["127.0.0.1:8199", "lanrelay.example", "10.0.0.5"]);
+    assert.deepEqual(tunnelAllowlistFromEnv({ TRILLION_TUNNEL_ALLOWED_HOSTS: "127.0.0.1:8199, LANRELAY.EXAMPLE , ,10.0.0.5" }), ["127.0.0.1:8199", "lanrelay.example", "10.0.0.5"]);
     assert.deepEqual(tunnelAllowlistFromEnv({}), []);
-    assert.deepEqual(tunnelAllowlistFromEnv({ BILI_TUNNEL_ALLOWED_HOSTS: "  " }), []);
+    assert.deepEqual(tunnelAllowlistFromEnv({ TRILLION_TUNNEL_ALLOWED_HOSTS: "  " }), []);
 });
 
 // ---------------------------------------------------------------------------
@@ -347,8 +347,8 @@ test("integration: tunnel cannot reach the proxy's own management plane (#409 Po
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -387,7 +387,7 @@ test("integration: tunnel cannot reach the proxy's own management plane (#409 Po
         const spoof = await get(selfPort, "/__bili/config", { host: `127.0.0.1:${selfPort}`, "x-bili-tunnel": "1" });
         assert.equal(spoof.status, 403, "admin gate rejects any request carrying the tunnel marker");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }
@@ -401,8 +401,8 @@ test("integration: metadata destination never contacted (403 before any socket);
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
 
     // Echo upstream: captures headers, replies 200.
     let sawMarker: string | string[] | undefined;
@@ -449,7 +449,7 @@ test("integration: metadata destination never contacted (403 before any socket);
         assert.equal(local.status, 200, `loopback client → loopback upstream must pass (got ${local.status}: ${local.body})`);
         assert.equal(sawMarker, "1", "tunnel forward stamps x-bili-tunnel: 1");
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         echo.closeAllConnections?.();
@@ -465,8 +465,8 @@ test("integration: unresolvable /bili/ destination answers 502 transport-class, 
     mkdirSync(root, { recursive: true });
     const biliConfig = path.join(root, "billion-context.json");
     writeFileSync(biliConfig, '{"providers":{}}\n', "utf8");
-    const prevConfig = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliConfig;
+    const prevConfig = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliConfig;
     const opts: ProxyOptions = {
         port: 0,
         host: "127.0.0.1",
@@ -500,7 +500,7 @@ test("integration: unresolvable /bili/ destination answers 502 transport-class, 
         assert.equal(r.status, 502, `resolution failure must be transport-class (got ${r.status}: ${r.body})`);
         assert.match(r.body, /"detail":"unresolvable"/);
     } finally {
-        process.env.BILI_CONFIG_FILE = prevConfig;
+        process.env.TRILLION_CONFIG_FILE = prevConfig;
         proxy.closeAllConnections?.();
         await close(proxy);
         try { rmrf(root); } catch { /* best-effort */ }

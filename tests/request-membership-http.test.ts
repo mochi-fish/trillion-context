@@ -10,10 +10,10 @@ import type { ProxyOptions } from "../src/config.ts";
 
 process.env.NODE_ENV = "test";
 const root = mkdtempSync(join(tmpdir(), "bili-membership-http-"));
-const envKeys = ["XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "BILI_CONFIG_FILE", "BILI_SESSIONS_DIR", "BILI_STORAGE_UNIFIED"] as const;
+const envKeys = ["XDG_STATE_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_CONFIG_HOME", "TRILLION_CONFIG_FILE", "TRILLION_SESSIONS_DIR", "TRILLION_STORAGE_UNIFIED"] as const;
 const previousEnv = envKeys.map((key) => process.env[key]);
 for (const key of envKeys) process.env[key] = join(root, key);
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 const { SessionStore, _setStoreForTest } = await import("../src/persist.ts");
 const { _setForTest: setRegistryForTest } = await import("../src/registry.ts");
 const { startServer } = await import("../src/server.ts");

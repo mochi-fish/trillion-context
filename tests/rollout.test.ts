@@ -13,9 +13,9 @@ const root = mkdtempSync(path.join(tmpdir(), "rollout-"));
 const stateRoot = mkdtempSync(path.join(tmpdir(), "rollout-state-"));
 const cfgFile = path.join(root, "billion-context.json");
 
-const previousConfigFile = process.env.BILI_CONFIG_FILE;
+const previousConfigFile = process.env.TRILLION_CONFIG_FILE;
 const previousStateHome = process.env.XDG_STATE_HOME;
-process.env.BILI_CONFIG_FILE = cfgFile;
+process.env.TRILLION_CONFIG_FILE = cfgFile;
 process.env.XDG_STATE_HOME = stateRoot;
 
 const rollout = await import("../src/rollout.js");
@@ -57,9 +57,9 @@ const atPercent = (p: number, salt: string | undefined, feature = "t") =>
     }).enabled).length;
 
 test("env name derivation: camelCase/kebab/space fold to UPPER_SNAKE", () => {
-    assert.equal(rollout.rolloutEnvName("simhashV2"), "BILI_ROLLOUT_SIMHASH_V2");
-    assert.equal(rollout.rolloutEnvName("fold-guard"), "BILI_ROLLOUT_FOLD_GUARD");
-    assert.equal(rollout.rolloutEnvName("text safe scan"), "BILI_ROLLOUT_TEXT_SAFE_SCAN");
+    assert.equal(rollout.rolloutEnvName("simhashV2"), "TRILLION_ROLLOUT_SIMHASH_V2");
+    assert.equal(rollout.rolloutEnvName("fold-guard"), "TRILLION_ROLLOUT_FOLD_GUARD");
+    assert.equal(rollout.rolloutEnvName("text safe scan"), "TRILLION_ROLLOUT_TEXT_SAFE_SCAN");
 });
 
 test("bucket: deterministic, in range, id-independent of percent", () => {
@@ -100,10 +100,10 @@ test("precedence: env > config enabled > config percent > registry percent", () 
         assert.equal(rollout.resolveRollout("t", { id, env: {}, file: { features: { t: { enabled: true, percent: 0 } } } }).enabled, true);
         assert.equal(rollout.resolveRollout("t", { id, env: {}, file: { features: { t: { enabled: false, percent: 100 } } } }).enabled, false);
         // env beats everything; 0/false = off, any other value = on
-        assert.equal(rollout.resolveRollout("t", { id, env: { BILI_ROLLOUT_T: "0" }, file: { features: { t: { enabled: true } } } }).enabled, false);
-        assert.equal(rollout.resolveRollout("t", { id, env: { BILI_ROLLOUT_T: "false" }, file: { features: { t: { enabled: true } } } }).enabled, false);
-        assert.equal(rollout.resolveRollout("t", { id, env: { BILI_ROLLOUT_T: "1" }, file: { features: { t: { enabled: false } } } }).enabled, true);
-        assert.equal(rollout.resolveRollout("t", { id, env: { BILI_ROLLOUT_T: "yes" }, file: {} }).enabled, true);
+        assert.equal(rollout.resolveRollout("t", { id, env: { TRILLION_ROLLOUT_T: "0" }, file: { features: { t: { enabled: true } } } }).enabled, false);
+        assert.equal(rollout.resolveRollout("t", { id, env: { TRILLION_ROLLOUT_T: "false" }, file: { features: { t: { enabled: true } } } }).enabled, false);
+        assert.equal(rollout.resolveRollout("t", { id, env: { TRILLION_ROLLOUT_T: "1" }, file: { features: { t: { enabled: false } } } }).enabled, true);
+        assert.equal(rollout.resolveRollout("t", { id, env: { TRILLION_ROLLOUT_T: "yes" }, file: {} }).enabled, true);
     });
 });
 
@@ -287,7 +287,7 @@ test("featureEnabled: wrapper resolves env > world (real id path)", () => {
     withFeatures({ t: { percent: 0 } }, () => {
         setConfig({});
         assert.equal(rollout.featureEnabled("t"), false);
-        withEnv({ BILI_ROLLOUT_T: "1" }, () => {
+        withEnv({ TRILLION_ROLLOUT_T: "1" }, () => {
             assert.equal(rollout.featureEnabled("t"), true);
         });
     });
@@ -381,8 +381,8 @@ test("derivedInstallId: discriminates hosts/users — no cross-machine collision
 
 test("cleanup hooks", () => {
     // Restore env for other suites sharing this process (defensive).
-    if (previousConfigFile === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = previousConfigFile;
+    if (previousConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = previousConfigFile;
     if (previousStateHome === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = previousStateHome;
     rmSync(root, { recursive: true, force: true });

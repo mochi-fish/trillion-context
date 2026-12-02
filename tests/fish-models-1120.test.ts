@@ -34,7 +34,7 @@ process.env.NODE_ENV = "test";
 
 const xdgRoot = mkdtempSync(path.join(tmpdir(), "bc-fish-models-1120-"));
 process.env.XDG_CONFIG_HOME = path.join(xdgRoot, "config");
-delete process.env.BILI_CONFIG_FILE;
+delete process.env.TRILLION_CONFIG_FILE;
 
 const { defaultConfig, createCore, createInitialState } = await import("acp-kernel");
 const { openaiToCore, coreToOpenai } = await import("acp-kernel/wire");
@@ -373,8 +373,8 @@ test("F8 真起代理：设置页保存（PUT /__bili/config）和 reload 一样
     const root = mkdtempSync(path.join(tmpdir(), "bc-fish-models-f8-"));
     const cfgFile = path.join(root, "billion-context.json");
     writeFileSync(cfgFile, '{"providers":{}}\n', "utf8");
-    const prev = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    const prev = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
     setFishLedgerRecordEstimate(false);
     const h = await startPluginHarness({});
     const put = async (file: string): Promise<number> => {
@@ -388,8 +388,8 @@ test("F8 真起代理：设置页保存（PUT /__bili/config）和 reload 一样
         assert.equal(await put(JSON.stringify({ providers: {} })), 200);
         assert.equal(fishLedgerRecordEstimateOn(), false, "删掉以后当场关");
     } finally {
-        if (prev === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prev;
+        if (prev === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prev;
         setFishLedgerRecordEstimate(false);
         await h.close();
         rmSync(root, { recursive: true, force: true });

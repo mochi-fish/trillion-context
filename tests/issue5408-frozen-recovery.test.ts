@@ -52,14 +52,14 @@ import type { Session } from "../src/session.ts";
 import type { CompressionBlock, CoreMessage } from "acp-kernel";
 import { HOT_ATTACH_WINDOW_MS, noteColdLoad, noteRequest, _resetAttachHeartbeatForTest } from "../src/attach-heartbeat.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the #4323 suite: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-5408-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
-const PREV_UNIFIED = process.env.BILI_STORAGE_UNIFIED;
+const PREV_UNIFIED = process.env.TRILLION_STORAGE_UNIFIED;
 
 type Captured = { level: string; msg: string };
 
@@ -120,7 +120,7 @@ function stats(shadow: UnifiedShadow): StatsView {
 
 function openShadow(dir: string): { shadow: UnifiedShadow; store: UnifiedStore } {
     const store = UnifiedStore.open(path.join(dir, "index.db"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
     assert.ok(shadow, "shadow mode sidecar must open");
     return { shadow, store };
 }
@@ -398,7 +398,7 @@ function makeSession(id: string, requests: number, blocks: CompressionBlock[]): 
 
 test("#5408 A2: frozen skip-saves log exactly ONE rate-limited error per cooldown, and the status wire carries the details", async () => {
     _resetStorageRuntimeStatusForTest();
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = tmpDir("skiplog");
     try {
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -439,14 +439,14 @@ test("#5408 A2: frozen skip-saves log exactly ONE rate-limited error per cooldow
         store.closeQuietly();
         rmBestEffort(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
         _resetStorageRuntimeStatusForTest();
         _setStoreForTest(new SessionStore({ enabled: false, dir: tmpDir("skiplog-out") }));
     }
 });
 
 test("#5408 D1: a stale cold-load warns only when the session had compressions AND the view is old", () => {
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     const dir = tmpDir("stale-load");
     try {
         const store = new SessionStore({ enabled: true, dir, debounceMs: 0 });
@@ -474,15 +474,15 @@ test("#5408 D1: a stale cold-load warns only when the session had compressions A
         store.closeQuietly();
         rmBestEffort(dir);
     } finally {
-        delete process.env.BILI_STORAGE_UNIFIED;
+        delete process.env.TRILLION_STORAGE_UNIFIED;
         _resetAttachHeartbeatForTest();
         _setStoreForTest(new SessionStore({ enabled: false, dir: tmpDir("stale-out") }));
     }
 });
 
 test.after(() => {
-    if (PREV_UNIFIED === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-    else process.env.BILI_STORAGE_UNIFIED = PREV_UNIFIED;
+    if (PREV_UNIFIED === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+    else process.env.TRILLION_STORAGE_UNIFIED = PREV_UNIFIED;
     _resetAttachHeartbeatForTest();
     rmBestEffort(HERMETIC);
 });

@@ -22,23 +22,23 @@ const PREV_XDG_STATE_HOME = process.env.XDG_STATE_HOME;
 process.env.XDG_STATE_HOME = path.join(root, "state");
 const HOST_LOG_FILE = path.join(root, "state", "trillion-context", "trillion.log");
 const cfgFile = path.join(root, "billion-context.json");
-const prevConfigFile = process.env.BILI_CONFIG_FILE;
-const prevSwitch = process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;
-process.env.BILI_CONFIG_FILE = cfgFile;
+const prevConfigFile = process.env.TRILLION_CONFIG_FILE;
+const prevSwitch = process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS;
+process.env.TRILLION_CONFIG_FILE = cfgFile;
 
 function setConfig(obj: unknown): void {
     writeFileSync(cfgFile, JSON.stringify(obj, null, 2), "utf8");
-    process.env.BILI_CONFIG_FILE = cfgFile;
+    process.env.TRILLION_CONFIG_FILE = cfgFile;
 }
 function clearConfig(): void {
-    process.env.BILI_CONFIG_FILE = "/nonexistent/bili-private-http-test-config.json";
+    process.env.TRILLION_CONFIG_FILE = "/nonexistent/bili-private-http-test-config.json";
 }
 async function withSwitch(value: string | undefined, fn: () => Promise<void>): Promise<void> {
-    if (value === undefined) delete process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;
-    else process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS = value;
+    if (value === undefined) delete process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS;
+    else process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS = value;
     try { await fn(); } finally {
-        if (prevSwitch === undefined) delete process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;
-        else process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS = prevSwitch;
+        if (prevSwitch === undefined) delete process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS;
+        else process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS = prevSwitch;
     }
 }
 
@@ -135,8 +135,8 @@ test("#2984 derived summary endpoint gate: recipe baseUrl on a private net", asy
 
 test("#2984 pi reportAgentProviders: private plain-HTTP pre-skipped OFF, reported ON; CGNAT always skipped", async () => {
     const realFetch = globalThis.fetch;
-    const prevProxy = process.env.BILLION_CONTEXT_PROXY;
-    process.env.BILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
+    const prevProxy = process.env.TRILLION_CONTEXT_PROXY;
+    process.env.TRILLION_CONTEXT_PROXY = "http://127.0.0.1:8787";
     const calls: Array<{ url: string; body: unknown }> = [];
     const logLinesSince = (offset: number): string[] => (existsSync(HOST_LOG_FILE) ? readFileSync(HOST_LOG_FILE, "utf8") : "").slice(offset).split("\n").filter((l) => l.length > 0);
     const logOffset = (): number => (existsSync(HOST_LOG_FILE) ? readFileSync(HOST_LOG_FILE, "utf8").length : 0);
@@ -185,8 +185,8 @@ test("#2984 pi reportAgentProviders: private plain-HTTP pre-skipped OFF, reporte
         });
     } finally {
         globalThis.fetch = realFetch;
-        if (prevProxy === undefined) delete process.env.BILLION_CONTEXT_PROXY;
-        else process.env.BILLION_CONTEXT_PROXY = prevProxy;
+        if (prevProxy === undefined) delete process.env.TRILLION_CONTEXT_PROXY;
+        else process.env.TRILLION_CONTEXT_PROXY = prevProxy;
     }
 });
 
@@ -204,10 +204,10 @@ test("#2984 file tier: network.allowPrivateHttpProviders=true admits without env
 });
 
 test("teardown", () => {
-    if (prevConfigFile === undefined) delete process.env.BILI_CONFIG_FILE;
-    else process.env.BILI_CONFIG_FILE = prevConfigFile;
-    if (prevSwitch === undefined) delete process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS;
-    else process.env.BILI_ALLOW_PRIVATE_HTTP_PROVIDERS = prevSwitch;
+    if (prevConfigFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+    else process.env.TRILLION_CONFIG_FILE = prevConfigFile;
+    if (prevSwitch === undefined) delete process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS;
+    else process.env.TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS = prevSwitch;
     if (PREV_XDG_STATE_HOME === undefined) delete process.env.XDG_STATE_HOME;
     else process.env.XDG_STATE_HOME = PREV_XDG_STATE_HOME;
     rmSync(root, { recursive: true, force: true });

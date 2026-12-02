@@ -49,8 +49,8 @@ function isolatedHome(): { home: string; cfgDir: string; env: Record<string, str
             XDG_STATE_HOME: path.join(home, ".state-x"),
             XDG_CACHE_HOME: path.join(home, ".cache-x"),
             OPENCODE_CONFIG: undefined,
-            BILI_CLIENT_BIN: undefined,
-            BILI_MCP_PROXY: "http://127.0.0.1:8787",
+            TRILLION_CLIENT_BIN: undefined,
+            TRILLION_MCP_PROXY: "http://127.0.0.1:8787",
         },
     };
 }
@@ -66,27 +66,27 @@ test("pickPluginKey: 2.x writes plugins, 1.x and unknowns write plugin (#927)", 
     assert.equal(pickPluginKey(3), "plugins");
 });
 
-test("detectOpencodeMajor: honors BILI_CLIENT_BIN, fails soft to 1 (#927)", async () => {
+test("detectOpencodeMajor: honors TRILLION_CLIENT_BIN, fails soft to 1 (#927)", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-oc927-ver-"));
     const isWin = process.platform === "win32";
     try {
         // Windows: execFileSync cannot spawn shebang scripts — fake the npm
-        // global shim shape (.cmd) there, matching what BILI_CLIENT_BIN points
+        // global shim shape (.cmd) there, matching what TRILLION_CLIENT_BIN points
         // at in the wild.
         const ext = isWin ? ".cmd" : "";
         const v2bin = path.join(home, `fake-opencode-v2${ext}`);
         fs.writeFileSync(v2bin, isWin ? "@echo opencode 2.0.3\r\n" : "#!/bin/sh\necho \"opencode 2.0.3\"\n");
         if (!isWin) fs.chmodSync(v2bin, 0o755);
-        await withEnv({ BILI_CLIENT_BIN: v2bin }, async () => {
+        await withEnv({ TRILLION_CLIENT_BIN: v2bin }, async () => {
             assert.equal(detectOpencodeMajor(), 2);
         });
         const deadBin = path.join(home, `fake-opencode-dead${ext}`);
         fs.writeFileSync(deadBin, isWin ? "@exit /b 3\r\n" : "#!/bin/sh\nexit 3\n");
         if (!isWin) fs.chmodSync(deadBin, 0o755);
-        await withEnv({ BILI_CLIENT_BIN: deadBin }, async () => {
+        await withEnv({ TRILLION_CLIENT_BIN: deadBin }, async () => {
             assert.equal(detectOpencodeMajor(), 1);
         });
-        await withEnv({ BILI_CLIENT_BIN: path.join(home, "does-not-exist") }, async () => {
+        await withEnv({ TRILLION_CLIENT_BIN: path.join(home, "does-not-exist") }, async () => {
             assert.equal(detectOpencodeMajor(), 1);
         });
     } finally {

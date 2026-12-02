@@ -40,9 +40,9 @@ interface Harness {
 async function harness(gateOn: boolean): Promise<Harness> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = "full";
-    if (gateOn) process.env.BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY = "1";
-    else delete process.env.BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    if (gateOn) process.env.TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY = "1";
+    else delete process.env.TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -95,7 +95,7 @@ async function harness(gateOn: boolean): Promise<Harness> {
     return {
         proxyUrl, turn, render, probe, forwarded, store,
         close: async () => {
-            delete process.env.BILI_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
+            delete process.env.TRILLION_ROLLOUT_PLUGIN_LANE_SERVER_HISTORY;
             await new Promise<void>((resolve) => proxy.close(() => resolve()));
             store.closeQuietly();
             await new Promise<void>((resolve) => upstream.close(() => resolve()));

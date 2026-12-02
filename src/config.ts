@@ -99,11 +99,11 @@ export type ProviderRoute = {
      *  based tile estimate; "auto" (default) resolves to pixels for every host
      *  (#1843: base64/4 as an implicit default was a ±1500% estimate that
      *  poisoned every window gate). Wins over the global `imageBilling`; env
-     *  BILI_IMAGE_BILLING wins over both. */
+     *  TRILLION_IMAGE_BILLING wins over both. */
     imageBilling?: ImageBillingMode;
     /** #1843 L3: per-image token ceiling for this route — clamps each image's
      *  estimated cost (both billing modes). Wins over the global
-     *  `imageTokenCap`; env BILI_IMAGE_TOKEN_CAP wins over both. Positive
+     *  `imageTokenCap`; env TRILLION_IMAGE_TOKEN_CAP wins over both. Positive
      *  integer; undefined/unset = no cap. */
     imageTokenCap?: number;
     /** #1884 level-2 scheme-keyed re-sign overrides for this provider:
@@ -195,7 +195,7 @@ export type ModelEntry = {
      *  re-signed requests for it carry the signed `maas_type: benefit`
      *  header. `true` / `false` are explicit (false opts a default-set model
      *  out); unset falls through to the built-in fallback set
-     *  (CODEARTS_BENEFIT_FALLBACK mirror). Env BILI_RESIGN_BENEFIT wins over
+     *  (CODEARTS_BENEFIT_FALLBACK mirror). Env TRILLION_RESIGN_BENEFIT wins over
      *  this like every other knob. */
     benefit?: boolean;
     /** #3376 per-model idle-cache-keepalive override — the deepest config
@@ -354,7 +354,7 @@ export type CompressSettings = {
      *  read_image 读的是临时目录里的文件、副本不在、认不出的，照实写不留路径的原因。
      *  base64 的图也列。compress 的回执附上同一段；并块时把子块的那段带上来（一块最多
      *  16 行）；decompress({ imageRef }) 取不到图时，认得出是宿主的文件图就给路径。
-     *  已经建好的块、历史消息一律不改。家目录默认 os.homedir()，环境变量 BILI_HOST_HOME
+     *  已经建好的块、历史消息一律不改。家目录默认 os.homedir()，环境变量 TRILLION_HOST_HOME
      *  能换（宿主和代理不在同一个用户目录下时）。三级都能写（深的一级赢），也能按会话写
      *  （sessions.<id>.foldHostFileImagePaths）。不写 / false = 和上游一样。
      *  注意：不认这个键的旧构建，网页设置面板那条严格解析见到它会整个 sessions 块不认，
@@ -613,7 +613,7 @@ export type CompressSettings = {
      *  frozen-prefix rewrite per active session at the enabling restart.
      *  Set `false` to reproduce the pre-#4313 wire bytes exactly (no time
      *  attribute, original prompt texts, no fingerprint span). The env override
-     *  BILI_MESSAGE_TIMESTAMPS wins over this file value (any defined non-"0"
+     *  TRILLION_MESSAGE_TIMESTAMPS wins over this file value (any defined non-"0"
      *  value enables it; "0" forces pre-feature bytes even against an explicit
      *  true). Resolved ONCE per proxy instance at engine creation (#394
      *  single-instance assumption — no per-session fork), so changing it
@@ -798,7 +798,7 @@ export type CompressSettings = {
      *  region) and rewrites the fold blocks' covered ids, so the fold
      *  survives byte churn. `"warn"` computes and logs the matches but never
      *  rewrites. `"off"` disables the layer entirely (pre-#1921 behavior).
-     *  Env `BILI_FOLD_RECONCILE` (off|warn|repair) overrides every level.
+     *  Env `TRILLION_FOLD_RECONCILE` (off|warn|repair) overrides every level.
      *  Real edits never match (normalized text differs) and honestly
      *  re-enter the wire unfolded, exactly as before. */
     reconcile?: "off" | "warn" | "repair";
@@ -808,7 +808,7 @@ export type CompressSettings = {
      *  [protected messages]" instead of a tool exchange at the very end (which
      *  weak-attention models read as a fresh command). Purely view-side — refs
      *  and state are untouched; identical layout is recomputed every turn.
-     *  Env BILI_COMPRESS_AT_FOLD_POINT wins over every level;
+     *  Env TRILLION_COMPRESS_AT_FOLD_POINT wins over every level;
      *  applyCompressSettings resolves it per request. Maps to kernel
      *  Config.compressAtFoldPoint (acp-kernel >= 0.0.177). */
     compressAtFoldPoint?: boolean;
@@ -818,7 +818,7 @@ export type CompressSettings = {
      *  the fold itself). Both switches must be set for anything to be dropped,
      *  and the host additionally refuses any core carrying a wire signature or
      *  running under strict reasoning-echo (#1658/#684 doctrine). Env
-     *  BILI_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING wins over every level.
+     *  TRILLION_COMPRESS_AT_FOLD_POINT_CLEAR_THINKING wins over every level.
      *  Maps to kernel Config.compressAtFoldPointClearThinking. */
     compressAtFoldPointClearThinking?: boolean;
 };
@@ -1104,7 +1104,7 @@ export type ProxyOptions = {
     proxySource?: "bili-env" | "web-manual" | "config" | "auto" | "direct";
     proxyFallback?: ProxyFallbackOptions;
     /** Auxiliary-egress fallback (#1012): same shape as proxyFallback but its
-     *  env tier is filled from the launcher-forwarded BILI_INHERITED_* vars.
+     *  env tier is filled from the launcher-forwarded TRILLION_INHERITED_* vars.
      *  Consumed ONLY by the MITM blind-tunnel resolver — client-side aux
      *  traffic (MCP/web) regains the user's shell proxy, while model egress
      *  keeps the clean-env direct semantics (e1c6c92). */
@@ -1131,15 +1131,15 @@ export type ProxyOptions = {
     /** #1455: how upstream stream failures are presented to the client on the
      *  anthropic/openai wire — "protocol" (default) = protocol-native error
      *  frames; "completion" = legacy synthesized-completion shape for hosts
-     *  whose SDK cannot surface in-band errors. Env BILI_STREAM_ERROR_SHAPE
+     *  whose SDK cannot surface in-band errors. Env TRILLION_STREAM_ERROR_SHAPE
      *  wins over the file's compat.streamErrorShape. */
     streamErrorShape?: "protocol" | "completion";
     /** Global-level image billing mode (#767); per-provider route entries
-     *  override it, env BILI_IMAGE_BILLING overrides both. undefined = auto
+     *  override it, env TRILLION_IMAGE_BILLING overrides both. undefined = auto
      *  (= pixels for every host since #1843). */
     imageBilling?: ImageBillingMode;
     /** #1843 L3: global per-image token ceiling; per-provider route entries
-     *  override it, env BILI_IMAGE_TOKEN_CAP overrides both. Positive integer;
+     *  override it, env TRILLION_IMAGE_TOKEN_CAP overrides both. Positive integer;
      *  undefined/unset = no cap. */
     imageTokenCap?: number;
     /** fork（多模型，M6）：证据账的附加字段。见 FileConfig.fishLedger。 */
@@ -1168,13 +1168,13 @@ export type ProxyOptions = {
     /** Tiered release-notes visibility (#1870): fetch + cache only — never
      *  installs, never restarts. Default ON. */
     releaseNotesCheck?: boolean;
-    /** Override for the advisory document URL (env BILI_ADVISORY_URL wins). */
+    /** Override for the advisory document URL (env TRILLION_ADVISORY_URL wins). */
     advisoryUrl?: string;
     /** Override for the release-notes document URL (env
-     *  BILI_RELEASE_NOTES_URL wins) (#1870). */
+     *  TRILLION_RELEASE_NOTES_URL wins) (#1870). */
     releaseNotesUrl?: string;
     /** Override for the remote announcements feed URL (#5548 P3; env
-     *  BILI_ANNOUNCEMENTS_URL wins). Firewall installs point this at a relay;
+     *  TRILLION_ANNOUNCEMENTS_URL wins). Firewall installs point this at a relay;
      *  absent = official raw.githubusercontent feed. */
     remoteAnnouncementsUrl?: string;
     logFile?: string;
@@ -1185,7 +1185,7 @@ export type ProxyOptions = {
      *  pipeline; all other hosts are blind-tunnelled. */
     mitm: { enabled: boolean; domains: string[] };
     /** Mask non-public target hosts in proxy logs (#255, default on when
-     *  omitted). Opt out for local debugging with env BILI_LOG_MASK_HOSTS=0
+     *  omitted). Opt out for local debugging with env TRILLION_LOG_MASK_HOSTS=0
      *  or `maskHosts: false` (#897); credential masking stays on either way. */
     maskHosts?: boolean;
     /** Split Claude Code subagent requests into their own session id so they
@@ -1194,14 +1194,14 @@ export type ProxyOptions = {
      *  and header-less claude code traffic (VS Code build subagents, #4352)
      *  routed through the continuity-aware order resolver so a history-
      *  disjoint ride forks onto its own |sub lane while continuing main
-     *  conversations keep the raw key. Opt out with env BILI_SUBAGENT_SPLIT=0
+     *  conversations keep the raw key. Opt out with env TRILLION_SUBAGENT_SPLIT=0
      *  or `subagentSplit: false` in the config file (env wins). */
     subagentSplit?: boolean;
     /** Split the Responses-wire lane keyed by the instructions fingerprint
      *  (Claude Code over /v1/responses; Codex root threads / older builds)
      *  when the instructions text changes AND the incoming history does not
      *  continue the tracked chain (default on). Opt out with env
-     *  BILI_PERSONA_SPLIT=0 or `personaSplit: false` in the config file
+     *  TRILLION_PERSONA_SPLIT=0 or `personaSplit: false` in the config file
      *  (env wins). */
     personaSplit?: boolean;
     /** Opt-in fork block-adoption (#629, default off). ANONYMOUS clients
@@ -1209,7 +1209,7 @@ export type ProxyOptions = {
      *  fully-present compression blocks instead of restarting at zero.
      *  Identified resume-forks are NOT governed by this switch — they adopt
      *  blocks with resumeInheritance (#1834, default on).
-     *  Enable with `forkAdoption: true` or env BILI_FORK_ADOPTION=1. */
+     *  Enable with `forkAdoption: true` or env TRILLION_FORK_ADOPTION=1. */
     forkAdoption?: boolean;
     /** Simhash chain-alignment adoption (#2265, default ON). A client-side
      *  pervasive decorative rewrite (Trae re-stamps model tags on every
@@ -1218,7 +1218,7 @@ export type ProxyOptions = {
      *  re-folds the full history from zero. Chain-level similarity
      *  re-attaches the existing session and its compression state; the next
      *  request resolves by the exact fast path again.
-     *  Disable with `affinitySimhash: false` or env BILI_AFFINITY_SIMHASH=0. */
+     *  Disable with `affinitySimhash: false` or env TRILLION_AFFINITY_SIMHASH=0. */
     affinitySimhash?: boolean;
     /** Resume-fork inheritance (#1486, default ON). Identified clients that
      *  resume a conversation under a NEW client-provided session id (Claude
@@ -1230,7 +1230,7 @@ export type ProxyOptions = {
      *  fully-present compression blocks (#1834: adopted together with this
      *  inheritance — losing them on resume meant the folded originals came
      *  back on the wire), and the derivedFrom lineage. Disable with
-     *  `resumeInheritance: false` or env BILI_RESUME_INHERITANCE=0. */
+     *  `resumeInheritance: false` or env TRILLION_RESUME_INHERITANCE=0. */
     resumeInheritance?: boolean;
     /** Body-content detection of the bili→bili chain awareness: when an inbound
      *  request carries ACP artifacts / a `<bili-chain …/>` checkpoint in the
@@ -1238,7 +1238,7 @@ export type ProxyOptions = {
      *  first-processor-wins passthrough (#1086/#1421). OFF by default (#1683
      *  follow-up): scanning the body can false-positive on CCR/file-introduced
      *  text and model-echoed tags, so by default ONLY the x-bili-hop header drives
-     *  chain recognition. Re-enable via env BILI_CHAIN_CONTENT=1 or
+     *  chain recognition. Re-enable via env TRILLION_CHAIN_CONTENT=1 or
      *  `chainContentDetection: true` in the config file (env wins). The
      *  x-bili-hop signal is unaffected by this switch. */
     chainContentDetection?: boolean;
@@ -1250,7 +1250,7 @@ export type ProxyOptions = {
      *  openai/responses; trailing text part on anthropic/google), so models
      *  treat it as phantom user input and burn tokens commenting on it — hence
      *  OFF by default. Enable it for the narrow multi-bili + hop-header-
-     *  stripped-middlebox case via env BILI_CHAIN_STAMP=1 or
+     *  stripped-middlebox case via env TRILLION_CHAIN_STAMP=1 or
      *  `chainEgressStamp: true` in the config file (env wins). Independent of
      *  chainContentDetection (inbound body-detection is also default OFF); the
      *  x-bili-hop passthrough is unaffected either way. */
@@ -1259,7 +1259,7 @@ export type ProxyOptions = {
      *  anchor and append detected changes to the conversation as trailing
      *  notes, keeping the forwarded prefix byte-stable for the provider's
      *  prefix cache when instruction files (AGENTS.md & co.) change mid-
-     *  session. Default OFF; enable with env BILI_STABLE_SYSTEM_ANCHOR=1 or
+     *  session. Default OFF; enable with env TRILLION_STABLE_SYSTEM_ANCHOR=1 or
      *  `stableSystemAnchor: true` in the config file (env wins). */
      stableSystemAnchor?: boolean;
  };
@@ -1275,12 +1275,12 @@ export type ProxyOptions = {
  *  (warnRemovedDshAllowKey). */
 interface DshFileSettings {
     /** #3723/#3901: bili-authored compaction answers (ON by default since
-     *  the 0.1.203 dogfood window; `false` or env `BILI_DSH_AUTHORED_COMPACTION=0`
+     *  the 0.1.203 dogfood window; `false` or env `TRILLION_DSH_AUTHORED_COMPACTION=0`
      *  restores the #1729 refusal path). */
     authoredCompaction?: boolean;
     /** #4237: register the per-session Context tab (conversation.view slot)
      *  in the official dsh client. ON by default (= today's behavior);
-     *  `false` (or env `BILI_DSH_CONTEXT_TAB=0`) hides the tab. Hiding only
+     *  `false` (or env `TRILLION_DSH_CONTEXT_TAB=0`) hides the tab. Hiding only
      *  removes the top-bar entry — compression is untouched, and the ledger
      *  stays reachable through the settings section, the plugin bundle config
      *  face, the Web UI and /acp. Resolved per page load by the host half and
@@ -1370,13 +1370,13 @@ function mitmTwinCovers(routes: ProviderRoutes, target: URL): boolean {
  *  key at config load, same family as warnInertRoutingFields.
  *
  *  Whitelist scope: DEFAULT_MITM_DOMAINS ∪ explicit mitm.domains /
- *  BILI_MITM_DOMAINS. Auto-discovered hosts (discoverMitmDomains) are
+ *  TRILLION_MITM_DOMAINS. Auto-discovered hosts (discoverMitmDomains) are
  *  deliberately NOT checked here — keeping config load free of client-config
  *  file IO — and stay covered by the runtime [route] miss warning (#2317),
  *  which carries the same scheme-mismatch hint. */
 function warnInertMitmLaneKeys(routes: ProviderRoutes, env: NodeJS.ProcessEnv): void {
     const fileConfig = loadConfigFile();
-    const mitmEnabled = (env.BILI_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0";
+    const mitmEnabled = (env.TRILLION_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0";
     if (!mitmEnabled) return;
     const whitelist = [...DEFAULT_MITM_DOMAINS, ...resolveMitmDomains(env)];
     for (const key of Object.keys(routes)) {
@@ -1803,11 +1803,11 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     }
     setBillingOverrides(billingSettings?.prices);
 
-    // #3651: BILI_ALLOW_DSH_COMPACTION no longer exists — surface a stale value
+    // #3651: TRILLION_ALLOW_DSH_COMPACTION no longer exists — surface a stale value
     // once instead of silently ignoring it (§7.3 honest output).
-    if (env.BILI_ALLOW_DSH_COMPACTION !== undefined && !removedDshEnvWarned) {
+    if (env.TRILLION_ALLOW_DSH_COMPACTION !== undefined && !removedDshEnvWarned) {
         removedDshEnvWarned = true;
-        loggerLog("warn", "[acp-config] env BILI_ALLOW_DSH_COMPACTION was removed (#3651, superseding #2028) — ignored; dsh native compaction is now refused unconditionally by the wire guard");
+        loggerLog("warn", "[acp-config] env TRILLION_ALLOW_DSH_COMPACTION was removed (#3651, superseding #2028) — ignored; dsh native compaction is now refused unconditionally by the wire guard");
     }
 
     // --- Source 2: env vars (highest priority) ---
@@ -1824,17 +1824,17 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     warnCcrPluginDivergences(routes, fileConfig.compress);
     const passthrough = passthroughState(env);
     const modelContextLimit = parseInt(env.ACP_MODEL_CONTEXT_LIMIT ?? `${fileConfig.modelContextLimit ?? 200000}`, 10);
-    const biliProxy = nonEmpty(env.BILI_UPSTREAM_PROXY);
+    const biliProxy = nonEmpty(env.TRILLION_UPSTREAM_PROXY);
     const webProxy = nonEmpty(fileConfig.upstreamProxy);
     const configProxy = nonEmpty(fileConfig.proxy);
-    const rawProxyMode = env.BILI_UPSTREAM_PROXY_MODE ?? fileConfig.upstreamProxyMode ?? (webProxy ? "manual" : undefined);
+    const rawProxyMode = env.TRILLION_UPSTREAM_PROXY_MODE ?? fileConfig.upstreamProxyMode ?? (webProxy ? "manual" : undefined);
     // Unset mode means "direct" (matches the web UI's 直连（默认） and ZCode's
     // default), NOT auto-detect. To follow the system/env proxy, set mode "auto".
     const effectiveMode = rawProxyMode ?? "direct";
     const proxyMode = parseUpstreamProxyMode(effectiveMode);
     // explicitDirect short-circuits an EMPTY global proxy to "direct" (instead of
     // env/system auto-detect). It is true for the unset-defaults-to-direct case and
-    // explicit "direct" mode, but false when an explicit proxy (BILI_UPSTREAM_PROXY)
+    // explicit "direct" mode, but false when an explicit proxy (TRILLION_UPSTREAM_PROXY)
     // is set so that proxy still wins (globalProxy is non-empty, so the short-circuit
     // is skipped regardless).
     const explicitDirect = proxyMode === "direct" && !biliProxy;
@@ -1867,21 +1867,21 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         defaultDirect,
     };
     // #1012: the launcher forwards the user's pre-strip proxy vars under
-    // BILI_INHERITED_* (the child's own env tier is intentionally empty —
+    // TRILLION_INHERITED_* (the child's own env tier is intentionally empty —
     // e1c6c92). They feed ONLY the aux (blind-tunnel) fallback; explicit
     // routes / global config / explicitDirect keep outranking them, and the
     // biliPort loop guard inside parseFallbackProxy still drops self-loops.
-    const inheritedHttpProxy = nonEmpty(env.BILI_INHERITED_HTTP_PROXY);
-    const inheritedHttpsProxy = nonEmpty(env.BILI_INHERITED_HTTPS_PROXY);
-    const inheritedAllProxy = nonEmpty(env.BILI_INHERITED_ALL_PROXY);
-    const inheritedNoProxy = nonEmpty(env.BILI_INHERITED_NO_PROXY);
+    const inheritedHttpProxy = nonEmpty(env.TRILLION_INHERITED_HTTP_PROXY);
+    const inheritedHttpsProxy = nonEmpty(env.TRILLION_INHERITED_HTTPS_PROXY);
+    const inheritedAllProxy = nonEmpty(env.TRILLION_INHERITED_ALL_PROXY);
+    const inheritedNoProxy = nonEmpty(env.TRILLION_INHERITED_NO_PROXY);
     const auxProxyFallback: ProxyFallbackOptions = {
         ...proxyFallback,
         // #1012 review catch: the DEFAULT (unset) mode resolves to "direct"
         // too (explicitDirect=true + empty global) which short-circuits
         // resolveProxyDecision BEFORE the env tier — killing the inherited
         // aux tier for every default-config user. Only an EXPLICIT "direct"
-        // mode (upstreamProxyMode / BILI_UPSTREAM_PROXY_MODE) opts aux egress
+        // mode (upstreamProxyMode / TRILLION_UPSTREAM_PROXY_MODE) opts aux egress
         // out of the inherited tier; unset means "no preference".
         // defaultDirect inherits via the spread above: whenever it is true,
         // this explicitDirect is false, so the model-path short-circuit (and
@@ -1924,7 +1924,7 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
             routing: parsePromptCacheRouting(env.ACP_PROMPT_CACHE_ROUTING ?? fileConfig.promptCache?.routing),
         },
         compat: { roles: parseCompatRoles(fileConfig.compat?.roles) ?? {}, dropFields: parseCompatDropFields(fileConfig.compat?.dropFields) ?? [] },
-        streamErrorShape: parseStreamErrorShape(env.BILI_STREAM_ERROR_SHAPE ?? fileConfig.compat?.streamErrorShape),
+        streamErrorShape: parseStreamErrorShape(env.TRILLION_STREAM_ERROR_SHAPE ?? fileConfig.compat?.streamErrorShape),
         imageBilling: parseImageBilling(fileConfig.imageBilling),
         imageTokenCap: parseImageTokenCap(fileConfig.imageTokenCap),
         ...parseFishLedgerSettings(fileConfig.fishLedger),
@@ -1942,50 +1942,50 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         updateTag: (env.ACP_UPDATE_TAG ?? fileConfig.updateTag ?? "latest").trim() || "latest",
         // Default ON: unlike autoRestartOnUpdate, this never touches process
         // liveness — it only installs files and warns (#1481).
-        advisoryCheck: (env.BILI_ADVISORY_CHECK ?? (fileConfig.advisoryCheck === true ? "1" : "0")) !== "0",
+        advisoryCheck: (env.TRILLION_ADVISORY_CHECK ?? (fileConfig.advisoryCheck === true ? "1" : "0")) !== "0",
         // Default ON: same reasoning as advisoryCheck — pure visibility (fetch
         // + cache; never installs, never restarts) (#1870).
-        releaseNotesCheck: (env.BILI_RELEASE_NOTES_CHECK ?? (fileConfig.releaseNotesCheck === true ? "1" : "0")) !== "0",
-        advisoryUrl: env.BILI_ADVISORY_URL || fileConfig.advisoryUrl || undefined,
-        releaseNotesUrl: env.BILI_RELEASE_NOTES_URL || fileConfig.releaseNotesUrl || undefined,
-        remoteAnnouncementsUrl: env.BILI_ANNOUNCEMENTS_URL || fileConfig.remoteAnnouncementsUrl || undefined,
+        releaseNotesCheck: (env.TRILLION_RELEASE_NOTES_CHECK ?? (fileConfig.releaseNotesCheck === true ? "1" : "0")) !== "0",
+        advisoryUrl: env.TRILLION_ADVISORY_URL || fileConfig.advisoryUrl || undefined,
+        releaseNotesUrl: env.TRILLION_RELEASE_NOTES_URL || fileConfig.releaseNotesUrl || undefined,
+        remoteAnnouncementsUrl: env.TRILLION_ANNOUNCEMENTS_URL || fileConfig.remoteAnnouncementsUrl || undefined,
         logFile: env.ACP_LOG_FILE !== undefined ? (env.ACP_LOG_FILE || undefined) : fileConfig.logFile,
         mitm: {
-            enabled: (env.BILI_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0",
+            enabled: (env.TRILLION_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0",
             domains: dedupeDomains([
                 ...(fileConfig.mitm?.domains ?? []),
-                ...splitCsv(env.BILI_MITM_DOMAINS),
+                ...splitCsv(env.TRILLION_MITM_DOMAINS),
             ]),
         },
-        maskHosts: (env.BILI_LOG_MASK_HOSTS ?? (fileConfig.maskHosts === false ? "0" : "1")) !== "0",
-        subagentSplit: (env.BILI_SUBAGENT_SPLIT ?? (fileConfig.subagentSplit === false ? "0" : "1")) !== "0",
-        personaSplit: (env.BILI_PERSONA_SPLIT ?? (fileConfig.personaSplit === false ? "0" : "1")) !== "0",
-        forkAdoption: (env.BILI_FORK_ADOPTION ?? (fileConfig.forkAdoption === true ? "1" : "0")) !== "0",
-        affinitySimhash: (env.BILI_AFFINITY_SIMHASH ?? (fileConfig.affinitySimhash === false ? "0" : "1")) !== "0",
-        resumeInheritance: (env.BILI_RESUME_INHERITANCE ?? (fileConfig.resumeInheritance === false ? "0" : "1")) !== "0",
-        chainContentDetection: (env.BILI_CHAIN_CONTENT ?? (fileConfig.chainContentDetection === true ? "1" : "0")) !== "0",
-        chainEgressStamp: (env.BILI_CHAIN_STAMP ?? (fileConfig.chainEgressStamp === true ? "1" : "0")) !== "0",
-        stableSystemAnchor: (env.BILI_STABLE_SYSTEM_ANCHOR ?? (fileConfig.stableSystemAnchor === true ? "1" : "0")) !== "0",
+        maskHosts: (env.TRILLION_LOG_MASK_HOSTS ?? (fileConfig.maskHosts === false ? "0" : "1")) !== "0",
+        subagentSplit: (env.TRILLION_SUBAGENT_SPLIT ?? (fileConfig.subagentSplit === false ? "0" : "1")) !== "0",
+        personaSplit: (env.TRILLION_PERSONA_SPLIT ?? (fileConfig.personaSplit === false ? "0" : "1")) !== "0",
+        forkAdoption: (env.TRILLION_FORK_ADOPTION ?? (fileConfig.forkAdoption === true ? "1" : "0")) !== "0",
+        affinitySimhash: (env.TRILLION_AFFINITY_SIMHASH ?? (fileConfig.affinitySimhash === false ? "0" : "1")) !== "0",
+        resumeInheritance: (env.TRILLION_RESUME_INHERITANCE ?? (fileConfig.resumeInheritance === false ? "0" : "1")) !== "0",
+        chainContentDetection: (env.TRILLION_CHAIN_CONTENT ?? (fileConfig.chainContentDetection === true ? "1" : "0")) !== "0",
+        chainEgressStamp: (env.TRILLION_CHAIN_STAMP ?? (fileConfig.chainEgressStamp === true ? "1" : "0")) !== "0",
+        stableSystemAnchor: (env.TRILLION_STABLE_SYSTEM_ANCHOR ?? (fileConfig.stableSystemAnchor === true ? "1" : "0")) !== "0",
     };
 }
 
 /** The resolved mitm.domains tier exactly as loadOptions computes it (config
- *  file ∪ BILI_MITM_DOMAINS, deduped). Exported so launchers can mirror the
+ *  file ∪ TRILLION_MITM_DOMAINS, deduped). Exported so launchers can mirror the
  *  precise whitelist their proxy child will use when deciding MITM vs blind
  *  tunnel (#1403) — pass the env the CHILD will see, not process.env. */
 export function resolveMitmDomains(env: NodeJS.ProcessEnv): string[] {
     return dedupeDomains([
         ...(loadConfigFile().mitm?.domains ?? []),
-        ...splitCsv(env.BILI_MITM_DOMAINS),
+        ...splitCsv(env.TRILLION_MITM_DOMAINS),
     ]);
 }
 
 /** The mitm tier exactly as a spawned proxy child RECORDS it in its instance
  *  file (server.ts writes [] when mitm is disabled, even with domains
- *  configured): loadOptions' BILI_MITM / file mitm.enabled gate applied on top
+ *  configured): loadOptions' TRILLION_MITM / file mitm.enabled gate applied on top
  *  of its file-first/env-second union, evaluated against the env the child will
  *  actually see. `passed` is the explicit list a launcher injects into the
- *  child's BILI_MITM_DOMAINS at spawn time (CLI lanes); undefined/empty means
+ *  child's TRILLION_MITM_DOMAINS at spawn time (CLI lanes); undefined/empty means
  *  the child inherits the ambient value (native lanes). Attachers must want
  *  THIS value — neither the raw caller list nor the raw union converges:
  *  domainless native bootstraps never matched a configured owner's tier, CLI
@@ -1993,9 +1993,9 @@ export function resolveMitmDomains(env: NodeJS.ProcessEnv): string[] {
  *  (#3436/#3540/#3551). */
 export function resolveRecordedMitmDomains(passed: readonly string[] | undefined, env: NodeJS.ProcessEnv = process.env): string[] {
     const fileConfig = loadConfigFile();
-    const enabled = (env.BILI_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0";
+    const enabled = (env.TRILLION_MITM ?? (fileConfig.mitm?.enabled === false ? "0" : "1")) !== "0";
     if (!enabled) return [];
-    const effective = passed && passed.length > 0 ? passed.join(",") : env.BILI_MITM_DOMAINS;
+    const effective = passed && passed.length > 0 ? passed.join(",") : env.TRILLION_MITM_DOMAINS;
     return dedupeDomains([
         ...(fileConfig.mitm?.domains ?? []),
         ...splitCsv(effective),
@@ -2015,8 +2015,8 @@ export function resolveRecordedPassthrough(flag: boolean, env: NodeJS.ProcessEnv
 
 /** #1392: opted-in non-http(s) baseUrl providers — providers-table entries
  *  (key = provider id) with `compactionOptIn: true` ∪
- *  BILI_NON_HTTP_PROVIDERS, deduped. Exported so launchers can mirror the list
- *  to the client env (BILI_NON_HTTP_PROVIDERS) exactly like resolveMitmDomains. */
+ *  TRILLION_NON_HTTP_PROVIDERS, deduped. Exported so launchers can mirror the list
+ *  to the client env (TRILLION_NON_HTTP_PROVIDERS) exactly like resolveMitmDomains. */
 export function resolveNonHttpProviders(env: NodeJS.ProcessEnv = process.env): string[] {
     const out = new Set<string>();
     // #1392: the opt-in lives in the existing providers table — the KEY is the
@@ -2032,7 +2032,7 @@ export function resolveNonHttpProviders(env: NodeJS.ProcessEnv = process.env): s
             if (key.length > 0 && (v as Record<string, unknown>).compactionOptIn === true) out.add(key);
         }
     }
-    for (const id of splitCsv(env.BILI_NON_HTTP_PROVIDERS)) {
+    for (const id of splitCsv(env.TRILLION_NON_HTTP_PROVIDERS)) {
         out.add(id);
     }
     return [...out];
@@ -2141,18 +2141,18 @@ type FileConfig = {
     /** Dist-tag channel the auto-updater follows (default "latest"). */
     updateTag?: string;
     /** Set `false` to disable the critical-defect advisory watcher (#1481);
-     *  env BILI_ADVISORY_CHECK wins when set. */
+     *  env TRILLION_ADVISORY_CHECK wins when set. */
     advisoryCheck?: boolean;
     /** Set `false` to disable the tiered release-notes visibility watcher
-     *  (#1870); env BILI_RELEASE_NOTES_CHECK wins when set. */
+     *  (#1870); env TRILLION_RELEASE_NOTES_CHECK wins when set. */
     releaseNotesCheck?: boolean;
-    /** Override for the advisory document URL (env BILI_ADVISORY_URL wins). */
+    /** Override for the advisory document URL (env TRILLION_ADVISORY_URL wins). */
     advisoryUrl?: string;
     /** Override for the release-notes document URL (env
-     *  BILI_RELEASE_NOTES_URL wins) (#1870). */
+     *  TRILLION_RELEASE_NOTES_URL wins) (#1870). */
     releaseNotesUrl?: string;
     /** Override for the remote announcements feed URL (#5548 P3; env
-     *  BILI_ANNOUNCEMENTS_URL wins). */
+     *  TRILLION_ANNOUNCEMENTS_URL wins). */
     remoteAnnouncementsUrl?: string;
     upstreamProxy?: string;
     upstreamProxyMode?: string;
@@ -2165,68 +2165,68 @@ type FileConfig = {
     promptCache?: { routing?: string };
     /** #3376: global idle prompt-cache keepalive block (level 1 of 2);
      *  per-provider overrides live at `providers[url].cacheKeepalive`.
-     *  Resolved by src/cache-keepalive.ts; env BILI_CACHE_KEEPALIVE* wins. */
+     *  Resolved by src/cache-keepalive.ts; env TRILLION_CACHE_KEEPALIVE* wins. */
     cacheKeepalive?: CacheKeepaliveSettings;
-    /** MITM block (#2030: + handshakeTimeoutMs, was env BILI_MITM_HANDSHAKE_TIMEOUT_MS only). */
+    /** MITM block (#2030: + handshakeTimeoutMs, was env TRILLION_MITM_HANDSHAKE_TIMEOUT_MS only). */
     mitm?: { enabled?: boolean; domains?: string[]; handshakeTimeoutMs?: number };
     /** Snapshot-render observability block. `shadow` (boolean, default true)
      *  computes the snapshot view on armed turns without using it — counters
-     *  surface in the web panel; env BILI_SNAPSHOT_SHADOW wins (#3756). */
+     *  surface in the web panel; env TRILLION_SNAPSHOT_SHADOW wins (#3756). */
     snapshot?: { shadow?: boolean };
     /** Re-sign block (#1884), scheme-keyed: the key is the lowercase
      *  Authorization scheme (built-in: "sdk-hmac-sha256" — CodeArts APIG).
      *  `enabled: false` unloads the arm for that scheme (pre-resign rewrite
-     *  behavior; env BILI_RESIGN=0 wins). `passthrough: true` opts into
+     *  behavior; env TRILLION_RESIGN=0 wins). `passthrough: true` opts into
      *  verbatim forwarding for requests signed with THAT scheme that cannot
      *  be re-signed (no credential) instead of the default local 403
-     *  refusal (env BILI_RESIGN_PASSTHROUGH=1 wins) — scoping passthrough
+     *  refusal (env TRILLION_RESIGN_PASSTHROUGH=1 wins) — scoping passthrough
      *  by scheme pins exactly which signature may tunnel. The model-level
      *  free-quota knob is NOT here — it lives at level 3:
      *  `providers.<url>.models.<name>.benefit: true|false` (env
-     *  BILI_RESIGN_BENEFIT wins over the whole tree).
+     *  TRILLION_RESIGN_BENEFIT wins over the whole tree).
      *  `credentialRef` pins the dsh credentials-service ref used for
-     *  re-signing instead of account-pool discovery (env BILI_CODEARTS_REF
+     *  re-signing instead of account-pool discovery (env TRILLION_CODEARTS_REF
      *  wins). */
     resign?: ResignSchemeMap;
     /** Set `false` to log real (non-public) target hosts instead of the
-     *  `<private-host>` placeholder (#897; env BILI_LOG_MASK_HOSTS=0 wins). */
+     *  `<private-host>` placeholder (#897; env TRILLION_LOG_MASK_HOSTS=0 wins). */
     maskHosts?: boolean;
     /** Set `false` to keep Claude Code subagents on the main session (#970;
-     *  env BILI_SUBAGENT_SPLIT=0 wins). */
+     *  env TRILLION_SUBAGENT_SPLIT=0 wins). */
     subagentSplit?: boolean;
     /** Split the Responses-wire lane keyed by the instructions fingerprint
      *  (Claude Code over /v1/responses; Codex root threads / older builds)
      *  when the instructions text changes AND the incoming history does not
      *  continue the tracked chain (default on). Opt out with env
-     *  BILI_PERSONA_SPLIT=0 or `personaSplit: false` in the config file
+     *  TRILLION_PERSONA_SPLIT=0 or `personaSplit: false` in the config file
      *  (env wins). */
     personaSplit?: boolean;
     /** Opt-in fork block-adoption (#629): when an anonymous (prefix-affinity)
      *  client forks its history mid-conversation (edit / regenerate), the new
      *  session inherits the parent's compression blocks whose source content
      *  is fully present in the forked request, instead of restarting with
-     *  zero compression state. Default false; env BILI_FORK_ADOPTION=1/0
+     *  zero compression state. Default false; env TRILLION_FORK_ADOPTION=1/0
      *  wins over the file. */
     forkAdoption?: boolean;
     /** Set `false` to disable simhash chain-alignment adoption (#2265,
-     *  default ON; env BILI_AFFINITY_SIMHASH=0 wins over the file). */
+     *  default ON; env TRILLION_AFFINITY_SIMHASH=0 wins over the file). */
     affinitySimhash?: boolean;
     /** Set `false` to disable resume-fork inheritance (#1486, default ON;
-     *  env BILI_RESUME_INHERITANCE=0 wins over the file). */
+     *  env TRILLION_RESUME_INHERITANCE=0 wins over the file). */
     resumeInheritance?: boolean;
     /** Set `true` to enable body-content detection of the bili→bili chain
      *  awareness (#1086/#1421); OFF by default — by default only x-bili-hop drives
      *  chain recognition, since body scanning can false-positive on CCR/file-
-     *  introduced text and model-echoed tags (#1683). Env BILI_CHAIN_CONTENT=1
+     *  introduced text and model-echoed tags (#1683). Env TRILLION_CHAIN_CONTENT=1
      *  wins over the file. */
     chainContentDetection?: boolean;
     /** Set `true` to enable egress emission of the model-visible
      *  `<bili-chain …/>` checkpoint carrier (#1683, default OFF; env
-     *  BILI_CHAIN_STAMP=1 wins over the file). Independent of
+     *  TRILLION_CHAIN_STAMP=1 wins over the file). Independent of
      *  chainContentDetection. */
     chainEgressStamp?: boolean;
     /** Set `true` to enable the sticky head-system anchor (#1085, default
-     *  OFF; env BILI_STABLE_SYSTEM_ANCHOR wins). */
+     *  OFF; env TRILLION_STABLE_SYSTEM_ANCHOR wins). */
     stableSystemAnchor?: boolean;
     /** dsh client-lane settings — see {@link DshFileSettings}. The former
      *  `allowDshCompaction` escape hatch was removed (#3651); the one live key
@@ -2243,18 +2243,18 @@ type FileConfig = {
      *  `streamErrorShape` (#1455): "protocol" (default) presents upstream
      *  stream failures as protocol-native error frames; "completion" restores
      *  the legacy shape that delivered the failure text inside a synthesized
-     *  successful completion. Env BILI_STREAM_ERROR_SHAPE wins over the file.
+     *  successful completion. Env TRILLION_STREAM_ERROR_SHAPE wins over the file.
      *  `noCacheControl` (#2030): set `true` to stop stamping Anthropic
-     *  cache_control marks entirely (env BILI_NO_CACHE_CONTROL wins).
+     *  cache_control marks entirely (env TRILLION_NO_CACHE_CONTROL wins).
      *  `keepResponseId` (#2030): set `true` to preserve previous_response_id
      *  on rebuilt Responses requests (env ACP_KEEP_RESPONSE_ID=1 wins). */
     compat?: { roles?: Record<string, string>; streamErrorShape?: string; dropFields?: string[]; noCacheControl?: boolean; keepResponseId?: boolean };
     /** Global image billing mode (#767): "auto" | "pixels" | "bytes".
-     *  Per-provider `imageBilling` overrides it; env BILI_IMAGE_BILLING wins
+     *  Per-provider `imageBilling` overrides it; env TRILLION_IMAGE_BILLING wins
      *  over both. See ProviderRoute.imageBilling. */
     imageBilling?: string;
     /** #1843 L3: global per-image token ceiling (positive integer); per-route
-     *  `imageTokenCap` overrides it, env BILI_IMAGE_TOKEN_CAP wins over both. */
+     *  `imageTokenCap` overrides it, env TRILLION_IMAGE_TOKEN_CAP wins over both. */
     imageTokenCap?: number;
     /** fork（多模型，M6）：证据账（fish-ledger）的附加字段。`recordEstimate: true` 时，
      *  每一行 usage provider 多带一个 `est`（这份请求的本地文字估计、外发图数、
@@ -2270,7 +2270,7 @@ type FileConfig = {
     /** Claude-native port override (#964/#1660): an explicit port for the
      *  claude lane — strict-port semantics (EADDRINUSE fails loud). Undefined
      *  (the default) means the lane's sticky zone port (ZONE_PORT_BASE base).
-     *  Env BILI_CLAUDE_NATIVE_PORT wins over the file. */
+     *  Env TRILLION_CLAUDE_NATIVE_PORT wins over the file. */
     claude?: { nativePort?: number };
     /** Built-in pi-lane sub-agents (#2230 config-home): the `pi.subagents`
      *  section owns the acp_delegate surface for the pi lane (embedded wiring
@@ -2286,25 +2286,25 @@ type FileConfig = {
      *  `inline` (#3278, DEFAULT-ON since #5428 — supersedes the #4687 opt-in
      *  rule): run the pi lane's compression IN-PROCESS — no proxy server
      *  spawned. Unset env+file runs INLINE; an announced attach target
-     *  (launcher-set BILLION_CONTEXT_PROXY/ATTACH) still beats the default,
+     *  (launcher-set TRILLION_CONTEXT_PROXY/ATTACH) still beats the default,
      *  so `bili pi` keeps its launcher proxy. Opt OUT with `false` (or
-     *  BILI_PI_INLINE=0/false/no/off) — restores attach/spawn. Resolved
+     *  TRILLION_PI_INLINE=0/false/no/off) — restores attach/spawn. Resolved
      *  env > file > default; an explicit inline choice beats an announced
      *  attach target. */
      pi?: { subagents?: PiSubagentsFileConfig | boolean; inline?: boolean };
     /** Built-in opencode-lane inline switch (#3278 port, OPT-IN — default
      *  stays the spawned proxy, per owner decision on #4687): run the
      *  opencode lane's compression IN-PROCESS — no proxy server spawned.
-     *  Enable with `true` (or BILI_OPENCODE_INLINE=1/on/yes/TRUE). Resolved
+     *  Enable with `true` (or TRILLION_OPENCODE_INLINE=1/on/yes/TRUE). Resolved
      *  env > file; an explicit inline choice beats an announced attach
-     *  target (launcher-set BILLION_CONTEXT_PROXY/ATTACH); when unset the
+     *  target (launcher-set TRILLION_CONTEXT_PROXY/ATTACH); when unset the
      *  lane behaves exactly as before (attach/spawn). */
     opencode?: { inline?: boolean };
     /** Feature rollout (canary) block (#3062, resolved by src/rollout.ts):
      *  per-feature overrides of the version's baked-in rollout plan
      *  (ROLLOUT_FEATURES). `installId` pins the bucketing identity instead of
      *  the auto-generated state-dir UUID (support/testing). Env
-     *  BILI_ROLLOUT_<FEATURE>=0/1 (UPPER_SNAKE name) wins over everything,
+     *  TRILLION_ROLLOUT_<FEATURE>=0/1 (UPPER_SNAKE name) wins over everything,
      *  including `enabled`. */
     rollout?: RolloutFileConfig;
     /** Per-model billing prices for the web panel's spend/savings display
@@ -2334,7 +2334,7 @@ type FileConfig = {
       *  lifecycle-less listeners (a manually started `bili start` daemon — no
       *  session-lifecycle watchdog, outlives every session, often an older code
       *  version); default false → hooks self-manage and spawn their own armed
-      *  session proxy instead (#1322). Env BILI_NATIVE_ATTACH_EXTERNAL=1/0 wins
+      *  session proxy instead (#1322). Env TRILLION_NATIVE_ATTACH_EXTERNAL=1/0 wins
       *  over the file.
       *  `attachLanePriority` (#2905): an ordered list of lane names whose live
       *  instances a hook may ride when NO instance of its own lane exists — each
@@ -2351,10 +2351,10 @@ type FileConfig = {
       *  lane-less / user-zone / other-lane daemon (the manual `bili start` global
       *  that used to get ridden by every lane, #2877). "global-fallback" restores
       *  the pre-#2877 behavior (own lane first, then any compatible user-zone
-      *  daemon). Env BILI_NATIVE_ATTACH_POLICY wins over the file.
+      *  daemon). Env TRILLION_NATIVE_ATTACH_POLICY wins over the file.
       *  `attachUrl` (#2877): an explicit target origin (any URL, local or remote)
       *  to attach to instead of discovering; when set it overrides attachPolicy
-      *  (the hook attaches only to that origin, else spawns). Env BILI_MCP_PROXY
+      *  (the hook attaches only to that origin, else spawns). Env TRILLION_MCP_PROXY
       *  (also set by --origin) wins over this file value. */
      native?: {
          attachExternal?: boolean;
@@ -2364,7 +2364,7 @@ type FileConfig = {
      };
     /** Unified SQLite storage sidecar (#2671). `storage.unified` selects the
      *  whole-lane mode ("legacy" | "shadow" | "full"); env
-     *  BILI_STORAGE_UNIFIED wins over this file value, absent/invalid falls
+     *  TRILLION_STORAGE_UNIFIED wins over this file value, absent/invalid falls
      *  back to "legacy". Resolved at store construction (lane boot) — hot
      *  edits apply on the next restart, not mid-session. */
     storage?: {
@@ -2373,18 +2373,18 @@ type FileConfig = {
          *  requested but neither builtin node:sqlite nor a host-installed
          *  better-sqlite3 exists, bili downloads a pinned N-API prebuilt at
          *  startup instead of degrading to legacy-only. Default true; env
-         *  BILI_SQLITE_AUTO_DOWNLOAD wins. A cached copy is still used when
+         *  TRILLION_SQLITE_AUTO_DOWNLOAD wins. A cached copy is still used when
          *  this is false — the switch gates the network fetch only. */
         sqliteAutoDownload?: boolean;
         /** Storage backend selection (#3931, step 1 of the #3388 pluggable
          *  plan): "sqlite" (default, only real implementation today) or
-         *  "mysql" (registered stub — step 2). env BILI_STORAGE_BACKEND
+         *  "mysql" (registered stub — step 2). env TRILLION_STORAGE_BACKEND
          *  wins; a non-sqlite selection logs one notice and stays on
          *  sqlite until the backend ships. */
         backend?: string;
         /** MySQL DSN for storage.backend="mysql" (#3388 step 2, #3931):
          *  mysql://user:pass@host:3306/db — consumed by the StorageBackend
-         *  contract paths (export/replica/checkpoint). env BILI_MYSQL_DSN
+         *  contract paths (export/replica/checkpoint). env TRILLION_MYSQL_DSN
          *  wins. The proxy hot path stays on sqlite until the step-3 async
          *  swap; the boot notice names that boundary. */
         mysql?: { dsn?: string };
@@ -2393,7 +2393,7 @@ type FileConfig = {
          *  persistent copy (reads were already unified-first; boot enumerates
          *  the index union). Ignored with a one-time warning under
          *  shadow/legacy, where the JSON file remains the sole source of
-         *  truth. Env BILI_STORAGE_JSON_WRITER wins; default "on". Rollback =
+         *  truth. Env TRILLION_STORAGE_JSON_WRITER wins; default "on". Rollback =
          *  unset (JSON writing resumes; index-only sessions keep loading via
          *  the boot union, and replicas/restore re-materialize envelopes). */
         jsonWriter?: string;
@@ -2403,91 +2403,91 @@ type FileConfig = {
          *  written and the WAL only stages frames between checkpoints, so
          *  session count/size does not scale this. Higher = rarer truncate
          *  IO but more steady disk use and a longer crash-replay tail.
-         *  Env BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES wins; default
+         *  Env TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES wins; default
          *  8388608 (8 MiB); a non-positive/non-integer value falls back to
          *  the file/default tier. Applied when the store opens (lane boot) —
          *  hot edits apply on the next restart. */
         walJournalSizeLimitBytes?: number;
         /** #3901/#3463: session retention window in days for the GC age
          *  sweep (archive + tombstone + CAS release). 0 disables; env
-         *  BILI_STORAGE_ARCHIVE_AFTER_DAYS wins. Default 365. */
+         *  TRILLION_STORAGE_ARCHIVE_AFTER_DAYS wins. Default 365. */
         archiveAfterDays?: number;
     };
     /** Network & timing knobs (#2030) — every field was an env-only variable
-     *  before (BILI_*_MS / BILI_REPLAY_* family); env still wins when set.
+     *  before (BILI_*_MS / TRILLION_REPLAY_* family); env still wins when set.
      *  Resolved by src/knobs.ts. */
     network?: {
-        /** Upstream fetch timeout (was BILI_UPSTREAM_TIMEOUT_MS; default 720000). */
+        /** Upstream fetch timeout (was TRILLION_UPSTREAM_TIMEOUT_MS; default 720000). */
         upstreamTimeoutMs?: number;
-        /** Request watchdog budget (was BILI_REQUEST_WATCHDOG_MS; default 2× upstream timeout). */
+        /** Request watchdog budget (was TRILLION_REQUEST_WATCHDOG_MS; default 2× upstream timeout). */
         requestWatchdogMs?: number;
-        /** Server keep-alive timeout (was BILI_KEEP_ALIVE_TIMEOUT_MS; default 5000). */
+        /** Server keep-alive timeout (was TRILLION_KEEP_ALIVE_TIMEOUT_MS; default 5000). */
         keepAliveTimeoutMs?: number;
-        /** Client-error backstop (was BILI_CLIENT_ERROR_BACKSTOP_MS; default 30000). */
+        /** Client-error backstop (was TRILLION_CLIENT_ERROR_BACKSTOP_MS; default 30000). */
         clientErrorBackstopMs?: number;
-        /** Exposure log interval, 0 disables (was BILI_EXPOSURE_LOG_INTERVAL_MS; default 3600000). */
+        /** Exposure log interval, 0 disables (was TRILLION_EXPOSURE_LOG_INTERVAL_MS; default 3600000). */
         exposureLogIntervalMs?: number;
-        /** Preflight stream keep-alive hold, 0 disables (was BILI_STREAM_KEEPALIVE_MS; default 15000). */
+        /** Preflight stream keep-alive hold, 0 disables (was TRILLION_STREAM_KEEPALIVE_MS; default 15000). */
         streamKeepAliveMs?: number;
-        /** Preflight hold grace (was BILI_PREFLIGHT_HOLD_MS; default 30000). */
+        /** Preflight hold grace (was TRILLION_PREFLIGHT_HOLD_MS; default 30000). */
         preflightHoldMs?: number;
-        /** Max replay attempts on transient upstream errors (was BILI_REPLAY_RETRY_MAX; default 3). */
+        /** Max replay attempts on transient upstream errors (was TRILLION_REPLAY_RETRY_MAX; default 3). */
         replayRetryMax?: number;
-        /** Replay backoff base delay (was BILI_REPLAY_RETRY_BASE_MS; default 1500). */
+        /** Replay backoff base delay (was TRILLION_REPLAY_RETRY_BASE_MS; default 1500). */
         replayRetryBaseMs?: number;
-        /** Egress-side 429 throttle governor master switch (#4204; was env-only BILI_THROTTLE_429; default true).
+        /** Egress-side 429 throttle governor master switch (#4204; was env-only TRILLION_THROTTLE_429; default true).
          *  After consecutive upstream 429s, further sends to that origin+credential are answered locally
          *  (429 + Retry-After, then a terminal 424) instead of being forwarded, so host-driven retry loops
          *  cannot pin a concurrency-style provider limit. false restores the legacy always-forward behavior. */
         throttle429Enabled?: boolean;
         /** Consecutive upstream 429s before the hold turns terminal — local 424 answers outside every known
-         *  client-SDK retry set, so hosts stop re-driving (#4204; was env-only BILI_THROTTLE_429_MAX_CONSECUTIVE; default 5). */
+         *  client-SDK retry set, so hosts stop re-driving (#4204; was env-only TRILLION_THROTTLE_429_MAX_CONSECUTIVE; default 5). */
         throttle429MaxConsecutive?: number;
         /** 429-hold backoff base delay in ms — exponential ×2 per consecutive 429, jittered, capped by
-         *  throttle429MaxDelayMs (#4204; was env-only BILI_THROTTLE_429_BASE_DELAY_MS; default 2000). */
+         *  throttle429MaxDelayMs (#4204; was env-only TRILLION_THROTTLE_429_BASE_DELAY_MS; default 2000). */
         throttle429BaseDelayMs?: number;
         /** 429-hold backoff ceiling in ms; also the probe cadence once the hold is terminal (#4204;
-         *  was env-only BILI_THROTTLE_429_MAX_DELAY_MS; default 30000). */
+         *  was env-only TRILLION_THROTTLE_429_MAX_DELAY_MS; default 30000). */
         throttle429MaxDelayMs?: number;
-        /** Hold granularity for marker-less upstream 429s (#5199; env BILI_THROTTLE_429_SCOPE; default "credential").
+        /** Hold granularity for marker-less upstream 429s (#5199; env TRILLION_THROTTLE_429_SCOPE; default "credential").
          *  "credential" — #5696's conservative default: any 429 without a recognized model marker holds the whole
          *  origin+credential (every model, every session on it). "model" — hold only the send's request model, for
          *  gateways fronting many independently-limited models behind one credential (LiteLLM/one-api/opencode.ai-style
          *  relays); requests without an identifiable model remain credential-wide, and recognized KeyRing markers keep
          *  their own semantics in both modes. */
         throttle429Scope?: "credential" | "model";
-        /** Per-compress shrink steering factor in (0,1] (was BILI_MAX_SHRINK_PER_COMPRESS; default unset). */
+        /** Per-compress shrink steering factor in (0,1] (was TRILLION_MAX_SHRINK_PER_COMPRESS; default unset). */
         maxShrinkPerCompress?: number;
-        /** Outbound proxy keep-alive ceiling, 0 for one-shot (was BILI_PROXY_KEEPALIVE_MAX_MS; default 55000). */
+        /** Outbound proxy keep-alive ceiling, 0 for one-shot (was TRILLION_PROXY_KEEPALIVE_MAX_MS; default 55000). */
         proxyKeepAliveMaxMs?: number;
-        /** Post-response close linger budget (#1982; was env-only BILI_POST_RESPONSE_LINGER_MS; default 5000). */
+        /** Post-response close linger budget (#1982; was env-only TRILLION_POST_RESPONSE_LINGER_MS; default 5000). */
         postResponseLingerMs?: number;
         /** Opt-in plain-HTTP trust for private networks (#2984): when true, private hosts
          *  (RFC1918, 127/8, link-local, ULA, *.local/.lan/.internal) may be admitted over
          *  plaintext by the #2585 gates — agent-registry intake and the summary-endpoint
          *  guards. Default false: plaintext stays loopback-only. Public IPs/domains and
-         *  CGNAT (100.64/10) remain refused regardless. Env BILI_ALLOW_PRIVATE_HTTP_PROVIDERS wins. */
+         *  CGNAT (100.64/10) remain refused regardless. Env TRILLION_ALLOW_PRIVATE_HTTP_PROVIDERS wins. */
         allowPrivateHttpProviders?: boolean;
         /** Per-request inbound wire byte budget (#3128; was hardcoded 100 MiB, now default 5 GiB).
-         *  Env BILI_RECEIVE_BODY_BYTES wins. Also the threshold above which a decoded request
+         *  Env TRILLION_RECEIVE_BODY_BYTES wins. Also the threshold above which a decoded request
          *  consumes one of two shared large-decode admission slots. WebSocket lanes keep 100 MiB. */
         receiveBodyBytes?: number;
-        /** Per-request DECODED byte budget after content-encoding expansion (#3128; default 10 GiB = 2x receive). Env BILI_DECODED_BODY_BYTES wins. */
+        /** Per-request DECODED byte budget after content-encoding expansion (#3128; default 10 GiB = 2x receive). Env TRILLION_DECODED_BODY_BYTES wins. */
         decodedBodyBytes?: number;
-        /** Per-request rebuilt-outbound byte budget forwarded upstream (#3128; default 5 GiB). Env BILI_OUTBOUND_BODY_BYTES wins. */
+        /** Per-request rebuilt-outbound byte budget forwarded upstream (#3128; default 5 GiB). Env TRILLION_OUTBOUND_BODY_BYTES wins. */
         outboundBodyBytes?: number;
-        /** Soft egress byte budget for the WebSocket lane (#3701; default 10 MiB, 0 disables). Above it, older non-protected images are shed from the outbound copy before sending. Env BILI_WS_OUTBOUND_BYTES wins. */
+        /** Soft egress byte budget for the WebSocket lane (#3701; default 10 MiB, 0 disables). Above it, older non-protected images are shed from the outbound copy before sending. Env TRILLION_WS_OUTBOUND_BYTES wins. */
         wsOutboundBytes?: number;
-        /** Soft egress byte budget for the plain/proxy/pi-native HTTP relay lane (#3909; default 10 MiB, 0 disables). Above it, older non-protected images are shed from the outbound copy before sending, because an image-dense session can carry tens of MiB of base64 that upstreams reject on raw bytes / pixel-decode CPU (Cloudflare Worker 503) while token-space folding stays below its trigger. Applies only when no managed transport is installed (the spawned relay); the WS lane uses wsOutboundBytes and managed HTTP transports (inline-engine / dsh-inline) are never shed here (#3701 Finding 1). Env BILI_HTTP_OUTBOUND_BYTES wins. */
+        /** Soft egress byte budget for the plain/proxy/pi-native HTTP relay lane (#3909; default 10 MiB, 0 disables). Above it, older non-protected images are shed from the outbound copy before sending, because an image-dense session can carry tens of MiB of base64 that upstreams reject on raw bytes / pixel-decode CPU (Cloudflare Worker 503) while token-space folding stays below its trigger. Applies only when no managed transport is installed (the spawned relay); the WS lane uses wsOutboundBytes and managed HTTP transports (inline-engine / dsh-inline) are never shed here (#3701 Finding 1). Env TRILLION_HTTP_OUTBOUND_BYTES wins. */
         httpOutboundBytes?: number;
         /** Extra root-CA PEM bundle trusted by bili's OWN outbound upstream fetch (#3776): for security
          *  software doing HTTPS/encrypted-connection scanning (Kaspersky, enterprise DLP) or a corporate
          *  MITM proxy whose re-signed upstream cert Node's default trust rejects with
          *  SELF_SIGNED_CERT_IN_CHAIN. MERGED with Node's built-in roots, never replacing them.
-         *  Env BILI_CA_FILE wins. */
+         *  Env TRILLION_CA_FILE wins. */
         caFile?: string;
     };
-    /** Session persistence knobs (#2030) — was BILI_PERSIST_* env-only. */
+    /** Session persistence knobs (#2030) — was TRILLION_PERSIST_* env-only. */
     persist?: {
         enabled?: boolean;
         zstd?: boolean;
@@ -2496,7 +2496,7 @@ type FileConfig = {
         epermAlertThreshold?: number;
         epermAlertRepeatMs?: number;
     };
-    /** Session pool & GC knobs (#2030) — was BILI_MAX_SESSIONS / BILI_SESSION_GC*.
+    /** Session pool & GC knobs (#2030) — was TRILLION_MAX_SESSIONS / TRILLION_SESSION_GC*.
      *  #2803 adds the bounded-startup warm-set and resident-cache budgets:
      *  `warmMax` caps how many most-recently-saved sessions boot hydrates
      *  before listening, `warmMaxBytes` its decoded-byte budget (a single file
@@ -2520,9 +2520,9 @@ type FileConfig = {
      *  wire-history snapshot retained per plugin session for the public
      *  fork API — beyond the cap the session stops being forkable (409)
      *  instead of retaining an unbounded raw copy. Default 100 MiB; `0`
-     *  disables retention entirely; env BILI_PUBLIC_SNAPSHOT_CAP_BYTES wins. */
+     *  disables retention entirely; env TRILLION_PUBLIC_SNAPSHOT_CAP_BYTES wins. */
     plugin?: { snapshotCapBytes?: number };
-    /** Updater knobs (#2030) — was BILI_UPDATE_REGISTRY / BILI_UPDATE_CHECK_INTERVAL_MS.
+    /** Updater knobs (#2030) — was TRILLION_UPDATE_REGISTRY / TRILLION_UPDATE_CHECK_INTERVAL_MS.
      *  `staggerMinDelayMs`/`staggerMaxDelayMs` override the LOCAL base window of
      *  the #3619 staggered rollout (remote policy `default`/overrides still stack
      *  on top); both accept raw ms numbers OR human-readable duration strings
@@ -2531,7 +2531,7 @@ type FileConfig = {
      *  official repo). */
     update?: { registry?: string; checkIntervalMs?: number; staggerMinDelayMs?: number | string; staggerMaxDelayMs?: number | string; policyUrl?: string };
     /** Diagnostics & debug surface (#2030) — was ACP_DUMP_BODY / ACP_DUMP_REQ /
-     *  ACP_RAW_DUMP_DIR / BILI_DUMP_4XX* / ACP_RENDER_NONE / ACP_NO_INJECT_TOOL /
+     *  ACP_RAW_DUMP_DIR / TRILLION_DUMP_4XX* / ACP_RENDER_NONE / ACP_NO_INJECT_TOOL /
      *  ACP_NO_COMPRESS_PROMPT / ACP_COUNT_TOKENS_PASSTHROUGH / ACP_COMPRESS_PROTOCOL. */
     diagnostics?: {
         dumpBody?: boolean;
@@ -2542,7 +2542,7 @@ type FileConfig = {
         renderNone?: boolean;
         /** #3938 decision ②: arm the I1/I2 outbound-invariant judge as an L1
          *  advisory (warn-log violations, never blocks). Default true;
-         *  BILI_INVARIANT_JUDGE=0/false disarms. */
+         *  TRILLION_INVARIANT_JUDGE=0/false disarms. */
         invariantJudge?: boolean;
         noInjectTool?: boolean;
         noCompressPrompt?: boolean;
@@ -2553,11 +2553,11 @@ type FileConfig = {
         maxTotalBytes?: number;
         maxAgeDays?: number;
     };
-    /** Fake-completion fallback tuning (#2030) — was BILI_FAKE_COMPLETION_RETRIES / BILI_FAKE_BUF_CAP. */
+    /** Fake-completion fallback tuning (#2030) — was TRILLION_FAKE_COMPLETION_RETRIES / TRILLION_FAKE_BUF_CAP. */
     fakeCompletion?: { retries?: number; bufCapBytes?: number };
-    /** Codex compaction kill-switch (#2030) — was BILI_CODEX_COMPACT ("intercept" | "pass"). */
+    /** Codex compaction kill-switch (#2030) — was TRILLION_CODEX_COMPACT ("intercept" | "pass"). */
     codexCompact?: string;
-    /** Auto-mode classifier local-forge switch (#2740) — env BILI_AUTO_MODE_FORGE. */
+    /** Auto-mode classifier local-forge switch (#2740) — env TRILLION_AUTO_MODE_FORGE. */
     autoModeForge?: { enabled?: boolean };
     /** pi/omp plugin tool-output guardrails (#3066) plus the proxy-side
      *  text-run stream guard (#3406 item 1). `bashTimeout` injects N
@@ -2571,7 +2571,7 @@ type FileConfig = {
      *  final-refuse threshold), and `recovery` (default false, opt-in
      *  graceful-termination mode). `textRunThreshold` is the
      *  single-codepoint repetition breaker over decoded model text (default
-     *  200, 0 = off). Env BILI_GUARDRAIL_REPETITION (truthy/disabled, boolean
+     *  200, 0 = off). Env TRILLION_GUARDRAIL_REPETITION (truthy/disabled, boolean
      *  only — object form is file-only); other guardrail env vars win over
      *  all. */
     guardrails?: {
@@ -2580,11 +2580,11 @@ type FileConfig = {
         repetition?: boolean | { enabled?: boolean; warn?: number; abort?: number; recovery?: boolean };
         textRunThreshold?: number;
     };
-    /** CCR retrieval TTL in ms (#2030) — was BILI_CCR_RETRIEVAL_TTL_MS (default 600000). */
+    /** CCR retrieval TTL in ms (#2030) — was TRILLION_CCR_RETRIEVAL_TTL_MS (default 600000). */
     ccrRetrievalTtlMs?: number;
-    /** Large-decompress temp-file cap (#2030) — was BILI_DECOMPRESS_TMP_CAP (default 50). */
+    /** Large-decompress temp-file cap (#2030) — was TRILLION_DECOMPRESS_TMP_CAP (default 50). */
     decompressTmpCap?: number;
-    /** Image rescale egress pass on/off (#3400) — env BILI_IMAGE_RESCALE (default: on). */
+    /** Image rescale egress pass on/off (#3400) — env TRILLION_IMAGE_RESCALE (default: on). */
     imageRescale?: boolean;
 };
 
@@ -2776,7 +2776,7 @@ export function loadConfigFile(): FileConfig {
  *  so readers can detect that the snapshot was resolved from a source that no
  *  longer exists (file edited since the last wire request) and re-resolve from
  *  the live file instead of serving the stale cascade. Content-only hash:
- *  identical bytes at different BILI_CONFIG_FILE paths are the same settings
+ *  identical bytes at different TRILLION_CONFIG_FILE paths are the same settings
  *  (so cross-instance stamps validate — and that is correct, the resolved
  *  file tier is identical), while any edit diverges the hash. Deliberately
  *  NOT path-keyed: golden drives run in mkdtemp dirs and a path component
@@ -2865,13 +2865,13 @@ export function resolveResignSettings(env: NodeJS.ProcessEnv = process.env, prov
     const key = scheme.trim().toLowerCase();
     const file = loadConfigFile().resign?.[key] ?? {};
     const providerBlock = provider?.[key] ?? {};
-    const enabled = env.BILI_RESIGN !== undefined ? env.BILI_RESIGN !== "0" : providerBlock.enabled !== undefined ? providerBlock.enabled : file.enabled !== false;
-    const passthrough = env.BILI_RESIGN_PASSTHROUGH !== undefined
-        ? env.BILI_RESIGN_PASSTHROUGH === "1" || env.BILI_RESIGN_PASSTHROUGH === "true"
+    const enabled = env.TRILLION_RESIGN !== undefined ? env.TRILLION_RESIGN !== "0" : providerBlock.enabled !== undefined ? providerBlock.enabled : file.enabled !== false;
+    const passthrough = env.TRILLION_RESIGN_PASSTHROUGH !== undefined
+        ? env.TRILLION_RESIGN_PASSTHROUGH === "1" || env.TRILLION_RESIGN_PASSTHROUGH === "true"
         : providerBlock.passthrough !== undefined
             ? providerBlock.passthrough
             : file.passthrough === true;
-    const credentialRef = env.BILI_CODEARTS_REF?.trim() || providerBlock.credentialRef || file.credentialRef || undefined;
+    const credentialRef = env.TRILLION_CODEARTS_REF?.trim() || providerBlock.credentialRef || file.credentialRef || undefined;
     return { enabled, passthrough, credentialRef };
 }
 
@@ -2952,8 +2952,8 @@ function warnInertResignPassthrough(obj: Record<string, unknown>): void {
             // hook never re-enters loadConfigFile (it runs mid-parse).
             const fileBlock = ((obj.resign as Record<string, ResignFileSettings> | undefined) ?? {})[key];
             const providerBlock = providerBlockFor(key);
-            const enabled = process.env.BILI_RESIGN !== undefined
-                ? process.env.BILI_RESIGN !== "0"
+            const enabled = process.env.TRILLION_RESIGN !== undefined
+                ? process.env.TRILLION_RESIGN !== "0"
                 : providerBlock?.enabled !== undefined
                     ? providerBlock.enabled
                     : fileBlock?.enabled !== false;
@@ -2975,7 +2975,7 @@ function warnInertResignPassthrough(obj: Record<string, unknown>): void {
     if (sig === "" || sig === inertResignPassthroughSignature) return;
     inertResignPassthroughSignature = sig;
     const list = inert.map((k) => `resign["${k}"].passthrough`).join(", ");
-    loggerLog("warn", `[acp-config] ${list}=true is INERT — since the #2090 compress-or-refuse contract, unsigned pass-through exists ONLY for the built-in scheme "${RESIGN_BUILTIN_SCHEME}"; those signed requests stay REFUSED until trillion ships a re-signer for them. Restore pre-resign handling with resign["<scheme>"].enabled=false or BILI_RESIGN=0 (the upstream will then reject the rewritten bodies).`);
+    loggerLog("warn", `[acp-config] ${list}=true is INERT — since the #2090 compress-or-refuse contract, unsigned pass-through exists ONLY for the built-in scheme "${RESIGN_BUILTIN_SCHEME}"; those signed requests stay REFUSED until trillion ships a re-signer for them. Restore pre-resign handling with resign["<scheme>"].enabled=false or TRILLION_RESIGN=0 (the upstream will then reject the rewritten bodies).`);
 }
 
 /** #1660: the self-managed zone port base. Every launcher-spawned lane
@@ -2984,18 +2984,18 @@ function warnInertResignPassthrough(obj: Record<string, unknown>): void {
  *  (+1 per attempt) resolves collisions deterministically with a sticky
  *  record (instance.ts port-zone.json). 18787 sits below the Linux ephemeral
  *  range (32768–60999) so the ladder never lands on OS-assigned ports; 8787
- *  stays reserved as the USER zone (manual `bili start`). Env BILI_ZONE_PORT
+ *  stays reserved as the USER zone (manual `bili start`). Env TRILLION_ZONE_PORT
  *  overrides the base for the whole zone. */
 export const ZONE_PORT_BASE = 18787;
 
 export function resolveZonePortBase(env: NodeJS.ProcessEnv = process.env): number {
-    const fromEnv = Number.parseInt(env.BILI_ZONE_PORT ?? "", 10);
+    const fromEnv = Number.parseInt(env.TRILLION_ZONE_PORT ?? "", 10);
     if (Number.isInteger(fromEnv) && fromEnv > 0 && fromEnv < 65536) return fromEnv;
     return ZONE_PORT_BASE;
 }
 
 /** #1660: an explicit user override of the claude lane's port: env
- *  BILI_CLAUDE_NATIVE_PORT > config `claude.nativePort` > undefined. A
+ *  TRILLION_CLAUDE_NATIVE_PORT > config `claude.nativePort` > undefined. A
  *  DEFINED value means a strict-port launch (an EADDRINUSE at bind fails
  *  loud, #964); undefined means the lane's sticky zone port
  *  (instance.ts lanePreferredPort) with the +1 ladder absorbing collisions.
@@ -3003,7 +3003,7 @@ export function resolveZonePortBase(env: NodeJS.ProcessEnv = process.env): numbe
  *  SessionStart hook rewriting the managed block to the live origin every
  *  session. */
 export function resolveClaudeNativePort(env: NodeJS.ProcessEnv = process.env): number | undefined {
-    const fromEnv = Number.parseInt(env.BILI_CLAUDE_NATIVE_PORT ?? "", 10);
+    const fromEnv = Number.parseInt(env.TRILLION_CLAUDE_NATIVE_PORT ?? "", 10);
     if (Number.isInteger(fromEnv) && fromEnv > 0 && fromEnv < 65536) return fromEnv;
     const fromFile = loadConfigFile().claude?.nativePort;
     if (typeof fromFile === "number" && Number.isInteger(fromFile) && fromFile > 0 && fromFile < 65536) return fromFile;
@@ -3011,7 +3011,7 @@ export function resolveClaudeNativePort(env: NodeJS.ProcessEnv = process.env): n
 }
 
 /** #4313 (PR #5236; default-on follow-up): global message-timestamp display gate.
- *  BILI_MESSAGE_TIMESTAMPS follows BILI_RESIGN semantics — defined and not
+ *  TRILLION_MESSAGE_TIMESTAMPS follows TRILLION_RESIGN semantics — defined and not
  *  "0" enables; any other value disables even against an explicit file true;
  *  unset ⇒ file `compress.messageTimestamps !== false`; default TRUE —
  *  first-sight immutable stamps are deterministic render inputs (never wall
@@ -3028,7 +3028,7 @@ export function resolveClaudeNativePort(env: NodeJS.ProcessEnv = process.env): n
  *  NOTE: tests/preload-test-env.mjs pins the display gate OFF for the whole
  *  suite so byte-comparing baselines keep their pre-feature wire bytes. */
 export function resolveMessageTimestamps(fileCompress?: CompressSettings, env: NodeJS.ProcessEnv = process.env): boolean {
-    const raw = env.BILI_MESSAGE_TIMESTAMPS;
+    const raw = env.TRILLION_MESSAGE_TIMESTAMPS;
     if (raw !== undefined) return raw !== "0";
     return fileCompress?.messageTimestamps !== false;
 }
@@ -3040,7 +3040,7 @@ export function resolveMessageTimestamps(fileCompress?: CompressSettings, env: N
  *  by the bootstrap's origin-drift repair (routeZcodeConfig rewrites the
  *  store to the live origin). */
 export function resolveZcodeNativePort(env: NodeJS.ProcessEnv = process.env): number | undefined {
-    const fromEnv = Number.parseInt(env.BILI_ZCODE_PORT ?? "", 10);
+    const fromEnv = Number.parseInt(env.TRILLION_ZCODE_PORT ?? "", 10);
     if (Number.isInteger(fromEnv) && fromEnv > 0 && fromEnv < 65536) return fromEnv;
     return undefined;
 }
@@ -3056,11 +3056,11 @@ export function zcodeDirectPrefixes(env: NodeJS.ProcessEnv = process.env): strin
 
 /** #1335: the native-hook attach-gate escape hatch. True when the user
  *  deliberately runs lifecycle-less resident daemons for native hooks to ride:
- *  env BILI_NATIVE_ATTACH_EXTERNAL (1/true vs 0/false) wins over the file's
+ *  env TRILLION_NATIVE_ATTACH_EXTERNAL (1/true vs 0/false) wins over the file's
  *  `native.attachExternal`, which must be exactly `true` (any other value —
  *  including garbage — leaves the gate closed). Default false. */
 export function resolveNativeAttachExternal(env: NodeJS.ProcessEnv = process.env): boolean {
-    const fromEnv = (env.BILI_NATIVE_ATTACH_EXTERNAL ?? "").trim().toLowerCase();
+    const fromEnv = (env.TRILLION_NATIVE_ATTACH_EXTERNAL ?? "").trim().toLowerCase();
     if (fromEnv === "1" || fromEnv === "true") return true;
     if (fromEnv === "0" || fromEnv === "false") return false;
     return loadConfigFile().native?.attachExternal === true;
@@ -3091,11 +3091,11 @@ export function adminRelayEnabled(): boolean {
 /** #2877: the native-hook discovery policy. "own-lane" (default) rides only a
  *  same-lane daemon and never falls back to a lane-less / user-zone one;
  *  "global-fallback" restores the pre-#2877 fallback. Env
- *  BILI_NATIVE_ATTACH_POLICY wins over the file's native.attachPolicy; any
+ *  TRILLION_NATIVE_ATTACH_POLICY wins over the file's native.attachPolicy; any
  *  unrecognized value leaves the default "own-lane". */
 export function resolveNativeAttachPolicy(env: NodeJS.ProcessEnv = process.env): "own-lane" | "global-fallback" {
     const norm = (v: string | undefined) => (v ?? "").trim().toLowerCase();
-    const fromEnv = norm(env.BILI_NATIVE_ATTACH_POLICY);
+    const fromEnv = norm(env.TRILLION_NATIVE_ATTACH_POLICY);
     if (fromEnv === "global-fallback" || fromEnv === "global") return "global-fallback";
     if (fromEnv === "own-lane" || fromEnv === "ownlane" || fromEnv === "strict") return "own-lane";
     const file = norm(loadConfigFile().native?.attachPolicy);
@@ -3105,10 +3105,10 @@ export function resolveNativeAttachPolicy(env: NodeJS.ProcessEnv = process.env):
 
 /** #2877: an explicit attach target origin (any URL, local or remote). When
  *  present a hook attaches only to that origin instead of discovering. Env
- *  BILI_MCP_PROXY (also set by --origin) wins over the file's native.attachUrl;
+ *  TRILLION_MCP_PROXY (also set by --origin) wins over the file's native.attachUrl;
  *  empty/whitespace values are treated as unset. */
 export function resolveNativeAttachUrl(env: NodeJS.ProcessEnv = process.env): string | undefined {
-    const fromEnv = (env.BILI_MCP_PROXY ?? "").trim();
+    const fromEnv = (env.TRILLION_MCP_PROXY ?? "").trim();
     if (fromEnv.length > 0) return fromEnv;
     const file = (loadConfigFile().native?.attachUrl ?? "").trim();
     return file.length > 0 ? file : undefined;

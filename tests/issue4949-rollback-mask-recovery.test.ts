@@ -36,12 +36,12 @@ import type { LegacySessionLike } from "../src/storage/ingest.ts";
 import { setLogCapture } from "../src/logger.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 const HERMETIC = fs.mkdtempSync(path.join(os.tmpdir(), "bili-4949-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
-delete process.env.BILI_STORAGE_UNIFIED;
+process.env.TRILLION_CONFIG_FILE = path.join(HERMETIC, "no-config.json");
+delete process.env.TRILLION_STORAGE_UNIFIED;
 
 type Captured = { level: string; msg: string };
 
@@ -279,7 +279,7 @@ test("#4949 B: a failing sidecar never self-disables — every save retries, hea
         const flaky = new FlakyHandle(real);
         setDatabaseSyncFactoryForTests(() => flaky);
         setPreferredSqliteEngineForTests("node:sqlite");
-        const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
+        const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "shadow" }, (r) => r as LegacySessionLike);
         assert.ok(shadow, "shadow sidecar must open");
         const { captured, stop } = captureLogs();
         try {

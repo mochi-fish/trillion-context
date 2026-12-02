@@ -4,7 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BILI_COMPACTION_DISABLE_SERVICE, compactionDisablePatchRows, declareDshCompactionActive, detectCompactionOverlayGap, disableBasicCompaction, registerCompactionDisable, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
+import { TRILLION_COMPACTION_DISABLE_SERVICE, compactionDisablePatchRows, declareDshCompactionActive, detectCompactionOverlayGap, disableBasicCompaction, registerCompactionDisable, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
 import { writeDshAcpPatch } from "../src/launcher.ts";
 
 // #3354: the vendored dsh basic-compaction disable overlay (deshark42/
@@ -80,7 +80,7 @@ test("#3354 registerCompactionDisable: degrades per layer without throwing", () 
     // registry only, no event bus
     const provided: string[] = [];
     registerCompactionDisable({ reflect: { provide: (name) => provided.push(name) } });
-    assert.deepEqual(provided, [BILI_COMPACTION_DISABLE_SERVICE]);
+    assert.deepEqual(provided, [TRILLION_COMPACTION_DISABLE_SERVICE]);
     // bus only, no registry — the middleware still registers
     let seen: unknown[] = [];
     registerCompactionDisable({ on: (_event, listener) => { seen.push(listener); } });
@@ -146,7 +146,7 @@ test("#3354 patch carriers agree: root bundle yml and launcher overlay carry the
     // #2631: normalize CRLF checkouts before the byte-exact includes
     const bundle = fs.readFileSync(path.join(TESTS_DIR, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
     for (const id of ["preset-standard", "preset-ptc", "preset-minimal", "preset-cordis"]) {
-        const row = `- id: ${id}\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`;
+        const row = `- id: ${id}\n  inject: [${TRILLION_COMPACTION_DISABLE_SERVICE}]\n`;
         assert.ok(bundle.includes(row), `bundle yml must carry the ${id} gate row`);
     }
     assert.ok(bundle.includes(PRESET_ROWS), "bundle yml must carry the gate rows contiguously");

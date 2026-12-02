@@ -77,7 +77,7 @@ function assertHistory(view: LegacySessionLike | null): asserts view is LegacySe
 
 test("ordinary sync cold load reads only unique tail/snapshot seqs and bounded block pages", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "bili-bounded-load-"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" });
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;
     t.after(() => { shadow.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -150,7 +150,7 @@ test("ordinary async cold load uses the snapshot reader for each bounded page", 
 
 test("a failed block page falls back and releases the read snapshot for the next load", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "bili-bounded-failure-"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" });
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;
     t.after(() => { shadow.close(); rmSync(dir, { recursive: true, force: true }); });
@@ -167,7 +167,7 @@ test("a failed block page falls back and releases the read snapshot for the next
 
 test("resident field reads avoid unrelated JSON, messages, refs, and block payloads", (t) => {
     const dir = mkdtempSync(join(tmpdir(), "bili-resident-fields-"));
-    const shadow = UnifiedShadow.maybeOpen(dir, { BILI_STORAGE_UNIFIED: "full" });
+    const shadow = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" });
     assert.ok(shadow);
     const store = (shadow as unknown as { sync: UnifiedStore }).sync;
     t.after(() => { shadow.close(); rmSync(dir, { recursive: true, force: true }); });

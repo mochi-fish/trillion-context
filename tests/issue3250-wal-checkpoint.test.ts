@@ -13,7 +13,7 @@
  *
  * Fix under test (src/storage/schema.ts + src/storage/store.ts):
  *   1. `PRAGMA journal_size_limit` (default 8 MiB, tunable via
- *      storage.walJournalSizeLimitBytes / BILI_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES,
+ *      storage.walJournalSizeLimitBytes / TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES,
  *      resolved in src/knobs.ts) — every COMPLETED checkpoint now truncates the
  *      file back to the cap;
  *   2. one-shot `wal_checkpoint(TRUNCATE)` on UnifiedStore.open (converges
@@ -40,11 +40,11 @@ import { migrateSchema, STORAGE_PRAGMAS } from "../src/storage/schema.ts";
 import { planIngest, loadLegacyView, type LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage } from "acp-kernel";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 // Same hermeticity pin as the other storage suites: a developer machine with
 // storage.unified in its real config must not leak a tier into these tests.
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-3250-hermetic-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
 
 function tmpdir(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));

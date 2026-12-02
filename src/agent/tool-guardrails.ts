@@ -2,7 +2,7 @@
 // createBiliPlugin for pi and omp via knobs (env > config file > default).
 // Defaults since #3331: output cap 50KB ON, repetition loop-breaker ON,
 // bash-timeout injection 60s ON (#3066 owner intent — an unsupervised bash
-// call could hang a pi session for a whole day; BILI_GUARDRAIL_BASH_TIMEOUT=0
+// call could hang a pi session for a whole day; TRILLION_GUARDRAIL_BASH_TIMEOUT=0
 // restores pi-native no-default behavior, N tunes the seconds). The default
 // lives in knobs.ts, NOT here: a caller resolving through knobs must be able
 // to disable end-to-end by passing undefined. The temp-file dump on

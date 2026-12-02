@@ -13,15 +13,15 @@ import { loadLegacyView } from "../src/storage/ingest.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 // readRecord-style file inspection requires the plain-JSON codec.
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 
 // #2671 hermeticity: pin the config file + legacy baseline; per-test legs
-// override BILI_STORAGE_UNIFIED explicitly.
-process.env.BILI_CONFIG_FILE = path.join(
+// override TRILLION_STORAGE_UNIFIED explicitly.
+process.env.TRILLION_CONFIG_FILE = path.join(
     mkdtempSync(path.join(tmpdir(), "bili-ccr-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 function makeSession(id: string): Session {
     return {
@@ -56,8 +56,8 @@ function sidecarPath(dir: string, id: string, origin = "http://up:1"): string {
 
 test("ccr: full mode ingests the LIVE store and serves it after the sidecar is gone (#2960 ③)", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-full-"));
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     try {
         const session = makeSession("ccr-full-1");
         session.contentStore = makeCcr();
@@ -103,16 +103,16 @@ test("ccr: full mode ingests the LIVE store and serves it after the sidecar is g
             store3.closeQuietly();
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });
 
 test("ccr: shadow parity — live store ingest keeps both digest legs equal (#2960 ③)", async () => {
     const dir = mkdtempSync(path.join(tmpdir(), "bili-ccr-shadow-"));
-    const prev = process.env.BILI_STORAGE_UNIFIED;
-    process.env.BILI_STORAGE_UNIFIED = "shadow";
+    const prev = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "shadow";
     try {
         const session = makeSession("ccr-shadow-1");
         session.contentStore = makeCcr();
@@ -148,8 +148,8 @@ test("ccr: shadow parity — live store ingest keeps both digest legs equal (#29
             unified.close();
         }
     } finally {
-        if (prev === undefined) delete process.env.BILI_STORAGE_UNIFIED;
-        else process.env.BILI_STORAGE_UNIFIED = prev;
+        if (prev === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prev;
         rmrf(dir);
     }
 });

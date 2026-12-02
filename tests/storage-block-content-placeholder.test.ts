@@ -8,10 +8,10 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 
-process.env.BILI_PERSIST_ZSTD = "0";
+process.env.TRILLION_PERSIST_ZSTD = "0";
 const hermetic = fs.mkdtempSync(path.join(os.tmpdir(), "bili-ph-repro-"));
-process.env.BILI_CONFIG_FILE = path.join(hermetic, "no-config.json");
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = path.join(hermetic, "no-config.json");
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 import { createCore, defaultConfig, type Config, type CoreMessage } from "acp-kernel";
 import { applyCompressSettings } from "../src/compress-settings.ts";
@@ -50,7 +50,7 @@ function fold() {
 }
 
 function reload(dir: string, mode: string, session: Session): Session {
-    process.env.BILI_STORAGE_UNIFIED = mode;
+    process.env.TRILLION_STORAGE_UNIFIED = mode;
     const store = new SessionStore({ dir, debounceMs: 1, enabled: true });
     try {
         const loaded = store.loadSync(session.id, session.meta);
@@ -67,7 +67,7 @@ test("legacy session without a block snapshot: SQLite load must decompress like 
     const { ctx, session, block } = fold();
     // Legacy record without a snapshot for the folded block (pruned / never cached).
     session.blockContents = new Map();
-    process.env.BILI_STORAGE_UNIFIED = "legacy";
+    process.env.TRILLION_STORAGE_UNIFIED = "legacy";
     const writer = new SessionStore({ dir, debounceMs: 1, enabled: true });
     await writer.writeNow(session);
     writer.cancelAll();

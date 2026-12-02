@@ -125,7 +125,7 @@ function renderMessage(
   const type = classifyType(message);
   // #4313 (toggle, PR #5236): render the message's immutable first-sight
   // timestamp into the tag ONLY when the host opted in (compress.
-  // messageTimestamps / BILI_MESSAGE_TIMESTAMPS) — absent for pre-feature
+  // messageTimestamps / TRILLION_MESSAGE_TIMESTAMPS) — absent for pre-feature
   // messages AND for every message while the flag is off, so off renders
   // byte-identical to pre-#4313 masters even when ts values are hydrated.
   const prefix = acpTag(ref, tokens, type, timestamps ? message.ts : undefined) + "\n";

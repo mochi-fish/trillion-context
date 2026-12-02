@@ -13,9 +13,9 @@ import { COMPRESSION_STATE_FIELDS, mergeState } from "../src/state-hydration.ts"
 import { planIngest, loadLegacyView, type LegacySessionLike } from "../src/storage/ingest.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "legacy";
-process.env.BILI_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "statefields-")), "missing.json");
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_CONFIG_FILE = join(mkdtempSync(join(tmpdir(), "statefields-")), "missing.json");
 
 test("#4192: sweptOrphanCallIds / pendingOrphanSweepMinRef survive the unified round-trip", () => {
     const dir = mkdtempSync(join(tmpdir(), "sf-db-"));

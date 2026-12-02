@@ -25,7 +25,7 @@ test("renderCodexDotEnv: socks5h proxies (upper + lower case) are replaced with 
     assert.ok(!out.toLowerCase().includes("socks5h"), "no socks value survives");
     assert.ok(out.includes("NO_PROXY=localhost,127.0.0.1,::1"));
     assert.ok(out.includes(`SSL_CERT_FILE=${CA}`));
-    assert.ok(out.includes(`BILLION_CONTEXT_PROXY=${ORIGIN}`));
+    assert.ok(out.includes(`TRILLION_CONTEXT_PROXY=${ORIGIN}`));
     assert.ok(out.includes("# user's clash setup"), "comments preserved");
     assert.ok(out.includes("OPENAI_API_KEY=sk-user-secret"), "user vars preserved verbatim");
 });

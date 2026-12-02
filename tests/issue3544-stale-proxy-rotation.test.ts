@@ -27,7 +27,7 @@ import {
 } from "../src/launcher.ts";
 import { watcherIsDead } from "../src/server.ts";
 import { handleAdminRoute } from "../src/server/admin.ts";
-import { BILI_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
+import { TRILLION_TUNNEL_HEADER } from "../src/tunnel-guard.ts";
 import { rotatePinnedStaleProxy, verifyAttachAndRecover, _registerStateForTest, _resetRegisterForTest, _resetRoutedForTest, _setSpawnForTest } from "../src/agent/dsh-native.ts";
 
 const ORIGIN = "http://127.0.0.1:18787";
@@ -311,7 +311,7 @@ test("#3544 POST /__bili/shutdown refuses non-loopback peers", async () => {
 test("#3544 POST /__bili/shutdown refuses tunneled requests even from loopback", async () => {
     const reasons: string[] = [];
     const { res, out } = mkRes();
-    await handleAdminRoute(mkReq("127.0.0.1", { [BILI_TUNNEL_HEADER]: "1" }), res, makeCtx((r) => reasons.push(r)));
+    await handleAdminRoute(mkReq("127.0.0.1", { [TRILLION_TUNNEL_HEADER]: "1" }), res, makeCtx((r) => reasons.push(r)));
     assert.equal(out.code, 403);
     assert.equal(reasons.length, 0);
 });
@@ -332,7 +332,7 @@ test("#3544 watcherIsDead: heartbeat-opted pids age out past the grace window", 
 // #3617-E② / #3544: the PINNED-ATTACH decision gate itself (verifyAttachAndRecover).
 // The suite above pins the discovery-path rotation and rotatePinnedStaleProxy's
 // mechanics, but nothing drove the version comparison at the attach decision
-// point: a preset BILLION_CONTEXT_PROXY resolving to a STRICTLY OLDER resident
+// point: a preset TRILLION_CONTEXT_PROXY resolving to a STRICTLY OLDER resident
 // must be rotated out and replaced before use (first case), while equal, newer
 // and unparseable residents attach untouched (negative guards, #3617-A).
 interface Resident {
@@ -373,7 +373,7 @@ function startResident(version: string, exitOnShutdown: boolean): Promise<Reside
     });
 }
 
-const PINNED_ENV_KEYS = ["BILLION_CONTEXT_PROXY", "BILLION_CONTEXT_NATIVE", "DSH_HOME", "XDG_STATE_HOME"] as const;
+const PINNED_ENV_KEYS = ["TRILLION_CONTEXT_PROXY", "TRILLION_CONTEXT_NATIVE", "DSH_HOME", "XDG_STATE_HOME"] as const;
 
 async function withPinnedEnv<T>(set: Partial<Record<(typeof PINNED_ENV_KEYS)[number], string>>, fn: () => Promise<T>): Promise<T> {
     const saved: Partial<Record<(typeof PINNED_ENV_KEYS)[number], string | undefined>> = {};
@@ -401,13 +401,13 @@ test("#3544/#3617-E② pinned attach: a strictly older resident is rotated out a
             spawnCalls += 1;
             return "http://127.0.0.1:2";
         });
-        await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, BILLION_CONTEXT_PROXY: resident.origin }, async () => {
+        await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, TRILLION_CONTEXT_PROXY: resident.origin }, async () => {
             const landed = await verifyAttachAndRecover(resident.origin);
             assert.equal(landed, "http://127.0.0.1:2", "rotated out: the spawned origin wins");
             assert.equal(spawnCalls, 1, "spawn fallback ran exactly once");
             assert.equal(resident.shutdowns, 1, "graceful shutdown requested exactly once");
             assert.equal(_registerStateForTest().base, "http://127.0.0.1:2", "register re-based onto the fresh spawn");
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, undefined, "preset unfrozen");
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, undefined, "preset unfrozen");
         });
     } finally {
         _setSpawnForTest(undefined);
@@ -432,13 +432,13 @@ for (const [label, version] of [["equal", VERSION], ["newer", "999.0.0"], ["unpa
                 spawnCalls += 1;
                 return "http://127.0.0.1:2";
             });
-            await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, BILLION_CONTEXT_PROXY: resident.origin }, async () => {
+            await withPinnedEnv({ DSH_HOME: home, XDG_STATE_HOME: stateHome, TRILLION_CONTEXT_PROXY: resident.origin }, async () => {
                 const landed = await verifyAttachAndRecover(resident.origin);
                 assert.equal(landed, resident.origin, "attaches as-is");
                 assert.equal(spawnCalls, 0, "no spawn for an up-to-date or incomparable resident");
                 assert.equal(resident.shutdowns, 0, "no shutdown requested");
                 assert.equal(_registerStateForTest().base, resident.origin, "register bound to the resident");
-                assert.equal(process.env.BILLION_CONTEXT_PROXY, resident.origin, "preset stays frozen");
+                assert.equal(process.env.TRILLION_CONTEXT_PROXY, resident.origin, "preset stays frozen");
             });
         } finally {
             _setSpawnForTest(undefined);

@@ -56,7 +56,7 @@ function freePort(): Promise<number> {
 }
 
 function windowEnv(contextWindow: number): Record<string, string> {
-    return { BILI_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow }) };
+    return { TRILLION_LAUNCHER_MODEL_WINDOWS: JSON.stringify({ [MODEL]: contextWindow }) };
 }
 
 function writeCodexConfig(ctx: Ctx): void {
@@ -87,7 +87,7 @@ async function startProxy(ctx: Ctx, env: Record<string, string> = {}): Promise<v
                 XDG_CONFIG_HOME: ctx.xdg.config,
                 XDG_CACHE_HOME: ctx.xdg.cache,
                 XDG_STATE_HOME: ctx.xdg.state,
-                BILLION_CONTEXT_NO_AUTO_UPDATE: "1",
+                TRILLION_CONTEXT_NO_AUTO_UPDATE: "1",
                 ...env,
             },
             stdio: ["ignore", "ignore", "pipe"],
@@ -268,7 +268,7 @@ test("e2e codex: warmup / load / ACP compress / purity / (forge)", { skip: skipR
     // trivial. The small phase-1 window stays behind for compression phases.
     killProxy(ctx);
     await new Promise((r) => setTimeout(r, 800));
-    await startProxy(ctx, { ...windowEnv(128_000), BILI_CODEX_COMPACT: "intercept" });
+    await startProxy(ctx, { ...windowEnv(128_000), TRILLION_CODEX_COMPACT: "intercept" });
     const f0 = await turnExpect(ctx, `补充档案片段 #9 如下:\n${filler(9, 300)}\n哨兵值 = 9500。请只回复: 收到#9`,
         (last) => last.includes("收到#9") || /compress/i.test(last),
         ["-c", "model_auto_compact_token_limit=999999"]);
@@ -282,7 +282,7 @@ test("e2e codex: warmup / load / ACP compress / purity / (forge)", { skip: skipR
         ["-c", "model_auto_compact_token_limit=3000"]);
     assert.strictEqual(f1.code, 0, `forge-turn exit=${f1.code}`);
     assert.ok(/codex compact intercepted/.test(logs(ctx)),
-        `forge not observed (BILI_CODEX_COMPACT support missing in dist, or gate passed through): last 3000 chars: ${logs(ctx).slice(-3000)}`);
+        `forge not observed (TRILLION_CODEX_COMPACT support missing in dist, or gate passed through): last 3000 chars: ${logs(ctx).slice(-3000)}`);
     const f2 = await turnExpect(ctx, "只回答一个数字: 档案#10 的哨兵值是多少?",
         (last) => last.includes("9600"),
         ["-c", "model_auto_compact_token_limit=3000"]);

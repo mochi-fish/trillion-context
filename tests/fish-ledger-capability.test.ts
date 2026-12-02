@@ -19,9 +19,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 
-delete process.env.BILI_PROVIDER_REWRITES;
-delete process.env.BILI_NATIVE_DSH;
-delete process.env.BILLION_CONTEXT_PLUGIN;
+delete process.env.TRILLION_PROVIDER_REWRITES;
+delete process.env.TRILLION_NATIVE_DSH;
+delete process.env.TRILLION_CONTEXT_PLUGIN;
 
 import { apply, verifyAttachAndRecover, _resetRegisterForTest, _settleNativeForTest, _stateHeadersForTest, type PluginContext } from "../src/agent/dsh-native.ts";
 import { __resetConversationRecallForTests } from "../src/agent/conversation-recall.ts";
@@ -195,9 +195,9 @@ async function withNative(declareOn: boolean, fn: (h: { mock: MockProxy; events:
     __resetConversationRecallForTests();
     const home = mkdtempSync(join(tmpdir(), "fishledger-cap-"));
     const saved: Record<string, string | undefined> = {};
-    for (const key of ["BILLION_CONTEXT_PROXY", "DSH_HOME"]) saved[key] = process.env[key];
+    for (const key of ["TRILLION_CONTEXT_PROXY", "DSH_HOME"]) saved[key] = process.env[key];
     const mock = await startMockProxy(declareOn);
-    process.env.BILLION_CONTEXT_PROXY = mock.origin;
+    process.env.TRILLION_CONTEXT_PROXY = mock.origin;
     process.env.DSH_HOME = home;
     _resetRegisterForTest(mock.origin);
     const { ctx, events, registered } = makeCtx();

@@ -7,7 +7,7 @@
 //
 // Contract staked BEFORE the implementation (打桩):
 //
-//  1. knob resolution: env BILI_SNAPSHOT_SHADOW > file `snapshot.shadow` >
+//  1. knob resolution: env TRILLION_SNAPSHOT_SHADOW > file `snapshot.shadow` >
 //     default ON; garbage spellings fall back, never throw.
 //  2. shadow observes without emitting: with shadow on + rollout off, the
 //     outbound bytes are IDENTICAL to a shadow-off baseline run; the session
@@ -22,7 +22,7 @@
 //  5. surfacing: /__bili/status aggregates snapshotShadow {enabled, watching,
 //     errors}; /__bili/sessions entries carry the per-session counters; the
 //     `snapshot-shadow` diagnostics topic names erroring sessions.
-//  6. opt-out: BILI_SNAPSHOT_SHADOW=0 writes no shadow metadata at all.
+//  6. opt-out: TRILLION_SNAPSHOT_SHADOW=0 writes no shadow metadata at all.
 import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
@@ -32,10 +32,10 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_STORAGE_UNIFIED = "shadow";
-process.env.BILI_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-shadow-hermetic-")), "no-config.json");
-delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER; // render stays OFF — shadow must observe via the legacy outbound
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_STORAGE_UNIFIED = "shadow";
+process.env.TRILLION_CONFIG_FILE = path.join(mkdtempSync(path.join(tmpdir(), "bili-shadow-hermetic-")), "no-config.json");
+delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER; // render stays OFF — shadow must observe via the legacy outbound
 
 import { defaultConfig } from "acp-kernel";
 import type { BiliMessage } from "acp-kernel/wire";
@@ -155,8 +155,8 @@ async function withHarness(fn: (h: Harness) => Promise<void>, storeEnabled: bool
         upstream.close();
         upstream.closeIdleConnections?.();
         await once(upstream, "close");
-        delete process.env.BILI_SNAPSHOT_SHADOW;
-        delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
+        delete process.env.TRILLION_SNAPSHOT_SHADOW;
+        delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
         store.closeQuietly();
         void rmrf(dir);
     }
@@ -210,12 +210,12 @@ test("snapshot shadow knob: env > file > default-on, garbage never throws", () =
     assert.equal(resolveSnapshotShadow({} as NodeJS.ProcessEnv, undefined), true, "default on");
     assert.equal(resolveSnapshotShadow({} as NodeJS.ProcessEnv, false), false, "file false honored");
     assert.equal(resolveSnapshotShadow({} as NodeJS.ProcessEnv, true), true, "file true honored");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "0" } as NodeJS.ProcessEnv, true), false, "env off wins over file on");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "false" } as NodeJS.ProcessEnv, undefined), false, "env false");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "off" } as NodeJS.ProcessEnv, undefined), false, "env off");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "1" } as NodeJS.ProcessEnv, false), true, "env on wins over file off");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "on" } as NodeJS.ProcessEnv, undefined), true, "env on");
-    assert.equal(resolveSnapshotShadow({ BILI_SNAPSHOT_SHADOW: "garbage" } as NodeJS.ProcessEnv, false), false, "garbage env degrades to file value");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "0" } as NodeJS.ProcessEnv, true), false, "env off wins over file on");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "false" } as NodeJS.ProcessEnv, undefined), false, "env false");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "off" } as NodeJS.ProcessEnv, undefined), false, "env off");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "1" } as NodeJS.ProcessEnv, false), true, "env on wins over file off");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "on" } as NodeJS.ProcessEnv, undefined), true, "env on");
+    assert.equal(resolveSnapshotShadow({ TRILLION_SNAPSHOT_SHADOW: "garbage" } as NodeJS.ProcessEnv, false), false, "garbage env degrades to file value");
 });
 
 /** stake 3 — pure classifier: mechanical error classes. */
@@ -266,7 +266,7 @@ test("snapshot shadow: observes armed folds, outbound identical to baseline, sur
     // baseline FIRST (shadow off) so the comparison lives in one process.
     let baseline: string[] = [];
     await withHarness(async (h) => {
-        process.env.BILI_SNAPSHOT_SHADOW = "0";
+        process.env.TRILLION_SNAPSHOT_SHADOW = "0";
         const history = conversation();
         await turn(h, "s-base", history.map((m) => ({ ...m })));
         await turn(h, "s-base", [...history.map((m) => ({ ...m })), { role: "user", content: "TAIL_A follow up question about the work" }]);
@@ -277,7 +277,7 @@ test("snapshot shadow: observes armed folds, outbound identical to baseline, sur
     assert.ok(baseline.length >= 3, "baseline captured both requests");
 
     await withHarness(async (h) => {
-        delete process.env.BILI_SNAPSHOT_SHADOW; // default ON
+        delete process.env.TRILLION_SNAPSHOT_SHADOW; // default ON
         const history = conversation();
         await turn(h, "s-obs", history.map((m) => ({ ...m })));
         await turn(h, "s-obs", [...history.map((m) => ({ ...m })), { role: "user", content: "TAIL_A follow up question about the work" }]);

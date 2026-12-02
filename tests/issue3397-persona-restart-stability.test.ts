@@ -56,7 +56,7 @@ after(() => {
 });
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 const fp16 = (s: string): string => createHash("sha256").update(s, "utf8").digest("hex").slice(0, 16);
 const long = (s: string): string => `${s}-` + "z".repeat(120);

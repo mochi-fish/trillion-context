@@ -23,14 +23,14 @@ import type { Session } from "../src/session.ts";
  *     freshest savedAt (kernel StateStore dedupe).
  */
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-identity-hermetic-")),
     "no-config.json",
 );
 // Absent everywhere now resolves to the shadow DEFAULT (#2815 rollout flip);
 // this suite needs the explicit legacy baseline — per-test legs override it.
-process.env.BILI_STORAGE_UNIFIED = "legacy";
+process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 const CORPUS_ID = "corpus-folded";
@@ -61,7 +61,7 @@ function activeBlocks(s: Session): number {
 
 test("full mode: provider switch keeps the fold ledger (unified-first, #2847)", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-switch-"));
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
     try {
@@ -87,7 +87,7 @@ test("full mode: provider switch keeps the fold ledger (unified-first, #2847)", 
     } finally {
         // #3818: absent now resolves to the full DEFAULT — restore the
         // suite's declared legacy baseline instead of deleting the var.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         loader?.closeQuietly();
         db?.close();
         try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
@@ -96,7 +96,7 @@ test("full mode: provider switch keeps the fold ledger (unified-first, #2847)", 
 
 test("full mode: plugin lane namespaces the row (metadata.pluginAgent)", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-ns-"));
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
     try {
@@ -135,7 +135,7 @@ test("full mode: plugin lane namespaces the row (metadata.pluginAgent)", async (
     } finally {
         // #3818: absent now resolves to the full DEFAULT — restore the
         // suite's declared legacy baseline instead of deleting the var.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         loader?.closeQuietly();
         db?.close();
         try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
@@ -194,7 +194,7 @@ test("legacy mode: switched-origin lookup misses (the defect unified closes) + b
 
 test("R2.1 identity index: ingest claims, first claimant wins, deleteSession sweeps", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-idx-"));
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     let db: UnifiedStore | null = null;
     try {
@@ -217,7 +217,7 @@ test("R2.1 identity index: ingest claims, first claimant wins, deleteSession swe
     } finally {
         // #3818: absent now resolves to the full DEFAULT — restore the
         // suite's declared legacy baseline instead of deleting the var.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         loader?.closeQuietly();
         db?.close();
         try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
@@ -226,7 +226,7 @@ test("R2.1 identity index: ingest claims, first claimant wins, deleteSession swe
 
 test("R2.1 boot union: full mode keeps index rows whose legacy file disappeared", async () => {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "bili-id-union-"));
-    process.env.BILI_STORAGE_UNIFIED = "full";
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
     let loader: SessionStore | null = null;
     try {
         const dir = corpusDir(tmp);
@@ -250,7 +250,7 @@ test("R2.1 boot union: full mode keeps index rows whose legacy file disappeared"
     } finally {
         // #3818: absent now resolves to the full DEFAULT — restore the
         // suite's declared legacy baseline instead of deleting the var.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         loader?.closeQuietly();
         try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
     }
@@ -263,13 +263,13 @@ test("R2.1 list fast path: full-mode summaries match the legacy walk (parity)", 
     try {
         const dir = corpusDir(tmp);
         // Legacy baseline FIRST (no index yet): the walk over the corpus.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         const legacyList = await listSessions({ dir });
         assert.equal(legacyList.length, 1, "legacy walk finds the corpus session");
 
         // Full mode: organic import, then the fast path serves the same
         // summary shape from the sessions table.
-        process.env.BILI_STORAGE_UNIFIED = "full";
+        process.env.TRILLION_STORAGE_UNIFIED = "full";
         loader = new SessionStore({ dir, debounceMs: 1, enabled: true });
         assert.ok(loader.loadSync(CORPUS_ID, { protocol: "anthropic", upstreamOrigin: ORIGIN_A }));
         loader.closeQuietly();
@@ -290,7 +290,7 @@ test("R2.1 list fast path: full-mode summaries match the legacy walk (parity)", 
     } finally {
         // #3818: absent now resolves to the full DEFAULT — restore the
         // suite's declared legacy baseline instead of deleting the var.
-        process.env.BILI_STORAGE_UNIFIED = "legacy";
+        process.env.TRILLION_STORAGE_UNIFIED = "legacy";
         loader?.closeQuietly();
         try { fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }); } catch { /* Windows stray handle */ }
     }

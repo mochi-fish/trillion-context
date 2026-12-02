@@ -87,15 +87,15 @@ function reasonOf(res: ReturnType<typeof resolveKimiRoute>): string {
 
 test("planNativeKimi: kill-switches > attach > spawn (#963)", () => {
     assert.deepEqual(planNativeKimi({}), { mode: "spawn" });
-    assert.deepEqual(planNativeKimi({ BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeKimi({ BILI_NATIVE_KIMI: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeKimi({ BILI_PROVIDER_REWRITES: "1" }), { mode: "off" });
-    assert.deepEqual(planNativeKimi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:8787" });
+    assert.deepEqual(planNativeKimi({ TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeKimi({ TRILLION_NATIVE_KIMI: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeKimi({ TRILLION_PROVIDER_REWRITES: "1" }), { mode: "off" });
+    assert.deepEqual(planNativeKimi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:8787" });
     assert.deepEqual(
-        planNativeKimi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:9999", BILLION_CONTEXT_ATTACH: "http://127.0.0.1:8787/" }),
+        planNativeKimi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:9999", TRILLION_CONTEXT_ATTACH: "http://127.0.0.1:8787/" }),
         { mode: "attach", attachOrigin: "http://127.0.0.1:8787" },
     );
-    assert.deepEqual(planNativeKimi({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeKimi({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787", TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
 });
 
 test("applyKimiManagedConfig routes the active model and records the previous default (#963)", () => {
@@ -467,8 +467,8 @@ test("bootstrapKimiNative routes config.toml through a live proxy, stamps, repor
     const root = mkdtempSync(path.join(tmpdir(), "bili-kimi-native-"));
     const biliCfg = path.join(root, "billion-context.json");
     writeFileSync(biliCfg, '{"providers":{}}', "utf8");
-    const prevCfgFile = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = biliCfg;
+    const prevCfgFile = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = biliCfg;
     const home = path.join(root, "kimi-home");
     mkdirSync(home);
     const cfgPath = path.join(home, "config.toml");
@@ -542,22 +542,22 @@ test("bootstrapKimiNative routes config.toml through a live proxy, stamps, repor
         assert.equal(existsSync(path.join(home, "config.toml.bili-bak")), false);
     } finally {
         globalThis.fetch = realFetch;
-        if (prevCfgFile === undefined) delete process.env.BILI_CONFIG_FILE;
-        else process.env.BILI_CONFIG_FILE = prevCfgFile;
+        if (prevCfgFile === undefined) delete process.env.TRILLION_CONFIG_FILE;
+        else process.env.TRILLION_CONFIG_FILE = prevCfgFile;
         proxy.closeAllConnections?.();
         await new Promise<void>((resolve, reject) => proxy.close((err) => (err ? reject(err) : resolve())));
         rmrf(root);
     }
 });
 
-test("BILI_NATIVE_KIMI=0 leaves everything untouched (#963)", async () => {
+test("TRILLION_NATIVE_KIMI=0 leaves everything untouched (#963)", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "bili-kimi-off-"));
     const cfgPath = path.join(home, "config.toml");
     writeFileSync(cfgPath, SAMPLE_CONFIG, "utf8");
     let spawned = false;
     try {
         const mode = await bootstrapKimiNative({
-            env: { BILI_NATIVE_KIMI: "0" },
+            env: { TRILLION_NATIVE_KIMI: "0" },
             kimiHome: home,
             log: () => {},
             ensureProxy: async () => { spawned = true; return { origin: "http://127.0.0.1:9", attached: false }; },
@@ -576,7 +576,7 @@ test("bootstrapKimiNative attach waits for health and fails closed on a dead tar
     writeFileSync(cfgPath, SAMPLE_CONFIG, "utf8");
     try {
         await assert.rejects(
-            bootstrapKimiNative({ env: { BILLION_CONTEXT_ATTACH: "http://127.0.0.1:1" }, kimiHome: home, log: () => {}, healthDeadlineMs: 500 }),
+            bootstrapKimiNative({ env: { TRILLION_CONTEXT_ATTACH: "http://127.0.0.1:1" }, kimiHome: home, log: () => {}, healthDeadlineMs: 500 }),
             /is not healthy/,
         );
         assert.equal(readFileSync(cfgPath, "utf8"), SAMPLE_CONFIG);

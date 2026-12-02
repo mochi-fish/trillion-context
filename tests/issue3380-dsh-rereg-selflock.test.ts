@@ -47,9 +47,9 @@ import { LOG_FILE_NAME } from "../src/paths.ts";
 // The node:test runner sets NODE_TEST_CONTEXT itself; set defensively so a
 // standalone file run behaves identically (dsh-native reads it lazily).
 process.env.NODE_TEST_CONTEXT = process.env.NODE_TEST_CONTEXT ?? "1";
-process.env.BILI_PERSIST = "0";
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+process.env.TRILLION_PERSIST = "0";
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 afterEach(() => { void _settleNativeForTest(); });
 
@@ -170,7 +170,7 @@ test("#3380 incident repro: identity survives proxy death + respawn — no doome
     try {
         // grace window shrunk so the dead-attach probe falls through to the
         // spawn seam quickly instead of waiting the production evidence grace
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxyA.origin, BILI_ATTACH_EVIDENCE_GRACE_MS: "50", XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxyA.origin, TRILLION_ATTACH_EVIDENCE_GRACE_MS: "50", XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
             resetRootLayer();
             const raw = mockCtx();
@@ -221,7 +221,7 @@ test("#3380 idempotent adoption: a pre-existing registration is adopted, the res
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-adopt-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-adopt-state-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
             resetRootLayer();
             // Dirty state: an earlier interrupted flight left "compress" held
@@ -248,8 +248,8 @@ test("#3380 idempotent adoption: a pre-existing registration is adopted, the res
 });
 
 test("#3380 P2 back-off schedule: capped exponential, streak resets on success", async () => {
-    const saved = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const saved = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
         assert.equal(_regBackoffForTest(1), 20, "first failure: base interval");
         assert.equal(_regBackoffForTest(2), 40, "second failure: doubled");
@@ -258,8 +258,8 @@ test("#3380 P2 back-off schedule: capped exponential, streak resets on success",
         assert.equal(plateau, 5 * 60 * 1000, "hard cap at 5 minutes");
         assert.equal(_regBackoffForTest(101), plateau, "stays capped");
     } finally {
-        if (saved === undefined) delete process.env.BILI_DSH_RETRY_INTERVAL_MS;
-        else process.env.BILI_DSH_RETRY_INTERVAL_MS = saved;
+        if (saved === undefined) delete process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+        else process.env.TRILLION_DSH_RETRY_INTERVAL_MS = saved;
     }
 });
 
@@ -267,12 +267,12 @@ test("#3380 P2 integration: failures escalate on the ladder, then heal clean", a
     const proxy = await startMockProxy(["compress"]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-backoff-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-backoff-state-"));
-    const savedInterval = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
-    const savedRetry = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RECOVERY_INTERVAL_MS = "20";
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
+    const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
             resetRootLayer();
             let failing = true;
@@ -294,7 +294,7 @@ test("#3380 P2 integration: failures escalate on the ladder, then heal clean", a
             assert.equal(healed.lastRegistrationError, undefined, "stale error cleared");
         });
     } finally {
-        for (const [k, v] of [["BILI_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["BILI_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
+        for (const [k, v] of [["TRILLION_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["TRILLION_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }
@@ -310,12 +310,12 @@ test("#3380 P2 notice: exactly one loud restart hint across a long failure strea
     const proxy = await startMockProxy(["compress"]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-notice-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-notice-state-"));
-    const savedInterval = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
-    const savedRetry = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RECOVERY_INTERVAL_MS = "20";
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
+    const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
             resetRootLayer();
             const raw = mockCtx({ registerError: () => new Error("manifest down (persistent)") });
@@ -332,7 +332,7 @@ test("#3380 P2 notice: exactly one loud restart hint across a long failure strea
             assert.ok(log.includes("manifest down (persistent)"), "carries the last error");
         });
     } finally {
-        for (const [k, v] of [["BILI_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["BILI_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
+        for (const [k, v] of [["TRILLION_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["TRILLION_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }
@@ -348,12 +348,12 @@ test("#3380 P3 /acp: wire-mode identity loss is exposed, not silent", async () =
     const proxy = await startMockProxy(["compress"]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-acp-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3380-acp-state-"));
-    const savedInterval = process.env.BILI_DSH_RECOVERY_INTERVAL_MS;
-    const savedRetry = process.env.BILI_DSH_RETRY_INTERVAL_MS;
-    process.env.BILI_DSH_RECOVERY_INTERVAL_MS = "20";
-    process.env.BILI_DSH_RETRY_INTERVAL_MS = "20";
+    const savedInterval = process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS;
+    const savedRetry = process.env.TRILLION_DSH_RETRY_INTERVAL_MS;
+    process.env.TRILLION_DSH_RECOVERY_INTERVAL_MS = "20";
+    process.env.TRILLION_DSH_RETRY_INTERVAL_MS = "20";
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(undefined);
             resetRootLayer();
             let failing = true;
@@ -386,7 +386,7 @@ test("#3380 P3 /acp: wire-mode identity loss is exposed, not silent", async () =
             assert.ok(!out.text.includes("no proxy detected — install"), "not misread as a missing install");
         });
     } finally {
-        for (const [k, v] of [["BILI_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["BILI_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
+        for (const [k, v] of [["TRILLION_DSH_RECOVERY_INTERVAL_MS", savedInterval], ["TRILLION_DSH_RETRY_INTERVAL_MS", savedRetry]] as const) {
             if (v === undefined) delete process.env[k];
             else process.env[k] = v;
         }

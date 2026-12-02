@@ -39,7 +39,7 @@ import { _resetPluginStateForTest } from "../src/plugin.ts";
 import { _resetSessionsForTest } from "../src/session.ts";
 import { closeServers } from "./server-close-guard.ts";
 
-const ENV = "BILI_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK";
+const ENV = "TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK";
 
 interface Capture { raw: string; headerKeys: string[] }
 

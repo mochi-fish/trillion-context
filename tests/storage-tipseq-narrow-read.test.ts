@@ -17,12 +17,12 @@ import { rmrf } from "./tmp-rm.ts";
 // hydration) reduced to a scalar. The old scan cost O(N) per checkpoint
 // insert on the write path.
 
-process.env.BILI_PERSIST_ZSTD = "0";
-process.env.BILI_CONFIG_FILE = path.join(
+process.env.TRILLION_PERSIST_ZSTD = "0";
+process.env.TRILLION_CONFIG_FILE = path.join(
     fs.mkdtempSync(path.join(os.tmpdir(), "bili-tipseq-hermetic-")),
     "no-config.json",
 );
-process.env.BILI_STORAGE_UNIFIED = "full";
+process.env.TRILLION_STORAGE_UNIFIED = "full";
 
 function makeSession(id: string): Session {
     return {

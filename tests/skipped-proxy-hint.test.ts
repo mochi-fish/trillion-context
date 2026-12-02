@@ -124,7 +124,7 @@ test("hintWithSkippedProxy: fail-fast kinds gain the suffix, others never do", (
     assert.ok(annotated.startsWith(UPSTREAM_FAIL_HINTS["connect-timeout"]));
     assert.match(annotated, /available proxy http:\/\/\*\*\*:\*\*\*@127\.0\.0\.1:7890 \(HTTPS_PROXY\)/);
     assert.match(annotated, /"upstreamProxyMode": "auto"/);
-    assert.match(annotated, /BILI_UPSTREAM_PROXY_MODE=auto/);
+    assert.match(annotated, /TRILLION_UPSTREAM_PROXY_MODE=auto/);
     assert.ok(!annotated.includes("user:pass"), "credentials stay masked in the hint");
 
     // no info → byte-identical legacy hint (regression guard)
@@ -198,7 +198,7 @@ test("loadOptions: defaultDirect tracks UNSET mode only (model path)", () => {
 
     // EXPLICIT "direct" mode → no nag even with an available proxy
     withSandboxEnv(() => {}, () => {
-        const opts = loadOptions({ ACP_PORT: "42422", BILI_UPSTREAM_PROXY_MODE: "direct", HTTPS_PROXY: ENV_PROXY });
+        const opts = loadOptions({ ACP_PORT: "42422", TRILLION_UPSTREAM_PROXY_MODE: "direct", HTTPS_PROXY: ENV_PROXY });
         assert.equal(opts.proxyFallback?.defaultDirect, false);
         const d = resolveProxyDecision({}, opts.proxy, TARGET, opts.proxyFallback!);
         assert.deepEqual(d, { source: "direct" });
@@ -206,7 +206,7 @@ test("loadOptions: defaultDirect tracks UNSET mode only (model path)", () => {
 
     // explicit proxy set (mode still unset) → defaultDirect false, nothing skipped
     withSandboxEnv(() => {}, () => {
-        const opts = loadOptions({ ACP_PORT: "42422", BILI_UPSTREAM_PROXY: "http://explicit:3128", HTTPS_PROXY: ENV_PROXY });
+        const opts = loadOptions({ ACP_PORT: "42422", TRILLION_UPSTREAM_PROXY: "http://explicit:3128", HTTPS_PROXY: ENV_PROXY });
         assert.equal(opts.proxyFallback?.defaultDirect, false);
         const d = resolveProxyDecision({}, opts.proxy, TARGET, opts.proxyFallback!);
         assert.equal(d.source, "bili-env");

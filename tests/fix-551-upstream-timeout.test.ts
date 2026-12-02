@@ -19,14 +19,14 @@ function close(server: http.Server): Promise<void> {
     return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
 }
 
-const TIMEOUT_ENV = "BILI_UPSTREAM_TIMEOUT_MS";
+const TIMEOUT_ENV = "TRILLION_UPSTREAM_TIMEOUT_MS";
 
 function restoreEnv(prev: string | undefined): void {
     if (prev === undefined) delete process.env[TIMEOUT_ENV];
     else process.env[TIMEOUT_ENV] = prev;
 }
 
-test("upstreamTimeoutMs honors BILI_UPSTREAM_TIMEOUT_MS and falls back to the 12-minute default", () => {
+test("upstreamTimeoutMs honors TRILLION_UPSTREAM_TIMEOUT_MS and falls back to the 12-minute default", () => {
     const prev = process.env[TIMEOUT_ENV];
     try {
         delete process.env[TIMEOUT_ENV];

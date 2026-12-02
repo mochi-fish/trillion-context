@@ -11,7 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { BILI_COMPACTION_DISABLE_SERVICE, declareDshCompactionActive, isDshCompactionActive, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
+import { TRILLION_COMPACTION_DISABLE_SERVICE, declareDshCompactionActive, isDshCompactionActive, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
 import * as gate from "../src/agent/dsh-compaction-gate.ts";
 import { writeDshAcpPatch } from "../src/launcher.ts";
 
@@ -81,10 +81,10 @@ test("#3662: bili-native absent (disabled / kill-switched) — service still pro
         const m = mockGateHost();
         gate.apply(m.host);
         // the latch stays satisfiable even though bili-native never ran
-        assert.deepEqual(m.provided.map((p) => p.name), [BILI_COMPACTION_DISABLE_SERVICE]);
+        assert.deepEqual(m.provided.map((p) => p.name), [TRILLION_COMPACTION_DISABLE_SERVICE]);
         // transform registered BEFORE the service publishes (the #3354 ordering guarantee survives the split)
         const iOn = m.order.indexOf("on:internal/config");
-        const iProvide = m.order.indexOf(`provide:${BILI_COMPACTION_DISABLE_SERVICE}`);
+        const iProvide = m.order.indexOf(`provide:${TRILLION_COMPACTION_DISABLE_SERVICE}`);
         assert.ok(iOn >= 0, "internal/config middleware must be registered");
         assert.ok(iProvide > iOn, "gate service must publish after the middleware registers");
         assert.ok(m.globalFlag(), "middleware must be global");
@@ -109,7 +109,7 @@ test("#3662: normal boot (verdict active) — the gate entry disables the compac
         declareDshCompactionActive();
         const m = mockGateHost();
         gate.apply(m.host);
-        assert.deepEqual(m.provided.map((p) => p.name), [BILI_COMPACTION_DISABLE_SERVICE]);
+        assert.deepEqual(m.provided.map((p) => p.name), [TRILLION_COMPACTION_DISABLE_SERVICE]);
         const raw = m.middleware();
         assert.equal(typeof raw, "function");
         const mw = raw as (raw: unknown, next: () => unknown) => unknown;
@@ -140,7 +140,7 @@ test("#3662: both patch carriers mount the gate entry alongside bili-native", ()
         const bundle = fs.readFileSync(path.join(TESTS_DIR, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
         assert.ok(bundle.includes(GATE_INSERT), "bundle patch must insert the always-on gate entry after the trillion-context entry");
         for (const id of ["preset-standard", "preset-ptc", "preset-minimal", "preset-cordis"]) {
-            assert.ok(bundle.includes(`- id: ${id}\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`));
+            assert.ok(bundle.includes(`- id: ${id}\n  inject: [${TRILLION_COMPACTION_DISABLE_SERVICE}]\n`));
         }
         // launcher overlay, bare lane (shim resolves the subpath export)
         const file = writeDshAcpPatch(home, "@mochi-fish/trillion-context");
@@ -152,7 +152,7 @@ test("#3662: both patch carriers mount the gate entry alongside bili-native", ()
         assert.ok(file2);
         const overlay2 = fs.readFileSync(file2, "utf8").replaceAll("\r\n", "\n");
         assert.match(overlay2, /^ {4}- id: trillion-context-compaction-gate\n {6}name: file:\/\/.+dsh-compaction-gate\.js$/m);
-        assert.ok(overlay2.includes(`- id: preset-standard\n  inject: [${BILI_COMPACTION_DISABLE_SERVICE}]\n`));
+        assert.ok(overlay2.includes(`- id: preset-standard\n  inject: [${TRILLION_COMPACTION_DISABLE_SERVICE}]\n`));
     } finally {
         fs.rmSync(home, { recursive: true, force: true });
         fs.rmSync(`${home}-bili`, { recursive: true, force: true });

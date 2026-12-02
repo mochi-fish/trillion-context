@@ -102,9 +102,9 @@ trillion --version
 
 - **两个不同的包**：上游是 `billion-context`（命令 `bili`），本仓是 `@mochi-fish/trillion-context`（命令 `trillion`），代码派生自上游（MIT + 署名条款，见下文）。
 - **目录**：新装用 `~/.config/trillion-context/trillion-context.json`、`~/.local/share/trillion-context`、`~/.local/state/trillion-context`（日志 `trillion.log`）、`~/.cache/trillion-context`（设了 `XDG_*` 变量时跟着变量走）。这四个目录每次启动各判一次：只有 `billion-context` 目录在的（上游或本仓早先的版本留下的），就原地接着用，配置文件仍是 `billion-context.json`、日志仍是 `bili.log`，日志里记一行；新目录在但是空的、旧目录里有东西，就用旧的，并在日志里大声报一次。从不拷贝、搬动、删除；想统一成新名字，就在都没跑的时候自己把内容挪过去。`TRILLION_CONFIG_FILE`（或沿用的 `BILI_CONFIG_FILE`）照旧可以直接指到任意文件。
-- **环境变量和路由**：每个 `BILI_<X>` 变量都可以写成 `TRILLION_<X>`，每个 `BILLION_CONTEXT_<X>` 都可以写成 `TRILLION_CONTEXT_<X>`；两个都设时以 `TRILLION_` 开头的为准，只设了旧名字时日志里记一行。`ACP_*` 变量不变。HTTP 路由 `/__trillion/…`、`/trillion/<上游>` 和 `/__bili/…`、`/bili/<上游>` 都认。
+- **环境变量和路由**：变量名是 `TRILLION_<X>`、`TRILLION_CONTEXT_<X>`，沿用的 `BILI_<X>`、`BILLION_CONTEXT_<X>` 写法照样认；两个都设时以 `TRILLION_` 开头的为准，只设了旧名字时日志里记一行。`ACP_*` 变量不变。HTTP 路由 `/__trillion/…`、`/trillion/<上游>` 和 `/__bili/…`、`/bili/<上游>` 都认。
 - **不要两个一起跑**：同一个 DSH profile 里还装着上游 `billion-context` 时，`trillion-context` 不加载自己的条目，并在日志、`/acp` 横幅和设置页说明「同一个 profile 里还装着上游 billion-context，两个压缩插件不能同时用」，卸掉其中一个即可。别的宿主里，冲突扫描会把上游列成相冲的压缩插件；自称是上游的代理一律不接管、不关停。有几个宿主槽位沿用上游的名字，好让装法对得上——OpenCode 的插件目录、Kimi 和 Hermes 的插件 id、Codex 的插件名都是 `billion-context`，MCP 服务名是 `bili`——所以在这些宿主里装本包会替换掉上游的条目。
-- **源码里的名字**：源码里以 `bili` 开头的标识（`BiliMessage`、`x-bili-*` 请求头、`BILI_*` 变量、`/__bili/` 路由、名为 `bili` 的 MCP 服务、`<bili_output_steering>`、`[bili-compress-decision]` 这类记号、`bili_gate_*` 错误码）是上游留下的内部名字，特意保留：早先版本写进历史的内容、正在运行的其他实例和宿主配置都按这些名字认，留着它们上游的修复也好搬。
+- **源码里的名字**：源码里以 `bili` 开头的标识（`BiliMessage`、`x-bili-*` 请求头、`/__bili/` 路由、名为 `bili` 的 MCP 服务、`<bili_output_steering>`、`[bili-compress-decision]` 这类记号、`bili_gate_*` 错误码）是上游留下的内部名字，特意保留：早先版本写进历史的内容、正在运行的其他实例和宿主配置都按这些名字认，留着它们上游的修复也好搬。
 - **换回上游**：先备份上面几个目录，卸掉本包、装回 `billion-context`。上游只认 `billion-context` 目录，本仓新增的配置项上游也不认。
 
 ## ⚙️ 配置开关速览

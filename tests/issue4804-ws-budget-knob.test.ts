@@ -4,11 +4,11 @@ import http from "node:http";
 import net from "node:net";
 import { randomUUID } from "node:crypto";
 // #4804 Option A: every WS-lane byte budget resolves through the EXISTING
-// receive budget knob (BILI_RECEIVE_BODY_BYTES > network.receiveBodyBytes >
+// receive budget knob (TRILLION_RECEIVE_BODY_BYTES > network.receiveBodyBytes >
 // 5 GiB) with zero new config fields. Pin a tiny budget process-wide: node
 // --test isolates this file's process, and limitsReceiveBytes() resolves at
 // construction time, so every session/history built below sees 1 MiB.
-process.env.BILI_RECEIVE_BODY_BYTES = "1048576"; // 1 MiB
+process.env.TRILLION_RECEIVE_BODY_BYTES = "1048576"; // 1 MiB
 
 import { ResponsesWsHistory, ResponsesWsSession } from "../src/responses-ws.ts";
 import type { WsBridgeContext } from "../src/ws-bridge.ts";

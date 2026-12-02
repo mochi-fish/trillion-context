@@ -638,9 +638,9 @@ test("resolveUpgradeCandidate: defers when the packument is unreachable; passes 
 // H. end-to-end through checkForUpdate (real install into a temp dir)
 // ---------------------------------------------------------------------------
 
-// BILI_UPDATE_REGISTRY is read ONCE at update.ts import time — set it before
+// TRILLION_UPDATE_REGISTRY is read ONCE at update.ts import time — set it before
 // the first dynamic import below, while the rest of the env stays clean.
-process.env.BILI_UPDATE_REGISTRY = "http://registry.test";
+process.env.TRILLION_UPDATE_REGISTRY = "http://registry.test";
 
 type UpdateModule = typeof import("../src/update.ts");
 let updateMod: UpdateModule | undefined;
@@ -811,9 +811,9 @@ async function withPolicyScenario(name: string, opts: ScenarioOpts, scenario: (m
             DSH_HOME: path.join(harness.root, "dsh-empty"),
             PI_CODING_AGENT_DIR: path.join(harness.root, "pi-empty"),
             PI_HOME: path.join(harness.root, "pi-empty"),
-            BILI_UPDATE_STAGGER_MIN_MS: String(MIN),
-            BILI_UPDATE_STAGGER_MAX_MS: String(2 * MIN),
-            BILI_UPDATE_POLICY_URL: "http://policy.test/auto-update-policy.json",
+            TRILLION_UPDATE_STAGGER_MIN_MS: String(MIN),
+            TRILLION_UPDATE_STAGGER_MAX_MS: String(2 * MIN),
+            TRILLION_UPDATE_POLICY_URL: "http://policy.test/auto-update-policy.json",
         });
         mkdirSync(process.env.DSH_HOME!, { recursive: true });
         mkdirSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true });
@@ -926,8 +926,8 @@ test("H6: security boundary — the policy file cannot steer installs to foreign
 test("H7: unreachable policy source fails open to local defaults (stagger still applies)", async () => {
     await withPolicyScenario("fail-open on policy outage", { policyFail: true }, async (mod, harness) => {
         // drop the narrow local window so the built-in 15min..48h defaults apply
-        delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-        delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
+        delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+        delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
         await runCheck(mod, harness, false);
         assert.equal(harness.diskVersion(), "1.2.3");
         const st = getUpdatePolicyState()!;

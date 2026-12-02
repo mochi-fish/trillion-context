@@ -139,7 +139,7 @@ describe("#3472: structuredContent carries the full report for structured-prefer
         proxy.canned.set("search_context", { ok: true, result: SEARCH_REPORT, outcome: "success" });
         proxy.canned.set("decompress", { ok: true, result: DECOMPRESSED_BODY, outcome: "success" });
         proxy.canned.set("compress", { ok: true, result: APPLIED_TEXT, outcome: "applied", blocksCreated: 2 });
-        client = new WireShimClient({ ...process.env, BILI_MCP_PROXY: proxy.origin, BILI_CONVERSATION_ID: "conv-wire-3472" });
+        client = new WireShimClient({ ...process.env, TRILLION_MCP_PROXY: proxy.origin, TRILLION_CONVERSATION_ID: "conv-wire-3472" });
         await client.init();
     });
     afterEach(() => {

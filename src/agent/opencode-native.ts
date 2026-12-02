@@ -10,7 +10,7 @@
 //      stamping / tools / compaction reporting all reuse the shared V2 setup
 //      (opencode-v2.ts), which detects the proxy through the env var set in
 //      step 1;
-//   3. set BILLION_CONTEXT_PROXY after bootstrap so tool execute() and the
+//   3. set TRILLION_CONTEXT_PROXY after bootstrap so tool execute() and the
 //      compaction reporter find the proxy through their existing env path.
 //
 // Why URL rewrite instead of pi's global fetch patch: opencode's plugins have
@@ -39,9 +39,9 @@
 // attempt per RESPAWN_COOLDOWN_MS so a persistently failing spawn does not
 // become a per-request spawn storm.
 //
-// Skipped when opted out (BILI_NATIVE_OPENCODE=0 / BILLION_CONTEXT_PLUGIN=0)
-// or when a `bili` /bili/ launch owns routing (BILI_PROVIDER_REWRITES). A
-// preset BILLION_CONTEXT_PROXY is treated as an EXTERNAL attach target
+// Skipped when opted out (TRILLION_NATIVE_OPENCODE=0 / TRILLION_CONTEXT_PLUGIN=0)
+// or when a `bili` /bili/ launch owns routing (TRILLION_PROVIDER_REWRITES). A
+// preset TRILLION_CONTEXT_PROXY is treated as an EXTERNAL attach target
 // (probe + rewrite + stamp) instead of a stand-down — see planNativeOpencode.
 //
 // Deployment: OpenCode 2.x `plugin` entries must be DIRECTORIES whose index.js
@@ -91,33 +91,34 @@ import { getInlineEngine, INLINE_ORIGIN } from "../inline-engine.js";
 // installInlineTransport is defined in pi-inline.ts but host-agnostic: any
 // request whose origin is INLINE_ORIGIN dispatches to the in-process engine.
 import { installInlineTransport } from "./pi-inline.js";
+import { setOwnEnv, unsetOwnEnv } from "../env-compat.js";
 
 /** Decides whether the native bootstrap should run in this process. */
 export function shouldBootstrapNativeOpencode(env: NodeJS.ProcessEnv): boolean {
-    return nativeBootstrapGate(env, "BILI_NATIVE_OPENCODE");
+    return nativeBootstrapGate(env, "TRILLION_NATIVE_OPENCODE");
 }
 
 /** Decide this process's native posture (#809). Precedence kill-switch >
  *  /bili/ rewrite launch > explicit inline > attach > spawn (DEFAULT).
- *  A preset BILLION_CONTEXT_PROXY is
+ *  A preset TRILLION_CONTEXT_PROXY is
  *  an ATTACH target, not a stand-down: the pseudo-attach hole (preset env +
  *  bare opencode) used to disarm routing entirely while tools still found the
  *  proxy through the env — model traffic went direct, the proxy never saw the
  *  session, and every tool forward 404'd. Attach keeps the user's intent
- *  ("route through THIS proxy") and matches BILLION_CONTEXT_ATTACH semantics
- *  (probe + rewrite + stamp); explicit BILLION_CONTEXT_ATTACH wins when both
- *  are set. A /bili/ launch (BILI_PROVIDER_REWRITES) still stands us down —
+ *  ("route through THIS proxy") and matches TRILLION_CONTEXT_ATTACH semantics
+ *  (probe + rewrite + stamp); explicit TRILLION_CONTEXT_ATTACH wins when both
+ *  are set. A /bili/ launch (TRILLION_PROVIDER_REWRITES) still stands us down —
  *  its URLs are already proxy-shaped and isModelApiUrl skips them.
  *  `inline` (#3278 port, OPT-IN — the default stays the spawned server, per
  *  owner decision on #4687): run compression IN-PROCESS like the pi lane —
- * no proxy server is spawned. Enabled only by env BILI_OPENCODE_INLINE=1
+ * no proxy server is spawned. Enabled only by env TRILLION_OPENCODE_INLINE=1
  * (or any non-off value) or file `"opencode": {"inline": true}`; disable
  *  with 0/false/no/off. An announced attach target beats an absent inline
  *  choice; explicit inline beats attach. */
 export function planNativeOpencode(env: NodeJS.ProcessEnv, fileInline: boolean | undefined = undefined): { mode: "off" | "inline" | "attach" | "spawn"; attachOrigin?: string } {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_OPENCODE === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
-    const inlineEnv = env.BILI_OPENCODE_INLINE;
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_OPENCODE === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    const inlineEnv = env.TRILLION_OPENCODE_INLINE;
     const inlineEnvOff = inlineEnv !== undefined && ["", "0", "false", "no", "off"].includes(inlineEnv);
     const inlineEnvOn = inlineEnv !== undefined && !inlineEnvOff;
     if (!inlineEnvOff && (inlineEnvOn || fileInline === true)) return { mode: "inline" };
@@ -211,14 +212,14 @@ export function createNativeRoute(state: NativeInterceptState, deps: OpencodeNat
             // plugin should silently absorb. Expose it loudly, once per
             // session+origin, with a fix-it guide, and leave the request on
             // the plain-proxy path it already encodes: no rewrite, no plugin
-            // stamping. An explicit pin of THIS origin (BILLION_CONTEXT_PROXY
+            // stamping. An explicit pin of THIS origin (TRILLION_CONTEXT_PROXY
             // pointing at the proxy the URLs already ride) is the supported
             // attach posture — silent. Compared against the env, NOT
             // state.origin: attach arming does not freeze state.origin
             // synchronously, so early requests would false-warn against a
             // benign pin.
             const baked = new URL(url).origin;
-            const declaredRaw = process.env.BILLION_CONTEXT_PROXY;
+            const declaredRaw = process.env.TRILLION_CONTEXT_PROXY;
             let declared: string | undefined;
             try {
                 declared = declaredRaw !== undefined && declaredRaw !== "" ? new URL(declaredRaw).origin : undefined;
@@ -278,7 +279,7 @@ async function bootstrap(): Promise<string | undefined> {
             { scriptPath: nativeProxyScriptPath() },
         );
         state.origin = handle.origin;
-        process.env.BILLION_CONTEXT_PROXY = handle.origin;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", handle.origin);
         return handle.origin;
     } catch (err) {
         logHostEvent("error", "[native-client]", `trillion-native-opencode: proxy bootstrap failed — model traffic goes direct (uncompressed): ${err instanceof Error ? err.message : String(err)}`);
@@ -301,11 +302,11 @@ export function _setSpawnForTest(fn?: () => Promise<string | undefined>): void {
  *  never migrates). DEAD + routed-channel evidence (#1365: /bili/-baked model
  *  traffic was observed at some origin) → the session's context lives at THAT
  *  origin, so wait for the pinned target to come back (bounded by
- *  BILI_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
+ *  TRILLION_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
  *  would serve tools while the model channel stays pinned elsewhere and every
  *  bili tool call 404s against it (unrecoverable split); the env is preserved
  *  so the user's target stays declared. DEAD with no evidence after the grace
- *  window (BILI_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
+ *  window (TRILLION_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
  *  back to spawning our own proxy (instance discovery may find another
  *  healthy one first), re-arming respawn as a pure spawn for subsequent
  *  deaths. Resolves to the origin the client should use — the (recovered)
@@ -313,7 +314,7 @@ export function _setSpawnForTest(fn?: () => Promise<string | undefined>): void {
 export async function verifyAttachAndRecover(attachOrigin: string): Promise<string | undefined> {
     // #1365: routed evidence outranks the planned origin — probe where the
     // model channel actually points, not where the env says it should. An
-    // EXPLICIT BILLION_CONTEXT_ATTACH outranks both: it names the plugin API
+    // EXPLICIT TRILLION_CONTEXT_ATTACH outranks both: it names the plugin API
     // endpoint directly, and a routed model origin may be a plain model-only
     // path (e.g. an admin-gated port) that never exposes the plugin manifest.
     const explicitAttachOrigin = nativeAttachOrigin(process.env);
@@ -324,7 +325,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         // state.origin before re-probing, and a transient blip must not leave
         // it dangling.
         state.origin = home;
-        process.env.BILLION_CONTEXT_PROXY = home;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", home);
         return home;
     }
     const pinned = explicitAttachOrigin ?? state.routedOrigin ?? (await observeRoutedOrigin(state));
@@ -332,7 +333,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         const back = await waitForProxyVersion(pinned);
         if (back !== undefined) {
             state.origin = back;
-            process.env.BILLION_CONTEXT_PROXY = back;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", back);
             logHostEvent("info", "[native-client]", `trillion-native-opencode: attach target ${pinned} is healthy again — attached, no second instance spawned`);
             return back;
         }
@@ -340,14 +341,14 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `trillion-native-opencode: explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
-                : `trillion-native-opencode: attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
+                ? `trillion-native-opencode: explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `trillion-native-opencode: attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
     }
     logHostEvent("error", "[native-client]", `trillion-native-opencode: attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
-    delete process.env.BILLION_CONTEXT_PROXY;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     state.attach = false;
     state.origin = undefined;
     const start = singleFlight(_spawnForTest ?? bootstrap);
@@ -358,7 +359,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
     const landed = start().then((o) => {
         if (o !== undefined) {
             state.origin = o;
-            process.env.BILLION_CONTEXT_PROXY = o;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", o);
         }
         return o;
     });
@@ -386,11 +387,11 @@ export function armNativeOpencode(p: typeof plan): void {
             // state.origin freeze: V1's server() awaits state.ready so hooks
             // bind to the LANDED origin, and the V2 route resolves live per
             // request regardless.
-            process.env.BILLION_CONTEXT_PROXY = attachOrigin;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", attachOrigin);
             const start = singleFlight(() => verifyAttachAndRecover(attachOrigin));
             state.respawn = start;
             state.onGiveUp = () => {
-                delete process.env.BILLION_CONTEXT_PROXY;
+                unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
             };
             // #1365: late routed evidence — if model traffic later arrives baked
             // against a DIFFERENT origin than the one we attached to, rebind there
@@ -401,7 +402,7 @@ export function armNativeOpencode(p: typeof plan): void {
                 void fetchProxyVersion(origin).catch(() => undefined).then((version) => {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
-                    process.env.BILLION_CONTEXT_PROXY = origin;
+                    setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
                     logHostEvent("warn", "[native-client]", `trillion-native-opencode: model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
@@ -419,7 +420,7 @@ export function armNativeOpencode(p: typeof plan): void {
         // dispatches to the engine — no DNS, no socket.
         state.attach = false;
         state.origin = INLINE_ORIGIN;
-        process.env.BILLION_CONTEXT_PROXY = INLINE_ORIGIN;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", INLINE_ORIGIN);
         logHostEvent("info", "[native-client]", "trillion-native-opencode: inline mode — compression runs in-process, no proxy server will be started");
         const start = singleFlight(async () => {
             await getInlineEngine();
@@ -428,7 +429,7 @@ export function armNativeOpencode(p: typeof plan): void {
         state.respawn = start;
         setNativeOriginWaiter({ wait: () => readyOrigin(state) });
         state.onGiveUp = () => {
-            delete process.env.BILLION_CONTEXT_PROXY;
+            unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
             state.origin = undefined;
         };
         // Production mirrors spawn mode's fail-fast posture (bootstrap at arm
@@ -438,7 +439,7 @@ export function armNativeOpencode(p: typeof plan): void {
         const start = singleFlight(bootstrap);
         state.respawn = start;
         state.onGiveUp = () => {
-            delete process.env.BILLION_CONTEXT_PROXY;
+            unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
         };
         state.ready = start();
     }
@@ -477,7 +478,7 @@ export function _resetNativeStateForTest(): void {
     state.onGiveUp = undefined;
     state.ready = Promise.resolve(undefined);
     _spawnForTest = undefined;
-    delete process.env.BILLION_CONTEXT_PROXY;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
 }
 
 // ———— OpenCode 1.x native surface (V1 `.server()`) ————————————————————

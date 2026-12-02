@@ -66,9 +66,9 @@ export function proxyBaseFromUrl(baseUrl: string | undefined): string | undefine
 }
 
 /** MITM transparent mode has no `/bili/` prefix; the proxy's launcher exports
- *  BILLION_CONTEXT_PROXY. A stale value surfaces as a tool-forward error. */
+ *  TRILLION_CONTEXT_PROXY. A stale value surfaces as a tool-forward error. */
 export function proxyBaseFromEnv(): string | undefined {
-    const raw = process.env.BILLION_CONTEXT_PROXY?.trim();
+    const raw = process.env.TRILLION_CONTEXT_PROXY?.trim();
     if (!raw) return undefined;
     try {
         const url = new URL(raw);
@@ -79,7 +79,7 @@ export function proxyBaseFromEnv(): string | undefined {
 }
 
 export function detectProxyBase(baseUrl: string | undefined): string | undefined {
-    if (process.env.BILLION_CONTEXT_PLUGIN === "0") return undefined;
+    if (process.env.TRILLION_CONTEXT_PLUGIN === "0") return undefined;
     return proxyBaseFromUrl(baseUrl) ?? proxyBaseFromEnv();
 }
 
@@ -89,19 +89,19 @@ export function detectProxyBase(baseUrl: string | undefined): string | undefined
 // tunnel — the field I inject reaches the upstream verbatim".
 function mitmHostsFromEnv(env: NodeJS.ProcessEnv = process.env): Set<string> {
     const out = new Set<string>();
-    for (const raw of env.BILI_MITM_HOSTS?.split(",") ?? []) {
+    for (const raw of env.TRILLION_MITM_HOSTS?.split(",") ?? []) {
         const host = raw.trim().toLowerCase();
         if (host.length > 0) out.add(host);
     }
     return out;
 }
 
-/** #1392: opted-in non-http(s) baseUrl providers (BILI_NON_HTTP_PROVIDERS, set by
+/** #1392: opted-in non-http(s) baseUrl providers (TRILLION_NON_HTTP_PROVIDERS, set by
  *  buildPiEnv or native-mode users). Provider ids are case-sensitive identifiers —
  *  unlike the hostnames in mitmHostsFromEnv above, these are NOT lowercased. */
 export function nonHttpProvidersFromEnv(env: NodeJS.ProcessEnv = process.env): Set<string> {
     const out = new Set<string>();
-    for (const raw of env.BILI_NON_HTTP_PROVIDERS?.split(",") ?? []) {
+    for (const raw of env.TRILLION_NON_HTTP_PROVIDERS?.split(",") ?? []) {
         const id = raw.trim();
         if (id.length > 0) out.add(id);
     }
@@ -110,7 +110,7 @@ export function nonHttpProvidersFromEnv(env: NodeJS.ProcessEnv = process.env): S
 
 /** True iff requests to baseUrl will be SEEN by the bili proxy (and thus its
  *  stamped prompt_cache_key consumed + stripped): a /bili/-wrapped URL, the
- *  BILLION_CONTEXT_PROXY origin itself, or a host on the exported MITM
+ *  TRILLION_CONTEXT_PROXY origin itself, or a host on the exported MITM
  *  whitelist. Anything else rides a blind tunnel (or no proxy at all), where
  *  the stamp is pure noise that strict-schema upstreams reject (#1403). */
 export function destinationRoutedThroughProxy(baseUrl: string | undefined): boolean {
@@ -495,10 +495,10 @@ export async function fetchStaleNotice(proxyBase: string): Promise<string | unde
 /** #1365: poll the attach liveness probe until it answers or the deadline
  *  passes. Returns the origin when it is (or comes back) healthy, undefined
  *  on timeout — callers must fail LOUDLY then, never spawn a replacement the
- *  pinned model channel cannot follow. BILI_ATTACH_HEALTH_DEADLINE_MS keeps
+ *  pinned model channel cannot follow. TRILLION_ATTACH_HEALTH_DEADLINE_MS keeps
  *  slow lifeline restarts from tripping a hard-coded bound; unset = default. */
 export async function waitForProxyVersion(proxyBase: string): Promise<string | undefined> {
-    const limit = envMillis(process.env, "BILI_ATTACH_HEALTH_DEADLINE_MS", ATTACH_HEALTH_DEADLINE_MS);
+    const limit = envMillis(process.env, "TRILLION_ATTACH_HEALTH_DEADLINE_MS", ATTACH_HEALTH_DEADLINE_MS);
     const startedAt = Date.now();
     for (;;) {
         const version = await fetchProxyVersion(proxyBase).catch(() => undefined);

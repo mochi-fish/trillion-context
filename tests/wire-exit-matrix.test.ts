@@ -5,8 +5,8 @@ import test from "node:test";
 import { existsSync } from "node:fs";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_REPLAY_RETRY_MAX = "1";
-process.env.BILI_PREFLIGHT_HOLD_MS = "300";
+process.env.TRILLION_REPLAY_RETRY_MAX = "1";
+process.env.TRILLION_PREFLIGHT_HOLD_MS = "300";
 
 import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";

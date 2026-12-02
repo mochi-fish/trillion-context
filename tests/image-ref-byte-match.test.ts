@@ -71,8 +71,8 @@ test("duplicate entries under one ref are not ambiguous", async () => {
 });
 
 test("rescale then byte-shed never labels a red image with a same-size blue original", async () => {
-    const oldEnabled = process.env.BILI_IMAGE_RESCALE;
-    process.env.BILI_IMAGE_RESCALE = "1";
+    const oldEnabled = process.env.TRILLION_IMAGE_RESCALE;
+    process.env.TRILLION_IMAGE_RESCALE = "1";
     try {
         const red = await new Jimp({ width: 2400, height: 100, color: 0xff0000ff }).getBuffer("image/png");
         const blue = await new Jimp({ width: 1600, height: 67, color: 0x0000ffff }).getBuffer("image/png");
@@ -100,7 +100,7 @@ test("rescale then byte-shed never labels a red image with a same-size blue orig
         assert.equal(restored.image?.base64, red.toString("base64"));
         assert.equal(JSON.stringify(input), original, "inbound history is unchanged");
     } finally {
-        if (oldEnabled === undefined) delete process.env.BILI_IMAGE_RESCALE;
-        else process.env.BILI_IMAGE_RESCALE = oldEnabled;
+        if (oldEnabled === undefined) delete process.env.TRILLION_IMAGE_RESCALE;
+        else process.env.TRILLION_IMAGE_RESCALE = oldEnabled;
     }
 });

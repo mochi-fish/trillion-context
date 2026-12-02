@@ -174,7 +174,7 @@ export function renderHandoff(s: Session, full: boolean): string {
 }
 
 // #845: the kernel handoff never emits state.blocks[].summary, and the persisted
-// snapshot keeps only the newest BILI_PERSIST_TAIL_TOKENS tail — a summary whose
+// snapshot keeps only the newest TRILLION_PERSIST_TAIL_TOKENS tail — a summary whose
 // anchor fell outside that tail vanishes from the doc although it survives on
 // disk in state.blocks[]. This section guarantees every active block's summary
 // appears at least once. Originals attach only for folded snapshots — a
@@ -402,7 +402,7 @@ export async function exportSession(selector: string | undefined, opts: ExportOp
             }
         }
         const index = path.join(store.dir, "index.db");
-        const encrypted = process.env.BILI_ENCRYPTION_KEY !== undefined && process.env.BILI_ENCRYPTION_KEY !== "";
+        const encrypted = process.env.TRILLION_ENCRYPTION_KEY !== undefined && process.env.TRILLION_ENCRYPTION_KEY !== "";
         if (existsSync(index) && !encrypted) {
             // #3931: the selection is enforced at open time, mirroring the lane-boot
             // split — a registered-but-unshipped choice (mysql, step 2) fails here

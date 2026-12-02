@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import test from "node:test";
 import WebSocket, { WebSocketServer } from "ws";
 import { defaultConfig } from "acp-kernel";
-import { startServer, BILI_HOP_HEADER } from "../src/server.ts";
+import { startServer, TRILLION_HOP_HEADER } from "../src/server.ts";
 import { setLogCapture } from "../src/logger.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
@@ -269,7 +269,7 @@ test("codex WS chain: A→B stack keeps single-layer processing over one upstrea
             // #300 guard fires per envelope; only the turn is an envelope —
             // probes bypass dispatch on both hops). Exactly one warn ⇒ no
             // double layer.
-            const warns = logs.filter(l => l.level === "warn" && l.msg.includes("[chain]") && l.msg.includes(BILI_HOP_HEADER));
+            const warns = logs.filter(l => l.level === "warn" && l.msg.includes("[chain]") && l.msg.includes(TRILLION_HOP_HEADER));
             assert.equal(warns.length, 1, `expected exactly one chain warning (from B), got ${warns.length}: ${JSON.stringify(warns)}`);
 
             const turnAtMock = mockRows.at(-1)!;

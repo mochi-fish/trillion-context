@@ -28,10 +28,10 @@ function throttleReject(url: string, headers: Record<string, string>, now?: numb
 }
 
 const KNOB_ENVS = [
-    "BILI_THROTTLE_429",
-    "BILI_THROTTLE_429_MAX_CONSECUTIVE",
-    "BILI_THROTTLE_429_BASE_DELAY_MS",
-    "BILI_THROTTLE_429_MAX_DELAY_MS",
+    "TRILLION_THROTTLE_429",
+    "TRILLION_THROTTLE_429_MAX_CONSECUTIVE",
+    "TRILLION_THROTTLE_429_BASE_DELAY_MS",
+    "TRILLION_THROTTLE_429_MAX_DELAY_MS",
 ] as const;
 
 // Env beats the config file — pin every knob explicitly so the daemon's own
@@ -79,7 +79,7 @@ test("#4204: Bili local model hold marker requires its exact scope and request m
 });
 
 test("#4204: fresh origin is allowed; nothing armed yet (negative row)", () => {
-    withKnobs({ BILI_THROTTLE_429: "1" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1" }, () => {
         _resetUpstreamThrottleForTest();
         assert.equal(activeThrottleHolds().length, 0);
         assert.equal(throttleReject(URL_A, H_EMPTY, T0), undefined);
@@ -87,7 +87,7 @@ test("#4204: fresh origin is allowed; nothing armed yet (negative row)", () => {
 });
 
 test("#4204: first 429 arms a hold — next send answered locally 429 + Retry-After", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "2000", BILI_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "2000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         const st = activeThrottleHolds()[0];
@@ -116,7 +116,7 @@ test("#4204: first 429 arms a hold — next send answered locally 429 + Retry-Af
 });
 
 test("#4204: any resolved non-429 clears the hold (400 counts — endpoint is processing)", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "2000", BILI_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "2000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         assert.ok(throttleReject(URL_A, H_EMPTY, T0 + 100), "armed: rejected");
@@ -127,7 +127,7 @@ test("#4204: any resolved non-429 clears the hold (400 counts — endpoint is pr
 });
 
 test("#4204: budget exhausted → TERMINAL 424 without Retry-After; probe then success recovers fully", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "3", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "3", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
@@ -155,7 +155,7 @@ test("#4204: budget exhausted → TERMINAL 424 without Retry-After; probe then s
 });
 
 test("#4204: backoff doubles per consecutive 429 and caps at maxDelay", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "8", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "8", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         // streak k ⇒ exp = min(cap, base·2^(k-1)) = 1000,2000,4000,8000,8000
         const expectedExp = [1000, 2000, 4000, 8000, 8000];
@@ -169,7 +169,7 @@ test("#4204: backoff doubles per consecutive 429 and caps at maxDelay", () => {
 });
 
 test("#4204: upstream Retry-After wins when larger — seconds, HTTP-date, garbage ignored, hard cap 600s", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, "30", T0);
         assert.equal(activeThrottleHolds()[0].nextAttemptAt - T0, 30_000, "seconds form honored exactly");
@@ -191,7 +191,7 @@ test("#4204: upstream Retry-After wins when larger — seconds, HTTP-date, garba
 });
 
 test("#4204: single-flight probe — one admit per open window, slot self-releases after TTL", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_EMPTY, null, T0);
         const edge = activeThrottleHolds()[0].nextAttemptAt;
@@ -209,7 +209,7 @@ test("#4204: single-flight probe — one admit per open window, slot self-releas
 });
 
 test("#4204: same origin, different credentials — independent pools, no cross-account collateral", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "2000", BILI_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "2000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         assert.ok(throttleReject(URL_A, H_CRED_A, T0 + 100), "credential A held");
@@ -220,7 +220,7 @@ test("#4204: same origin, different credentials — independent pools, no cross-
 });
 
 test("#4204: a matching KeyRing model refusal holds only that model; account quota remains origin+credential", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "deepseek-v4.1-flash";
         const otherModel = "qwen3.8-flash";
@@ -269,7 +269,7 @@ test("#4204: a matching KeyRing model refusal holds only that model; account quo
 });
 
 test("#4204: overlapping account and model holds select the strongest reject and share one probe", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "deepseek-v4.1-flash";
         noteUpstreamThrottle429(URL_A, H_CRED_A, "10", T0, model);
@@ -296,7 +296,7 @@ test("#4204: overlapping account and model holds select the strongest reject and
 });
 
 test("#4204: a 429 releases only the request-owned probe even when observation scope differs", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const requestModel = "request-model";
         const observedScope = "different-observation-scope";
@@ -314,7 +314,7 @@ test("#4204: a 429 releases only the request-owned probe even when observation s
     });
 });
 test("#4204: a matching-model success cannot release another request's probe", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "request-model";
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0, model);
@@ -331,7 +331,7 @@ test("#4204: a matching-model success cannot release another request's probe", (
     });
 });
 test("#4204: concurrent provisional observations settle independently", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const modelA = "model-a";
         const modelB = "model-b";
@@ -354,7 +354,7 @@ test("#4204: concurrent provisional observations settle independently", () => {
     });
 });
 test("#4204: an ambiguous concurrent refinement remains account-wide beside exact model evidence", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const modelA = "model-a";
         const settleExact = beginProvisionalUpstreamThrottle429(URL_A, H_CRED_A, null, T0, modelA);
@@ -368,7 +368,7 @@ test("#4204: an ambiguous concurrent refinement remains account-wide beside exac
     });
 });
 test("#4204: exact refinement preserves genuine account evidence", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "deepseek-v4.1-flash";
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
@@ -381,7 +381,7 @@ test("#4204: exact refinement preserves genuine account evidence", () => {
     });
 });
 test("#4204: ambiguous provisional settlement confirms account scope", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const settle = beginProvisionalUpstreamThrottle429(URL_A, H_CRED_A, null, T0, "request-model");
         settle(undefined);
@@ -391,7 +391,7 @@ test("#4204: ambiguous provisional settlement confirms account scope", () => {
     });
 });
 test("#4204: an unrelated success does not consume a pending refinement", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "deepseek-v4.1-flash";
         const settle = beginProvisionalUpstreamThrottle429(URL_A, H_CRED_A, null, T0, model);
@@ -406,7 +406,7 @@ test("#4204: an unrelated success does not consume a pending refinement", () => 
 });
 
 test("#4204: provisional settlement is one-shot and only an exact request model narrows", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         const model = "deepseek-v4.1-flash";
         const settle = beginProvisionalUpstreamThrottle429(URL_A, H_CRED_A, null, T0, model);
@@ -420,7 +420,7 @@ test("#4204: provisional settlement is one-shot and only an exact request model 
 });
 
 test("#4204: 64 pending observations share bounded provisional state without evicting account holds", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         const model = "model-b";
@@ -451,7 +451,7 @@ test("#4204: 64 pending observations share bounded provisional state without evi
 });
 
 test("#4204: ambiguous B settlement preserves B account scope beside confirmed A", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         const settleB = beginProvisionalUpstreamThrottle429(URL_B, H_CRED_B, null, T0 + 1, "model-b");
@@ -466,7 +466,7 @@ test("#4204: ambiguous B settlement preserves B account scope beside confirmed A
 });
 
 test("#4204: model-local inserts at capacity do not evict confirmed account holds", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         for (let i = 0; i < 63; i++) {
@@ -492,7 +492,7 @@ test("#4204: model-local inserts at capacity do not evict confirmed account hold
 });
 
 test("#4204: per-account classification reservations cap continuations without gating unrelated traffic", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         const model = "model-b";
@@ -536,7 +536,7 @@ test("#4204: per-account classification reservations cap continuations without g
 });
 
 test("#4204: reserved ambiguous settlement records account scope and releases its own slot", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "1000", BILI_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "1000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "8000" }, () => {
         _resetUpstreamThrottleForTest();
         noteUpstreamThrottle429(URL_A, H_CRED_A, null, T0);
         const reservation = reserveUpstreamThrottleClassification(URL_B, H_CRED_B);
@@ -557,7 +557,7 @@ test("#4204: reserved ambiguous settlement records account scope and releases it
 });
 
 test("#4204: classification reservations cap active account keys at 64", () => {
-    withKnobs({ BILI_THROTTLE_429: "1" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1" }, () => {
         _resetUpstreamThrottleForTest();
         const reservations: Array<{ release(): void }> = [];
         for (let i = 0; i < 64; i++) {
@@ -578,7 +578,7 @@ test("#4204: classification reservations cap active account keys at 64", () => {
 });
 
 test("#4204: disabled knob restores legacy behavior — observations are no-ops, gate always allows", () => {
-    withKnobs({ BILI_THROTTLE_429: "0" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "0" }, () => {
         _resetUpstreamThrottleForTest();
         const reservation = reserveUpstreamThrottleClassification(URL_A, H_EMPTY);
         assert.ok(reservation, "disabled throttling returns a no-op reservation rather than capacity failure");
@@ -591,7 +591,7 @@ test("#4204: disabled knob restores legacy behavior — observations are no-ops,
 });
 
 test("#4204: bounded state table — 65 origins evict the oldest, no crash", () => {
-    withKnobs({ BILI_THROTTLE_429: "1", BILI_THROTTLE_429_MAX_CONSECUTIVE: "5", BILI_THROTTLE_429_BASE_DELAY_MS: "2000", BILI_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
+    withKnobs({ TRILLION_THROTTLE_429: "1", TRILLION_THROTTLE_429_MAX_CONSECUTIVE: "5", TRILLION_THROTTLE_429_BASE_DELAY_MS: "2000", TRILLION_THROTTLE_429_MAX_DELAY_MS: "30000" }, () => {
         _resetUpstreamThrottleForTest();
         for (let i = 0; i < 65; i++) {
             noteUpstreamThrottle429(`http://h${i}.invalid/v1/chat/completions`, H_EMPTY, null, T0 + i);

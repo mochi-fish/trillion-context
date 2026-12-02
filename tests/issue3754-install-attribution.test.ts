@@ -23,9 +23,9 @@ import * as tar from "tar";
 const root = mkdtempSync(path.join(tmpdir(), "bc-issue3754-"));
 process.env.XDG_CACHE_HOME = path.join(root, "cache");
 process.env.DSH_HOME = path.join(root, "dsh-home");
-process.env.BILI_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
-process.env.BILI_UPDATE_STAGGER_MIN_MS = "0";
-process.env.BILI_UPDATE_STAGGER_MAX_MS = "0";
+process.env.TRILLION_UPDATE_POLICY_URL = "http://127.0.0.1:1/no-policy.json";
+process.env.TRILLION_UPDATE_STAGGER_MIN_MS = "0";
+process.env.TRILLION_UPDATE_STAGGER_MAX_MS = "0";
 const { checkForUpdate, forceInstallVersion, getLastInstall, readDiskVersion, registryUrlFor, _resetLastInstallForTest } = await import("../src/update.ts");
 const { cacheDir } = await import("../src/paths.ts");
 
@@ -35,9 +35,9 @@ after(() => {
     rmSync(root, { recursive: true, force: true });
     delete process.env.XDG_CACHE_HOME;
     delete process.env.DSH_HOME;
-    delete process.env.BILI_UPDATE_POLICY_URL;
-    delete process.env.BILI_UPDATE_STAGGER_MIN_MS;
-    delete process.env.BILI_UPDATE_STAGGER_MAX_MS;
+    delete process.env.TRILLION_UPDATE_POLICY_URL;
+    delete process.env.TRILLION_UPDATE_STAGGER_MIN_MS;
+    delete process.env.TRILLION_UPDATE_STAGGER_MAX_MS;
 });
 
 function integrityField(buf: Buffer): string {

@@ -19,7 +19,7 @@ import path from "node:path";
 import { rmrf } from "./tmp-rm.ts";
 
 process.env.NODE_ENV = "test";
-process.env.BILI_PERSIST = "0";
+process.env.TRILLION_PERSIST = "0";
 
 import { defaultConfig, DEFAULT_CCR_CONFIG } from "acp-kernel";
 import { startServer } from "../src/server.ts";
@@ -538,8 +538,8 @@ test("#1345 load-time diagnostic: one warn per divergent field at config load", 
         },
         compress: { ccr: { enabled: true } },
     }));
-    const prevCfg = process.env.BILI_CONFIG_FILE;
-    process.env.BILI_CONFIG_FILE = cfgPath;
+    const prevCfg = process.env.TRILLION_CONFIG_FILE;
+    process.env.TRILLION_CONFIG_FILE = cfgPath;
     const warns: string[] = [];
     setLogCapture((level, msg) => { if (level === "warn") warns.push(msg); });
     try {
@@ -552,7 +552,7 @@ test("#1345 load-time diagnostic: one warn per divergent field at config load", 
         assert.match(hits[1]!, /plugin sessions use true/);
     } finally {
         setLogCapture(null);
-        if (prevCfg === undefined) delete process.env.BILI_CONFIG_FILE; else process.env.BILI_CONFIG_FILE = prevCfg;
+        if (prevCfg === undefined) delete process.env.TRILLION_CONFIG_FILE; else process.env.TRILLION_CONFIG_FILE = prevCfg;
         rmrf(dir);
     }
 });

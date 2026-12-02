@@ -7,20 +7,20 @@
 //      a healthy compatible instance is ATTACHED, not doubled;
 //   2. patch globalThis.fetch (native-intercept.ts) so model-API requests
 //      are rewritten to `<proxy>/bili/<full-upstream-url>`;
-//   3. set BILLION_CONTEXT_PROXY so the shared plugin (pi.ts) detects the
+//   3. set TRILLION_CONTEXT_PROXY so the shared plugin (pi.ts) detects the
 //      proxy through its existing env fallback — tools, headers, /acp and
 //      the compaction cancel all reuse the launcher-mode code paths.
-// Inline mode (#3278, BILI_PI_INLINE=1 or "pi": {"inline": true}, default off): NO proxy process at all
+// Inline mode (#3278, TRILLION_PI_INLINE=1 or "pi": {"inline": true}, default off): NO proxy process at all
 // — a fetch-chain link below the intercept routes the pseudo-origin traffic
 // into an in-process engine (inline-engine.ts) that runs the same per-request
 // pipeline startServer serves over HTTP.
 // Posture (planNativePi — #886/#983 mechanism, ported to the pi lane in
-// #1795): a preset BILLION_CONTEXT_PROXY (or explicit BILLION_CONTEXT_ATTACH)
+// #1795): a preset TRILLION_CONTEXT_PROXY (or explicit TRILLION_CONTEXT_ATTACH)
 // is an ATTACH target, not a stand-down — the pseudo-attach hole used to disarm
 // routing entirely while tools still found the proxy through the env, sending
 // every model request direct and uncompressed. Stand down only for a /bili/
-// rewrite launch (BILI_PROVIDER_REWRITES) or an opt-out (BILLION_CONTEXT_PLUGIN=0
-// / BILI_NATIVE_PI=0). Once we own a proxy we scan the pi settings files for a
+// rewrite launch (TRILLION_PROVIDER_REWRITES) or an opt-out (TRILLION_CONTEXT_PLUGIN=0
+// / TRILLION_NATIVE_PI=0). Once we own a proxy we scan the pi settings files for a
 // co-resident legacy billion-context-pi entry and warn — see
 // warnLegacyBcpCoResident (#939).
 
@@ -39,6 +39,7 @@ import { installInlineTransport } from "./pi-inline.js";
 import { installNativeWebSocketIntercept } from "./native-ws-intercept.js";
 import { fetchProxyVersion, fetchStatus, waitForProxyVersion } from "./shared.js";
 import { logHostEvent } from "./host-log.js";
+import { setOwnEnv, unsetOwnEnv } from "../env-compat.js";
 
 // Shared plumbing lives in native-bootstrap.ts (side-effect-free — importing
 // pi-native.ts from another host entry must not run pi's bootstrap).
@@ -46,33 +47,33 @@ export { nativeProxyScriptPath, singleFlight } from "./native-bootstrap.js";
 
 /** Decides whether the native bootstrap should run in this process. */
 export function shouldBootstrapNative(env: NodeJS.ProcessEnv): boolean {
-    return nativeBootstrapGate(env, "BILI_NATIVE_PI");
+    return nativeBootstrapGate(env, "TRILLION_NATIVE_PI");
 }
 
 /** Decide this process's native posture (#886/#983 mechanism, ported to the pi
  *  lane in #1795). Precedence kill-switch > /bili/ rewrite launch > explicit
- *  inline > attach > inline (DEFAULT since #5428) > spawn. A preset BILLION_CONTEXT_PROXY is an ATTACH target, not a
+ *  inline > attach > inline (DEFAULT since #5428) > spawn. A preset TRILLION_CONTEXT_PROXY is an ATTACH target, not a
  *  stand-down: the pseudo-attach hole (preset env + bare pi) used to disarm
  *  routing entirely while tools still found the proxy through the env — model
  *  traffic went direct and uncompressed, the proxy never saw the session, and
  *  every tool forward 404'd. Attach keeps the user's intent ("route through
- *  THIS proxy"); explicit BILLION_CONTEXT_ATTACH wins when both are set. A
- *  /bili/ launch (BILI_PROVIDER_REWRITES) still stands us down — its URLs are
- *  already proxy-shaped. BILI_PI_INLINE (#3278) outranks ambient attach envs:
+ *  THIS proxy"); explicit TRILLION_CONTEXT_ATTACH wins when both are set. A
+ *  /bili/ launch (TRILLION_PROVIDER_REWRITES) still stands us down — its URLs are
+ *  already proxy-shaped. TRILLION_PI_INLINE (#3278) outranks ambient attach envs:
  *  it is a deliberate choice about WHERE compression runs (in this process),
  *  not just which proxy to use. Resolved env > file > default: the
- *  config-file home is `"pi": {"inline": true}`; an explicit BILI_PI_INLINE=0/
+ *  config-file home is `"pi": {"inline": true}`; an explicit TRILLION_PI_INLINE=0/
  *  false disables over the file. DEFAULT INLINE since #5428 (supersedes the
  *  #4687 opt-in rule): unset env+file runs the in-process lane — opt out
- *  with BILI_PI_INLINE=0/false/no/off or `"pi": {"inline": false}` to
+ *  with TRILLION_PI_INLINE=0/false/no/off or `"pi": {"inline": false}` to
  *  restore the old attach/spawn posture. An ANNOUNCED attach target
- *  (launcher-set BILLION_CONTEXT_PROXY/ATTACH) still beats the default —
+ *  (launcher-set TRILLION_CONTEXT_PROXY/ATTACH) still beats the default —
  *  `bili pi` keeps its launcher proxy; only explicit inline outranks attach.
- *  `bili pi-inline` presets BILI_PI_INLINE=1 for the one-command lane. */
+ *  `bili pi-inline` presets TRILLION_PI_INLINE=1 for the one-command lane. */
 export function planNativePi(env: NodeJS.ProcessEnv, fileInline: boolean | undefined = undefined): { mode: "off" | "attach" | "spawn" | "inline"; attachOrigin?: string } {
-    if (env.BILLION_CONTEXT_PLUGIN === "0" || env.BILI_NATIVE_PI === "0") return { mode: "off" };
-    if (env.BILI_PROVIDER_REWRITES !== undefined) return { mode: "off" };
-    const inlineEnv = env.BILI_PI_INLINE?.trim().toLowerCase();
+    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_PI === "0") return { mode: "off" };
+    if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
+    const inlineEnv = env.TRILLION_PI_INLINE?.trim().toLowerCase();
     // Truthy set deliberately wide: "on"/"yes" are common shells' habit and a
     // miss here silently fell through to spawn mode — the user saw a proxy
     // server start, concluded inline "didn't work", and never learned why.
@@ -83,12 +84,12 @@ export function planNativePi(env: NodeJS.ProcessEnv, fileInline: boolean | undef
     if (!inlineEnvOff && (inlineEnvOn || fileInline === true)) return { mode: "inline" };
     const attachOrigin = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     // An ANNOUNCED attach target beats the #5428 inline default: `bili pi`
-    // sets BILLION_CONTEXT_PROXY before the child starts, and its launcher
+    // sets TRILLION_CONTEXT_PROXY before the child starts, and its launcher
     // proxy must keep serving that child.
     if (attachOrigin !== undefined) return { mode: "attach", attachOrigin };
     // #5428 default flip (supersedes #4687): with NO explicit choice anywhere
     // (env unset/blank AND file unset) the lane runs INLINE in-process. Reach
-    // spawn only via explicit opt-out — BILI_PI_INLINE=0/false/no/off or
+    // spawn only via explicit opt-out — TRILLION_PI_INLINE=0/false/no/off or
     // "pi": {"inline": false} — which restores the pre-#5428 posture above
     // (attach when announced, else a spawned proxy).
     if ((inlineEnv === undefined || inlineEnv === "") && fileInline === undefined) return { mode: "inline" };
@@ -153,7 +154,7 @@ async function bootstrap(): Promise<string | undefined> {
         );
         const origin = handle.origin;
         state.origin = origin;
-        process.env.BILLION_CONTEXT_PROXY = origin;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
         warnLegacyBcpCoResident();
         return origin;
     } catch (err) {
@@ -177,18 +178,18 @@ export function _setSpawnForTest(fn?: () => Promise<string | undefined>): void {
  *  never migrates). DEAD + routed-channel evidence (#1365: /bili/-baked model
  *  traffic was observed at some origin) → the session's context lives at THAT
  *  origin, so wait for the pinned target to come back (bounded by
- *  BILI_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
+ *  TRILLION_ATTACH_HEALTH_DEADLINE_MS) instead of spawning — a second instance
  *  would serve tools while the model channel stays pinned elsewhere and every
  *  bili tool call 404s against it (unrecoverable split); the env is preserved
  *  so the user's target stays declared. DEAD with no evidence after the grace
- *  window (BILI_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
+ *  window (TRILLION_ATTACH_EVIDENCE_GRACE_MS) → unfreeze the preset env and fall
  *  back to spawning our own proxy, re-arming respawn as a pure spawn. Resolves
  *  to the origin the client should use — the (recovered) attach origin, the
  *  fallback origin, or undefined when nothing came up. */
 export async function verifyAttachAndRecover(attachOrigin: string): Promise<string | undefined> {
     // #1365: routed evidence outranks the planned origin — probe where the
     // model channel actually points, not where the env says it should. An
-    // EXPLICIT BILLION_CONTEXT_ATTACH outranks both: it names the plugin API
+    // EXPLICIT TRILLION_CONTEXT_ATTACH outranks both: it names the plugin API
     // endpoint directly, and a routed model origin may be a plain model-only
     // path (e.g. an admin-gated port) that never exposes the plugin manifest.
     const explicitAttachOrigin = nativeAttachOrigin(process.env);
@@ -199,7 +200,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         // state.origin before re-probing, and a transient blip must not leave
         // it dangling.
         state.origin = home;
-        process.env.BILLION_CONTEXT_PROXY = home;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", home);
         return home;
     }
     const pinned = explicitAttachOrigin ?? state.routedOrigin ?? (await observeRoutedOrigin(state));
@@ -207,7 +208,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
         const back = await waitForProxyVersion(pinned);
         if (back !== undefined) {
             state.origin = back;
-            process.env.BILLION_CONTEXT_PROXY = back;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", back);
             logHostEvent("info", "[native-client]", `bili-native(pi): attach target ${pinned} is healthy again — attached, no second instance spawned`);
             return back;
         }
@@ -215,14 +216,14 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
             "error",
             "[native-client]",
             explicitAttachOrigin !== undefined
-                ? `bili-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset BILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
-                : `bili-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset BILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
+                ? `bili-native(pi): explicit attach target ${pinned} unreachable within the health deadline — refusing to spawn a second instance (your declared endpoint stays authoritative). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_ATTACH; trillion keeps re-checking and self-heals when it comes back.`
+                : `bili-native(pi): attach target ${pinned} is down and this process's model channel is pinned to it — refusing to spawn a second instance (trillion tools would 404 against the other one). Start your proxy at ${pinned} or unset TRILLION_CONTEXT_PROXY; trillion keeps re-checking and self-heals when it comes back.`,
         );
         state.origin = undefined;
         return undefined;
     }
     logHostEvent("error", "[native-client]", `bili-native(pi): attach target ${attachOrigin} is not healthy — falling back to a spawned proxy`);
-    delete process.env.BILLION_CONTEXT_PROXY;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
     state.attach = false;
     state.origin = undefined;
     const start = singleFlight(_spawnForTest ?? bootstrap);
@@ -233,7 +234,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
     const landed = start().then((o) => {
         if (o !== undefined) {
             state.origin = o;
-            process.env.BILLION_CONTEXT_PROXY = o;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", o);
         }
         return o;
     });
@@ -260,11 +261,11 @@ export function armNativePi(p: typeof plan): void {
             // and falls back exactly like at startup. No synchronous
             // state.origin freeze: the fetch intercept resolves live per
             // request via readyOrigin(state).
-            process.env.BILLION_CONTEXT_PROXY = attachOrigin;
+            setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", attachOrigin);
             const start = singleFlight(() => verifyAttachAndRecover(attachOrigin));
             state.respawn = start;
             state.onGiveUp = () => {
-                delete process.env.BILLION_CONTEXT_PROXY;
+                unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
             };
             // #1365: late routed evidence — if model traffic later arrives baked
             // against a DIFFERENT origin than the one we attached to, rebind there
@@ -275,7 +276,7 @@ export function armNativePi(p: typeof plan): void {
                 void fetchProxyVersion(origin).catch(() => undefined).then((version) => {
                     if (version === undefined || state.origin === origin) return;
                     state.origin = origin;
-                    process.env.BILLION_CONTEXT_PROXY = origin;
+                    setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", origin);
                     logHostEvent("warn", "[native-client]", `bili-native(pi): model channel pinned to ${origin} — rebinding trillion tools there`);
                 });
             };
@@ -290,7 +291,7 @@ export function armNativePi(p: typeof plan): void {
         // link installed below routes its traffic into the in-process engine.
         state.attach = false;
         state.origin = INLINE_ORIGIN;
-        process.env.BILLION_CONTEXT_PROXY = INLINE_ORIGIN;
+        setOwnEnv(process.env, "TRILLION_CONTEXT_PROXY", INLINE_ORIGIN);
         warnLegacyBcpCoResident();
         logHostEvent("info", "[native-client]", "bili-native(pi): inline mode — compression runs in-process, no proxy server will be started");
         const start = singleFlight(async () => {
@@ -307,7 +308,7 @@ export function armNativePi(p: typeof plan): void {
         state.wsOrigin = (async () => (await getInlineEngine()).wsOrigin)().catch(() => undefined);
         setNativeOriginWaiter({ wait: () => readyOrigin(state) });
         state.onGiveUp = () => {
-            delete process.env.BILLION_CONTEXT_PROXY;
+            unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
             state.origin = undefined;
         };
         // Production mirrors spawn mode's fail-fast posture (bootstrap at arm
@@ -323,12 +324,12 @@ export function armNativePi(p: typeof plan): void {
         // served had it finished starting a few seconds later.
         state.spawnWaitMs = SPAWN_BUDGET_MS + 10_000;
         // #1243: the factory's before_provider_headers reads the proxy base from
-        // BILLION_CONTEXT_PROXY, which bootstrap() writes asynchronously — a
+        // TRILLION_CONTEXT_PROXY, which bootstrap() writes asynchronously — a
         // one-shot's single header event fires before that. Publish the ready
         // promise so the reader can await the writer instead of racing it.
         setNativeOriginWaiter({ wait: () => readyOrigin(state) });
         state.onGiveUp = () => {
-            delete process.env.BILLION_CONTEXT_PROXY;
+            unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
         };
         state.ready = start();
     }
@@ -375,8 +376,8 @@ export function _resetNativeStateForTest(): void {
     state.spawnWaitMs = undefined;
     state.ready = Promise.resolve(undefined);
     _spawnForTest = undefined;
-    delete process.env.BILLION_CONTEXT_PROXY;
-    delete process.env.BILI_PI_INLINE;
+    unsetOwnEnv(process.env, "TRILLION_CONTEXT_PROXY");
+    unsetOwnEnv(process.env, "TRILLION_PI_INLINE");
 }
 
 // The extension factory is agent="pi" — the SAME code pi/extension mode

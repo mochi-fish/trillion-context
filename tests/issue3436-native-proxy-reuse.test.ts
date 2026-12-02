@@ -1,7 +1,7 @@
 // #3436: native-lane bootstraps pass no mitmDomains/modelWindows at all, but
 // the spawned child RECORDS its resolved tier (config-file mitm.domains ∪
-// inherited BILI_MITM_DOMAINS, gated by the enabled flag; the parsed
-// BILI_LAUNCHER_MODEL_* env) in the instance file — so the attach comparison
+// inherited TRILLION_MITM_DOMAINS, gated by the enabled flag; the parsed
+// TRILLION_LAUNCHER_MODEL_* env) in the instance file — so the attach comparison
 // wanted []/{} against an instance offering [configured...], never matched,
 // and every host process spawned its own proxy (user log: another bili
 // instance ×103, 15 instances in 1.5h). The compat check must want exactly
@@ -126,17 +126,17 @@ test("#3436 native lane attaches to its own instance when config-file mitm.domai
     }
 });
 
-test("#3436 caller-env BILI_MITM_DOMAINS layer is wanted too (native children inherit it)", async () => {
+test("#3436 caller-env TRILLION_MITM_DOMAINS layer is wanted too (native children inherit it)", async () => {
     const home = tmpHome();
     try {
-        const prev = process.env.BILI_MITM_DOMAINS;
-        process.env.BILI_MITM_DOMAINS = "b1.com,b2.com";
+        const prev = process.env.TRILLION_MITM_DOMAINS;
+        process.env.TRILLION_MITM_DOMAINS = "b1.com,b2.com";
         try {
             const { handle, spawnCalls } = await bringUp(liveInstance(["b1.com", "b2.com"]));
             assert.equal(spawnCalls, 0);
             assert.equal(handle.attached, true);
         } finally {
-            if (prev === undefined) delete process.env.BILI_MITM_DOMAINS; else process.env.BILI_MITM_DOMAINS = prev;
+            if (prev === undefined) delete process.env.TRILLION_MITM_DOMAINS; else process.env.TRILLION_MITM_DOMAINS = prev;
         }
     } finally {
         home.restore();
@@ -147,7 +147,7 @@ test("#3436 explicit (CLI-shape) lists want the file layer prepended, in record 
     const home = tmpHome();
     try {
         writeConfig(home.dir, { mitm: { domains: ["a.com"] } });
-        // A CLI lane spawns with BILI_MITM_DOMAINS=r.com while the file layer
+        // A CLI lane spawns with TRILLION_MITM_DOMAINS=r.com while the file layer
         // holds a.com → the child records [a.com, r.com] (file first).
         const { handle, spawnCalls } = await bringUp(liveInstance(["a.com", "r.com"]), ["r.com"]);
         assert.equal(spawnCalls, 0);
@@ -191,13 +191,13 @@ test("#3436 genuine mismatch still refuses to attach (spawn path)", async () => 
     }
 });
 
-test("#3436 native lane attaches when exported BILI_LAUNCHER_MODEL_* match the peer's recorded maps", async () => {
+test("#3436 native lane attaches when exported TRILLION_LAUNCHER_MODEL_* match the peer's recorded maps", async () => {
     const home = tmpHome();
     try {
-        const prevW = process.env.BILI_LAUNCHER_MODEL_WINDOWS;
-        const prevM = process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS;
-        process.env.BILI_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "model-x": 200_000 });
-        process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "model-x": 8192 });
+        const prevW = process.env.TRILLION_LAUNCHER_MODEL_WINDOWS;
+        const prevM = process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS;
+        process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "model-x": 200_000 });
+        process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS = JSON.stringify({ "model-x": 8192 });
         try {
             // A previous same-lane process inherited the same ambient env and
             // its child recorded exactly these maps (the launcher injects
@@ -207,8 +207,8 @@ test("#3436 native lane attaches when exported BILI_LAUNCHER_MODEL_* match the p
             assert.equal(spawnCalls, 0);
             assert.equal(handle.attached, true);
         } finally {
-            if (prevW === undefined) delete process.env.BILI_LAUNCHER_MODEL_WINDOWS; else process.env.BILI_LAUNCHER_MODEL_WINDOWS = prevW;
-            if (prevM === undefined) delete process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS; else process.env.BILI_LAUNCHER_MODEL_MAX_OUTPUTS = prevM;
+            if (prevW === undefined) delete process.env.TRILLION_LAUNCHER_MODEL_WINDOWS; else process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = prevW;
+            if (prevM === undefined) delete process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS; else process.env.TRILLION_LAUNCHER_MODEL_MAX_OUTPUTS = prevM;
         }
     } finally {
         home.restore();
@@ -218,12 +218,12 @@ test("#3436 native lane attaches when exported BILI_LAUNCHER_MODEL_* match the p
 test("#3436 genuine model-windows mismatch still refuses to attach (spawn path)", async () => {
     const home = tmpHome();
     try {
-        const prevW = process.env.BILI_LAUNCHER_MODEL_WINDOWS;
-        process.env.BILI_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "model-x": 200_000 });
+        const prevW = process.env.TRILLION_LAUNCHER_MODEL_WINDOWS;
+        process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = JSON.stringify({ "model-x": 200_000 });
         try {
             await assert.rejects(bringUp(liveInstance([], { "model-y": 100_000 })));
         } finally {
-            if (prevW === undefined) delete process.env.BILI_LAUNCHER_MODEL_WINDOWS; else process.env.BILI_LAUNCHER_MODEL_WINDOWS = prevW;
+            if (prevW === undefined) delete process.env.TRILLION_LAUNCHER_MODEL_WINDOWS; else process.env.TRILLION_LAUNCHER_MODEL_WINDOWS = prevW;
         }
     } finally {
         home.restore();

@@ -214,8 +214,8 @@ test("bug3756 replay: maybeSnapshotView end-to-end on real JS (success / #3812 l
     };
     return { session: session as never, blocks: undefined as never };
   };
-  const prev = process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
-  process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = "1";
+  const prev = process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
+  process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = "1";
   const deps = { sessionId: "s1" };
   try {
     // (a) success shape: 3 rows, block anchored at row 2, client = [r1, r2, NEW].
@@ -256,8 +256,8 @@ test("bug3756 replay: maybeSnapshotView end-to-end on real JS (success / #3812 l
     assert.equal(outC, clientC, "unanchored block must degrade to the legacy view");
     assert.equal((sC as unknown as { metadata: Record<string, unknown> }).metadata["snapshotRenderDegradeReason"], "block-unanchored");
   } finally {
-    if (prev === undefined) delete process.env.BILI_ROLLOUT_SNAPSHOT_RENDER;
-    else process.env.BILI_ROLLOUT_SNAPSHOT_RENDER = prev;
+    if (prev === undefined) delete process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER;
+    else process.env.TRILLION_ROLLOUT_SNAPSHOT_RENDER = prev;
     _setStoreForTest(null as never);
   }
 });

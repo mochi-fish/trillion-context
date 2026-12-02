@@ -22,7 +22,7 @@ test("#3370: dsh incremental conversion is atomic (marker + body on the same ini
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc-state-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             __resetIncrementalClientForTests();
             const ctx = mockCtx();
@@ -96,7 +96,7 @@ test("#3433: dsh OpenAI tool shapes ride full resend; anthropic shapes still con
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc3433-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-inc3433-state-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             __resetIncrementalClientForTests();
             const ctx = mockCtx();
@@ -146,14 +146,14 @@ afterEach(() => { void _settleNativeForTest(); });
 // native-intercept observeRoutedOrigin) before the spawn fallback — keep the
 // grace tiny so the POLL_DEADLINE_MS cap dominates timing. Pinned-path tests
 // override per-test.
-process.env.BILI_ATTACH_EVIDENCE_GRACE_MS = "30";
+process.env.TRILLION_ATTACH_EVIDENCE_GRACE_MS = "30";
 
 // #1365: a dev shell that runs DSH itself exports a live attach target; every
 // suite below must start from a clean slate or it silently binds to the real
 // proxy instead of the mock it set up. withEnv() only restores the keys it was
 // given, so the host values have to go here.
-delete process.env.BILLION_CONTEXT_ATTACH;
-delete process.env.BILLION_CONTEXT_PROXY;
+delete process.env.TRILLION_CONTEXT_ATTACH;
+delete process.env.TRILLION_CONTEXT_PROXY;
 
 import { dshNativeInstalled, isNpmInstallForm, pluginInstall, pluginRemove, pluginStatusAll, selfPackageRoot } from "../src/plugin-install.ts";
 import { DSH_PACKAGE, DSH_PATCH_BEGIN, DSH_PATCH_END, dshBundleInstalled, dshProfileDirs, planDshSpawn, stripDshManagedPatch, stripLegacyManagedBlock, _setDshRunnersForTest, type DshPlan } from "../src/dsh-channel.ts";
@@ -161,21 +161,21 @@ import { LOG_FILE_NAME } from "../src/paths.ts";
 
 test("planNativeDsh: kill-switches > attach > spawn precedence (#941)", () => {
     assert.deepEqual(planNativeDsh({}), { mode: "spawn" });
-    assert.deepEqual(planNativeDsh({ BILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeDsh({ BILI_NATIVE_DSH: "0" }), { mode: "off" });
-    assert.deepEqual(planNativeDsh({ BILI_PROVIDER_REWRITES: "{}" }), { mode: "off" });
-    // a preset BILLION_CONTEXT_PROXY (the `bili dsh` launcher) is an attach
+    assert.deepEqual(planNativeDsh({ TRILLION_CONTEXT_PLUGIN: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeDsh({ TRILLION_NATIVE_DSH: "0" }), { mode: "off" });
+    assert.deepEqual(planNativeDsh({ TRILLION_PROVIDER_REWRITES: "{}" }), { mode: "off" });
+    // a preset TRILLION_CONTEXT_PROXY (the `bili dsh` launcher) is an attach
     // target, not a stand-down
-    assert.deepEqual(planNativeDsh({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:8787" });
-    // explicit BILLION_CONTEXT_ATTACH wins over the preset proxy env
-    assert.deepEqual(planNativeDsh({ BILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999", BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), { mode: "attach", attachOrigin: "http://127.0.0.1:9999" });
-    assert.deepEqual(planNativeDsh({ BILI_NATIVE_DSH: "0", BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), { mode: "off" });
+    assert.deepEqual(planNativeDsh({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787/" }), { mode: "attach", attachOrigin: "http://127.0.0.1:8787" });
+    // explicit TRILLION_CONTEXT_ATTACH wins over the preset proxy env
+    assert.deepEqual(planNativeDsh({ TRILLION_CONTEXT_ATTACH: "http://127.0.0.1:9999", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), { mode: "attach", attachOrigin: "http://127.0.0.1:9999" });
+    assert.deepEqual(planNativeDsh({ TRILLION_NATIVE_DSH: "0", TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), { mode: "off" });
 });
 
 test("shouldBootstrapNativeDsh: spawn-gated by env shape", () => {
     assert.equal(shouldBootstrapNativeDsh({}), true);
-    assert.equal(shouldBootstrapNativeDsh({ BILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), false);
-    assert.equal(shouldBootstrapNativeDsh({ BILI_NATIVE_DSH: "0" }), false);
+    assert.equal(shouldBootstrapNativeDsh({ TRILLION_CONTEXT_PROXY: "http://127.0.0.1:8787" }), false);
+    assert.equal(shouldBootstrapNativeDsh({ TRILLION_NATIVE_DSH: "0" }), false);
 });
 
 // — legacy managed-block migration (#966) ————————————————————————
@@ -718,7 +718,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-apply-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -748,7 +748,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
             const cap = await startMockProxy(calls);
             try {
                 _resetRegisterForTest(cap.origin);
-                process.env.BILLION_CONTEXT_PROXY = cap.origin;
+                process.env.TRILLION_CONTEXT_PROXY = cap.origin;
                 const ctx2 = mockCtx();
                 apply(ctx2);
                 await waitFor(() => ctx2.registeredTools.length === 1, "manifest tool registration (ctx2)");
@@ -761,7 +761,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
             } finally {
                 cap.close();
                 _resetRegisterForTest(proxy.origin);
-                process.env.BILLION_CONTEXT_PROXY = proxy.origin;
+                process.env.TRILLION_CONTEXT_PROXY = proxy.origin;
             }
 
             // /acp prefers the initiator's session, falls back to latest
@@ -785,7 +785,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
 test("#3616 apply() attach mode: a superseded verify landing must not revert the registered origin", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-gen-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             _resetRoutedForTest();
             const callsA: Array<{ conversationId: string; tool: string; args: unknown }> = [];
             let releaseManifest: (() => void) | undefined;
@@ -794,7 +794,7 @@ test("#3616 apply() attach mode: a superseded verify landing must not revert the
             });
             const proxyA = await startMockProxy(callsA, undefined, undefined, undefined, false, undefined, () => manifestGate);
             try {
-                process.env.BILLION_CONTEXT_PROXY = proxyA.origin;
+                process.env.TRILLION_CONTEXT_PROXY = proxyA.origin;
                 _resetRegisterForTest(proxyA.origin);
                 const ctx1 = mockCtx();
                 apply(ctx1);
@@ -806,7 +806,7 @@ test("#3616 apply() attach mode: a superseded verify landing must not revert the
                 const proxyB = await startMockProxy(callsB);
                 try {
                     _resetRegisterForTest(proxyB.origin);
-                    process.env.BILLION_CONTEXT_PROXY = proxyB.origin;
+                    process.env.TRILLION_CONTEXT_PROXY = proxyB.origin;
                     const ctx2 = mockCtx();
                     apply(ctx2);
                     await waitFor(() => ctx2.registeredTools.length === 1, "manifest tool registration (ctx2)");
@@ -845,7 +845,7 @@ test("#3616 apply() attach mode: a superseded verify landing must not revert the
 test("#3616 maybeRetry self-heal: a superseded respawn flight must not bind its stale origin", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-selfheal-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined, BILI_DSH_RECOVERY_INTERVAL_MS: "5", BILI_PROVIDER_REWRITES: undefined, BILLION_CONTEXT_PLUGIN: undefined, BILI_NATIVE_DSH: undefined, BILI_MITM_HOSTS: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined, TRILLION_DSH_RECOVERY_INTERVAL_MS: "5", TRILLION_PROVIDER_REWRITES: undefined, TRILLION_CONTEXT_PLUGIN: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_MITM_HOSTS: undefined }, async () => {
             _resetRegisterForTest(undefined);
             let started = false;
             let release: (() => void) | undefined;
@@ -884,13 +884,13 @@ test("#3616 maybeRetry self-heal: a superseded respawn flight must not bind its 
 test("apply() /acp-cache (#1146): forwards acp_cache bound to the initiator session, falls back to latest", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cache-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const calls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
             const cap = await startMockProxy(calls, (url) =>
                 url.includes("fallback=latest") ? { ok: true, conversationId: "conv-latest", panel: "PANEL-OK" } : undefined);
             try {
                 _resetRegisterForTest(cap.origin);
-                process.env.BILLION_CONTEXT_PROXY = cap.origin;
+                process.env.TRILLION_CONTEXT_PROXY = cap.origin;
                 const ctx = mockCtx();
                 apply(ctx);
                 const cacheCmd = ctx.registeredCommands.find((c) => c.name === "acp-cache");
@@ -926,7 +926,7 @@ test("apply() /acp (#1677): resolves the invoking agent's session id from the ho
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-acp-"));
     const statusUrls: string[] = [];
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const cap = await startMockProxy([], (url) => {
                 statusUrls.push(url);
                 if (url.includes("conversationId=session-inv")) return { ok: true, conversationId: "session-inv", panel: "PANEL-SPECIFIC" };
@@ -935,7 +935,7 @@ test("apply() /acp (#1677): resolves the invoking agent's session id from the ho
             });
             try {
                 _resetRegisterForTest(cap.origin);
-                process.env.BILLION_CONTEXT_PROXY = cap.origin;
+                process.env.TRILLION_CONTEXT_PROXY = cap.origin;
                 const ctx = mockCtx();
                 apply(ctx);
                 const acpCmd = ctx.registeredCommands.find((c) => c.name === "acp");
@@ -965,13 +965,13 @@ test("apply() /acp (#1677): resolves the invoking agent's session id from the ho
 test("apply() /acp-cache (#1677): binds acp_cache to the invoking agent's session id from the invocation", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-cache-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const calls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
             const cap = await startMockProxy(calls, (url) =>
                 url.includes("fallback=latest") ? { ok: true, conversationId: "conv-latest", panel: "PANEL-OK" } : undefined);
             try {
                 _resetRegisterForTest(cap.origin);
-                process.env.BILLION_CONTEXT_PROXY = cap.origin;
+                process.env.TRILLION_CONTEXT_PROXY = cap.origin;
                 const ctx = mockCtx();
                 apply(ctx);
                 const cacheCmd = ctx.registeredCommands.find((c) => c.name === "acp-cache");
@@ -999,7 +999,7 @@ test("apply() /acp (#1677): invocation wins over ALS attribution; unresolvable s
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1677-prio-"));
     const statusUrls: string[] = [];
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             const cap = await startMockProxy([], (url) => {
                 statusUrls.push(url);
                 if (url.includes("conversationId=session-inv")) return { ok: true, conversationId: "session-inv", panel: "PANEL-INVOKE" };
@@ -1009,7 +1009,7 @@ test("apply() /acp (#1677): invocation wins over ALS attribution; unresolvable s
             });
             try {
                 _resetRegisterForTest(cap.origin);
-                process.env.BILLION_CONTEXT_PROXY = cap.origin;
+                process.env.TRILLION_CONTEXT_PROXY = cap.origin;
                 const ctx = mockCtx();
                 apply(ctx);
                 const acpCmd = ctx.registeredCommands.find((c) => c.name === "acp");
@@ -1056,14 +1056,14 @@ test("apply() /acp (#1677): invocation wins over ALS attribution; unresolvable s
 test("apply() /acp-cache (#1146): unreachable proxy reports an error", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cache-down-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             // healthy attach first (so register.base is set), then kill the
             // proxy before the handler runs — a dead preset would instead
             // trigger the #983 spawn fallback, which this test does not want
             const proxy = await startMockProxy([]);
             try {
                 _resetRegisterForTest(proxy.origin);
-                process.env.BILLION_CONTEXT_PROXY = proxy.origin;
+                process.env.TRILLION_CONTEXT_PROXY = proxy.origin;
                 const ctx = mockCtx();
                 apply(ctx);
                 await waitFor(() => ctx.registeredTools.length === 1, "tool registration");
@@ -1092,7 +1092,7 @@ test("apply() inactive-context registration failure is silent and terminal (dsh 
         errors.push(args.map(String).join(" "));
     };
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // simulate cordis teardown: the plugin context is inactive, so
@@ -1125,7 +1125,7 @@ test("apply() is a no-op under the kill switches", async () => {
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-off-"));
     try {
         _resetDshCompactionVerdictForTest();
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PLUGIN: "0" }, () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PLUGIN: "0" }, () => {
             _resetRegisterForTest(undefined);
             const ctx = mockCtx();
             apply(ctx);
@@ -1162,7 +1162,7 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
     // bootstrap child process after teardown; undefined keeps it base-less.
     _setSpawnForTest(async () => undefined);
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetWebProfileWarningForTest();
             const ctx = mockCtx();
@@ -1255,7 +1255,7 @@ test("#3806 apply(): a degraded web profile alarms loudly instead of the silent 
         : [];
     _setSpawnForTest(async () => undefined);
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetWebProfileWarningForTest();
             const bare: Parameters<typeof apply>[0] = {
@@ -1295,7 +1295,7 @@ test("#5686 P0-2 apply(): a degraded NON-WEB profile alarms loudly too (no silen
         : [];
     _setSpawnForTest(async () => undefined);
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetWebProfileWarningForTest();
             // headless profile (desktop app-in-bundle shape: no @deepseek-ai/*
@@ -1332,7 +1332,7 @@ test("#3354/#3662 apply(): declares lane ownership instead of registering the ov
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-cd-"));
     try {
         _resetDshCompactionVerdictForTest();
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -1357,7 +1357,7 @@ test("apply() runtime-info (#955): model services stamp model/window/max-output 
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-ri-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             ctx.setModelServices(
@@ -1397,7 +1397,7 @@ test("apply() runtime-info (#956): a mid-resolve model switch discards the stale
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-race-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // mutable live selection: A at startup, switched to B mid-resolve
@@ -1443,7 +1443,7 @@ test("apply() runtime-info (#1812): a failed window resolve retries after the co
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-retry-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, BILI_MODEL_INFO_RETRY_MS: "1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_MODEL_INFO_RETRY_MS: "1" }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // boot race: the first two resolves fail (catalog still loading);
@@ -1506,7 +1506,7 @@ test("apply() runtime-info (#1942): binds resolveModelInfo to its service receiv
         }
     }
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, BILI_MODEL_INFO_RETRY_MS: "1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, TRILLION_MODEL_INFO_RETRY_MS: "1" }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             ctx.setModelServices(new LlmService(), { currentSelection: () => ({ provider: "workbuddy", model: "space-bunny" }) });
@@ -1541,7 +1541,7 @@ test("apply() runtime-info (#2381): stamps the session's own model/window from i
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-sess-model-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             const resolved: Array<{ provider: string; model: string }> = [];
@@ -1585,7 +1585,7 @@ test("apply() runtime-info (#2381): per-key cache — switching sessions re-stam
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-perkey-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             let callsA = 0;
@@ -1636,7 +1636,7 @@ test("apply() runtime-info (#2381): a missing or throwing session requestHeader 
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-fallback-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             ctx.setModelServices(
@@ -1681,7 +1681,7 @@ test("apply() /acp pre-first-request (#955): renders the runtime-table entry bef
     const proxy = await startMockProxy([], (url) => (url.includes("conversationId=dsh&fallback=latest") ? pre : undefined));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-pre-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -1722,7 +1722,7 @@ test("#983 apply() attach mode: a dead preset falls back to a spawned proxy and 
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983a-state-"));
     try {
         // port 1 on loopback: connection refused immediately — a stale preset
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:1", XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1", XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const ctx = mockCtx();
             apply(ctx);
@@ -1734,7 +1734,7 @@ test("#983 apply() attach mode: a dead preset falls back to a spawned proxy and 
             assert.match(logContent, /attach target http:\/\/127\.0\.0\.1:1 is not healthy — falling back to a spawned proxy/);
             assert.equal(errors.filter((e) => e.includes("not healthy")).length, 0, "#2831: must not reach the terminal surface");
             // …and the env is unfrozen so a later re-apply plans spawn, not attach
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, undefined);
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, undefined);
             // tools are live against the fallback origin
             const out = await ctx.registeredTools[0].execute({ summary: "s" }, { agent: { session: { id: "s983" } } });
             assert.equal(out, "compressed 42 tokens");
@@ -1760,13 +1760,13 @@ test("#983 apply() attach mode: a healthy preset attaches without any spawn", as
     });
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983b-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
             await waitFor(() => ctx.registeredTools.length === 1, "attach tool registration");
             assert.equal(spawnCalls, 0);
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, proxy.origin);
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, proxy.origin);
         });
     } finally {
         _setSpawnForTest(undefined);
@@ -1787,7 +1787,7 @@ test("#983 maybeRetry self-heals a base-less register after a failed respawn", a
     });
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-983c-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const ctx = mockCtx();
             apply(ctx);
@@ -1843,7 +1843,7 @@ test("#983 slow preset probe: a late landing never clobbers the self-healed regi
     }) as typeof fetch;
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1783-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const ctx = mockCtx();
             apply(ctx);
@@ -1887,7 +1887,7 @@ test("#983 late spawn landing clears the back-off armed against the stale preset
     });
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1783b-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1" }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const ctx = mockCtx();
             apply(ctx);
@@ -1915,7 +1915,7 @@ test("#1117 apply() installs takeoverGate keyed on currentInitiator attribution"
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1117-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1117-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -1950,7 +1950,7 @@ test("#1158 apply() gate refusal logs each endpoint once per process with attrib
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2005,7 +2005,7 @@ test("#1158 L2 gate three-state: thrown attribution is a distinct state; counts 
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158e-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1158e-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2084,7 +2084,7 @@ test("#2924 gate `threw` attribution: bounded settle-retry recovers and CLAIMS t
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924a-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924a-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2122,7 +2122,7 @@ test("#2924 gate `threw` persists: provably-oversized body refuses LOCALLY, ever
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924b-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-2924b-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // Wire the model services the way a real host would — the gate's
@@ -2194,7 +2194,7 @@ test("#4068 gate `none` oversize arm: an unattributed body that provably cannot 
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4068-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4068-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // No initiator wired → attributionOf answers `none`: the #1117
@@ -2260,7 +2260,7 @@ test("#5613 gate DIRECT-send visibility: a continuous leak loop is logged on a b
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5613-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5613-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // No initiator wired → every request is an agentless `none`
@@ -2309,7 +2309,7 @@ test("#4111 gate oversize arms are media-aware: a base64-heavy body the raw byte
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4111-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4111-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             // Same scaffolding as #4068: no initiator → `none` attribution;
@@ -2459,7 +2459,7 @@ test("#3581 gate degradation reports event-driven; give-up latch stops pointless
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581a-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581a-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetAttributionHealthForTest();
             const ctx = mockCtx();
@@ -2524,7 +2524,7 @@ test("#3581 recovery clears the episode, re-arms settle-retry, and reports ok", 
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581b-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3581b-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetAttributionHealthForTest();
             const ctx = mockCtx();
@@ -2591,11 +2591,11 @@ test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bil
     let srv: http.Server | undefined;
     try {
         await withEnv({
-            BILI_SESSIONS_DIR: path.join(base, "sessions"),
-            BILI_CONFIG_FILE: path.join(base, "absent-config.json"),
+            TRILLION_SESSIONS_DIR: path.join(base, "sessions"),
+            TRILLION_CONFIG_FILE: path.join(base, "absent-config.json"),
             XDG_CACHE_HOME: path.join(base, "cache"),
             XDG_STATE_HOME: stateHome,
-            BILI_PERSIST_ZSTD: "0",
+            TRILLION_PERSIST_ZSTD: "0",
         }, async () => {
             srv = await startServer({
                 port: 0,
@@ -2623,7 +2623,7 @@ test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bil
             await once(srv, "listening");
             const port = (srv.address() as { port: number }).port;
             const origin = `http://127.0.0.1:${port}`;
-            await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: origin, XDG_STATE_HOME: stateHome }, async () => {
+            await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin, XDG_STATE_HOME: stateHome }, async () => {
                 _resetRoutedForTest();
                 _resetRegisterForTest(origin);
                 _resetAttributionHealthForTest();
@@ -2676,7 +2676,7 @@ test("#3651 owner contract: agentless `none` lanes NEVER report; none→threw fl
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3651a-state-"));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-3651a-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetAttributionHealthForTest();
             const ctx = mockCtx();
@@ -2739,7 +2739,7 @@ test("#1158 apply() persists bootstrap failures to bili.log (GUI stderr is invis
         errs.push(args.map(String).join(" "));
     };
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: "http://127.0.0.1:1", XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: "http://127.0.0.1:1", XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest("http://127.0.0.1:1");
             const ctx = mockCtx();
             apply(ctx);
@@ -2814,7 +2814,7 @@ test("#1130 apply() attach mode: runtime death of the shared proxy re-probes and
     try {
         // terminal B attached to terminal A's launcher proxy at startup —
         // live preset, no spawn
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: shared.origin, XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: shared.origin, XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(shared.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2835,7 +2835,7 @@ test("#1130 apply() attach mode: runtime death of the shared proxy re-probes and
             assert.match(logContent, /attach target .* is not healthy — falling back to a spawned proxy/);
             assert.equal(errors.filter((e) => e.includes("not healthy")).length, 0, "#2831: must not reach the terminal surface");
             // the preset env is unfrozen so a later re-apply plans spawn, not attach
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, undefined);
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, undefined);
             // registered tools read the LIVE base — they now forward to the
             // fallback origin without any re-registration
             const out = await ctx.registeredTools[0].execute({ summary: "s" }, { agent: { session: { id: "s1130" } } });
@@ -2876,7 +2876,7 @@ test("#1365 apply() attach mode: routed evidence pins the channel — a transien
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365a-"));
     let upTimer: NodeJS.Timeout | undefined;
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin }, async () => {
             _resetRegisterForTest(origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2890,7 +2890,7 @@ test("#1365 apply() attach mode: routed evidence pins the channel — a transien
             clearTimeout(upTimer);
             await up;
             assert.equal(spawnCalls, 0, "no second instance may be spawned over a pinned channel");
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, origin, "the user's target stays frozen");
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, origin, "the user's target stays frozen");
             const out = await ctx.registeredTools[0].execute({ summary: "s" }, { agent: { session: { id: "s1365a" } } });
             assert.equal(out, "compressed 42 tokens");
             assert.deepEqual(toolCalls, [{ conversationId: "s1365a", tool: "compress", args: { summary: "s" }, nativeCaller: true }]);
@@ -2923,7 +2923,7 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365b-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365b-state-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: origin, BILI_ATTACH_HEALTH_DEADLINE_MS: "150", XDG_STATE_HOME: stateHome }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin, TRILLION_ATTACH_HEALTH_DEADLINE_MS: "150", XDG_STATE_HOME: stateHome }, async () => {
             _resetRegisterForTest(origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -2937,7 +2937,7 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
             }
             assert.equal(errors.filter((e) => e.includes("second instance")).length, 0, "#2831: must not reach the terminal surface");
             assert.equal(spawnCalls, 0);
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, origin, "the pinned target env must survive");
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, origin, "the pinned target env must survive");
             assert.equal(ctx.registeredTools.length, 0);
             // the external manager restarts the proxy → the next model request re-probes and self-heals
             await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", () => resolve()));
@@ -2961,7 +2961,7 @@ test("#1365 apply() attach mode: routed evidence + persistently dead target — 
     }
 });
 
-test("#1365 explicit BILLION_CONTEXT_ATTACH remains the tool endpoint when the routed model origin denies the plugin manifest", async () => {
+test("#1365 explicit TRILLION_CONTEXT_ATTACH remains the tool endpoint when the routed model origin denies the plugin manifest", async () => {
     const toolCalls: Array<{ conversationId: string; tool: string; args: unknown }> = [];
     const attach = await startMockProxy(toolCalls);
     let modelManifestRequests = 0;
@@ -2984,7 +2984,7 @@ test("#1365 explicit BILLION_CONTEXT_ATTACH remains the tool endpoint when the r
     });
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365-explicit-attach-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_ATTACH: attach.origin, BILLION_CONTEXT_PROXY: undefined, BILI_ATTACH_HEALTH_DEADLINE_MS: "40" }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_ATTACH: attach.origin, TRILLION_CONTEXT_PROXY: undefined, TRILLION_ATTACH_HEALTH_DEADLINE_MS: "40" }, async () => {
             _resetRegisterForTest(attach.origin);
             _resetRoutedForTest();
             _noteRoutedForTest(`${modelOrigin}/bili/${R1365_UPSTREAM}`);
@@ -3012,7 +3012,7 @@ test("#4894 declaredWindowForDirect: session model beats global default; unknown
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4894-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             class Llm4894 {
@@ -3052,7 +3052,7 @@ test("#4894 declaredWindowForDirect: no model services at all → undefined (fai
     const proxy = await startMockProxy([]);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-4894b-home-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -3087,7 +3087,7 @@ test("explicit attach keeps the DSH tool base when a late routed model origin de
     const modelOrigin = `http://127.0.0.1:${(modelServer.address() as { port: number }).port}`;
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-explicit-attach-late-route-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_ATTACH: attach.origin, BILLION_CONTEXT_PROXY: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_ATTACH: attach.origin, TRILLION_CONTEXT_PROXY: undefined }, async () => {
             _resetRegisterForTest(attach.origin);
             _resetRoutedForTest();
             const ctx = mockCtx();
@@ -3115,7 +3115,7 @@ test("#2604: session/title events push the host name to /__bili/plugin/session-n
     const proxy = await startMockProxy([], undefined, names);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetTitlesForTest();
             const ctx = mockCtx();
@@ -3155,7 +3155,7 @@ test("#2604: a failed title POST re-arms the dedup so the next event retries", a
     const proxy = await startMockProxy([], undefined, names, 500);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetTitlesForTest();
             const ctx = mockCtx();
@@ -3182,7 +3182,7 @@ test("#2604: live sessions seed their folded title at boot; resumed sids re-labe
     const proxy = await startMockProxy([], undefined, names);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetTitlesForTest();
             const ctx = mockCtx();
@@ -3225,7 +3225,7 @@ test("#2604: without the dsh-session services the channel degrades silently; eve
     const proxy = await startMockProxy([], undefined, names);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin }, async () => {
             _resetRegisterForTest(proxy.origin);
             _resetTitlesForTest();
             const ctx = mockCtx();
@@ -3257,7 +3257,7 @@ test("#2604: a base transition re-arms the dedup — the replacement proxy re-le
     const proxyB = await startMockProxy([], undefined, namesB);
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-title-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxyA.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxyA.origin }, async () => {
             _resetRegisterForTest(proxyA.origin);
             _resetTitlesForTest();
             const ctx = mockCtx();
@@ -3270,7 +3270,7 @@ test("#2604: a base transition re-arms the dedup — the replacement proxy re-le
             // the owning proxy was replaced (respawn/rebind): the fresh base
             // keys a fresh dedup namespace, so the next event lands on B
             _resetRegisterForTest(proxyB.origin);
-            process.env.BILLION_CONTEXT_PROXY = proxyB.origin;
+            process.env.TRILLION_CONTEXT_PROXY = proxyB.origin;
             ctx.emit("session/event", { id: "s-b" }, { type: "session/title", data: { title: "Shared", messageSeqs: [1], source: { kind: "user" } } });
             await waitFor(() => namesB.length === 1, "POST to B");
             assert.deepEqual(namesB[0], { conversationId: "s-b", name: "Shared" });
@@ -3291,7 +3291,7 @@ test("#1365 apply() attach mode: late routed evidence rebinds the bili tools to 
     const b = await startMockProxy(bCalls, () => ({ panel: "PANEL-B" }));
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365c-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: a.origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: a.origin }, async () => {
             _resetRegisterForTest(a.origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -3335,7 +3335,7 @@ test("#1365 apply() attach mode: runtime death with routed evidence — waits th
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-1365d-"));
     let upTimer: NodeJS.Timeout | undefined;
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: origin }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: origin }, async () => {
             _resetRegisterForTest(origin);
             const ctx = mockCtx();
             apply(ctx);
@@ -3355,7 +3355,7 @@ test("#1365 apply() attach mode: runtime death with routed evidence — waits th
             await up;
             assert.equal(recovered, origin, "recovery lands back on the pinned origin");
             assert.equal(spawnCalls, 0);
-            assert.equal(process.env.BILLION_CONTEXT_PROXY, origin);
+            assert.equal(process.env.TRILLION_CONTEXT_PROXY, origin);
             const out = await ctx.registeredTools[0].execute({ summary: "s" }, { agent: { session: { id: "s1365d" } } });
             assert.equal(out, "compressed 42 tokens");
             assert.deepEqual(toolCalls, [{ conversationId: "s1365d", tool: "compress", args: { summary: "s" }, nativeCaller: true }]);
@@ -3406,7 +3406,7 @@ test("#5792: dsh pre-send chain parses the request body once per request", async
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5792-"));
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "bili-dsh-5792-state-"));
     try {
-        await withEnv({ DSH_HOME: home, BILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, BILI_PROVIDER_REWRITES: undefined, BILI_NATIVE_DSH: undefined, BILLION_CONTEXT_PLUGIN: undefined }, async () => {
+        await withEnv({ DSH_HOME: home, TRILLION_CONTEXT_PROXY: proxy.origin, XDG_STATE_HOME: stateHome, TRILLION_PROVIDER_REWRITES: undefined, TRILLION_NATIVE_DSH: undefined, TRILLION_CONTEXT_PLUGIN: undefined }, async () => {
             _resetRegisterForTest(proxy.origin);
             __resetIncrementalClientForTests();
             const ctx = mockCtx();

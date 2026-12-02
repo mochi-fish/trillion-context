@@ -24,7 +24,7 @@ process.env.NODE_ENV = "test";
 
 const xdgRoot = mkdtempSync(path.join(tmpdir(), "bc-fish-truncate-usage-"));
 process.env.XDG_CONFIG_HOME = path.join(xdgRoot, "config");
-delete process.env.BILI_CONFIG_FILE;
+delete process.env.TRILLION_CONFIG_FILE;
 
 const { defaultConfig, createCore, createInitialState } = await import("acp-kernel");
 const { startServer, effectiveTokenCount } = await import("../src/server.ts");

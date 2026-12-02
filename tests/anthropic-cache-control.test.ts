@@ -224,9 +224,9 @@ test("#1637: client-managed cache_control wins — bili adds no breakpoints", as
     }
 });
 
-test("#1637: BILI_NO_CACHE_CONTROL=1 disables all stamping", async () => {
-    const prev = process.env.BILI_NO_CACHE_CONTROL;
-    process.env.BILI_NO_CACHE_CONTROL = "1";
+test("#1637: TRILLION_NO_CACHE_CONTROL=1 disables all stamping", async () => {
+    const prev = process.env.TRILLION_NO_CACHE_CONTROL;
+    process.env.TRILLION_NO_CACHE_CONTROL = "1";
     const rig = await startRig();
     try {
         await postModel(rig, "sess-1637-d", [{ role: "user", content: "hello" }]);
@@ -235,8 +235,8 @@ test("#1637: BILI_NO_CACHE_CONTROL=1 disables all stamping", async () => {
         assert.equal(marks.system + marks.messages.length, 0, "no breakpoints anywhere");
     } finally {
         await rig.closeAll();
-        if (prev === undefined) delete process.env.BILI_NO_CACHE_CONTROL;
-        else process.env.BILI_NO_CACHE_CONTROL = prev;
+        if (prev === undefined) delete process.env.TRILLION_NO_CACHE_CONTROL;
+        else process.env.TRILLION_NO_CACHE_CONTROL = prev;
     }
 });
 

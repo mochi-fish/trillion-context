@@ -58,7 +58,7 @@ interface Harness {
 async function harness(storageMode: "full" | "legacy", opts: HarnessOpts = {}): Promise<Harness> {
     const dir = mkdtempSync(join(testRoot, "run-"));
     for (const key of ["XDG_STATE_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME", "XDG_CONFIG_HOME"]) process.env[key] = dir;
-    process.env.BILI_STORAGE_UNIFIED = storageMode === "full" ? "full" : "legacy";
+    process.env.TRILLION_STORAGE_UNIFIED = storageMode === "full" ? "full" : "legacy";
     _resetSessionsForTest();
     _resetPluginStateForTest();
     resetToolRingForTest();
@@ -211,7 +211,7 @@ test("threads lane claims the turn before the #2648 global-scope stand-down (#28
 });
 
 test("threads lane: over-window continue is reforged into a fresh create (summary + tail ring + delta)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000 });
     try {
         // Seed a thread past the tiny window: 3 user turns ≈ 1500 tok each.
@@ -247,13 +247,13 @@ test("threads lane: over-window continue is reforged into a fresh create (summar
         assert.ok((mirror.meta?.foldedBefore ?? 0) > 0, "fold point recorded in the mirror");
         assert.match(String(mirror.meta?.foldedSummary ?? ""), /SUMMARY-1/);
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
 
 test("threads lane: post-reforge continue passes through (budget below the window again)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000 });
     try {
         await h.post(createBody([
@@ -273,7 +273,7 @@ test("threads lane: post-reforge continue passes through (budget below the windo
         assert.equal(next.thread?.type, "continue", "plain continue, no re-reforge");
         assert.equal(next.messages?.length, 1);
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
@@ -301,7 +301,7 @@ test("threads lane: rollout off keeps over-window continues untouched (no side-c
 });
 
 test("threads lane: legacy-only storage degrades to pure passthrough (no mirror, no reforge)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("legacy", { window: 5000 });
     try {
         await h.post(createBody([
@@ -318,13 +318,13 @@ test("threads lane: legacy-only storage degrades to pure passthrough (no mirror,
         const next = h.forwarded.at(-1) as { thread?: { type?: string } };
         assert.equal(next.thread?.type, "continue", "continue forwarded as-is even over budget");
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
 
 test("threads lane: summary side-call failure fails open (continue forwarded unchanged)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000, failFirstSideCall: true });
     try {
         await h.post(createBody([
@@ -340,13 +340,13 @@ test("threads lane: summary side-call failure fails open (continue forwarded unc
         assert.equal(next.thread?.type, "continue", "fail-open: the client's continue reached the upstream untouched");
         assert.equal(next.messages?.length, 1);
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
 
 test("threads lane: repeated side-call failures cool down instead of re-uploading every continue (#3569)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000, failFirstSideCall: true });
     try {
         await h.post(createBody([
@@ -370,13 +370,13 @@ test("threads lane: repeated side-call failures cool down instead of re-uploadin
         assert.equal(next.thread?.type, "continue", "fail-open still holds while cooling down");
         assert.equal(next.messages?.length, 1);
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
 
 test("threads lane: a 404 from the summary side-call fails open and cools down (#3617-B)", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000, failFirstSideCall: true, sideCallFailStatus: 404 });
     try {
         await h.post(createBody([
@@ -398,13 +398,13 @@ test("threads lane: a 404 from the summary side-call fails open and cools down (
         assert.equal(r2.status, 200);
         assert.equal(h.forwarded.length, before2 + 1, "cooldown holds after a 404 too: no doomed retry re-uploading the transcript");
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });
 
 test("threads lane: a re-create under the same session id resets bili's own fold tracking", async () => {
-    process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
+    process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE = "1";
     const h = await harness("full", { window: 5000 });
     try {
         await h.post(createBody([
@@ -424,7 +424,7 @@ test("threads lane: a re-create under the same session id resets bili's own fold
         assert.equal(afterRecreate.meta?.foldedSummary, undefined, "re-create drops the stale summary");
         assert.equal(afterRecreate.meta?.count, 4, "mirror holds only the fresh snapshot");
     } finally {
-        delete process.env.BILI_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
+        delete process.env.TRILLION_ROLLOUT_ANTHROPIC_THREADS_REFORGE;
         await h.close();
     }
 });

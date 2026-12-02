@@ -275,7 +275,7 @@ describe("#4580 shim: claudecode/toolUseId forwards as body toolCallId", () => {
         });
         await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
         const port = (server.address() as { port: number }).port;
-        process.env.BILI_MCP_PROXY = `http://127.0.0.1:${port}`;
+        process.env.TRILLION_MCP_PROXY = `http://127.0.0.1:${port}`;
         try {
             const { forwardTool: shimForward } = await import("../src/mcp.ts");
             const out = await shimForward("acp_status", {}, 2_000, "conv-bound-root", false, "toolu_fwd_1");
@@ -285,7 +285,7 @@ describe("#4580 shim: claudecode/toolUseId forwards as body toolCallId", () => {
             assert.equal(posts[0]?.conversationId, "conv-bound-root");
             assert.equal(posts[0]?.nativeCaller, undefined, "id forwarding alone must not claim native authority");
         } finally {
-            delete process.env.BILI_MCP_PROXY;
+            delete process.env.TRILLION_MCP_PROXY;
             await new Promise<void>((resolve) => server.close(() => resolve()));
         }
     });
