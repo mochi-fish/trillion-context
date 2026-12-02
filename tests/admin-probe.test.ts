@@ -113,6 +113,14 @@ function absoluteGet(port: number, targetUrl: string, hostHeader: string): Promi
     return promise;
 }
 
+/** #6334: send an ORIGIN-form request (the browser-fetch
+ *  shape) with an explicit Host header over a fresh loopback socket — the
+ *  DNS-rebinding topology: the socket arrives from 127.0.0.1 but the Host
+ *  names the attacker's rebound domain. */
+function originGet(port: number, reqPath: string, hostHeader: string): Promise<{ status: number; body: string }> {
+    return absoluteGet(port, reqPath, hostHeader);
+}
+
 async function makeTrillion(): Promise<http.Server> {
     const opts: ProxyOptions = {
         port: 0,
@@ -191,6 +199,32 @@ test("integration: absolute-form management probes answer with real health state
         const byName = await absoluteGet(port1, `http://localhost:${port2}/__bili/health`, `localhost:${port2}`);
         assert.equal(byName.status, 403, "hostname-targeted cross-instance probe keeps the tunnel marker");
         assert.match(byName.body, /management endpoints are not reachable through the trillion tunnel/);
+
+        // #6334 REBINDING shape: a page on evil.example rebound
+        // to 127.0.0.1. The socket arrives from loopback (the victim's own
+        // machine) and the tunnel target is a loopback IP literal on a
+        // management path, so all three #1073 conditions hold — but the INBOUND
+        // Host names the attacker's domain. Before the fix the socket-only check
+        // stripped the marker and P2 served its management plane; now the marker
+        // stays and P2 refuses. Both tunnel prefixes and both management
+        // prefixes are the same route.
+        for (const [prefix, admin] of [["/bili/", "/__bili/"], ["/trillion/", "/__trillion/"], ["/bili/", "/__trillion/"]] as const) {
+            const rebind = await originGet(port1, `${prefix}http://127.0.0.1:${port2}${admin}health`, `evil.example:${port1}`);
+            assert.equal(rebind.status, 403, `rebinding-shape tunnel request ${prefix}…${admin} must keep the marker (got ${rebind.status}: ${rebind.body})`);
+            assert.match(rebind.body, /management endpoints are not reachable through the trillion tunnel/);
+            assert.doesNotMatch(rebind.body, new RegExp(id2), "the sibling's instance id did not leak");
+        }
+        const rebindConfig = await originGet(port1, `/bili/http://127.0.0.1:${port2}/__bili/config`, `127.0.0.1.nip.io:${port1}`);
+        assert.equal(rebindConfig.status, 403, `a rebound name that resolves to loopback is still a name (got ${rebindConfig.status})`);
+
+        // Control: the SAME loopback-socket + loopback-literal target + admin
+        // path, but with a loopback Host (the legitimate inter-instance probe) —
+        // the exemption still applies and P2 serves it.
+        const legitProbe = await originGet(port1, `/bili/http://127.0.0.1:${port2}/__bili/health`, `127.0.0.1:${port1}`);
+        assert.equal(legitProbe.status, 200, `loopback-Host inter-instance probe must stay unmarked (got ${legitProbe.status}: ${legitProbe.body})`);
+        assert.equal(JSON.parse(legitProbe.body).instanceId, id2, "reached the TARGET instance, not the relay");
+        const legitByName = await originGet(port1, `/trillion/http://127.0.0.1:${port2}/__trillion/health`, `localhost:${port1}`);
+        assert.equal(legitByName.status, 200, `localhost Host is a loopback name too (got ${legitByName.status}: ${legitByName.body})`);
     } finally {
         process.env.TRILLION_CONFIG_FILE = prevConfig;
         p1.closeAllConnections?.();
