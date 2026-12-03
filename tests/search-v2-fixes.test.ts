@@ -340,7 +340,11 @@ test("RC-4: one huge block yields to the event loop inside the block", async () 
     console.log(`[rc4] windows=${cp?.windows.length} ticks=${ticks} maxGap=${maxGap}ms builtMs=${cp?.builtMs}`);
     assert.ok(cp && cp.windows.length >= 1600, `windows ${cp?.windows.length}`);
     assert.ok(ticks >= 4, `ticks ${ticks}`);
-    assert.ok(maxGap < 100, `longest stretch without yielding: ${maxGap} ms`);
+    // 门槛按这一次构建用了多久算：GitHub 的机器比本机慢一半上下，写死 100 ms 在 windows 上偶尔过不去（119 ms，
+    // 那次一共建了 511 ms）。量过：块内照常让出时最长一段占整次的 17–29%（本机 30–52 ms、CI 77–119 ms），
+    // 拿掉块内那一处让出时占 62–72%（本机 106–128 ms）；45% 在两者中间，最少给 60 ms（机器再快，GC 停一下也不至于误报）
+    const gapBudget = Math.max(60, (cp?.builtMs ?? 0) * 0.45);
+    assert.ok(maxGap < gapBudget, `longest stretch without yielding: ${maxGap} ms (budget ${Math.round(gapBudget)} ms of ${cp?.builtMs} ms built)`);
     clearSearchCorpora();
 });
 
