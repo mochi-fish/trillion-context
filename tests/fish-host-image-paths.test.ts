@@ -392,7 +392,9 @@ function imageHistory(home: string, shas: Record<string, string>, labels: readon
         msgs.push({ role: "user", content: [{ type: "text", text: `兔：第 ${i} 张，帮我看看。` + "背景说明。".repeat(30) }] });
         msgs.push({ role: "assistant", content: [{ type: "tool_use", id: `toolu_${i}`, name: "read_image", input: { path: `p${i}.png` } }] });
         const sha = label === null ? shaOf(`temp-${i}`) : shas[label]!;
-        const where = label === null ? path.join(opts.tempDir ?? tmpdir(), `shot-${i}.png`) : media(`p${i}.png`);
+        // 临时目录取 realpath：宿主写进结果头的是平常的长路径；tmpdir() 在 GitHub 的 Windows 机器上是 8.3 短名（RUNNER~1），
+        // 那种写法代码有意按「认不出」算（plainAbsolute），拿它当临时目录的样子就测不到「临时目录」这一支
+        const where = label === null ? path.join(opts.tempDir ?? realpathSync.native(tmpdir()), `shot-${i}.png`) : media(`p${i}.png`);
         msgs.push({ role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${i}`, content: [
             { type: "text", text: envelope(where) },
             { type: "text", text: handleText(sha, hostObj(home, sha)) },

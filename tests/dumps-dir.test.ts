@@ -64,7 +64,9 @@ test("dumpsDir: default is under ~/.local/state/billion-context/dumps (no raw $H
         process.env.HOME = fakeHome;
         process.env.USERPROFILE = fakeHome;
         assert.equal(dumpsDir(), path.join(homedir(), ".local", "state", "trillion-context", "dumps"));
-        assert.ok(!dumpsDir().startsWith("/tmp"), "must not fall back to /tmp");
+        // the fake home itself lives under tmpdir() (which is /tmp on Linux CI), so check that the answer
+        // stays under the home rather than testing for a "/tmp" prefix
+        assert.ok(dumpsDir().startsWith(fakeHome + path.sep), "must stay under the home (no /tmp fallback)");
     } finally {
         restoreEnv(prev);
         if (prevHome === undefined) delete process.env.HOME; else process.env.HOME = prevHome;
