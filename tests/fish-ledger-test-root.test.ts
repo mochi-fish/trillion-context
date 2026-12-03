@@ -146,26 +146,31 @@ async function startProxy(sandbox: string, envOver: Record<string, string | unde
     }
 }
 
-test("a real DSH-lane proxy started the #4977 way (HOME swapped, USERPROFILE not) never touches the USERPROFILE ledger", { timeout: 240_000 }, async () => {
+// os.homedir() follows USERPROFILE on Windows and HOME elsewhere. The stand-in for the developer's real home rides on
+// whichever of the two the child's os.homedir() follows: on Windows that is #4977's hole (HOME swapped, USERPROFILE
+// not); elsewhere HOME IS the home, so the stand-in replaces the sandbox HOME and the two locks are what keep it clean.
+const REAL_HOME_VAR = process.platform === "win32" ? "USERPROFILE" : "HOME";
+
+test("a real DSH-lane proxy started the #4977 way never touches the real-home ledger (USERPROFILE on Windows, HOME elsewhere)", { timeout: 240_000 }, async () => {
     const sandbox = mkdtempSync(path.join(tmpdir(), "fish-ledger-4977-"));
     try {
-        // USERPROFILE stands in for the developer's real home after P0b: a complete root with proxy/enabled
+        // REAL_HOME_VAR stands in for the developer's real home after P0b: a complete root with proxy/enabled
         const fakeReal = path.join(sandbox, "fake-real-home");
         const liveRoot = path.join(fakeReal, ".dsh-fish-ledger");
         makeLiveLikeRoot(liveRoot);
         const before = listTree(liveRoot);
         // a. exactly #4977's shape: inherits the preload's FISH_LEDGER_DIR, NODE_ENV=test, NODE_TEST_CONTEXT removed
-        const a = await startProxy(path.join(sandbox, "a"), { NODE_ENV: "test", NODE_TEST_CONTEXT: undefined, USERPROFILE: fakeReal });
+        const a = await startProxy(path.join(sandbox, "a"), { NODE_ENV: "test", NODE_TEST_CONTEXT: undefined, [REAL_HOME_VAR]: fakeReal });
         assert.equal(a.state, "no-root", JSON.stringify(a));
-        assert.deepEqual(listTree(liveRoot), before, "(a) not one file appeared in the USERPROFILE ledger");
+        assert.deepEqual(listTree(liveRoot), before, "(a) not one file appeared in the real-home ledger");
         // b. a test that dropped FISH_LEDGER_DIR but runs with NODE_ENV=test: the test guard
-        const b = await startProxy(path.join(sandbox, "b"), { NODE_ENV: "test", NODE_TEST_CONTEXT: undefined, FISH_LEDGER_DIR: undefined, USERPROFILE: fakeReal });
+        const b = await startProxy(path.join(sandbox, "b"), { NODE_ENV: "test", NODE_TEST_CONTEXT: undefined, FISH_LEDGER_DIR: undefined, [REAL_HOME_VAR]: fakeReal });
         assert.deepEqual(b, { state: "no-root", reason: "test" });
-        assert.deepEqual(listTree(liveRoot), before, "(b) not one file appeared in the USERPROFILE ledger");
-        // c. control (the hole the two locks close): neither lock → the child resolves USERPROFILE and writes there
-        const c = await startProxy(path.join(sandbox, "c"), { NODE_ENV: undefined, NODE_TEST_CONTEXT: undefined, FISH_LEDGER_DIR: undefined, USERPROFILE: fakeReal });
-        assert.equal(c.state, "on", "control: without the locks the proxy opens the USERPROFILE root " + JSON.stringify(c));
-        assert.ok(listTree(liveRoot).some((f) => /^proxy\/ledger-\d{4}-\d{2}\.jsonl$/.test(f)), "control: rows were written under USERPROFILE");
+        assert.deepEqual(listTree(liveRoot), before, "(b) not one file appeared in the real-home ledger");
+        // c. control (the hole the two locks close): neither lock → the child resolves the real home and writes there
+        const c = await startProxy(path.join(sandbox, "c"), { NODE_ENV: undefined, NODE_TEST_CONTEXT: undefined, FISH_LEDGER_DIR: undefined, [REAL_HOME_VAR]: fakeReal });
+        assert.equal(c.state, "on", "control: without the locks the proxy opens the real-home root " + JSON.stringify(c));
+        assert.ok(listTree(liveRoot).some((f) => /^proxy\/ledger-\d{4}-\d{2}\.jsonl$/.test(f)), "control: rows were written under the real home");
     } finally {
         rmSync(sandbox, { recursive: true, force: true });
     }

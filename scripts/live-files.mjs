@@ -117,6 +117,38 @@ export const LIVE_FILES = [
     // network I/O and binds no port, so no zone band is needed — the entry is for
     // the tripwire alone, like #3890/#5114
     "tests/cache-keepalive.test.ts",
+    // #7156 fix 2 (ported from upstream): the WAL-checkpoint gate test spawns
+    // ONE bare `node -e` dummy child purely as a live PID holder for the
+    // <db>.lock fixture — no ports, no servers, mkdtemp-isolated per test,
+    // SIGKILL'd in t.after, so the zone band is irrelevant; the entry is for
+    // the tripwire, like #5046/#4612.
+    "tests/storage-integrity-cache.test.ts",
+    // fish-ledger: spawns real DSH-lane proxy children (`src/index.ts start`)
+    // one at a time, each on its own freePort() pick with an explicit --port
+    // and TRILLION_STRICT_PORT=1, under a private mkdtemp home/XDG tree; every
+    // child is SIGTERM'd (SIGKILL after 10s) before the next one starts. The
+    // explicit port wins over the zone band (which only seeds lane'd
+    // launches), so the band is belt-and-braces — the entry is for the
+    // tripwire.
+    "tests/fish-ledger-test-root.test.ts",
+    // migration compat (billion-context → trillion-context): ONE spawnSync'd
+    // `node --import tsx -e` child that only imports env-compat and
+    // startup-notices and prints its env, with TRILLION_* / BILI_* /
+    // BILLION_CONTEXT_* stripped; no ports, no network I/O, so the zone band
+    // is irrelevant — the entry is for the tripwire, like #5114.
+    "tests/trillion-compat.test.ts",
+    // the hermes Python plugin's copy of the migration rules: spawnSync's
+    // python3/python (a `--version` probe, then one `-I -B` driver per
+    // scenario) in a mkdtemp tree with TRILLION_* / BILI_* /
+    // BILLION_CONTEXT_* stripped; the driver only imports the plugin module,
+    // binds no port and does no network I/O; the suite skips when no Python
+    // is on PATH. The entry is for the tripwire.
+    "tests/trillion-compat-hermes.test.ts",
+    // scripts/upstream-port/port-patch.mjs: spawnSync's the script on stdin
+    // patches, plus unsigned `git init` / `git commit` in a mkdtemp repo for
+    // the line-memory row; no ports, no network I/O. The entry is for the
+    // tripwire.
+    "tests/upstream-port.test.ts",
 ];
 
 /** Band width per live file: the zone ladder drifts +1 per EADDRINUSE retry;

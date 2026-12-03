@@ -62,6 +62,8 @@ function handleText(sha: string, hostPath: string | undefined, name?: string): s
 const envelope = (p: string) => `<path>${p}</path>\n<type>image</type>\n<content>\nimage/png image, 64x64 px, 120 bytes\n</content>`;
 const objWin = (home: string, sha: string) => `${home}\\.dsh\\attachments\\v1\\objects\\${sha.slice(0, 2)}\\${sha}`;
 const tilde = (sha: string) => `~/.dsh/attachments/v1/objects/${sha.slice(0, 2)}/${sha}`;
+/** read_image 结果头里「平常的目录」（不是临时目录、不是附件库）：本平台的绝对路径，Windows 上就是 D:\media\…。 */
+const media = (name: string) => path.join(process.platform === "win32" ? "D:\\media" : "/media", name);
 const fileImg = (id: string) => ({ type: "image", source: { type: "file", file_id: id } });
 const b64Img = () => ({ type: "image", source: { type: "base64", media_type: "image/png", data: PNG_B64 } });
 
@@ -390,7 +392,7 @@ function imageHistory(home: string, shas: Record<string, string>, labels: readon
         msgs.push({ role: "user", content: [{ type: "text", text: `兔：第 ${i} 张，帮我看看。` + "背景说明。".repeat(30) }] });
         msgs.push({ role: "assistant", content: [{ type: "tool_use", id: `toolu_${i}`, name: "read_image", input: { path: `p${i}.png` } }] });
         const sha = label === null ? shaOf(`temp-${i}`) : shas[label]!;
-        const where = label === null ? path.join(opts.tempDir ?? tmpdir(), `shot-${i}.png`) : `D:\\media\\p${i}.png`;
+        const where = label === null ? path.join(opts.tempDir ?? tmpdir(), `shot-${i}.png`) : media(`p${i}.png`);
         msgs.push({ role: "user", content: [{ type: "tool_result", tool_use_id: `toolu_${i}`, content: [
             { type: "text", text: envelope(where) },
             { type: "text", text: handleText(sha, hostObj(home, sha)) },
@@ -787,7 +789,7 @@ test("真起代理：她的条目里开 ④ + 路径；compress 回执附尾巴�
             ...imageHistory(hh.home, hh.shas, ["a", "b", "a"], { gen }).slice(0, -1),
             { role: "user", content: [{ type: "text", text: "兔：再看一张别的。" }] },
             { role: "assistant", content: [{ type: "tool_use", id: "toolu_b64", name: "read_image", input: { path: "q.png" } }] },
-            { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_b64", content: [{ type: "text", text: envelope("D:\\media\\q.png") }, { type: "text", text: handleText(hh.shas.b!, hostObj(hh.home, hh.shas.b!)) }, b64Img()] }] },
+            { role: "user", content: [{ type: "tool_result", tool_use_id: "toolu_b64", content: [{ type: "text", text: envelope(media("q.png")) }, { type: "text", text: handleText(hh.shas.b!, hostObj(hh.home, hh.shas.b!)) }, b64Img()] }] },
             { role: "assistant", content: [{ type: "text", text: "这张也看了。" }] },
             { role: "user", content: [{ type: "text", text: "兔：好。" }] },
         ];
@@ -1004,8 +1006,8 @@ test("N4 / S2 真折：没有工具名的图和读它副本的在两块里（不
             const S = hh.shas.s!, A = hh.shas.a!;
             const segs = [
                 { content: [{ type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-0-xxxxxxxxxxxxxxxx")] },
-                { tool: "read_image", content: [{ type: "text", text: envelope("D:\\media\\a.png") }, { type: "text", text: handleText(A, hostObj(hh.home, A)) }, fileImg("file-g1-1-xxxxxxxxxxxxxxxx")] },
-                { tool: "read_image", content: [{ type: "text", text: envelope("D:\\media\\s-copy.png") }, { type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-2-xxxxxxxxxxxxxxxx")] },
+                { tool: "read_image", content: [{ type: "text", text: envelope(media("a.png")) }, { type: "text", text: handleText(A, hostObj(hh.home, A)) }, fileImg("file-g1-1-xxxxxxxxxxxxxxxx")] },
+                { tool: "read_image", content: [{ type: "text", text: envelope(media("s-copy.png")) }, { type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-2-xxxxxxxxxxxxxxxx")] },
             ];
             for (const order of [[1, 0], [0, 1]] as const) {
                 const ctx = foldCtx(toolHistory(segs), { fold: true, paths: true });
@@ -1046,8 +1048,8 @@ test("S2 真折：截屏折掉以后（历史里只剩会话记的编号），�
         await withHostHome(hh.home, async () => {
             const S = hh.shas.s!, A = hh.shas.a!;
             const shot = { tool: "mcp__wincu__windows_computer_use_screenshot", content: [{ type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-0-xxxxxxxxxxxxxxxx")] };
-            const reread = { tool: "read_image", content: [{ type: "text", text: envelope("D:\\media\\s-copy.png") }, { type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-1-xxxxxxxxxxxxxxxx")] };
-            const plain = { tool: "read_image", content: [{ type: "text", text: envelope("D:\\media\\a.png") }, { type: "text", text: handleText(A, hostObj(hh.home, A)) }, fileImg("file-g1-2-xxxxxxxxxxxxxxxx")] };
+            const reread = { tool: "read_image", content: [{ type: "text", text: envelope(media("s-copy.png")) }, { type: "text", text: handleText(S, hostObj(hh.home, S)) }, fileImg("file-g1-1-xxxxxxxxxxxxxxxx")] };
+            const plain = { tool: "read_image", content: [{ type: "text", text: envelope(media("a.png")) }, { type: "text", text: handleText(A, hostObj(hh.home, A)) }, fileImg("file-g1-2-xxxxxxxxxxxxxxxx")] };
             // 1. 截屏折进一块：会话记下编号
             const ctx1 = foldCtx(toolHistory([shot, plain]), { fold: true, paths: true });
             const r1 = await executeProxyToolAsync("compress", { content: `${segRefs(ctx1, 0).start}–${segRefs(ctx1, 0).end} 截屏\n看了一眼屏幕。${PAD}` }, ctx1 as never);

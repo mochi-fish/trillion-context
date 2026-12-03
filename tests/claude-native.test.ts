@@ -1411,7 +1411,7 @@ async function waitForPort(port: number, ms: number): Promise<boolean> {
     return false;
 }
 
-// The proxy writes <state>/billion-context/proxy-origin synchronously inside
+// The proxy writes <state>/trillion-context/proxy-origin synchronously inside
 // its 'listening' callback — AFTER the kernel already accepts TCP connects on
 // the port. A reader that just saw the port come up can hit a real window
 // where the file is not on disk yet (#1031); poll briefly instead of one
@@ -1543,7 +1543,7 @@ test("hook e2e: a healthy proxy on ANOTHER port is never attached (static URL)",
     prewarmRootCA(xdg);
     const portA = await freePort();
     const portB = await freePort([portA]);
-    const instFile = path.join(xdg.state, "billion-context", "proxy-origin");
+    const instFile = path.join(xdg.state, "trillion-context", "proxy-origin");
     let pidA = 0;
     let pidB = 0;
     try {
@@ -1665,7 +1665,7 @@ test("hook e2e: dist script spawns a proxy on the stable port, second run attach
     };
     prewarmRootCA(xdg);
     const port = await freePort();
-    const instanceFile = path.join(xdg.state, "billion-context", "proxy-origin");
+    const instanceFile = path.join(xdg.state, "trillion-context", "proxy-origin");
     let proxyPid = 0;
     try {
         const r1 = await runHook(distScript, port, xdg);
@@ -1749,7 +1749,7 @@ test("hook e2e: watchdog tracks the claude host, not the transient sh wrapper", 
         detached: true,
     });
     const claudePid = claudeProc.pid ?? 0;
-    const instanceFile = path.join(xdg.state, "billion-context", "proxy-origin");
+    const instanceFile = path.join(xdg.state, "trillion-context", "proxy-origin");
     let proxyPid = 0;
     try {
         assert.ok(await waitForPort(port, 60_000), "proxy up behind the fake claude session");
@@ -1907,7 +1907,7 @@ test("hook e2e: manual `bili start` on the pinned port is refused loudly with gu
     const home = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-claude-squatter-"));
     const xdg = { home, config: path.join(home, "cfg"), state: path.join(home, "state"), cache: path.join(home, "cache"), data: path.join(home, "data") };
     fs.mkdirSync(path.join(home, "tmp"), { recursive: true });
-    const instanceFile = path.join(xdg.state, "billion-context", "proxy-origin");
+    const instanceFile = path.join(xdg.state, "trillion-context", "proxy-origin");
     const baseEnv = {
         PATH: process.env.PATH ?? "/usr/bin:/bin",
         HOME: xdg.home,
@@ -1983,7 +1983,7 @@ test("hook e2e: manual `bili start` on the pinned port is refused loudly with gu
         // daemon. The armed-shared exception is covered separately by the #7
         // shared-proxy test below.
         assert.match(stderr, /the #1335 attach gate refuses it by default/, "the refusal names the #1335 gate (#2877 own-lane default)");
-        assert.match(stderr, new RegExp(`port ${port} is held by a lifecycle-less bili proxy`), "the refusal names the user's daemon and port");
+        assert.match(stderr, new RegExp(`port ${port} is held by a lifecycle-less trillion proxy`), "the refusal names the user's daemon and port");
         assert.match(stderr, /Kill that process \(kill \d+\) or set native\.attachExternal=true/, "actionable guidance: kill or attachExternal");
         assert.match(stderr, /bring-up failed/, "fail-fast — no silent fallback onto another port");
         // User sovereignty: the refusal is non-destructive.
@@ -2047,7 +2047,7 @@ test("hook e2e: shared proxy survives the first session's exit, dies after the l
         const proc = spawn(claudeBin, [], { env: sessionEnv, stdio: "ignore", detached: true });
         return proc.pid ?? 0;
     };
-    const instanceFile = path.join(xdg.state, "billion-context", "proxy-origin");
+    const instanceFile = path.join(xdg.state, "trillion-context", "proxy-origin");
     const claudeA = spawnClaude();
     let proxyPid = 0;
     let claudeB = 0;
