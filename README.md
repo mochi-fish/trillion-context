@@ -122,7 +122,7 @@ trillion --version
 | `compress.sessions[<id>].anthropicThinkingBinding` | 关闭 | `"strip_retry"` 遇思考块绑定 `400` 自动剥离重发 |
 | `compress.sessions[<id>].openaiReasoningAliases` | `false` | OpenAI 兼容线保留 `reasoning` / `reasoning_text` |
 | `compress.search.engine` | `"substring"` | `"cjk"` 开启中文单双字 BM25 重叠滑窗原话检索 |
-| `compress.sessions[<id>].emptyTurnPolicy` | `"default"` | `"allow_after_tool"` 允许完成工具调用后的纯思考回合直接正常收尾 |
+| `compress.emptyTurnPolicy`（全部会话）/ `compress.sessions[<id>].emptyTurnPolicy` | `"default"` | `"allow_after_tool"` 允许完成工具调用后的纯思考回合直接正常收尾；零工具空轮重试一次仍空时也不再报 `the turn degenerated again after the continuation nudge` |
 | `compress.sessions[<id>].outboundSanitizePriorThinking` | `"off"` | `"strip_loops"` / `"drop_completed"` 在 DeepSeek 出站层剥除历史思考空转 |
 | `compress.sessions[<id>].outboundCompactOldToolResults` | `false` | L1 出站层将超阈值旧工具大输出收起为带 `m` 号的单行指针 |
 | `compress.sessions[<id>].foldHostFileImageHint` | `false` | L1 出站层为折叠附件图补充 `read_image` 调用提示 |
@@ -143,7 +143,7 @@ trillion --version
 ## 🌿 分支约定与上游通用文档
 
 - 若你的目标是 **Claude Code、Codex、OpenCode、Gemini CLI 等代码与工程任务的上下文压缩**，或需查阅通用 CLI 命令（`trillion sessions`、`trillion storage gc`，上游写作 `bili …`）与完整配置表，请参阅仓内 [`CLIENTS.zh-CN.md`](CLIENTS.zh-CN.md) 与 [`CONFIGURATION.zh-CN.md`](CONFIGURATION.zh-CN.md)（上游 [`ranxianglei/billion-context`](https://github.com/ranxianglei/billion-context) 自己的文档把同样的命令写作 `bili …`）；`trillion --help` 列出全部命令。
-- **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；**`v0.1.213-fish.1129`** 带来 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复；**`v1.0.0`** 把包名、命令、目录和人与模型看得到的字都改成 `trillion-context`，历史、正在运行的实例和宿主配置认的上游名字一个不动，并从这一版起用本仓自己的版本线。`master` 跟进上游镜像；本仓不再向上游提交 issue 或 PR，上游的修复经 `scripts/upstream-port/` 搬进来。
+- **分支与版本说明**：`fish/main` 是陪伴向的主线，从上游 `v0.1.213` 长出来。标签 `v0.1.213-fish.1120`（`c8142155`）对应首批公开的 41 提交合成基线；**`v0.1.213-fish.1129`** 带来 `reldate v3`、`emptyTurnPolicy`、L1 `outboundSanitizePriorThinking` 与墓碑遮罩、分层 `decompress`、增强版中文 `search_context`、中性化中文规则包 [`packs/fish.json`](packs/fish.json)（`0.4.0`）以及 `#2490` 软窗口与不计费历史思考防误判 `413` 修复；**`v1.0.0`** 把包名、命令、目录和人与模型看得到的字都改成 `trillion-context`，历史、正在运行的实例和宿主配置认的上游名字一个不动，并从这一版起用本仓自己的版本线；**`v1.0.1`** 修代理看门狗：宿主进程还在、只是心跳一时没跟上（Windows 桌面忙时常见，连续 20 秒上下）时，代理不再当宿主已经退出而自己关掉，免得正在进行的那一轮被本地拒绝（`the bili proxy died and no replacement came up`）；心跳宽限 15 秒 → 10 分钟，宿主真退出时照旧按进程存活检查几秒内走。`master` 跟进上游镜像；本仓不再向上游提交 issue 或 PR，上游的修复经 `scripts/upstream-port/` 搬进来。
 
 ## ⚖️ 许可与上游署名
 
