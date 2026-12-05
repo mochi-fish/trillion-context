@@ -1,6 +1,6 @@
 {
   "name": "@mochi-fish/trillion-context",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "trillion": {
     "upstreamBase": "0.1.213"
   },

@@ -6,7 +6,7 @@
   "plugins": [
     {
       "name": "billion-context",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "source": {
         "source": "local",
         "path": "./plugins/codex"
