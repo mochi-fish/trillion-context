@@ -2,7 +2,7 @@
 // PROXY's own event loop, so it is only meaningful while that loop can run.
 //
 // Ticks are not time: a single synchronous turn longer than the whole staleness
-// window (WATCHER_HEARTBEAT_GRACE_MS = 15s) leaves the last recorded beat
+// window (WATCHER_HEARTBEAT_GRACE_MS) leaves the last recorded beat
 // arbitrarily old, and the first tick after recovery removes a LIVE owner. The
 // fix measures the ticker's OWN scheduling drift and widens the window by it —
 // blindness the loop caused must not be charged to the owner.

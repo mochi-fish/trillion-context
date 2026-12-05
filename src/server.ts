@@ -2224,9 +2224,19 @@ const WATCHER_IDLE_GRACE_MS = 5_000;
 const WATCHER_TICK_MS = 2_000;
 
 // #3544: how long a heartbeat-opted owner may go silent before the watchdog
-// counts it dead even though its pid still exists (recycled). 3 missed beats
-// at the 5s client interval, tolerant of scheduler skew on a busy host.
-const WATCHER_HEARTBEAT_GRACE_MS = 15_000;
+// counts it dead even though its pid still exists (recycled).
+// trillion-context: was 15s (3 missed beats at the 5s client interval). On a
+// busy Windows desktop the owner's beats can stall for 20–25s while the owner
+// is alive and mid-turn (loopback connects fail transiently with EACCES, the
+// proxy itself is busy ingesting a large session); the watchdog then removed a
+// LIVE owner and the proxy shut itself down under the owner's in-flight turn,
+// whose retry found no proxy and was refused locally ("the bili proxy died and
+// no replacement came up"). Seen 45 times in 24h on one machine. A recycled
+// pid is the only case this window guards, and a proxy that outlives a dead
+// owner by a few minutes costs nothing, so the window is 10 minutes; a dead
+// owner whose pid is NOT recycled is still caught by the kill-0 path within
+// WATCHER_DEAD_CONFIRM_TICKS ticks, as before.
+export const WATCHER_HEARTBEAT_GRACE_MS = 600_000;
 
 /** #3544: pure liveness verdict for one watched pid. A pid is dead when
  *  kill(pid,0) says so, OR when it opted into heartbeats and went quiet past
