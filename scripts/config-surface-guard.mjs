@@ -286,7 +286,7 @@ function main() {
         for (const f of r.missingFlags) console.error(`  - ${f}`);
     }
     if (cmd === "check" && (r.missingLeaves.length || r.missingFlags.length)) {
-        console.error("\nDocument each before merging: add a seed entry (config field) or a reference in README.md/CONFIGURATION.md (flag). See AGENTS.md 'Configuration Surface Discipline'.");
+        console.error("\nDocument each before merging: add a seed entry (config field) or a reference in README.md/CONFIGURATION.md (flag). New config fields and flags need a maintainer's OK first (AGENTS.md).");
         process.exit(1);
     }
     console.log("✓ config-surface coverage OK");

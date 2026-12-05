@@ -217,7 +217,7 @@ test("e2e: explicit-identity zero-baseline session with the same conversation โ
     const forward = fwdCalls.at(-1)!;
     const tailMsgs = msgsOf(forward.body);
     const last = tailMsgs.at(-1)!;
-    // Strip the outbound ACP anchor tag (proxy-mode wire format, AGENTS.md ยง2) before comparing.
+    // Strip the outbound ACP anchor tag (proxy-mode wire format, KDD #2) before comparing.
     const stripped = msgText(last).replace(/^\x3cacp\s[^>]*>[^\x3c]*\x3c\/acp\x3e/, "").trimStart();
     assert.ok(stripped.startsWith("CODE_11_"), `last message must be the original last message (modulo the outbound ACP anchor tag): ${JSON.stringify(last).slice(0, 200)}`);
 });

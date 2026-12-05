@@ -5,8 +5,8 @@ belongs to once its session id (client-minted conversation identifier) is known.
 Companion pages: `SESSION-IDENTITY.md` (repo root — the *anonymous* lane: what to
 do when the request carries no id at all), `MESSAGE-IDENTITY.md` (message-level
 identity doctrine), and `docs/identity-channels.md` (who carries the ids into
-bili in the first place). Normative statements: AGENTS.md KDD #11 (identity
-hierarchy) and KDD #18 (channel wiring law).
+bili in the first place). Normative statements: the identity hierarchy in
+`AGENTS.md` (KDD #11) and the channel wiring law in `docs/identity-channels.md` (KDD #18).
 
 ## The two identifiers and their roles
 

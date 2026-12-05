@@ -4,8 +4,8 @@
 billion-context 如何判定它属于**哪一个对话**。姊妹页：仓库根目录
 `SESSION-IDENTITY.zh-CN.md`（**匿名车道**：请求什么 ID 都没有时怎么办）、
 `MESSAGE-IDENTITY.zh-CN.md`（消息级身份教义）、`docs/identity-channels.zh-CN.md`
-（各客户端把 ID 带进 bili 的接线地图）。规范条文：AGENTS.md KDD #11（身份层级）
-与 KDD #18（信道接线的单一缝法则）。
+（各客户端把 ID 带进 bili 的接线地图）。规范条文：`AGENTS.md` 里的身份层级（KDD #11）
+与 `docs/identity-channels.zh-CN.md` 的信道接线单一缝法则（KDD #18）。
 
 ## 两类标识符及其分工
 

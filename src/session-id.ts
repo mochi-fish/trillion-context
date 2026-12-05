@@ -273,7 +273,7 @@ export function claudeSubagentLaneTokenOf(messages: unknown): string | undefined
  *  tool calls).
  *
  *  Future hosts that reuse one session id across personas must be ADDED HERE
- *  with traffic evidence (see AGENTS.md §2 Key Design Decisions), never
+ *  with traffic evidence (KDD #9), never
  *  enabled wholesale — #1106: for everyone else, system drift mid-id means
  *  "same conversation, evolved", and forking there resets compression for
  *  no defending bug. */

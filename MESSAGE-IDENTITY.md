@@ -20,7 +20,7 @@ the verdict layer on top — what happens when **no** channel verifies — see
 "Assign a per-message auto-increment id at ingress" is not a proposal the
 system lacks — it is what the kernel already does. Every inbound message gets
 an `mNNNNN` ref from a session-scoped, monotonically increasing, never-reused
-ledger (repo AGENTS.md: *Kernel Contract — message ids are never reused*).
+ledger (kernel contract: message ids are never reused).
 
 The real question is what happens on turn N+1, when a stateless host
 re-serializes the whole array from its **private** storage: what key do we use
