@@ -87,8 +87,9 @@ jobs:
         run: |
           BASE="v$(node -p "require('./package.json').trillion.upstreamBase")"
           git rev-parse -q --verify "refs/tags/$BASE^{commit}" >/dev/null || { echo "::error::upstream base tag $BASE is missing"; exit 1; }
-          FILES="$(git diff --name-only --diff-filter=AM "$BASE" -- 'tests/*.test.ts' | tr '\n' ' ')"
-          node --import ./tests/preload-storage-baseline.mjs --import ./tests/preload-test-env.mjs --import tsx --test --test-concurrency=4 $FILES
+          # 和 scripts/run-ci-tests.mjs 一样只跑 tests/ 顶层的测试文件（tests/e2e/ 要真的 pi / claude 命令行，runner 上没有）。
+          FILES="$(git diff --name-only --diff-filter=AM "$BASE" -- 'tests/*.test.ts' | grep -E '^tests/[^/]+\.test\.ts$' | tr '\n' ' ')"
+          node --import ./tests/preload-storage-baseline.mjs --import ./tests/preload-test-env.mjs --import ./tests/preload-zone-slot.mjs --import tsx --test --test-concurrency=4 $FILES
           KFILES="$(git diff --name-only --diff-filter=AM "$BASE" -- 'kernel/tests/*.test.ts' | sed 's#^kernel/##' | tr '\n' ' ')"
           if [ -n "$KFILES" ]; then (cd kernel && node --import tsx --test $KFILES); fi
 
