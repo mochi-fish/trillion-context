@@ -86,6 +86,9 @@ process.env.TRILLION_STORAGE_UNIFIED = "legacy";
 
 const CORPUS_ROOT = path.resolve(import.meta.dirname, "golden/storage-corpus");
 const RENDER_ROOT = path.resolve(import.meta.dirname, "golden/storage-render");
+// Drift against the committed goldens usually means the render changed on purpose
+// (tool or prompt text, wire shape) and tests/golden/storage-render/ was not regenerated.
+const REGEN_HINT = " — if golden-storage-render.test.ts is red too, regenerate: node --import tsx scripts/update-storage-render-goldens.ts";
 
 function tmpdir(prefix: string): string {
     return fs.mkdtempSync(path.join(os.tmpdir(), prefix));
@@ -177,18 +180,18 @@ for (const wire of WIRES) {
             const record = await driveWire(wire as Wire, `golden-${wire}`, { storageUnified: "full", reloadAfterEdit: leg });
             assert.equal(record.turns.length, legacy.turns.length, `${wire}/${leg}: body count drifted vs legacy restart`);
             for (let i = 0; i < legacy.turns.length; i++) {
-                if (i <= record.editedAt) assert.equal(record.turns[i]!.sha, golden.turns[i]!.sha, `${wire}/${leg}: pre-migration body #${i} digest drift vs committed goldens`);
+                if (i <= record.editedAt) assert.equal(record.turns[i]!.sha, golden.turns[i]!.sha, `${wire}/${leg}: pre-migration body #${i} digest drift vs committed goldens${REGEN_HINT}`);
                 // #4316 PR3/3 (380ef4dac): a full-mode cold load re-homes citation
                 // numbers once (one-time ledger alignment) — the ONLY permitted
                 // wire delta. Citation-normalized digests must match turn-for-turn.
                 assert.equal(record.turns[i]!.shaCiteNorm, legacy.turns[i]!.shaCiteNorm, `${wire}/${leg}: outbound body #${i} drifts beyond citation renumbering vs legacy restart`);
-                assert.equal(record.turns[i]!.shaCiteNorm, golden.turns[i]!.shaCiteNorm, `${wire}/${leg}: outbound body #${i} drifts beyond citation renumbering vs committed goldens (restart-inherent bs-field loss aside)`);
+                assert.equal(record.turns[i]!.shaCiteNorm, golden.turns[i]!.shaCiteNorm, `${wire}/${leg}: outbound body #${i} drifts beyond citation renumbering vs committed goldens (restart-inherent bs-field loss aside)${REGEN_HINT}`);
             }
             assert.equal(record.foldAt, legacy.foldAt, `${wire}/${leg}: fold landmark drifted`);
             assert.equal(record.editedAt, legacy.editedAt, `${wire}/${leg}: edit landmark drifted`);
             assert.equal(record.summaryFrom, legacy.summaryFrom, `${wire}/${leg}: summary carrier landmark drifted`);
             assert.equal(record.stateDigestAligned, legacy.stateDigestAligned, `${wire}/${leg}: persisted state drifts beyond the one-time ledger alignment vs legacy restart`);
-            assert.equal(record.stateDigestAligned, golden.stateDigestAligned, `${wire}/${leg}: persisted state drifts beyond the one-time ledger alignment vs committed goldens`);
+            assert.equal(record.stateDigestAligned, golden.stateDigestAligned, `${wire}/${leg}: persisted state drifts beyond the one-time ledger alignment vs committed goldens${REGEN_HINT}`);
             assert.deepEqual(record.stateShape, legacy.stateShape, `${wire}/${leg}: state shape drift`);
         }
     });

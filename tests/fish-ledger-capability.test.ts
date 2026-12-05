@@ -77,7 +77,11 @@ for (const [name, extra] of Object.entries(VARIANTS)) {
         const h = await bringUpProxy(`manifest-${name}`, { extra: extra as never });
         try {
             const text = await (await fetch(`${h.origin}/__bili/plugin/manifest`)).text();
-            assert.equal(rawTools(text), rawTools(base), "manifest tools must not change by a single byte");
+            assert.equal(
+                rawTools(text),
+                rawTools(base),
+                "manifest tools must not change by a single byte. Changed tool or parameter text on purpose? Add a [from, to, count] row to RENAMED_TOOL_TEXT above; the ea59cdb fixtures stay frozen.",
+            );
             const now = JSON.parse(text) as Record<string, unknown> & { capabilities: Record<string, unknown> };
             const then = JSON.parse(base) as Record<string, unknown> & { capabilities: Record<string, unknown> };
             assert.deepEqual(now.capabilities.fishLedger, { features: ["fish-request-header"], header: HEADER });
