@@ -171,4 +171,5 @@ jobs:
           NPMV="$(npm --version)"
           echo "npm $NPMV"
           node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$NPMV" || { echo "::error::npm $NPMV is too old for trusted publishing (needs >= 11.5.1)"; exit 1; }
-          npm publish "$(ls npm-out/*.tgz)" --access public --provenance
+          # 路径要带 ./：不带的话 npm 把 npm-out/x.tgz 当成 GitHub 的 user/repo 简写，去 git ls-remote。
+          npm publish "./$(ls npm-out/*.tgz)" --access public --provenance
