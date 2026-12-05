@@ -4,7 +4,7 @@ One page for the cross-client "stable conversation + message id" wiring: who
 carries identity into bili, where it is consumed, and what every new lane must
 do. The design law (owner ruling 2026-11-07): **every client lane wires INTO
 one unified consume seam — no use site ever reads client storage itself.**
-AGENTS.md KDD #18 is the normative statement; this page is the map.
+This page is both the normative statement (formerly AGENTS.md KDD #18) and the map.
 Companion page (the *determination* side — what bili decides once the ids
 arrive): `docs/session-identity-resolution.md`.
 
@@ -86,6 +86,6 @@ a hit view is a shorter window and would mismatch by construction).
 
 New harvest lane: add `src/identity-<client>.ts` (self-contained; node builtins
 only) → register in `src/identity-sources.ts` → add fixture test in
-`tests/identity-harvest.test.ts` → add a row to §2 above + AGENTS.md status.
+`tests/identity-harvest.test.ts` → add a row to §2 above.
 Do NOT: read client storage anywhere outside the registry, bypass the gates,
 or let one lane carry a partial mapping past an undecidable turn.

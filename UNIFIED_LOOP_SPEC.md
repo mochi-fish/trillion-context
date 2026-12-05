@@ -140,7 +140,7 @@ The transient `systemPrompt` = `buildCompressSystemPrompt()` (or `buildCompressT
 - types: `CoreMessage`, `CompressionState`, `Config`, `ProcessTurnResult` — types.ts
 - `coreToResponses`/`responsesToCore`, `coreToOpenai`/`openaiToCore`, `coreToAnthropic`/`anthropicToCore` — local src/{responses,openai,anthropic}.ts
 
-## Constraints (from AGENTS.md)
+## Constraints (from AGENTS.md at the time of writing)
 - No `as any`, no `@ts-ignore`.
 - Hex escapes (`\x3c`/`\x3e`) for any `<acp>`/`<acp_compress>` XML in source.
 - Comments only where strictly necessary (priority-3: encodes an invariant). This is an exception — explain WHY transient/dedup matters in 1-2 lines at the core loop's hygiene point.

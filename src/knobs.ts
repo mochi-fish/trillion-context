@@ -5,7 +5,7 @@
 //  - the FILE tier reads the JSON config file (strict typed values);
 //  - defaults are unchanged from pre-#2030 behavior.
 //
-// Development standard (AGENTS.md "Environment Variable Discipline"): a new
+// Development standard (tests/agent-rules.test.ts holds the line): a new
 // knob MUST land here with a config-file key by default. A knob may be
 // env-only only when it falls into a documented necessity category — secret,
 // per-process channel between bili components, third-party convention,

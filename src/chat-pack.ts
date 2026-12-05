@@ -8,9 +8,9 @@
  * guidance, nudge text, acpTags, summaries-in-context trust block) stays at
  * the host defaults — the pack declares ONLY the two slots it changes.
  *
- * Why the host side instead of the kernel BUILTIN_REGISTRY: AGENTS.md §2
- * Kernel Boundary gates any `kernel/**` change behind owner approval +
- * declaration + version bump + human-only review, while the pack resolution
+ * Why the host side instead of the kernel BUILTIN_REGISTRY: any `kernel/**`
+ * change needs a maintainer's review and a `kernel-change:` declaration
+ * (ci.yml kernel-guard), while the pack resolution
  * chain was designed precisely so hosts extend their discovery chain without
  * core changes (kernel/src/packs.ts header). The chain installed in
  * src/compress-settings.ts slots this source between the user dirs and the

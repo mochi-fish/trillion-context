@@ -12,7 +12,7 @@
 //      validation) and must carry exactly the tools bili intends to serve.
 //
 // Rule provenance lives in WIRE_RULES (tests/wire-contract-fakes.ts). Institutional
-// rule (AGENTS.md "Wire-constraint ledger"): every new upstream rejection or documented
+// rule (ids pinned in tests/agent-rules.test.ts): every new upstream rejection or documented
 // constraint becomes a permanent entry there + a validator clause in THIS module,
 // inside the fixing PR. The ledger only grows.
 

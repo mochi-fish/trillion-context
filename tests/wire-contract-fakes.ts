@@ -8,8 +8,8 @@
 //
 // The WIRE_RULES array below is the machine-readable half of the wire-
 // constraint ledger. Provenance for each rule (where the constraint was
-// learned) is documented alongside; AGENTS.md "Wire-constraint ledger" is the
-// institutional rule: the ledger only grows — every new upstream rejection or
+// learned) is documented alongside. Institutional rule, pinned by
+// tests/agent-rules.test.ts: the ledger only grows — every new upstream rejection or
 // documented constraint becomes an entry here + a validator clause inside the
 // fixing PR.
 

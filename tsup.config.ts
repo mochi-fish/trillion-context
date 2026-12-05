@@ -41,7 +41,7 @@ defineConfig({
     // published artifact is self-contained (zero runtime deps). Without
     // noExternal, esbuild keeps `import ... from "acp-kernel"` in dist, and
     // npm then installs acp-kernel as a runtime dep — breaking the
-    // "dist/index.js is self-contained" contract (AGENTS.md §2.1). Same for
+    // "dist/index.js is self-contained" contract (KDD #1). Same for
     // billion-context-pi-subagents (#2384): vendored under pi-subagents/,
     // consumed via file:, and its own build already inlines its typebox peer,
     // so its dist is self-contained too.

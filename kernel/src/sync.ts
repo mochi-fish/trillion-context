@@ -106,7 +106,7 @@ export function syncBlocks(
     // #4797: the one-time ledger-alignment gate MUST survive the sync clone —
     // dropping it re-arms restampRefsToLedger on every turn, re-populating
     // the host's superseded map forever (the "one-time" restamp stops being
-    // one-time; reference/ref-keyed-surfaces.md, flag-propagation contract).
+    // one-time; the flag-propagation contract).
     refLedgerAligned: state.refLedgerAligned,
     // #4313: first-sight time stamps must survive the sync clone — dropping
     // them here would re-mint every stamped message a fresh wall-clock value

@@ -99,8 +99,8 @@ export function isAlive(pid) {
     }
 }
 
-/** TRILLION_TEST_FORCE=1 (or true/yes) bypasses the lock entirely — documented in
- *  reference/env-vars.md as a per-process test-infra escape hatch. */
+/** TRILLION_TEST_FORCE=1 (or true/yes) bypasses the lock entirely — a
+ *  per-process test-infra escape hatch (see the header of this file). */
 export function forceEnabled(env = process.env) {
     const v = String(envOf(env, "TEST_FORCE") ?? "").trim().toLowerCase();
     return v !== "" && v !== "0" && v !== "false" && v !== "no";
@@ -283,7 +283,7 @@ export function resolveProductionSessionsDir(env = process.env) {
 }
 
 /** Escape hatch: TRILLION_TEST_LEAK_GUARD=0/false/no/off disables the guard
- *  (documented in reference/env-vars.md next to TRILLION_TEST_FORCE). A live trillion
+ *  (test-infra only, like TRILLION_TEST_FORCE). A live trillion
  *  instance starting a brand-new session during a long local run is the
  *  expected false-positive that motivates it. */
 export function leakGuardEnabled(env = process.env) {
