@@ -320,12 +320,15 @@ jobs:
       - run: npm install --ignore-scripts --no-fund --no-audit
       - run: npm run typecheck
       # Kernel boundary (#2092): the kernel's own unit suite against its TS
-      # source — both test layers must be green on every PR (AGENTS.md rule 5).
+      # source — both test layers must be green on every PR.
       - run: npm --prefix kernel test
       # Pi-subagents boundary (#2384): the in-repo pi-lane component's own
       # unit suite against its TS source.
       - run: npm --prefix pi-subagents test
       - run: npm run build
+      # #5548 P3: announcements/remote.json must pass the client's own parser
+      # (the validator existed, but no step ran it).
+      - run: node --import tsx scripts/validate-remote-announcements.ts
       # #3617-C: thin-install smoke — install ONLY the packed tarball into a
       # scratch dir (no repo node_modules) and run it: catches ANY undeclared
       # runtime dependency in the bundles at import time (the #3511 zod class;
@@ -345,15 +348,15 @@ jobs:
           set -euo pipefail
           BRANCH="${GITHUB_HEAD_REF}"
           # trillion-context: a release is one isolated 'release v{VERSION}' commit,
-          # made by a maintainer on fish/main or on a release/* branch, then tagged
-          # (AGENTS.md §4 'Version Bumps'). Every other PR leaves the field alone.
+          # made by a maintainer on fish/main or on a release/* branch, then tagged.
+          # Every other PR leaves the field alone.
           if [[ "$BRANCH" == release/* ]]; then
             echo "✓ release branch ($BRANCH) — version changes allowed"
             exit 0
           fi
           if git diff origin/fish/main...HEAD -- package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
             echo "::error::\"version\" in package.json was changed on a non-release branch ($BRANCH)."
-            echo "Version bumps are one isolated 'release v{VERSION}' commit by a maintainer. See AGENTS.md §4 'Version Bumps'."
+            echo "Version bumps are one isolated 'release v{VERSION}' commit by a maintainer."
             exit 1
           fi
           echo "✓ version field untouched on non-release branch ($BRANCH)"
@@ -376,12 +379,12 @@ jobs:
           # lock-sync below already fails on real drift, so it is exempt here.
           # trillion-context publishes no acp-kernel of its own: kernel/package.json
           # keeps the upstream kernel version it was ported from, and there is no
-          # version rule (AGENTS.md 'Kernel Boundary').
+          # version rule.
           KERNEL_TOUCHED="$(git diff --name-only origin/fish/main...HEAD -- kernel/ | grep -v '^kernel/package-lock\.json$' || true)"
           if [[ -n "$KERNEL_TOUCHED" ]]; then
             if ! printf '%s' "$PR_BODY" | grep -q 'kernel-change:'; then
               echo "::error::This PR modifies kernel/ ($KERNEL_TOUCHED) but does not declare 'kernel-change: <reason>' in its body."
-              echo "Kernel changes need a maintainer's review and an explicit declaration. See AGENTS.md 'Kernel Boundary'."
+              echo "Kernel changes need a maintainer's review and an explicit declaration."
               exit 1
             fi
             echo "✓ kernel-change marker present"
@@ -531,7 +534,7 @@ jobs:
   # fail on any residual diff (idempotent when already synced). Deliberately NOT
   # gated to pull_request (unlike version-guard/kernel-guard) so fish/main pushes
   # and release commits are held to it too — mechanical enforcement of
-  # AGENTS.md §4 rule 2 ("release commit changes ONLY version + lock if drifts").
+  # the release rule: a release commit changes ONLY version (+ lock if it drifts).
   lock-sync:
     runs-on: ubuntu-latest
     timeout-minutes: 20
