@@ -440,11 +440,16 @@ export function resolveAbsorbSettings(s: CompressSettings["absorb"]): AbsorbConf
 export function applyCompressSettings(base: Config, limit: number, s: CompressSettings, recipes: Record<string, NamedProviderRecipe> = {}): ResolvedKernelConfig {
     const nudge = { ...base.nudge };
     const truncate = { ...base.truncate };
-    if (s.maxContextLimit !== undefined) nudge.maxContextLimitPct = parsePercent(s.maxContextLimit);
+    if (s.maxContextLimit !== undefined) {
+        const pct = windowShare("maxContextLimit", s.maxContextLimit);
+        if (pct !== undefined) nudge.maxContextLimitPct = pct;
+    }
     if (s.emergencyThresholdPercent !== undefined) {
-        const pct = parsePercent(s.emergencyThresholdPercent);
-        nudge.emergencyThresholdPct = pct;
-        truncate.threshold = pct;
+        const pct = windowShare("emergencyThresholdPercent", s.emergencyThresholdPercent);
+        if (pct !== undefined) {
+            nudge.emergencyThresholdPct = pct;
+            truncate.threshold = pct;
+        }
     }
     if (s.nudgeGrowthTokens !== undefined && s.nudgeGrowthTokens > 0) {
         nudge.growthFloor = s.nudgeGrowthTokens;
@@ -560,6 +565,24 @@ export function applyCompressSettings(base: Config, limit: number, s: CompressSe
         ...(s.summaryAnchorBlockId !== undefined ? { summaryAnchorBlockId: s.summaryAnchorBlockId === true } : {}),
     };
     return resolved;
+}
+
+/** mochi-fish/trillion-context#4: these two keys are a SHARE of the window — a
+ *  ratio (0.75) or a percent string ("75%"). A value outside (0, 1] (e.g. 2000
+ *  meant as tokens) used to run as 200000% and only surfaced as the kernel's
+ *  "maxContextLimitPct must not exceed emergencyThresholdPct" warning, so the
+ *  threshold silently never fired. Now the key is not applied (the default
+ *  stays) and a warning names the unit mistake, once per distinct value. */
+const seenBadWindowShare = new Set<string>();
+export function windowShare(key: "maxContextLimit" | "emergencyThresholdPercent", v: number | string): number | undefined {
+    const pct = parsePercent(v);
+    if (Number.isFinite(pct) && pct > 0 && pct <= 1) return pct;
+    const sig = `${key}=${JSON.stringify(v)}`;
+    if (!seenBadWindowShare.has(sig)) {
+        seenBadWindowShare.add(sig);
+        loggerLog("warn", `[compress] compress.${key} = ${JSON.stringify(v)} is IGNORED (the default stays): it is a share of the context window — a ratio like 0.75 or a percent string like "75%", between 0 and 1 (0% and 100%). It is not a token count; to set the window size in tokens use compress.modelContextLimit.`);
+    }
+    return undefined;
 }
 
 function parsePercent(v: number | string): number {

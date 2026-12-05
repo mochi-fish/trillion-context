@@ -108,6 +108,7 @@ export function collectForbiddenLiveRoots(env: NodeJS.ProcessEnv = process.env, 
         if (env.XDG_DATA_HOME?.trim()) rawRoots.push(path.join(env.XDG_DATA_HOME.trim(), name));
         if (env.XDG_CONFIG_HOME?.trim()) rawRoots.push(path.join(env.XDG_CONFIG_HOME.trim(), name));
     }
+    if (env.TRILLION_HOME?.trim()) rawRoots.push(env.TRILLION_HOME.trim());
     if (env.TRILLION_STATE_DIR?.trim()) rawRoots.push(env.TRILLION_STATE_DIR.trim());
     if (env.FISH_LEDGER_DIR?.trim()) rawRoots.push(env.FISH_LEDGER_DIR.trim());
 

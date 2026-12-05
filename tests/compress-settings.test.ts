@@ -99,6 +99,28 @@ test("applyCompressSettings: emergencyThresholdPercent maps to emergencyThreshol
     assert.equal(out.truncate.threshold, 0.85);
 });
 
+test("applyCompressSettings: a window share outside (0, 1] is not applied (#4: 2000 meant as tokens)", () => {
+    const base = defaultConfig(200000);
+    for (const bad of [2000, "2000%", 0, -0.5, "0%", 1.5, "150%"] as const) {
+        const out = applyCompressSettings(base, 200000, { maxContextLimit: bad, emergencyThresholdPercent: bad });
+        assert.equal(out.nudge.maxContextLimitPct, base.nudge.maxContextLimitPct, `maxContextLimit ${String(bad)}`);
+        assert.equal(out.nudge.emergencyThresholdPct, base.nudge.emergencyThresholdPct, `emergencyThresholdPercent ${String(bad)}`);
+        assert.equal(out.truncate.threshold, base.truncate.threshold);
+    }
+    // the edges still apply
+    const one = applyCompressSettings(base, 200000, { maxContextLimit: 1, emergencyThresholdPercent: "100%" });
+    assert.equal(one.nudge.maxContextLimitPct, 1);
+    assert.equal(one.nudge.emergencyThresholdPct, 1);
+});
+
+test("windowShare: warns once per distinct bad value and names the unit", async () => {
+    const { windowShare } = await import("../src/compress-settings.ts");
+    assert.equal(windowShare("maxContextLimit", "60%"), 0.6);
+    assert.equal(windowShare("maxContextLimit", 0.6), 0.6);
+    assert.equal(windowShare("maxContextLimit", 31337), undefined);
+    assert.equal(windowShare("maxContextLimit", 31337), undefined);
+});
+
 test("applyCompressSettings: maxContextLimit maps to maxContextLimitPct", () => {
     const base = defaultConfig(200000);
     const out = applyCompressSettings(base, 200000, { maxContextLimit: "80%" });

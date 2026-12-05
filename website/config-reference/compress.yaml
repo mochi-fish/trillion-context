@@ -18,18 +18,18 @@ entries:
     group: compress
     id: cw.mxcl
     render: compress-row
-    desc_en: "Forced-compression nudge threshold: once history passes this share of the window the nudge fires immediately, bypassing growth gates. Not a hard cap."
-    desc_zh: "强制压缩提醒阈值：历史超过窗口该占比时提醒立即触发，绕过增长门槛。不是硬上限。"
-    site_en: "Forced-compression nudge threshold (default \"75%\"): once history passes this share of the window the nudge fires immediately, bypassing the growth gates. Not a hard cap."
-    site_zh: "强制压缩提醒阈值（默认 \"75%\"）：历史超过窗口的该占比时提醒立即触发，绕过增长门槛。不是硬上限。"
+    desc_en: "Forced-compression nudge threshold: once history passes this share of the window the nudge fires immediately, bypassing growth gates. Not a hard cap. A share, not a token count: a ratio (`0.75`) or `\"75%\"`, between 0 and 1; a value outside that (e.g. `2000`) is ignored with a warning and the default stays."
+    desc_zh: "强制压缩提醒阈值：历史超过窗口该占比时提醒立即触发，绕过增长门槛。不是硬上限。写的是占比、不是 token 数：小数（`0.75`）或 `\"75%\"`，在 0 到 1 之间；超出的（比如 `2000`）不生效、打一条警告，照用缺省值。"
+    site_en: "Forced-compression nudge threshold (default \"75%\"): once history passes this share of the window the nudge fires immediately, bypassing the growth gates. Not a hard cap. A share between 0 and 1 (0.75 or \"75%\"), not a token count; out-of-range values are ignored with a warning."
+    site_zh: "强制压缩提醒阈值（默认 \"75%\"）：历史超过窗口的该占比时提醒立即触发，绕过增长门槛。不是硬上限。写占比（0.75 或 \"75%\"），不是 token 数；超出 0 到 1 的不生效、打警告。"
   - key: compress.emergencyThresholdPercent
     type: "number | %"
     default: "\"95%\""
     group: compress
     id: cw.etc
     render: compress-row
-    desc_en: "Emergency truncation of oversized tool outputs when history passes this share of the window (must be >= maxContextLimit)."
-    desc_zh: "历史超过窗口该占比时对超大工具输出做紧急截断（必须 >= maxContextLimit）。"
+    desc_en: "Emergency truncation of oversized tool outputs when history passes this share of the window (must be >= maxContextLimit). Same unit as `maxContextLimit`: `0.95` or `\"95%\"`; out-of-range values are ignored with a warning."
+    desc_zh: "历史超过窗口该占比时对超大工具输出做紧急截断（必须 >= maxContextLimit）。单位同 `maxContextLimit`：`0.95` 或 `\"95%\"`；超出范围的不生效、打警告。"
     site_en: "Default \"95%\": emergency truncation of oversized tool outputs when history passes this share of the window (must be ≥ maxContextLimit)."
     site_zh: "默认 \"95%\"：历史超过窗口该占比时，对超大工具输出做紧急截断（必须 ≥ maxContextLimit）。"
   - key: compress.outputHeadroomMaxPct

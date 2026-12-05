@@ -137,6 +137,7 @@
 | `TRILLION_PERSIST_EPERM_ALERT_THRESHOLD` / `TRILLION_PERSIST_EPERM_ALERT_REPEAT_MS` | EPERM 告警阈值 5 / 重复间隔 0（不限次） |
 | `TRILLION_PERSIST_TAIL_TOKENS` | persist.tailTokens，16384（0 禁用消息持久化，#401） |
 | `TRILLION_PERSIST_ZSTD` | `=1/true` 启用 zstd 压缩持久化（owner 决定 #1080，默认 off） |
+| `TRILLION_HOME` | config / data / state / cache 四个根一起重定位（试跑不碰正在用的安装，mochi-fish/trillion-context#5） |
 | `TRILLION_SESSIONS_DIR` | 状态目录重定位 |
 | `TRILLION_STORAGE_ARCHIVE_AFTER_DAYS` | storage.archiveAfterDays，默认 365 天——超龄会话由 gc 归档（export + tombstone + CAS 释放；0 关闭年龄清扫，#3901/#3463） |
 | `TRILLION_STORAGE_QUICK_CHECK` | 默认开——index.db 开库在迁移前跑 PRAGMA quick_check 自检；失败=影子层隔离文件组（.corrupt-<ts>）+重建新库（JSON 信封为恢复源）；=0 跳过（超大库启动时间敏感场景，#4175） |

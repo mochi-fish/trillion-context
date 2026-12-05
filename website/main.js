@@ -62,7 +62,7 @@
     "d.cf.routes_intro": "Keys are upstream URL prefixes — longest match wins, boundary-safe. <code>https://</code> keys match /bili/ traffic; <code>mitm://</code> keys match login-client traffic on the MITM lane. An entry with no fields is still an ordinary compressed lane.",
     /* bili:gen site-dict-en */
     "cw.mcl": "Effective context window (tokens or \"N%\"): denominator of the usage ratio and a hard preflight wall. Highest-priority window source — overrides per-route / per-model declarations plus the top-level default.",
-    "cw.mxcl": "Forced-compression nudge threshold (default \"75%\"): once history passes this share of the window the nudge fires immediately, bypassing the growth gates. Not a hard cap.",
+    "cw.mxcl": "Forced-compression nudge threshold (default \"75%\"): once history passes this share of the window the nudge fires immediately, bypassing the growth gates. Not a hard cap. A share between 0 and 1 (0.75 or \"75%\"), not a token count; out-of-range values are ignored with a warning.",
     "cw.etc": "Default \"95%\": emergency truncation of oversized tool outputs when history passes this share of the window (must be ≥ maxContextLimit).",
     "cw.ohmp": "Cap (0–1, default 0.25) on the share of the window reserved for output via max_tokens.",
     "cw.ngt": "Growth gate (default 50000): nudges fire only when a foldable range exceeds baseline growth by this many tokens.",
@@ -317,7 +317,7 @@
     "d.cf.routes_intro": "键是上游 URL 前缀——最长前缀优先、边界安全。<code>https://</code> 键匹配 /bili/ 流量，<code>mitm://</code> 键匹配 MITM 通道的登录客户端流量。不带任何字段的条目仍是普通压缩通道。",
     /* bili:gen site-dict-zh */
     "cw.mcl": "有效上下文窗口（token 数或 \"N%\"）：使用率的分母，也是硬性 preflight 墙。窗口来源中优先级最高——覆盖路由/模型声明与顶层默认值。",
-    "cw.mxcl": "强制压缩提醒阈值（默认 \"75%\"）：历史超过窗口的该占比时提醒立即触发，绕过增长门槛。不是硬上限。",
+    "cw.mxcl": "强制压缩提醒阈值（默认 \"75%\"）：历史超过窗口的该占比时提醒立即触发，绕过增长门槛。不是硬上限。写占比（0.75 或 \"75%\"），不是 token 数；超出 0 到 1 的不生效、打警告。",
     "cw.etc": "默认 \"95%\"：历史超过窗口该占比时，对超大工具输出做紧急截断（必须 ≥ maxContextLimit）。",
     "cw.ohmp": "max_tokens 输出预留占窗口的最大比例（0–1，默认 0.25）。",
     "cw.ngt": "增长门槛（默认 50000）：可折叠片段超出基线增长达到该 token 数才发提醒。",

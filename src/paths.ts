@@ -32,8 +32,10 @@ import { pushStartupNotice } from "./startup-notices.js";
  *
  *  Env overrides (highest priority) are kept so test runners and container
  *  setups can relocate everything without touching the config file:
- *  TRILLION_CONFIG_FILE, TRILLION_SESSIONS_DIR, XDG_* (the legacy BILI_CONFIG_FILE /
- *  BILI_SESSIONS_DIR are copied onto them at start, src/env-compat.ts). */
+ *  TRILLION_HOME (all four roots at once, see homeRoot), TRILLION_CONFIG_FILE,
+ *  TRILLION_SESSIONS_DIR, XDG_CONFIG_HOME / XDG_DATA_HOME / XDG_STATE_HOME /
+ *  XDG_CACHE_HOME (the legacy BILI_CONFIG_FILE / BILI_SESSIONS_DIR are copied
+ *  onto them at start, src/env-compat.ts). */
 
 const DIR_NAME = "trillion-context";
 const LEGACY_DIR_NAME = "billion-context";
@@ -114,6 +116,19 @@ export function _resetRootChoicesForTest(): void {
     choices.clear();
 }
 
+/** mochi-fish/trillion-context#5: TRILLION_HOME puts the config, data, state
+ *  and cache roots at `<TRILLION_HOME>/config`, `/data`, `/state`, `/cache`
+ *  — no XDG lookup, no in-place reuse of an old billion-context dir. It is the
+ *  one switch for a trial run that must not touch a live install's data (the
+ *  legacy rule above would otherwise pick the existing billion-context dirs).
+ *  TRILLION_CONFIG_FILE and TRILLION_SESSIONS_DIR still win for their file /
+ *  dir. */
+function homeRoot(kind: Exclude<RootKind, "project">): string | undefined {
+    const v = process.env.TRILLION_HOME;
+    if (!v || v.trim().length === 0) return undefined;
+    return path.join(path.resolve(v.trim()), kind);
+}
+
 function xdg(envVar: string, fallback: string): string {
     const v = process.env[envVar];
     if (v && v.length > 0) return path.resolve(v);
@@ -128,7 +143,7 @@ export function rootDirUnder(kind: Exclude<RootKind, "project">, base: string): 
 
 /** Root config dir: user-editable configuration lives here. */
 export function configDir(): string {
-    return chooseRootDir("config", xdg("XDG_CONFIG_HOME", ".config")).dir;
+    return homeRoot("config") ?? chooseRootDir("config", xdg("XDG_CONFIG_HOME", ".config")).dir;
 }
 
 /** Config file name inside a given config dir: the name follows the dir. */
@@ -146,7 +161,7 @@ export function configFile(): string {
 
 /** Root data dir: persistent session state lives here. */
 export function dataDir(): string {
-    return chooseRootDir("data", xdg("XDG_DATA_HOME", ".local/share")).dir;
+    return homeRoot("data") ?? chooseRootDir("data", xdg("XDG_DATA_HOME", ".local/share")).dir;
 }
 
 /** The config file as messages name it: the conventional `~/.config/<dir>/<file>`
@@ -177,12 +192,12 @@ export function sessionsDir(): string {
 
 /** Root cache dir: transient/ephemeral data (update-check throttle, etc.). */
 export function cacheDir(): string {
-    return chooseRootDir("cache", xdg("XDG_CACHE_HOME", ".cache")).dir;
+    return homeRoot("cache") ?? chooseRootDir("cache", xdg("XDG_CACHE_HOME", ".cache")).dir;
 }
 
 /** Root state dir: log files and other per-host state. */
 export function stateDir(): string {
-    return chooseRootDir("state", xdg("XDG_STATE_HOME", ".local/state")).dir;
+    return homeRoot("state") ?? chooseRootDir("state", xdg("XDG_STATE_HOME", ".local/state")).dir;
 }
 
 /** Log file name inside a given state dir: the name follows the dir. */

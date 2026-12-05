@@ -82,6 +82,14 @@ entries:
     group: envonly
     desc_en: "Override the config file path (path relocation)."
     desc_zh: "覆盖配置文件路径（路径重定位）。"
+  - key: TRILLION_HOME
+    type: string
+    default: "unset (XDG roots)"
+    kind: env-only
+    audience: user
+    group: envonly
+    desc_en: "Put the config, data, state and cache roots under one directory (config/, data/, state/, cache/), skipping the XDG lookup and the in-place reuse of billion-context dirs. For trial runs next to a live install; TRILLION_CONFIG_FILE and TRILLION_SESSIONS_DIR still win for their own file / dir."
+    desc_zh: "把 config、data、state、cache 四个根放进同一个目录（config/、data/、state/、cache/），不看 XDG、不原地沿用 billion-context 目录。用于在正在用的安装旁边试跑；TRILLION_CONFIG_FILE、TRILLION_SESSIONS_DIR 照旧管各自的文件 / 目录。"
   - key: TRILLION_SESSIONS_DIR
     type: string
     default: "unset (XDG state path)"
