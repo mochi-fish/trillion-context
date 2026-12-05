@@ -79,6 +79,10 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
+      # 测试 import acp-kernel 的 dist（ci.yml 同样先编内核再跑存储那几个测试）；下面的 Build 会再编一次，内核是确定性构建。
+      - name: Build the kernel (the tests import its dist)
+        run: npm --prefix kernel run build
+
       - name: Fork tests (files this fork added or changed since the upstream base)
         run: |
           BASE="v$(node -p "require('./package.json').trillion.upstreamBase")"
