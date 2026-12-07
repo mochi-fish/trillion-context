@@ -105,6 +105,12 @@ const CORPUS: Array<{ name: string; text: string }> = [
     { name: "dead unit prose follow #4164", text: " m1234\x3c/ap\x3cdiv\x3emore" },
     { name: "dead unit dangling lt #4164", text: " m1234\x3c/ap\x3c" },
     { name: "dead unit non-acplike close #4164", text: " m1234\x3c/ap\x3c/div\x3e" },
+    // Time-echo residue (1.0.2 field report): timestamp moved from the time
+    // attribute into the body, closed by a short word or a ref name.
+    { name: "time echo pair, short close", text: "Answer.\n\x3cacp tokens=\"64\" type=\"text\" time=\"true\"\x3e2026-01-02 03:04:05\x3c/ai\x3e good night." },
+    { name: "time echo pair, ref close", text: "\x3cacp tokens=\"64\" type=\"text\" time=\"true\"\x3e2026-01-02 03:04:05\x3c/m00902\x3e\x3cparameter name=\"text\"\x3egood night." },
+    { name: "time echo unit at field start after a pair", text: "\x3cacp tokens=\"2\" type=\"text\"\x3em00123\x3c/acp\x3e2026-01-02 03:04:05\x3c/ai\x3e tail." },
+    { name: "date in real HTML stays", text: "the meeting is at \x3cb\x3e2026-12-08 10:00\x3c/b\x3e sharp." },
 ];
 
 test("tag-echo filter: chunk-boundary determinism (same input, any chunking, byte-identical output)", () => {

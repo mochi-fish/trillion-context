@@ -227,6 +227,57 @@ const TRUNC_REF_CLOSE = new RegExp("m\\d{4,}\\s*\\x3c\\/([a-zA-Z]{0,32})$");
 // [\w>] lookbehind mirrors ORPHAN_REF_CLOSE: word-adjacent runs (xm01233) and
 // runs right after a tag terminator (\x3e, #644) are not this unit.
 const DEAD_REF_CLOSE = new RegExp("(?<![\\w>])m\\d{4,}\\s*\\x3c\\/[a-zA-Z]{0,32}(?![a-zA-Z])(?![^\\x3c\\x3e]{0,32}\\x3e)", "g");
+// ─── Time-echo residue (1.0.2 field report, DeepSeek via dsh plugin mode) ───
+// compress.messageTimestamps (on by default) puts a `time` attribute on every
+// render tag: \x3cacp tokens="64" type="text" time="YYYY-MM-DD HH:MM:SS"\x3emNNNNN\x3c/acp\x3e
+// (kernel/src/render-refs.ts formatTagTime). Models imitating it move the
+// timestamp out of the attribute into the BODY and close it with a mangled
+// name: a short word or the ref itself used as a tag name —
+// \x3cacp tokens="64" type="text" time="true"\x3e2026-12-08 00:29:10\x3c/ai\x3e, …\x3c/m00902\x3e.
+// The open went (LONE_OPEN), but the body is no refs run and ai / m00902 are
+// no acplike names, so the timestamp and its close reached the user at the
+// head of the reply. The unit — timestamp (T separator and missing seconds
+// tolerated), optional spaces, close — is stripped only where something
+// attests it; a bare date in prose, a date inside real HTML (\x3cb\x3e2026-12-08\x3c/b\x3e)
+// and a timestamp with no close stay content:
+//   TIME_PAIR      a render-tag open whose whole body is the unit (any short
+//                  close name): open and unit die together, like DEGEN_PAIR.
+//   strong close   the unit closed by an acplike name (depth-zero closes only,
+//                  ORPHAN_REF_CLOSE's rule) or by a ref name (anywhere).
+//                  Streaming applies it only once the field had something
+//                  stripped (see the main loop): elsewhere it streams as before.
+//   field start    the unit is the first visible content of the field AND
+//                  something before it was stripped in the same field.
+// Quantifiers are bounded so a whole unit (≤ 59 chars with its leading
+// whitespace) always fits under SWALLOW_CAP: the streaming swallow decides it
+// whole, never at the budget boundary (chunk-split determinism).
+const TAG_TIME = "\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(?::\\d{2})?";
+const TIME_UNIT = TAG_TIME + "[ \\t]{0,4}\\x3c\\/(?:m\\d{4,12}|[A-Za-z]{1,8})\\s{0,4}\\x3e";
+/** The unit as the whole body right after an opening (streaming swallow). */
+const TIME_BODY_CLOSE = new RegExp("^\\s{0,16}" + TIME_UNIT);
+/** Whole-text TIME_PAIR. `(?<!\/)` leaves self-closing opens to SELF_CLOSE,
+ *  which wins that shape in streaming too. */
+const TIME_PAIR = new RegExp("\x3c" + NAME + "(?:\\s[^<>]*)?(?<!\\/)>\\s{0,16}" + TIME_UNIT, "g");
+/** Strong-close unit, streaming main loop: acplike close (LONE_CLOSE shape) or ref close. */
+const TIME_STRONG_UNIT = new RegExp("(?<![\\w>])" + TAG_TIME + "[ \\t]{0,4}\\x3c\\/(?:" + NAME + "(?=[\\s>])[^<>]{0,32}|m\\d{4,12}\\s{0,4})>");
+/** Whole-text: the ref-close half of the strong unit, anywhere. */
+const TIME_REF_CLOSE = new RegExp("(?<![\\w>])" + TAG_TIME + "[ \\t]{0,4}\\x3c\\/m\\d{4,12}\\s{0,4}>", "g");
+/** Whole-text: the timestamp right before a depth-zero acplike close. */
+const TIME_RUN_BEFORE = new RegExp("(?<![\\w>])" + TAG_TIME + "[ \\t]{0,4}$");
+/** Field-start unit, after the field's leading whitespace (which stays). */
+const TIME_START_UNIT = new RegExp("^(\\s*)" + TIME_UNIT);
+const TIME_UNIT_STICKY = new RegExp(TIME_UNIT, "y");
+/** Text that begins with a timestamp — the post-strip residue audit. */
+const TIME_HEAD = new RegExp("^\\s*" + TAG_TIME);
+// A buffer tail that may still grow into a unit: any proper prefix of the
+// timestamp, or a whole one plus the start of its close. Held (HOLD_LIMIT) so
+// a chunk boundary inside the unit cannot release its timestamp as prose
+// before the close arrives. Over-holding only delays: a held tail that does
+// not complete is released unchanged. Held only once the field had something
+// stripped, like the rules it serves.
+const TIME_PREFIX = ["\\d", "\\d", "\\d", "\\d", "-", "\\d", "\\d", "-", "\\d", "\\d", "[ T]", "\\d", "\\d", ":", "\\d", "\\d", ":", "\\d", "\\d"]
+    .reduceRight((acc, tok) => tok + (acc === "" ? "" : "(?:" + acc + ")?"), "");
+const TIME_PARTIAL_TAIL = new RegExp("(?<![\\w>])(?:" + TAG_TIME + "[ \\t]{0,4}(?:\\x3c(?:\\/(?:m\\d{0,12}|[A-Za-z]{0,8})\\s{0,4})?)?|" + TIME_PREFIX + ")$");
 // The wrapped-turn imitation: the model opens a render tag and writes its
 // payload where the attributes are still open, so the attribute list runs into
 // a `<` instead of ending at its `>`. The recorded shape (architect session
@@ -469,17 +520,27 @@ function stripPass(text: string, dropToolCallEmission: boolean, requestText: str
         out = out.slice(0, wrapped.start) + out.slice(wrapped.end);
     }
     out = out.replace(new RegExp(PAIRED.source, "g"), "");
+    // Time-echo pairs (see TAG_TIME) go before the orphan pass: the pair is one
+    // unit, so its close must not count toward the depth of later closes —
+    // streaming drops it whole before it reaches them. A wrapped (odd-quote)
+    // opening is the wrapped-turn path's, not this one's.
+    out = out.replace(TIME_PAIR, (whole) => {
+        const open = whole.slice(0, whole.indexOf(">") + 1);
+        return ((open.match(/"/g) ?? []).length & 1) === 1 ? whole : "";
+    });
+    out = out.replace(TIME_REF_CLOSE, "");
     // #2023: a refs run sitting directly against an UNMATCHED close is residue
     // (its open was consumed elsewhere or never came) and goes with the close.
     // A close inside any pair — even a prose-wearing one — belongs to that
     // pair's content and stays (#1720), so only depth-zero closes qualify.
+    // A timestamp sitting there is the time-echo unit, under the same rule.
     // Delete right-to-left so earlier offsets stay valid.
     {
         const spans = orphanCloseSpans(out);
         for (let i = spans.length - 1; i >= 0; i--) {
             const sp = spans[i];
             const pre = out.slice(0, sp.start);
-            const rm = ORPHAN_RUN_BEFORE.exec(pre);
+            const rm = ORPHAN_RUN_BEFORE.exec(pre) ?? TIME_RUN_BEFORE.exec(pre);
             if (!rm) continue;
             out = out.slice(0, pre.length - rm[0].length) + out.slice(sp.end);
         }
@@ -532,6 +593,25 @@ const STRIP_PASS_CAP = 8;
  *  completeness there, see the STRIP_PASS_CAP note above). */
 export function stripAcpTags(text: string, dropToolCallEmission = false, requestText?: string): string {
     const attested = laterChannelAttested(text);
+    let out = stripToFixedPoint(text, dropToolCallEmission, requestText, attested);
+    // Field-start time-echo unit (see TAG_TIME): stripping something exposed a
+    // unit as the field's first visible content. "Something was stripped
+    // before it" is exactly: the output starts with the unit but the input did
+    // not start with a timestamp — the streaming filter's droppedAny plus
+    // whitespace-only output so far. The leading whitespace stays (a dead unit
+    // never consumes the whitespace around it). A text that itself starts with
+    // a timestamp keeps it whatever follows, so a repeat call is a no-op.
+    if (out !== text && !TIME_HEAD.test(text)) {
+        for (let i = 0; i < STRIP_PASS_CAP; i++) {
+            const m = TIME_START_UNIT.exec(out);
+            if (m === null) break;
+            out = stripToFixedPoint(m[1] + out.slice(m[0].length), dropToolCallEmission, requestText, attested);
+        }
+    }
+    return out;
+}
+
+function stripToFixedPoint(text: string, dropToolCallEmission: boolean, requestText: string | undefined, attested: boolean): string {
     let out = text;
     for (let i = 0; i < STRIP_PASS_CAP; i++) {
         const next = stripPass(out, dropToolCallEmission, requestText, attested);
@@ -585,8 +665,10 @@ export function containsRenderTagText(s: string): boolean {
 // tag is echo residue by construction (genuine prose never puts mNNNNN right
 // before </word>; the kernel wraps refs in tags, so a naked ref IS the leak).
 // Used where bytes bypassed or escaped the filter and must be logged, not
-// dropped: fast-path gate sites and filter release points.
-const ECHO_RESIDUE = /m\d{4,}\s*\x3c\/[a-zA-Z]/;
+// dropped: fast-path gate sites and filter release points. A timestamp right
+// against an acplike or ref-named close (the strong time-echo unit, see
+// TAG_TIME) is residue by construction too; against any other close it is not.
+const ECHO_RESIDUE = new RegExp("m\\d{4,}\\s*\\x3c\\/[a-zA-Z]|" + TAG_TIME + "[ \\t]{0,4}\\x3c\\/(?:" + NAME + "(?=[\\s>])|m\\d{4,}(?=\\s*>))");
 export function containsEchoResidue(s: string): boolean {
     return ECHO_RESIDUE.test(s);
 }
@@ -1023,6 +1105,18 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
      *  arriving at the buffer head was preceded by whatever was emitted
      *  before, and a \x3e there marks tag-structure residue (#644). */
     let lastEmitted = "";
+    /** Whether this filter has emitted any non-whitespace yet. Together with
+     *  droppedAny it is the field-start gate for a time-echo unit (see
+     *  TAG_TIME): only whitespace so far, and something already stripped. */
+    let emittedNonWs = false;
+    /** Called with every emitted string: flips emittedNonWs, and when the first
+     *  visible text of a field that had something stripped still starts with a
+     *  timestamp, warns once via onResidueWarn (a leftover worth finding). */
+    const noteVisible = (s: string): void => {
+        if (emittedNonWs || !/\S/.test(s)) return;
+        emittedNonWs = true;
+        if (droppedAny && onResidueWarn && TIME_HEAD.test(s)) onResidueWarn(s);
+    };
     // Whole-field tool-call emission hold: when the request carried the
     // [ACP absorb] instruction, the first non-whitespace head of each field
     // that could be a tool-call open is held until the field is complete, so
@@ -1137,6 +1231,18 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                         swallowed = "";
                         swallowUntilClose = false;
                         buf = combined.slice(dspan.end);
+                        continue;
+                    }
+                    // Same for a time-echo body (whole-text TIME_PAIR): the
+                    // timestamp and its close, whatever the close's name, end
+                    // the session with the open. Checked before the loose
+                    // close, which would release the timestamp as prose.
+                    const tspan = TIME_BODY_CLOSE.exec(combined);
+                    if (tspan !== null) {
+                        dropSwallowSpan(tspan[0]);
+                        swallowed = "";
+                        swallowUntilClose = false;
+                        buf = combined.slice(tspan[0].length);
                         continue;
                     }
                 }
@@ -1280,8 +1386,39 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
             // drop it in place, no swallow (a following close dies via
             // LONE_CLOSE on its own).
             const g = MANGLED_OPEN.exec(buf);
+            // Time-echo units (see TAG_TIME) outside any opening: a strong
+            // close anywhere (the orphan unit's [\w>] lookbehind, carried
+            // across the buffer head; a timestamp has one start, so the voided
+            // head needs one re-scan past it), and any short close at the
+            // field start once something was stripped (only whitespace emitted
+            // so far; that whitespace stays). Both start with a digit, so they
+            // never tie another match. At the buffer head the char before is
+            // the last one released in THIS call when there is one — a tag
+            // dropped earlier in the buffer leaves its predecessor adjacent,
+            // as in whole-text's next pass — else the last one emitted.
+            // Both rules need droppedAny (something already stripped in this
+            // field); whole-text does not gate the strong close. Chunk-split
+            // determinism needs a digit run at a chunk tail held until the
+            // unit can be decided, and holding digits in a field with no echo
+            // would delay and re-frame every number the stream carries (#3926
+            // raw passthrough). So a field with nothing stripped streams
+            // exactly as before; a strong unit there reaches the client, where
+            // the fast-path and release audits (containsEchoResidue) see it.
+            // The reported shapes come after an open, which sets droppedAny or
+            // is decided inside its swallow session.
+            let tu = droppedAny ? TIME_STRONG_UNIT.exec(buf) : null;
+            if (tu !== null && tu.index === 0 && /[\w>]/.test(out.length > 0 ? out[out.length - 1] : lastEmitted)) {
+                const rescan = new RegExp(TIME_STRONG_UNIT.source, "g");
+                rescan.lastIndex = tu.index + 1;
+                tu = rescan.exec(buf);
+            }
+            let st: RegExpExecArray | null = null;
+            if (droppedAny && !emittedNonWs && !/\S/.test(out)) {
+                TIME_UNIT_STICKY.lastIndex = buf.length - buf.trimStart().length;
+                st = TIME_UNIT_STICKY.exec(buf);
+            }
             let m: RegExpExecArray | null = null;
-            for (const cand of [p, s, o, c, r, g]) {
+            for (const cand of [p, s, o, c, r, g, tu, st]) {
                 if (cand && (m === null || cand.index < m.index)) m = cand;
             }
             // An opening whose attribute list never terminates (see
@@ -1316,7 +1453,12 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                 continue;
             }
             if (!m) {
-                const t = PARTIAL_TAIL.exec(buf) ?? BROAD_TAG_HEAD_TAIL.exec(buf);
+                // A time-echo unit still growing (TIME_PARTIAL_TAIL) is held
+                // from its first digit when it starts before the tag-head tail
+                // — only where the time rules apply (droppedAny, see above).
+                const tagTail = PARTIAL_TAIL.exec(buf) ?? BROAD_TAG_HEAD_TAIL.exec(buf);
+                const timeTail = droppedAny ? TIME_PARTIAL_TAIL.exec(buf) : null;
+                const t = timeTail !== null && (tagTail === null || timeTail.index < tagTail.index) ? timeTail : tagTail;
                 if (t) {
                     // A definite \x3c<name> opening is never prose — hold it far
                     // past HOLD_LIMIT (drop it past TAG_OPEN_CAP); a short
@@ -1417,6 +1559,15 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                         buf = buf.slice(dspan.end);
                         continue;
                     }
+                    // Same for a time-echo body (TIME_PAIR): decided here,
+                    // before more structure in this chunk drops the open alone.
+                    const tspan = TIME_BODY_CLOSE.exec(buf);
+                    if (tspan !== null) {
+                        recordDrop(m[0]);
+                        drop(tspan[0]);
+                        buf = buf.slice(tspan[0].length);
+                        continue;
+                    }
                 }
                 if (bare && (PAIRED.exec(buf) !== null || LONE_OPEN.exec(buf) !== null)) {
                     drop(m[0]);
@@ -1464,6 +1615,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                 const chunk = held;
                 held = "";
                 const r = process(chunk);
+                noteVisible(r);
                 outputChars += r.length;
                 return r;
             }
@@ -1471,6 +1623,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
             held = "";
             const r = process(chunk);
             if (r.length > 0) lastEmitted = r[r.length - 1];
+            noteVisible(r);
             outputChars += r.length;
             return r;
         },
@@ -1508,6 +1661,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                 } else {
                     preOut += process(field);
                 }
+                noteVisible(preOut);
             }
             // #2862: dead ref-close units die before the truncate branches —
             // TRUNC_CLOSE would otherwise eat the \x3c/name tail at EOF and
@@ -1557,6 +1711,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                         for (let guard = 0; ; guard++) {
                             const emitted = process(payload);
                             if (emitted.length > 0) lastEmitted = emitted[emitted.length - 1];
+                            noteVisible(emitted);
                             r += emitted;
                             payload = preHeld + swallowed + held;
                             preHeld = "";
@@ -1624,6 +1779,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
             // both.
             result = preOut + result;
             if (result.length > 0) lastEmitted = result[result.length - 1];
+            noteVisible(result);
             if (result.length > 0 && onResidueWarn && containsEchoResidue(result)) onResidueWarn(result);
             outputChars += result.length;
             return result;
