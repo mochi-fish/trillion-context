@@ -25,3 +25,6 @@ tests/fixtures/vertex-anthropic/* text eol=lf
 src/fish/reldate.mjs -text
 src/fish/reldate.sha256 -text
 tests/fixtures/reldate-cases.json -text
+
+# History API corpus (vendored, sha256-pinned in its manifest): keep LF bytes.
+tests/fixtures/history-corpus-v2/** text eol=lf

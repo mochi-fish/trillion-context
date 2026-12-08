@@ -476,7 +476,10 @@ interface Scored {
     miss?: number[];
 }
 
-function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weight: number }[]): { passed: Scored[]; near: Scored[]; edge: number } {
+/** `partial`, when given, also collects windows that hold a strong unit but
+ *  fail the evidence-mass gate (score scaled by the share of evidence mass
+ *  they cover). search_context never passes it. */
+function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weight: number }[], partial?: Scored[]): { passed: Scored[]; near: Scored[]; edge: number } {
     if (p.groups.length === 0) return { passed: [], near: [], edge: 0 };
     const cand = index.match(p.groups);
     const passed: Scored[] = [];
@@ -510,6 +513,7 @@ function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weig
         }
         if (!(strong && pass)) {
             edge++;
+            if (partial && strong && p.totalMass > 0) partial.push({ doc, score: score * w.weight * Math.min(1, matched / p.totalMass), tf });
             continue;
         }
         const miss: number[] = [];
@@ -1221,6 +1225,52 @@ export function renderSearch(
     const legend = dates ? dates.legend() : "";
     if (legend) blocks.push(legend);
     return { out: blocks.join("\n\n"), hits: n, edge, summaries: sumLines.length, units: p.groups.length };
+}
+
+/**
+ * The scoring half of renderSearch for other callers (the read-only history
+ * API, src/history/core.ts): the same query preparation, evidence gate and
+ * BM25 scores, with the promise flip when `flip` is set — no excerpts, no
+ * text. Each list is sorted by score desc, then doc id. `passed`: windows
+ * that pass the gate; `near`: windows that pass it but miss one char of a
+ * short word (王小明 ↔ 王小红); `partial`: windows that hold a strong unit
+ * but cover less than half of the query's evidence mass (a long sentence
+ * with words the conversation never had), scored × the share they cover.
+ */
+export function rankWindows(
+    query: string,
+    s: SearchV2Settings,
+    index: GramIndex,
+    docs: { lower: string; weight: number }[],
+    flip: boolean,
+): { tooBroad: boolean; noUnits: boolean; passed: RankedWindow[]; near: RankedWindow[]; partial: RankedWindow[] } {
+    const p = prepareQuery(query, s, index);
+    if (p.noUnits || p.tooBroad) return { tooBroad: p.tooBroad, noUnits: p.noUnits, passed: [], near: [], partial: [] };
+    let partial: Scored[] = [];
+    let { passed, near } = scoreWindows(p, index, docs, partial);
+    if (flip && s.promiseFlip && PROMISE_RE.test(query)) {
+        const fq = flipPerson(query);
+        if (fq !== query) {
+            const fp = prepareQuery(fq, s, index);
+            if (!fp.tooBroad && !fp.noUnits) {
+                const part2: Scored[] = [];
+                const r2 = scoreWindows(fp, index, docs, part2);
+                passed = mergeBest(passed, r2.passed);
+                const full = new Set(passed.map((x) => x.doc));
+                near = mergeBest(near, r2.near).filter((x) => !full.has(x.doc));
+                for (const x of near) full.add(x.doc);
+                partial = mergeBest(partial, part2).filter((x) => !full.has(x.doc));
+            }
+        }
+    }
+    const order = (a: Scored, b: Scored): number => b.score - a.score || a.doc - b.doc;
+    const out = (xs: Scored[]): RankedWindow[] => [...xs].sort(order).map((x) => ({ doc: x.doc, score: x.score }));
+    return { tooBroad: false, noUnits: false, passed: out(passed), near: out(near), partial: out(partial) };
+}
+
+interface RankedWindow {
+    doc: number;
+    score: number;
 }
 
 // ------------------------------------------------------------ around (S4)

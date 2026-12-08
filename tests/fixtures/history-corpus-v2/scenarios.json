@@ -1,0 +1,102 @@
+{
+  "note": "API scenarios; not scored.",
+  "base": "v2 语料；sess-99 是空房，sess-41..43 是 hard 房",
+  "scenarios": [
+    {
+      "id": "s01",
+      "name": "空 query 取最近块",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "", "conversationIds": ["sess-01"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "返回该会话最近 5 个块，按 ts 倒序；不能是随机块或空数组。" },
+      "why": "工具默认不传 query 时是“按时间倒序看最近原文”，API 必须支持空 query，否则工具回执会空。"
+    },
+    {
+      "id": "s02",
+      "name": "只有时间范围",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "", "conversationIds": ["sess-01"], "timeRange": { "since": "2026-09-01T00:00:00.000Z", "until": "2026-09-01T23:59:59.999Z" }, "limit": 10 } },
+      "expect": { "status": 200, "behavior": "只返回该时间窗内的块；块的 ts 与窗有交集。" },
+      "why": "用户只说“看看 9 月 1 日那天”时 query 为空，时间过滤必须独立生效。"
+    },
+    {
+      "id": "s03",
+      "name": "只有 until",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园", "conversationIds": ["sess-01"], "timeRange": { "until": "2026-09-10T23:59:59.999Z" }, "limit": 5 } },
+      "expect": { "status": 200, "behavior": "since 省略按不限处理，不能把 until 当成 since 或返回全量。" },
+      "why": "工具三种时间写法：只 days、只 since、只 until；边界必须对称。"
+    },
+    {
+      "id": "s04",
+      "name": "offset 翻页",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园", "conversationIds": ["sess-01"], "limit": 5, "offset": 5 } },
+      "expect": { "status": 200, "behavior": "返回第二页，和 offset=0 的第一页不重复；顺序仍按 ts 倒序。" },
+      "why": "工具用 offset 继续翻；没有 offset 时只能让用户换词。"
+    },
+    {
+      "id": "s05",
+      "name": "8 个会话边界",
+      "pending": false,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园", "conversationIds": ["sess-01", "sess-02", "sess-03", "sess-04", "sess-05", "sess-06", "sess-07", "sess-08"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "允许 8 个；结果在 8 个会话内。" },
+      "why": "API 上限 1-8；工具最多传 8 间房。"
+    },
+    {
+      "id": "s06",
+      "name": "9 个会话应拒绝",
+      "pending": false,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园", "conversationIds": ["sess-01", "sess-02", "sess-03", "sess-04", "sess-05", "sess-06", "sess-07", "sess-08", "sess-09"], "limit": 5 } },
+      "expect": { "status": 400, "behavior": "明确报 conversationIds 超限，不要静默截断前 8 个。" },
+      "why": "静默截断会让调用方以为查了 9 间房。"
+    },
+    {
+      "id": "s07",
+      "name": "未知会话",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园", "conversationIds": ["sess-does-not-exist"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "返回 no_blocks + indexState=degraded（或 404）；不能 500。" },
+      "why": "工具要能把“没导入/已归档”翻译成回执，不能抛异常。"
+    },
+    {
+      "id": "s08",
+      "name": "空房 no_blocks",
+      "pending": true,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "", "conversationIds": ["sess-99"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "no_blocks；不返回别的会话的块。" },
+      "why": "空房/还没写入时不能把其他房的结果串进来。"
+    },
+    {
+      "id": "s09",
+      "name": "expand 取前后文",
+      "pending": false,
+      "request": { "method": "GET", "path": "/v1/conversations/sess-01/expand", "query": { "ref": "m00010", "window": 2 } },
+      "expect": { "status": 200, "behavior": "返回包含 m00010 的块，block.ref.start <= m00010 <= block.ref.end；window 只影响块边界。" },
+      "why": "工具展开前文用 ref；不能要求传 blockId。"
+    },
+    {
+      "id": "s10",
+      "name": "跨房合并 limit",
+      "pending": false,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "相机", "conversationIds": ["sess-01", "sess-02", "sess-03"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "合并后最多 5 个块；同会话多个命中可占多席；排序不能只按房。" },
+      "why": "用户查一句话时结果要跨房排，不能每房各给 5 条然后截断。"
+    },
+    {
+      "id": "s11",
+      "name": "长查询",
+      "pending": false,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "我记得之前有一回，你提到在植物园借来修过一次的陶土杯，还说起那天下过雨，后来我有点记不清具体是哪一天了，你帮我把原话翻出来。", "conversationIds": ["sess-01"], "limit": 5 } },
+      "expect": { "status": 200, "behavior": "仍命中陶土杯那条；长句不能把关键词权重稀释到 0。" },
+      "why": "工具允许用户原话很长；v1 若按整句 embedding 可能失效。"
+    },
+    {
+      "id": "s12",
+      "name": "负题 + 时间范围",
+      "pending": false,
+      "request": { "method": "POST", "path": "/v1/search", "body": { "query": "植物园里修过一次的陶土杯被人买走了吗？", "conversationIds": ["sess-01"], "timeRange": { "since": "2026-09-01T00:00:00.000Z", "until": "2026-09-02T23:59:59.999Z" }, "limit": 5 } },
+      "expect": { "status": 200, "behavior": "no_blocks，或最多返回原文块但 score 不高于正题；不能把“陶土杯”原文当成“被买走”的证据。" },
+      "why": "近负题 + 时间窗组合；负题是评估假阳性，不是查不到词。"
+    }
+  ]
+}

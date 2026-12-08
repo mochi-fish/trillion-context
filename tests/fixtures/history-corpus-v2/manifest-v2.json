@@ -1,0 +1,35 @@
+{
+  "v": 2,
+  "seed": 20261209,
+  "generatedAt": "1970-01-01T00:00:00.000Z",
+  "sessions": 44,
+  "messages": 3538,
+  "questions": 169,
+  "byType": {
+    "direct": 30,
+    "paraphrase": 30,
+    "time": 20,
+    "attribution": 16,
+    "cross": 8,
+    "negative": 25,
+    "noise": 15,
+    "join": 3,
+    "quote": 2,
+    "ordinal": 2,
+    "group_attribution": 4,
+    "mixed_language": 3,
+    "long_query": 6,
+    "absence": 5
+  },
+  "files": {
+    "sessions-v2.jsonl": {
+      "bytes": 506946,
+      "sha256": "ca758f8cf24c04d205a31e713b707a7c20f4d78ab23e5d4d6410107df8c839f6"
+    },
+    "questions-v2.jsonl": {
+      "bytes": 51787,
+      "sha256": "b6c34ed15cf99adf33054dfffa614685875d688346264544d1946b4cfb38b66d"
+    }
+  },
+  "note": "v2 = v1 + 3 间手工房 + 空房 + 26 道新增题；全虚构。"
+}
