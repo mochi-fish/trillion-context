@@ -160,6 +160,11 @@ test("#2484 D5: describeExternalSummaryFailure surfaces the batch stop reason + 
         describeExternalSummaryFailure({ status: "finished", results: [{ status: "failed", reason: "exhausted", attempts: [{ targetIndex: 0, outcome: "timeout" }, { targetIndex: 1, outcome: "error" }] }] }),
         "batch=finished result=failed reason=exhausted attempts=[t0:timeout,t1:error]",
     );
+    // #5: an error attempt with a fixed reason renders it like invalid_summary does.
+    assert.equal(
+        describeExternalSummaryFailure({ status: "finished", results: [{ status: "failed", reason: "exhausted", attempts: [{ targetIndex: 0, outcome: "error", detail: "truncated at output limit" }] }] }),
+        "batch=finished result=failed reason=exhausted attempts=[t0:error (truncated at output limit)]",
+    );
     assert.equal(
         describeExternalSummaryFailure({ status: "failed", reason: "invalid_plan", results: [] }),
         "batch=failed reason=invalid_plan",

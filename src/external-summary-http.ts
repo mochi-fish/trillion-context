@@ -30,6 +30,29 @@ const SUMMARY_ERROR_BODY_LOG_CHARS = 1_024;
  *  buffered whole just to log its first kilobyte. */
 const SUMMARY_ERROR_BODY_READ_CHARS = 8_192;
 
+/** #5: a 200 response the provider cut off at its output limit (openai
+ *  finish_reason "length", anthropic stop_reason "max_tokens", responses
+ *  incomplete/max_output_tokens, google MAX_TOKENS). Reasoning models spend
+ *  part of max_tokens on hidden reasoning, so a budget that fits the summary
+ *  text can still truncate. Retried once with a doubled budget (below). */
+const SUMMARY_TRUNCATION_RETRIES = 1;
+
+/** #5: post-response failures carry a short FIXED reason the executor copies
+ *  into attempts[].detail. Never the raw message: describeExternalSummaryFailure
+ *  output reaches the compress tool result (model-visible), so host/IP text from
+ *  transport errors must not ride along. */
+class SummaryAttemptError extends Error {
+    readonly attemptReason: string;
+    constructor(message: string, attemptReason: string) {
+        super(message);
+        this.attemptReason = attemptReason;
+    }
+}
+
+class SummaryTruncatedError extends SummaryAttemptError {
+    constructor() { super("External summary response was truncated at the output limit", "truncated at output limit"); }
+}
+
 let summaryRetryDelayOverrideMs: number | null = null;
 const scheduledSummaryRetryDelaysMs: number[] = [];
 /** Test seam (#3488): override the actual sleep duration and record each
@@ -143,6 +166,29 @@ function completed(protocol: PreflightProtocol, events: unknown[], streaming: bo
     return terminal;
 }
 
+/** #5: did the provider stop because the output budget ran out? Checked only
+ *  after completed() said no, to tell a retryable truncation from a refusal,
+ *  tool call or broken stream. */
+function truncatedAtLimit(protocol: PreflightProtocol, events: unknown[]): boolean {
+    for (const event of events) {
+        const item = record(event);
+        if (!item) continue;
+        if (protocol === "responses") {
+            const response = record(item.response) ?? item;
+            if (response.status === "incomplete" && record(response.incomplete_details)?.reason === "max_output_tokens") return true;
+        } else if (protocol === "anthropic") {
+            if ((record(item.delta)?.stop_reason ?? item.stop_reason) === "max_tokens") return true;
+        } else if (protocol === "openai") {
+            const choice = Array.isArray(item.choices) ? record(item.choices[0]) : undefined;
+            if (choice?.finish_reason === "length") return true;
+        } else {
+            const candidate = Array.isArray(item.candidates) ? record(item.candidates[0]) : undefined;
+            if (candidate?.finishReason === "MAX_TOKENS") return true;
+        }
+    }
+    return false;
+}
+
 async function readResponse(response: Response, maxBytes: number): Promise<string> {
     if (!response.body) throw new Error("External summary response is empty");
     const reader = response.body.getReader();
@@ -153,7 +199,7 @@ async function readResponse(response: Response, maxBytes: number): Promise<strin
             const next = await reader.read();
             if (next.done) break;
             bytes += next.value.byteLength;
-            if (bytes > maxBytes) throw new Error("External summary response exceeds its byte budget");
+            if (bytes > maxBytes) throw new SummaryAttemptError("External summary response exceeds its byte budget", "response over byte budget");
             chunks.push(next.value);
         }
         return new TextDecoder("utf-8", { fatal: true }).decode(Buffer.concat(chunks));
@@ -169,7 +215,10 @@ function parseSummary(protocol: PreflightProtocol, text: string): string {
     let summary: string;
     if (json && typeof json === "object") {
         const events = Array.isArray(json) ? json : [json];
-        if (!completed(protocol, events, false)) throw new Error("External summary response did not complete");
+        if (!completed(protocol, events, false)) {
+            if (truncatedAtLimit(protocol, events)) throw new SummaryTruncatedError();
+            throw new SummaryAttemptError("External summary response did not complete", "response did not complete");
+        }
         summary = extractSummaryText(protocol, json as Record<string, unknown>);
     } else {
         const normalized = finalizeSseLineEndings(text);
@@ -178,12 +227,15 @@ function parseSummary(protocol: PreflightProtocol, text: string): string {
             if (!line.startsWith("data:")) continue;
             const data = line.slice(5).trim();
             if (!data || data === "[DONE]") continue;
-            try { events.push(JSON.parse(data)); } catch { throw new Error("External summary response contains an invalid frame"); }
+            try { events.push(JSON.parse(data)); } catch { throw new SummaryAttemptError("External summary response contains an invalid frame", "invalid stream frame"); }
         }
-        if (!/\n\n$/.test(normalized) || !completed(protocol, events, true)) throw new Error("External summary response did not complete");
+        if (!/\n\n$/.test(normalized) || !completed(protocol, events, true)) {
+            if (/\n\n$/.test(normalized) && truncatedAtLimit(protocol, events)) throw new SummaryTruncatedError();
+            throw new SummaryAttemptError("External summary response did not complete", "response did not complete");
+        }
         summary = extractSummaryFromSse(protocol, normalized);
     }
-    if (!summary.trim()) throw new Error("External summary response contains no summary");
+    if (!summary.trim()) throw new SummaryAttemptError("External summary response contains no summary", "empty summary");
     return summary;
 }
 
@@ -230,15 +282,38 @@ export function createSummaryHttpCandidate(target: SummaryHttpTarget, maxRespons
             // never payload bytes (defaultCountTokens is a cheap char scan).
             const inputTokens = defaultCountTokens(system) + defaultCountTokens(content);
             const payload = summaryPayload(plan.protocol, plan.model, system, content, plan.stream ?? false, true, url.hostname, plan.contextWindow);
-            if (plan.outputTokens !== undefined) {
-                if (plan.contextWindow !== undefined && defaultCountTokens(system) + defaultCountTokens(content) + 256 + plan.outputTokens > plan.contextWindow) throw new Error("External summary input exceeds the target context budget");
+            const budgetKey = plan.protocol === "responses" ? "max_output_tokens" : "max_tokens";
+            const readOutputBudget = (): number | undefined => {
+                const value = plan.protocol === "google" ? (payload.generationConfig as Record<string, unknown> | undefined)?.maxOutputTokens : payload[budgetKey];
+                return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
+            };
+            // #5: the codec's own budget (registry output limit or the 32k cap,
+            // clamped to the window) is the ceiling a raised retry may reach —
+            // asking past the model's known output limit would only buy a 400.
+            const codecCeiling = readOutputBudget();
+            const setOutputBudget = (outputTokens: number): void => {
                 if (plan.protocol === "google") {
                     const generationConfig = payload.generationConfig as Record<string, unknown>;
-                    generationConfig.maxOutputTokens = plan.outputTokens;
+                    generationConfig.maxOutputTokens = outputTokens;
                 } else {
-                    payload[plan.protocol === "responses" ? "max_output_tokens" : "max_tokens"] = plan.outputTokens;
+                    payload[budgetKey] = outputTokens;
                 }
+            };
+            if (plan.outputTokens !== undefined) {
+                if (plan.contextWindow !== undefined && inputTokens + 256 + plan.outputTokens > plan.contextWindow) throw new SummaryAttemptError("External summary input exceeds the target context budget", "input over context budget");
+                setOutputBudget(plan.outputTokens);
             }
+            // #5: one retry with a doubled budget, capped by the codec ceiling
+            // and so input + budget still fits the target's context window. A
+            // target without outputTokens already sends the ceiling: no raise.
+            const raisedOutputBudget = (current: number | undefined): number | undefined => {
+                if (current === undefined) return undefined;
+                let next = current * 2;
+                if (codecCeiling !== undefined) next = Math.min(next, codecCeiling);
+                if (plan.contextWindow !== undefined) next = Math.min(next, plan.contextWindow - inputTokens - 256);
+                return Number.isSafeInteger(next) && next > current ? next : undefined;
+            };
+            let truncationRetries = 0;
             // Reuse the existing codecs without carrying the main request's auth or
             // model. Bounded retry (#3488): transient verdicts (429/5xx/risk-control
             // body markers, fail-fast pre-response network deaths) re-dispatch up to
@@ -249,7 +324,7 @@ export function createSummaryHttpCandidate(target: SummaryHttpTarget, maxRespons
             // x-opencode-session / user-agent above are derived from bili's own
             // session id, not copied from the client's inbound headers — #2760.)
             const host = maskUrlForLog(plan.url);
-            const body = JSON.stringify(payload);
+            let body = JSON.stringify(payload);
             // #4833: safe per-attempt diagnostics appended to every failure line —
             // elapsed time, configured budgets, wire shape and size estimates, so a
             // deadline abort is distinguishable from a provider rejection at a glance.
@@ -303,12 +378,33 @@ export function createSummaryHttpCandidate(target: SummaryHttpTarget, maxRespons
                             await waitBeforeRetry(retryAfterDelayMs(dispatched.response.headers.get("retry-after"), backoffDelayMs(attempt)), signal);
                             continue;
                         }
-                        throw new Error(`External summary upstream rejected the request with HTTP ${dispatched.response.status}`);
+                        throw new SummaryAttemptError(`External summary upstream rejected the request with HTTP ${dispatched.response.status}`, `HTTP ${dispatched.response.status}`);
                     }
                     const responseText = await readResponse(dispatched.response, maxResponseBytes);
                     // fish-ledger P0 (usage, lane side): the summarizer call's own usage.
                     noteSideUsage({ protocol: plan.protocol, text: responseText, sid: typeof plan.sessionId === "string" ? plan.sessionId : undefined, upstreamUrl: plan.url, model: plan.model });
-                    const result = parseSummary(plan.protocol, responseText);
+                    let result: string;
+                    try {
+                        result = parseSummary(plan.protocol, responseText);
+                    } catch (error) {
+                        // #5: a 200 that cannot be used used to leave no trace but
+                        // attempts=[t0:error]; log why, with the same diagnostics.
+                        if (error instanceof SummaryTruncatedError) {
+                            const sent = readOutputBudget();
+                            const next = raisedOutputBudget(sent);
+                            const retry = next !== undefined && truncationRetries < SUMMARY_TRUNCATION_RETRIES && attempt < SUMMARY_MAX_ATTEMPTS && !signal.aborted;
+                            loggerLog("warn", `[external-summary] candidate ${plan.model} attempt ${attempt}/${SUMMARY_MAX_ATTEMPTS} truncated at the output limit (max_tokens=${sent ?? "unset"}; ${diagnostics()})${retry ? `; retrying with max_tokens=${next}` : next === undefined ? "; no larger budget fits the model limit / context window" : ""}`);
+                            if (retry) {
+                                truncationRetries += 1;
+                                setOutputBudget(next!);
+                                body = JSON.stringify(payload);
+                                continue;
+                            }
+                        } else {
+                            loggerLog("warn", `[external-summary] candidate ${plan.model} attempt ${attempt}/${SUMMARY_MAX_ATTEMPTS} response unusable (${diagnostics()}): ${maskUrlsInText(error instanceof Error ? error.message : String(error))}`);
+                        }
+                        throw error;
+                    }
                     signal.throwIfAborted();
                     return result;
                 } finally {

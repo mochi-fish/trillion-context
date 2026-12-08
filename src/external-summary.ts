@@ -74,7 +74,18 @@ export type ExternalSummaryBatchResult =
     | { status: "finished" | "cancelled" | "deadline"; results: ExternalSummaryResult[] }
     | { status: "failed"; reason: "invalid_plan"; results: [] };
 
-type AttemptResult = { kind: "value"; value: string } | { kind: "error" } | { kind: "aborted" };
+type AttemptResult = { kind: "value"; value: string } | { kind: "error"; detail?: string } | { kind: "aborted" };
+
+/** #5: a candidate error may carry a short FIXED reason (`attemptReason`, set by
+ *  the HTTP candidate). Only that is copied into attempts[].detail — never the
+ *  raw message, because this description reaches the model-visible compress
+ *  result. Bounded and single-line regardless of who set it. */
+function attemptErrorDetail(error: unknown): string | undefined {
+    const reason = error && typeof error === "object" ? (error as { attemptReason?: unknown }).attemptReason : undefined;
+    if (typeof reason !== "string") return undefined;
+    const text = reason.replace(/\s+/g, " ").trim().slice(0, 80);
+    return text || undefined;
+}
 type Release = () => void;
 interface Waiter {
     signal: AbortSignal;
@@ -275,7 +286,7 @@ export class ExternalSummaryExecutor {
                     if (performance.now() >= targetDeadline) expireTarget();
                     if (attempt.signal.aborted) throw new Error("Summary attempt cancelled before dispatch");
                     return target.summarize(request, attempt.signal);
-                }).then<AttemptResult, AttemptResult>((value) => ({ kind: "value", value }), () => ({ kind: "error" })).finally(release);
+                }).then<AttemptResult, AttemptResult>((value) => ({ kind: "value", value }), (error: unknown) => ({ kind: "error", detail: attemptErrorDetail(error) })).finally(release);
                 let result: AttemptResult;
                 try {
                     result = await awaitAttempt(operation, attempt.signal);
@@ -293,7 +304,7 @@ export class ExternalSummaryExecutor {
                 if (result.kind === "aborted" || attempt.signal.aborted) {
                     attempts.push({ targetIndex, outcome: "timeout", detail: timeoutDetail(summaryAbortSource(attempt.signal) ?? "target-timeout", limits, performance.now() - startedAt) });
                 } else if (result.kind === "error") {
-                    attempts.push({ targetIndex, outcome: "error" });
+                    attempts.push(result.detail ? { targetIndex, outcome: "error", detail: result.detail } : { targetIndex, outcome: "error" });
                 } else if (typeof result.value !== "string" || !result.value.trim()
                     || Buffer.byteLength(result.value, "utf8") > limits.maxSummaryBytes
                     || result.value.trim().length < (request.minSummaryChars ?? 1)

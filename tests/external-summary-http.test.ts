@@ -220,7 +220,9 @@ test("external summary HTTP: an exhausted transient chain logs every attempt and
     await upstream((_req, res) => { res.writeHead(503); res.end("upstream unavailable"); }, async (url) => {
         const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate(target(url), 4096)], budget);
         assert.equal(result.status, "failed");
-        assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error" }]);
+        // #5: a short fixed reason, never the body.
+        assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error", detail: "HTTP 503" }]);
+        assert.equal(JSON.stringify(result).includes("upstream unavailable"), false);
     });
     assert.equal(lines.filter((line) => line.includes("rejected: HTTP 503")).length, 3);
 });
@@ -232,11 +234,16 @@ for (const protocol of ["responses", "anthropic", "openai", "google"] as const) 
         if (protocol === "anthropic") body.stop_reason = "max_tokens";
         if (protocol === "openai") body.choices = [{ message: { content: summary }, finish_reason: "length" }];
         if (protocol === "google") body.candidates = [{ content: { parts: [{ text: summary }] }, finishReason: "MAX_TOKENS" }];
-        await upstream((_req, res) => res.end(JSON.stringify(body)), async (url) => {
+        let hits = 0;
+        await upstream((_req, res) => { hits++; res.end(JSON.stringify(body)); }, async (url) => {
             const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate(target(url, protocol), 4096)], budget);
             assert.equal(result.status, "failed");
-            assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error" }]);
+            // #5: the reason is named; a bare status "incomplete" (no
+            // max_output_tokens detail) is not a budget truncation. With no
+            // outputTokens on the target there is no budget to raise: one call.
+            assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error", detail: protocol === "responses" ? "response did not complete" : "truncated at output limit" }]);
         });
+        assert.equal(hits, 1);
     });
 }
 
@@ -398,4 +405,139 @@ test("external summary HTTP batch: a shared deadline aborts a real stalled respo
         assert.deepEqual(result.results.map((range) => range.status), ["success", "deadline"]);
     });
     assert.equal(calls, 2);
+});
+
+// ── #5: output-limit truncation (reasoning models spend max_tokens on hidden reasoning) ──
+
+function truncated(protocol: PreflightProtocol): object {
+    if (protocol === "responses") return { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output_text: "partial" };
+    if (protocol === "anthropic") return { stop_reason: "max_tokens", content: [{ type: "text", text: "partial" }] };
+    if (protocol === "openai") return { choices: [{ message: { content: "partial" }, finish_reason: "length" }] };
+    return { candidates: [{ content: { parts: [{ text: "partial" }] }, finishReason: "MAX_TOKENS" }] };
+}
+
+function truncatedStream(protocol: PreflightProtocol): string {
+    if (protocol === "responses") return frame({ type: "response.output_text.delta", delta: "partial" }) + frame({ type: "response.incomplete", response: truncated(protocol) });
+    if (protocol === "anthropic") return frame({ type: "content_block_delta", delta: { type: "text_delta", text: "partial" } }) + frame({ type: "message_delta", delta: { stop_reason: "max_tokens" } }) + frame({ type: "message_stop" });
+    if (protocol === "openai") return frame({ choices: [{ delta: { content: "partial" }, finish_reason: "length" }] }) + "data: [DONE]\n\n";
+    return frame(truncated(protocol));
+}
+
+function sentBudget(protocol: PreflightProtocol, body: Record<string, unknown>): unknown {
+    if (protocol === "google") return (body.generationConfig as Record<string, unknown> | undefined)?.maxOutputTokens;
+    return body[protocol === "responses" ? "max_output_tokens" : "max_tokens"];
+}
+
+for (const protocol of ["responses", "anthropic", "openai", "google"] as const) {
+    for (const streaming of [false, true]) {
+        test(`#5 external summary HTTP: ${protocol} ${streaming ? "SSE" : "JSON"} truncated at the output limit retries once with a doubled budget`, async () => {
+            const budgets: unknown[] = [];
+            const lines: string[] = [];
+            setLogCapture((_level, msg) => lines.push(msg));
+            await upstream((_req, res, body) => {
+                budgets.push(sentBudget(protocol, body));
+                if (streaming) res.setHeader("content-type", "text/event-stream");
+                if (budgets.length === 1) res.end(streaming ? truncatedStream(protocol) : JSON.stringify(truncated(protocol)));
+                else res.end(streaming ? streamCompletion(protocol) : JSON.stringify(completion(protocol)));
+            }, async (url) => {
+                const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, protocol, streaming), outputTokens: 1000 }, 4096)], budget);
+                assert.equal(result.status, "success");
+                if (result.status === "success") assert.equal(result.summary, summary);
+            });
+            assert.deepEqual(budgets, [1000, 2000]);
+            assert.ok(lines.some((line) => line.includes("attempt 1/3 truncated at the output limit (max_tokens=1000") && line.includes("retrying with max_tokens=2000")));
+            assert.equal(_summaryRetryDelaysForTest().length, 0, "a truncation retry is immediate, no backoff");
+        });
+    }
+}
+
+test("#5 external summary HTTP: only ONE raised retry — a second truncation fails with a named reason", async () => {
+    const budgets: unknown[] = [];
+    await upstream((_req, res, body) => { budgets.push(body.max_tokens); res.end(JSON.stringify(truncated("openai"))); }, async (url) => {
+        const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), outputTokens: 1000 }, 4096)], budget);
+        assert.equal(result.status, "failed");
+        assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error", detail: "truncated at output limit" }]);
+    });
+    assert.deepEqual(budgets, [1000, 2000]);
+});
+
+test("#5 external summary HTTP: the raised budget is capped by the target context window", async () => {
+    const budgets: number[] = [];
+    let cap = 0;
+    await upstream((_req, res, body) => { budgets.push(body.max_tokens as number); res.end(JSON.stringify(budgets.length === 1 ? truncated("openai") : completion("openai"))); }, async (url) => {
+        // Probe the input estimate once with a roomy window, then size the
+        // window so input + 256 + 1500 is the ceiling (below 2x1000).
+        const lines: string[] = [];
+        setLogCapture((_level, msg) => lines.push(msg));
+        const input = Number(/input≈(\d+)tok/.exec(await (async () => {
+            await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), outputTokens: 1000, contextWindow: 100000 }, 4096)], budget);
+            return lines.find((line) => line.includes("truncated at the output limit")) ?? "";
+        })())?.[1]);
+        assert.ok(input > 0);
+        setLogCapture(null);
+        budgets.length = 0;
+        cap = 1500;
+        const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), outputTokens: 1000, contextWindow: input + 256 + cap }, 4096)], budget);
+        assert.equal(result.status, "success");
+    });
+    assert.deepEqual(budgets, [1000, cap]);
+});
+
+test("#5 external summary HTTP: the raised budget never passes the codec ceiling (model output limit / 32k cap)", async () => {
+    const budgets: unknown[] = [];
+    await upstream((_req, res, body) => { budgets.push(body.max_tokens); res.end(JSON.stringify(budgets.length === 1 ? truncated("openai") : completion("openai"))); }, async (url) => {
+        const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), outputTokens: 20000 }, 4096)], budget);
+        assert.equal(result.status, "success");
+    });
+    assert.deepEqual(budgets, [20000, 32768]);
+});
+
+test("#5 external summary HTTP: no raised retry when the window leaves no room, or when the target sets no budget", async () => {
+    for (const extra of [{ outputTokens: 1000, contextWindow: undefined as number | undefined, tight: true }, { outputTokens: undefined as number | undefined, contextWindow: undefined as number | undefined, tight: false }]) {
+        const budgets: unknown[] = [];
+        const lines: string[] = [];
+        setLogCapture((_level, msg) => lines.push(msg));
+        await upstream((_req, res, body) => { budgets.push(body.max_tokens); res.end(JSON.stringify(truncated("openai"))); }, async (url) => {
+            let contextWindow = extra.contextWindow;
+            if (extra.tight) {
+                // Find the input estimate, then leave exactly the current budget.
+                await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), outputTokens: 1000, contextWindow: 100000 }, 4096)], budget);
+                const input = Number(/input≈(\d+)tok/.exec(lines.find((line) => line.includes("truncated")) ?? "")?.[1]);
+                assert.ok(input > 0);
+                contextWindow = input + 256 + 1000;
+                budgets.length = 0;
+                lines.length = 0;
+            }
+            const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate({ ...target(url, "openai"), ...(extra.outputTokens !== undefined ? { outputTokens: extra.outputTokens } : {}), ...(contextWindow !== undefined ? { contextWindow } : {}) }, 4096)], budget);
+            assert.equal(result.status, "failed");
+            assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error", detail: "truncated at output limit" }]);
+        });
+        assert.equal(budgets.length, 1, "exactly one dispatch");
+        // No outputTokens: the codec already sent its ceiling (32k cap for an
+        // unknown model), so there is nothing larger to ask for.
+        assert.equal(budgets[0], extra.outputTokens ?? 32768);
+        assert.ok(lines.some((line) => line.includes("truncated at the output limit") && line.includes("no larger budget fits") && !line.includes("retrying")));
+        setLogCapture(null);
+    }
+});
+
+test("#5 external summary HTTP: an unusable 200 is logged locally; the result carries only the fixed reason", async () => {
+    const lines: string[] = [];
+    setLogCapture((_level, msg) => lines.push(msg));
+    await upstream((_req, res) => res.end(JSON.stringify(completion("responses", " "))), async (url) => {
+        const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate(target(url), 4096)], budget);
+        assert.equal(result.status, "failed");
+        assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error", detail: "empty summary" }]);
+    });
+    assert.ok(lines.some((line) => line.includes("attempt 1/3 response unusable") && line.includes("contains no summary")));
+});
+
+test("#5 external summary HTTP: a pre-response transport failure carries NO detail (its text may name hosts)", async () => {
+    _setSummaryRetryDelayForTest(0);
+    await upstream((_req, res) => { res.destroy(); }, async (url) => {
+        const result = await new ExternalSummaryExecutor(1).execute(work, [createSummaryHttpCandidate(target(url), 4096)], budget);
+        assert.equal(result.status, "failed");
+        assert.deepEqual(result.attempts, [{ targetIndex: 0, outcome: "error" }]);
+        assert.equal(JSON.stringify(result).includes("127.0.0.1"), false);
+    });
 });
