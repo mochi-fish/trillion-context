@@ -236,10 +236,85 @@ The OpenCode V2 adapter collects acknowledgements from `http.response`, using
 the outgoing request's turn-id header to correlate them. Its request hook can
 therefore send deltas when attached to a proxy without a fetch interceptor.
 
+### 9. Read-only owner history (`/__trillion/v1/history/*`, fork)
+
+Lets a host-side plugin find and quote old turns of **its own main conversations**, including conversations the user has since left (the tool endpoints above only reach the conversation of the current request). Shipped by this fork; tracked in [mochi-fish/trillion-context#2](https://github.com/mochi-fish/trillion-context/issues/2). Knob: `history.enabled` (default on) / `TRILLION_HISTORY=0`.
+
+**Auth.** The routes sit behind the same management gate as everything else on `/__trillion/` (`/__bili/`): loopback only, trusted Host/Origin, never through the tunnel. On top of that every request must carry `x-trillion-token` (`x-bili-token` is accepted too). At every start the proxy writes a fresh token — one line of 64 lowercase hex — to `<stateDir>/history-token` (temp file then rename, mode `0600` where the platform has modes) and removes it at shutdown; re-read the file after a proxy restart. A wrong or missing token is `401`. With the knob off there is no token file and the routes answer the generic management `404`.
+
+**`GET /__trillion/v1/history/health`** → `200 {"v":1,"ready":true,"indexState":"ready"}`; `503 {"ready":false,"reason":"starting"}` until the proxy has finished booting, `503 {"ready":false,"reason":"index_unavailable"|"storage_busy"}` when the store cannot be read.
+
+**`POST /__trillion/v1/history/search`**
+
+```json
+{
+  "query": "blue tent",
+  "conversationIds": ["<conversation id>", "<another>"],
+  "audience": "owner",
+  "limit": 5,
+  "offset": 0,
+  "since": "2026-10-01T00:00:00Z",
+  "until": "2026-10-08T00:00:00Z",
+  "includeUndated": false,
+  "roles": ["user"]
+}
+```
+
+- `conversationIds`: 1–8 ids (the conversation id you send on model requests, see §2, or a session id); 9 or more is `400`. `audience` must be `"owner"` (anything else, or missing, is `403 forbidden_audience`). `limit` 1–20 (default 5), `offset` 0–200 (default 0).
+- Units are folded blocks, active or not (a block a later, higher-tier fold has covered stays its own unit). A block matches through its messages (the `search_context` cjk engine over the stored rows, rows only) or through its own topic and summary.
+- Results from all conversations are merged by score; ties go to request order, then the later `ref.end`. An empty `query` lists blocks newest first by `occurredAt.hi` (falling back to `seenAt.end`) with `score: null`.
+- `since` / `until` keep blocks whose occurrence interval meets the window; a block with no known occurrence is dropped unless `includeUndated` is true. `roles` keeps only blocks with a matching row of those roles and never matches on summaries.
+- Only **main sessions** are served. Sub-agent lanes (`<id>|sub:…`, `<id>|aud:…`) and ids the proxy has never stored are `"unknown_conversation"`; an archived conversation is `"no_blocks"`.
+
+```json
+{
+  "v": 1,
+  "indexState": "ready",
+  "indexVersion": "v1:…",
+  "results": [
+    {
+      "conversationId": "…", "sessionId": "…", "blockId": "b12",
+      "ref": { "start": 140, "end": 171 },
+      "occurredAt": { "lo": 1759287600000, "hi": 1759291200000 },
+      "seenAt": { "start": 1759287600000, "end": 1759291260000 },
+      "roles": ["assistant", "user"],
+      "summary": "topic and summary, secrets masked",
+      "score": 11.2,
+      "expandable": true
+    }
+  ],
+  "perConversation": [{ "conversationId": "…", "state": "ok", "blocks": 37, "undated": 2 }],
+  "hasMore": false,
+  "nextOffset": null,
+  "truncated": false
+}
+```
+
+Times are Unix milliseconds. `occurredAt` is when the messages were really said (recorded occurrence, else the first-sight stamps), `null` when unknown; `seenAt` is when the proxy first saw them. `indexState` is `"degraded"` when a conversation is too large to index and was searched by plain substring instead; `indexVersion` changes when any of the searched conversations changes (it is not stable across proxy restarts).
+
+**`POST /__trillion/v1/history/expand`** — `{"conversationId": "…", "audience": "owner", "blockId": "b12"}` or `{…, "ref": {"start": 140, "end": 171}}`, optional `maxChars` (default 8000, at most 32000).
+
+```json
+{
+  "v": 1,
+  "messages": [{ "ref": 140, "role": "user", "occurredAt": { "at": 1759287600000 }, "seenAt": 1759287600000, "text": "…" }],
+  "missing": [{ "start": 150, "end": 152, "reason": "not_stored" }],
+  "truncated": false
+}
+```
+
+Text is the stored original with secrets masked; recalled (tombstoned) messages read as the tombstone mask; reasoning is never served; tool calls and results are prefixed `[tool call: name]` / `[tool result: name]`. Refs with no live stored row are listed in `missing` (`"archived"` for an archived conversation). An unknown block, or one in a sub-agent lane, is `404 block_not_found`.
+
+**Errors** are `{"error": "<code>", "message": "<text>"}` and never carry exception text: `400 bad_request`, `401 unauthorized`, `403 forbidden_audience`, `404 block_not_found`, `405 method_not_allowed`, `413 payload_too_large` (bodies over 64 KiB), `503 index_unavailable` / `storage_busy` (the store cannot be read right now — never an empty `200`).
+
+**Read-only.** The endpoint only reads the unified store with plain queries: it does not load sessions into memory, take session locks, mark anything dirty, write `index.db`, create temp files or queue retrievals. It keeps a small private cache of built indexes (a few conversations, dropped after 10 minutes). With the endpoint on or off, the bytes sent upstream, ledger rows, `search_context` results, `session_ext` and session stats are identical.
+
+`tools/history-mock.mjs` serves the same routes over a JSON corpus with no proxy, for plugin development.
+
 ## Security
 
 - The tool endpoints sit behind the `/__bili/` admin gate: loopback-only + trusted-origin. A plugin on the same machine as the proxy can call them; nothing else can.
-- Plugins only need to talk to the proxy on localhost; no extra credentials. Do NOT expose the proxy's plugin endpoints through reverse proxies.
+- Plugins only need to talk to the proxy on localhost; no extra credentials, except the history routes (§9), which also need the per-start token from `<stateDir>/history-token`. Do NOT expose the proxy's plugin endpoints through reverse proxies.
 
 ## Obligations of a plugin
 
@@ -253,3 +328,4 @@ therefore send deltas when attached to a proxy without a fetch interceptor.
 
 - Proxy implementation: `src/plugin.ts`, wiring in `src/server.ts` (search `pluginMode`).
 - Tests: `tests/plugin-protocol.test.ts`.
+- History API: `src/history/` (core, http, token, store-source), mounted in `src/server/admin.ts`; tests `tests/history-endpoint.test.ts`, `tests/history-store-source.test.ts`, `tests/history-corpus-eval.test.ts`.

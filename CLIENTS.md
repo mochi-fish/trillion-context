@@ -205,15 +205,12 @@ the tab degrades to a restart notice plus an open-Web-UI button instead of
 guessing. Plain React from dsh's own runtime — no iframe, no added
 dependencies.
 
-**Known limitation — no host-side cross-session retrieval yet ([#2](https://github.com/mochi-fish/trillion-context/issues/2)):**
-folded blocks are keyed by the dsh session id. After the user moves to a new
-conversation, `search_context` / `decompress` in the new session only see that
-session's own folded history; `POST /__bili/plugin/tool` routes by
-`conversationId` but drops a `conversation_id` tool argument, so a host or
-plugin cannot search an earlier conversation's folded history through it
-today. A read-only, owner-only cross-session entry is tracked in #2; until it
-ships, a plugin that needs the earlier conversation's original wording has to
-keep its own record of it.
+**Cross-session retrieval ([#2](https://github.com/mochi-fish/trillion-context/issues/2)):**
+folded blocks are keyed by the dsh session id, so `search_context` /
+`decompress` in a new conversation only see that conversation's own folded
+history. A host-side plugin that needs an earlier conversation's wording uses
+the read-only, owner-only history routes instead (`/__trillion/v1/history/*`,
+token file `<stateDir>/history-token`; PLUGIN.md §9).
 
 ## Kimi Code (Moonshot)
 

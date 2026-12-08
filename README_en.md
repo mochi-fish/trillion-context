@@ -116,6 +116,7 @@ All companion extensions live behind explicit **default-off** flags:
 ## 🔒 Zero-Intrusion Off-Switch Guarantee
 
 - **Byte-Identical When Off**: With all switches at their defaults, `E0-wire` (multi-protocol wire replay) and `E0-golden` (thousands of retrieval comparisons) enforce **zero byte diffs** in outbound requests, ledger rows, `search_context` outputs, `session_ext`, and session metadata against the upstream baseline.
+- **Read-Only History API Changes Nothing**: `/__trillion/v1/history/*` (on by default; `history.enabled` / `TRILLION_HISTORY=0` turns it off; see [`PLUGIN.md`](PLUGIN.md) §9) only reads the unified store with plain queries — no session loads, locks, dirty marks, writes or temp files. On or off, outbound request bytes, ledger rows, `search_context` results, `session_ext` and session stats are byte-identical (`tests/history-endpoint.test.ts` checks the store tables and change counter before and after, and that no session was loaded).
 - **Fail-Safe Config Degradation**: Invalid extension config blocks log a warning and fall back cleanly to upstream behavior.
 
 ## 🌿 Upstream Docs & License Attribution

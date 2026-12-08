@@ -182,6 +182,7 @@
 | `TRILLION_CLAUDE_UPSTREAM` | direct-URL 模式下绕过预置 relay 的上游 URL（OAuth 订阅流量需 MITM 模式） |
 | `TRILLION_HOST_HOME` | fish：宿主的家目录（宿主和代理不在同一个用户目录下、或演练架子用；图片路径占位按它认家目录，host-image-paths.ts） |
 | `TRILLION_STATE_DIR` | fish：`trillion fish-export` 额外当成线上目录、一律拒绝读写的根（fish-export.ts） |
+| `TRILLION_HISTORY` | fork：history.enabled 的 env 层——只读主人历史接口 `/__trillion/v1/history/*`（缺省开；`=0` / `false` 关：不写口令文件、路由回 404；src/knobs.ts historyApiEnabled） |
 
 ### 2.7 更新器 / 公告
 

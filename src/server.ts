@@ -143,6 +143,7 @@ import {
     countTokensPassthrough as knobCountTokensPassthrough,
     exposureLogIntervalMs as knobExposureLogIntervalMs,
     forceTextProtocol as knobForceTextProtocol,
+    historyApiEnabled as knobHistoryApiEnabled,
     keepAliveTimeoutMs as knobKeepAliveTimeoutMs,
     keepResponseId as knobKeepResponseId,
     limitsReceiveBytes as knobLimitsReceiveBytes,
@@ -154,6 +155,7 @@ import {
     requestWatchdogBudgetMs as knobRequestWatchdogBudgetMs,
     streamKeepAliveMs as knobStreamKeepAliveMs,
 } from "./knobs.js";
+import { removeHistoryTokenFile, writeHistoryTokenFile } from "./history/token.js";
 import { TRILLION_HOP_HEADER, anthropicBetaContextWindow, capRegistryWindowByStandard, expandedContextSuffixWindow, LAUNCHER_MODEL_WINDOWS, LAUNCHER_MODEL_MAX_OUTPUTS, launcherContextWindow, launcherMaxOutput, parseLauncherModelWindows, windowSourceLogged } from "./server/context-window.js";
 import { connectionNamedHeaders, isProxyPrivateHeader, NO_IDENTITY_MESSAGE, stripRemoteCompactionBetaFeature, UPSTREAM_HOP_HEADERS } from "./server/headers.js";
 import { installWebSocketBridge } from "./ws-bridge.js";
@@ -633,6 +635,8 @@ export async function createEngineContext(opts: ProxyOptions): Promise<EngineCon
         // the real shutdown (which lives in its closure).
         requestShutdown: (reason: string) => { lifecycleHooks.requestShutdown?.(reason); },
         bootReady: () => bootReady,
+        // history API v1 (mochi-fish/trillion-context#2): filled at announce
+        history: { token: null as string | null, file: null as string | null },
     };
     return {
         opts,
@@ -1317,6 +1321,20 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         } catch {
             // best-effort discovery hint for host-spawned MCP shells
         }
+        // history API v1 (mochi-fish/trillion-context#2): a fresh token per
+        // start, only while the API is on; removed at close / shutdown if the
+        // file still holds ours. A failed write leaves the API closed (401).
+        const historyHolder = adminCtx.history;
+        if (historyHolder !== undefined && knobHistoryApiEnabled()) {
+            try {
+                const issued = writeHistoryTokenFile(stateDir());
+                historyHolder.token = issued.token;
+                historyHolder.file = issued.file;
+                server.once("close", () => removeHistoryTokenFile(issued.file, issued.token));
+            } catch {
+                log("warn", "[history] could not write the history token file; the history API stays closed");
+            }
+        }
         // #1232: the registry marker carries the same identity (minus the
         // launcher-private launchToken) so lane-aware attach discovery and
         // the #394 warning can reason about EVERY live instance — the single
@@ -1730,6 +1748,7 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         flushOrderSkeletons();
         servedWriter?.dispose();
         stopFishLedger("exit");
+        if (adminCtx.history?.file && adminCtx.history.token) removeHistoryTokenFile(adminCtx.history.file, adminCtx.history.token);
         clearProxyInstanceFile(instanceId);
         unregisterInstance(instanceId);
         closeLogger();

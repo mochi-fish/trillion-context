@@ -289,6 +289,7 @@
 | `fish.dateNotes.maxPerResult` | number | 24 | — | fork（日期）：一个工具结果里最多标几处。整数 1…200。 |
 | `fish.dateNotes.maxPerSnippet` | number | 3 | — | fork（日期）：search_context 的一段摘录（连同后面那句回话）里最多标几处。整数 1…24。 |
 | `fish.dateNotes.recordOccurrence` | boolean | false | — | fork（日期）：把每条新消息真正发生的时刻记进 session_ext 的 fish:occ:YYYYMM（当地月）——进来的话记第一次看到的时刻，上一段回复记它的用量结算那一刻；一轮新盖章 17 条以上、或回复不在最前面，整轮不记。日期注记读它当最可信的锚点。false / 不写 = 一个 fish:occ:* 键都不写。 |
+| `history.enabled` | boolean | true | TRILLION_HISTORY | fork（历史接口 v1）：管理面上的只读主人历史接口——GET /__trillion/v1/history/health、POST /__trillion/v1/history/search 和 /expand——给宿主那边的插件在自己的主会话里找旧话、引原文。只认回环，和每个管理路由一样过 Host/Origin 和防隧道两道门，另要请求头 x-trillion-token：每次启动写进 <stateDir>/history-token 的 64 位十六进制口令（权限 0600），退出时删掉。对统一存储只读：不水化、不加锁、不写；只给主会话；摘要和原文过密钥遮蔽和墓碑遮蔽；思考一律不给。false / env 0 = 不写口令文件、路由回通用 404；每次请求现读，但打开要重启（口令在启动时发）。开不开都不改发给上游的字节、账本行、search_context 结果和存下的会话。 |
 
 **压缩（全局层级）**
 
@@ -1960,6 +1961,7 @@ ACP 原生 agent（当前为 `pi` 扩展）会在每个进程内向代理上报�
 | `TRILLION_GUARDRAIL_MAX_OUTPUT_BYTES` | `guardrails.maxOutputBytes` | 50000 |
 | `TRILLION_GUARDRAIL_REPETITION` | `guardrails.repetition` | true |
 | `TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD` | `guardrails.textRunThreshold` | 200 |
+| `TRILLION_HISTORY` | `history.enabled` | true |
 | `TRILLION_HTTP_OUTBOUND_BYTES` | `network.httpOutboundBytes` | 10485760 |
 | `TRILLION_IMAGE_BILLING` | `imageBilling` | auto (resolves to pixels) |
 | `TRILLION_IMAGE_RESCALE` | `imageRescale` | true |

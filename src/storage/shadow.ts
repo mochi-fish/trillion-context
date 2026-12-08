@@ -969,6 +969,12 @@ export class UnifiedShadow {
         return this.sync.getMessages(sessionId, fromSeqExclusive !== undefined ? { fromSeqExclusive } : undefined).map((m) => ({ seq: m.seq, content: m.content, ts: m.ts ?? null }));
     }
 
+    /** history API v1 (#2): the store's read-only history slice; null on
+     *  network backends (no synchronous store). */
+    historyReads(): import("./store.js").HistoryStoreReads | null {
+        return this.sync;
+    }
+
     /** fork search v2: bounded corpus page (see UnifiedStore.searchRowsPage). */
     searchRowsPage(sessionId: string, afterSeq: number, limit: number, skipKinds?: readonly string[]): import("./store.js").SearchRow[] | null {
         if (this.sync === null) return null;

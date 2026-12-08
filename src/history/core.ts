@@ -58,10 +58,10 @@ const SLICE_MS = 20;
 // ---------------------------------------------------------------- source
 
 /** When a message happened: exact, or an interval it lies in. */
-type HistoryOcc = { at: number } | { lo: number; hi: number };
+export type HistoryOcc = { at: number } | { lo: number; hi: number };
 type HistoryRole = "user" | "assistant";
 
-interface HistoryBlock {
+export interface HistoryBlock {
     blockId: string;
     tier: number;
     /** First and last ref number of the block's range. */
@@ -88,13 +88,13 @@ interface HistoryRefInfo {
     occurredAt: HistoryOcc | null;
 }
 
-interface HistoryCorpusData {
+export interface HistoryCorpusData {
     docs: HistoryDoc[];
     /** Every ref with at least one live stored row. */
     refs: Map<number, HistoryRefInfo>;
 }
 
-interface HistoryRangeRow {
+export interface HistoryRangeRow {
     ref: number;
     role: string;
     seenAt: number | null;
@@ -103,9 +103,11 @@ interface HistoryRangeRow {
     text: string | null;
 }
 
-interface HistorySession {
+export interface HistorySession {
     conversationId: string;
     sessionId: string;
+    /** search_context's settings for this conversation (cleaning, hubs, weights). */
+    settings: SearchV2Settings;
     /** The store archived the conversation: its rows and blocks are gone. */
     archived: boolean;
     blocks: HistoryBlock[];
@@ -115,14 +117,13 @@ interface HistorySession {
     load(): Promise<HistoryCorpusData>;
     /** Live rows with a ref in [lo, hi], ascending by ref. */
     readRange(lo: number, hi: number): HistoryRangeRow[];
-    /** Lowest and highest ref with a stored row (live or not); null = none. */
+    /** Lowest and highest ref with a live stored row; null = none. */
     refBounds(): { min: number; max: number } | null;
 }
 
 export interface HistorySource {
     /** Separates cache entries of different sources living in one process. */
     readonly scope: string;
-    readonly settings: SearchV2Settings;
     /** null = no main conversation by that id. Throws HistoryStoreError when
      *  the store cannot be read. */
     open(conversationId: string): HistorySession | null;
@@ -279,12 +280,17 @@ interface SessionIndex {
 
 const cache = new Map<string, SessionIndex>();
 const building = new Map<string, Promise<SessionIndex>>();
-const indexMaxChars = INDEX_MAX_CHARS;
+let indexMaxChars = INDEX_MAX_CHARS;
+
+/** Test seam: index cap override (null = the default). Part of the cache key. */
+export function _setHistoryIndexCapForTest(chars: number | null): void {
+    indexMaxChars = chars ?? INDEX_MAX_CHARS;
+}
 
 const yieldNow = (): Promise<void> => new Promise((r) => setImmediate(r));
 
 function cacheKey(source: HistorySource, sess: HistorySession): string {
-    return [source.scope, sess.sessionId, sess.signature, sess.archived ? "a" : "l", corpusKeyOf(source.settings), indexMaxChars].join("\u0000");
+    return [source.scope, sess.sessionId, sess.signature, sess.archived ? "a" : "l", corpusKeyOf(sess.settings), indexMaxChars].join("\u0000");
 }
 
 async function sessionIndex(source: HistorySource, sess: HistorySession): Promise<SessionIndex> {
@@ -324,7 +330,7 @@ function lineText(l: { speaker: string; text: string }): string {
 
 async function buildSessionIndex(source: HistorySource, sess: HistorySession): Promise<SessionIndex> {
     const data: HistoryCorpusData = sess.archived ? { docs: [], refs: new Map() } : await sess.load();
-    const s = source.settings;
+    const s = sess.settings;
     const compiled = compileSettings(s);
     // lowest-tier attribution (ties: the earlier block)
     const owner = new Map<number, { tier: number; blockId: string }>();
@@ -539,13 +545,11 @@ const roundScore = (x: number): number => Math.round(x * 1e6) / 1e6;
 
 /** Search the requested conversations. Throws HistoryStoreError. */
 export async function searchHistory(source: HistorySource, req: SearchRequest): Promise<SearchResponse> {
-    const s = source.settings;
     const perConversation: SearchResponse["perConversation"] = [];
     const versionParts: unknown[] = [];
     const candidates: Candidate[] = [];
     let degraded = false;
     const windowed = req.since !== null || req.until !== null;
-    const terms = req.query ? substringTerms(req.query, s) : [];
     /** passed / near / partial candidates (query mode). */
     const tiers: Candidate[][] = [[], [], []];
     for (let ci = 0; ci < req.conversationIds.length; ci++) {
@@ -578,6 +582,7 @@ export async function searchHistory(source: HistorySource, req: SearchRequest): 
             continue;
         }
         if (si.degraded) degraded = true;
+        const s = sess.settings;
         const best: Array<Map<string, number>> = [new Map(), new Map(), new Map()];
         const bump = (tier: number, bid: string, score: number): void => {
             if (score > (best[tier]!.get(bid) ?? 0)) best[tier]!.set(bid, score);
@@ -591,6 +596,7 @@ export async function searchHistory(source: HistorySource, req: SearchRequest): 
                 [rs.passed, rs.near, rs.partial].forEach((xs, tier) => { for (const x of xs) bump(tier, si.summary.blockIds[x.doc]!, x.score); });
             }
         } else {
+            const terms = substringTerms(req.query, s);
             for (const [bid, text] of v.texts) bump(0, bid, substringScore(terms, text));
             if (!req.roles) for (let i = 0; i < si.summary.blockIds.length; i++) bump(0, si.summary.blockIds[i]!, substringScore(terms, si.summary.lowers[i]!));
         }

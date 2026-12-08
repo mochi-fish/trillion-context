@@ -289,6 +289,7 @@ This index is generated from `website/config-reference/*.yaml` — edit the seed
 | `fish.dateNotes.maxPerResult` | number | 24 | — | Fork (dates): at most this many notes in one tool result. Integer 1…200. |
 | `fish.dateNotes.maxPerSnippet` | number | 3 | — | Fork (dates): at most this many notes in one search_context excerpt (with its reply line). Integer 1…24. |
 | `fish.dateNotes.recordOccurrence` | boolean | false | — | Fork (dates): record when each new message really happened into session_ext keys fish:occ:YYYYMM (local month) — incoming messages at their first-seen stamp, the previous reply at the moment its usage settled; a turn with 17+ newly stamped messages or a reply not at the front records nothing. Read back as the most trusted anchor for date notes. False/unset = not one fish:occ:* key is written. |
+| `history.enabled` | boolean | true | TRILLION_HISTORY | Fork (history API v1): read-only owner history endpoints on the management surface — GET /__trillion/v1/history/health, POST /__trillion/v1/history/search and /expand — for a host-side plugin to find and quote old turns of its own main conversations. Loopback only, the same Host/Origin and anti-tunnel gates as every management route, plus header x-trillion-token: a 64-hex token written to <stateDir>/history-token at every start (mode 0600) and removed at shutdown. Plain reads of the unified store: no hydration, no locks, no writes; only main sessions; summaries and message text pass the secret mask and the tombstone mask; reasoning is never served. false / env 0 = no token file and the routes answer the generic 404; read per request, but switching it on needs a restart (the token is issued at start). Nothing sent upstream, no ledger row, no search_context result and no stored session changes either way. |
 
 **Compression (global level)**
 
@@ -1961,6 +1962,7 @@ File keys resolve only when the matching env var is unset. Defaults in parenthes
 | `TRILLION_GUARDRAIL_MAX_OUTPUT_BYTES` | `guardrails.maxOutputBytes` | 50000 |
 | `TRILLION_GUARDRAIL_REPETITION` | `guardrails.repetition` | true |
 | `TRILLION_GUARDRAIL_TEXT_RUN_THRESHOLD` | `guardrails.textRunThreshold` | 200 |
+| `TRILLION_HISTORY` | `history.enabled` | true |
 | `TRILLION_HTTP_OUTBOUND_BYTES` | `network.httpOutboundBytes` | 10485760 |
 | `TRILLION_IMAGE_BILLING` | `imageBilling` | auto (resolves to pixels) |
 | `TRILLION_IMAGE_RESCALE` | `imageRescale` | true |

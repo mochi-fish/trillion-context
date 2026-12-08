@@ -1043,6 +1043,13 @@ function conversationIdForSession(sessionId: string): string | undefined {
     return bestId;
 }
 
+/** History API v1 (mochi-fish/trillion-context#2): the session id a plugin
+ *  conversation id maps to, read only (resolveConversation repairs and
+ *  records the map; this never does). */
+export function peekPluginConversation(conversationId: string): string | undefined {
+    return conversations.get(conversationId)?.sessionId;
+}
+
 /** Native session ids outrank lookup aliases: shared prompt_cache_key values
  *  must not redirect a parent to a child. Repair legacy conflicting mappings
  *  on lookup; unknown ids still create no session. */

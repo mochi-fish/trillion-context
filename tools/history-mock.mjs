@@ -77,7 +77,6 @@ function mockSource(conversations, scope = "mock") {
     const settings = resolveSearchV2Settings(undefined, undefined);
     return {
         scope,
-        settings,
         open(conversationId) {
             const c = conversations.get(conversationId);
             if (!c) return null;
@@ -85,6 +84,7 @@ function mockSource(conversations, scope = "mock") {
             return {
                 conversationId,
                 sessionId: conversationId,
+                settings,
                 archived: false,
                 blocks: c.blocks,
                 signature,

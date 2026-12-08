@@ -2267,6 +2267,9 @@ type FileConfig = {
      *  旁路表都和没有这一块时逐字节一样。块里有一个键或值不对，整块当没写（全关）。改了以后
      *  POST /__bili/config/reload 或设置页保存当场生效。 */
     fish?: { dateNotes?: { enabled?: boolean; summaries?: boolean; tzOffsetMin?: number; nightEndHour?: number; maxPerResult?: number; maxPerSnippet?: number; recordOccurrence?: boolean } };
+    /** Read-only history API v1 (mochi-fish/trillion-context#2), default on;
+     *  env TRILLION_HISTORY=0 wins. Off: no token file, the routes answer 404. */
+    history?: { enabled?: boolean };
     /** Claude-native port override (#964/#1660): an explicit port for the
      *  claude lane — strict-port semantics (EADDRINUSE fails loud). Undefined
      *  (the default) means the lane's sticky zone port (ZONE_PORT_BASE base).
@@ -2643,6 +2646,8 @@ const KNOWN_TOP_LEVEL_KEYS = new Set([
     "fishLedger",
     // fork（日期）：
     "fish",
+    // history API v1 (mochi-fish/trillion-context#2):
+    "history",
 ]);
 
 // Every field parseCompressSettings accepts — hint source for misplaced keys:

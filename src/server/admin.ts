@@ -14,9 +14,9 @@ import { detectCostAdvisories } from "../plugin-advisory.js";
 import { fetchWithTimeout } from "../fetch-util.js";
 import { log as loggerLog, getLogPath } from "../logger.js";
 import { getBlindTunnelStats } from "../mitm.js";
-import { handlePluginAttribution, handlePluginCompact, handlePluginFork, handlePluginManifest, handlePluginRegister, handlePluginRuntimeInfo, handlePluginSessionName, handlePluginSnapshot, handlePluginStatus, handlePluginTool } from "../plugin.js";
+import { handlePluginAttribution, handlePluginCompact, handlePluginFork, handlePluginManifest, handlePluginRegister, handlePluginRuntimeInfo, handlePluginSessionName, handlePluginSnapshot, handlePluginStatus, handlePluginTool, peekPluginConversation } from "../plugin.js";
 import { parseAgentProviderReport, recordAgentProviders, agentProviderRecipes, sanitizeAgentProviderField } from "../agent-providers.js";
-import { configDir, defaultLogFile, logFileCandidates } from "../paths.js";
+import { configDir, defaultLogFile, logFileCandidates, sessionsDir } from "../paths.js";
 import { getUpdateVisibility, updateBannerPayload } from "../update-notes.js";
 import { installVersionAction, triggerManualCheck, updateActionsAvailable, updateStateSnapshot } from "./update-actions.js";
 import { getUnrecognizedPathStats } from "./observability.js";
@@ -50,6 +50,9 @@ import { attributionStatusWire } from "./attribution-status.js";
 import { fishLedgerHealth, setFishLedgerRecordEstimate } from "../fish-ledger.js";
 import { fishDateNotesHealthField, setFishDateNotes } from "../fish/date-notes.js";
 import { isOwnAdminPath } from "../own-route.js";
+import { historyRouteOf, serveHistory } from "../history/http.js";
+import { storeHistorySource } from "../history/store-source.js";
+import { historyApiEnabled } from "../knobs.js";
 
 interface AdminCtx {
     opts: ProxyOptions;
@@ -70,6 +73,9 @@ interface AdminCtx {
      *  completed — the bind precedes it, so health must not claim readiness
      *  before discovery can find this instance. */
     bootReady: () => boolean;
+    /** History API v1 (mochi-fish/trillion-context#2): this instance's token,
+     *  set once the token file is written at boot (null = none issued). */
+    history?: { token: string | null; file: string | null };
 }
 
 // #1537: reduce a Host-header value or a URL hostname to its bare lowercase
@@ -235,6 +241,17 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
         res.writeHead(403, { "content-type": "application/json" });
         res.end(JSON.stringify({ error: "management request origin does not match the local trillion UI" }));
         return;
+    }
+    // History API v1 (mochi-fish/trillion-context#2): read-only, behind the
+    // gates above plus its own token. Off (history.enabled false /
+    // TRILLION_HISTORY=0) the routes do not exist (the 404 below).
+    const historyRoute = isAdminPath ? historyRouteOf(req.url) : null;
+    if (historyRoute !== null && historyApiEnabled()) {
+        return serveHistory(historyRoute, req, res, {
+            token: () => ctx.history?.token ?? null,
+            ready: ctx.bootReady,
+            source: () => storeHistorySource(getStore().unifiedHistoryReads(), { scope: sessionsDir(), baseSearch: opts.compress?.search, peekConversation: peekPluginConversation }),
+        });
     }
     if (req.method === "GET" && req.url === "/__bili/stats") return sendStats(res);
     if (req.method === "GET" && req.url?.startsWith("/__bili/cache-report")) return sendCacheReport(res, req.url);

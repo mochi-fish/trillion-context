@@ -208,3 +208,10 @@ entries:
     group: diagnostics
     desc_en: "Fork (dates): record when each new message really happened into session_ext keys fish:occ:YYYYMM (local month) — incoming messages at their first-seen stamp, the previous reply at the moment its usage settled; a turn with 17+ newly stamped messages or a reply not at the front records nothing. Read back as the most trusted anchor for date notes. False/unset = not one fish:occ:* key is written."
     desc_zh: "fork（日期）：把每条新消息真正发生的时刻记进 session_ext 的 fish:occ:YYYYMM（当地月）——进来的话记第一次看到的时刻，上一段回复记它的用量结算那一刻；一轮新盖章 17 条以上、或回复不在最前面，整轮不记。日期注记读它当最可信的锚点。false / 不写 = 一个 fish:occ:* 键都不写。"
+  - key: history.enabled
+    type: boolean
+    default: "true"
+    env: TRILLION_HISTORY
+    group: diagnostics
+    desc_en: "Fork (history API v1): read-only owner history endpoints on the management surface — GET /__trillion/v1/history/health, POST /__trillion/v1/history/search and /expand — for a host-side plugin to find and quote old turns of its own main conversations. Loopback only, the same Host/Origin and anti-tunnel gates as every management route, plus header x-trillion-token: a 64-hex token written to <stateDir>/history-token at every start (mode 0600) and removed at shutdown. Plain reads of the unified store: no hydration, no locks, no writes; only main sessions; summaries and message text pass the secret mask and the tombstone mask; reasoning is never served. false / env 0 = no token file and the routes answer the generic 404; read per request, but switching it on needs a restart (the token is issued at start). Nothing sent upstream, no ledger row, no search_context result and no stored session changes either way."
+    desc_zh: "fork（历史接口 v1）：管理面上的只读主人历史接口——GET /__trillion/v1/history/health、POST /__trillion/v1/history/search 和 /expand——给宿主那边的插件在自己的主会话里找旧话、引原文。只认回环，和每个管理路由一样过 Host/Origin 和防隧道两道门，另要请求头 x-trillion-token：每次启动写进 <stateDir>/history-token 的 64 位十六进制口令（权限 0600），退出时删掉。对统一存储只读：不水化、不加锁、不写；只给主会话；摘要和原文过密钥遮蔽和墓碑遮蔽；思考一律不给。false / env 0 = 不写口令文件、路由回通用 404；每次请求现读，但打开要重启（口令在启动时发）。开不开都不改发给上游的字节、账本行、search_context 结果和存下的会话。"

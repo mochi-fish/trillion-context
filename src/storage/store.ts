@@ -197,6 +197,34 @@ export interface BlockRow {
     payloadJson: string;
 }
 
+/** history API v1 (#2): one live message row, reasoning bytes left out. */
+export interface HistoryRow {
+    seq: number;
+    refNum: number | null;
+    msgId: string;
+    role: string;
+    kind: string;
+    /** First-sight stamp of the row (ms), when the save batch had one. */
+    ts: number | null;
+    /** Serialized message; "" for reasoning rows (never read). */
+    content: string;
+}
+
+/** The read-only slice of the unified store the history API uses. */
+export type HistoryStoreReads = Pick<UnifiedStore, "historySession" | "historyKstate" | "historyBlockSig" | "historyBlocks" | "historyRows" | "historyRowsByRefRange" | "historyRefBounds" | "getRefs" | "listSessionExt" | "searchRowsPage">;
+
+function historyRowOf(r: Record<string, unknown>): HistoryRow {
+    return {
+        seq: r.seq as number,
+        refNum: (r.ref_num as number | null) ?? null,
+        msgId: r.msg_id as string,
+        role: r.role as string,
+        kind: r.kind as string,
+        ts: (r.ts as number | null) ?? null,
+        content: r.bytes ? Buffer.from(r.bytes as Uint8Array).toString("utf8") : "",
+    };
+}
+
 export interface RefRow {
     ord: number;
     rawId: string;
@@ -3238,6 +3266,80 @@ export class UnifiedStore {
             retired: r.retired_at !== null && r.retired_at !== undefined,
             content: this.getContent(r.content_hash as string) ?? "",
         }));
+    }
+
+    // ---- history API v1 (mochi-fish/trillion-context#2): plain SELECTs only.
+    // Live rows (retired_at IS NULL); reasoning rows come back without bytes.
+
+    /** The few sessions-row fields the history API needs. */
+    historySession(sessionId: string): { status: string; parentSessionId: string | null; updatedAt: number; metadataJson: string } | null {
+        const r = this.db
+            .prepare("SELECT status, parent_session_id, updated_at, metadata_json FROM sessions WHERE session_id = ?")
+            .get(sessionId) as Record<string, unknown> | undefined;
+        if (!r) return null;
+        return {
+            status: r.status as string,
+            parentSessionId: (r.parent_session_id as string | null) ?? null,
+            updatedAt: r.updated_at as number,
+            metadataJson: r.metadata_json as string,
+        };
+    }
+
+    /** The sessions row's kstate_json (kernel fields such as tsStamps). */
+    historyKstate(sessionId: string): string | null {
+        const r = this.db.prepare("SELECT kstate_json FROM sessions WHERE session_id = ?").get(sessionId) as { kstate_json: string } | undefined;
+        return r?.kstate_json ?? null;
+    }
+
+    /** Fingerprint of the session's block list (ids, tiers, coverage, summaries). */
+    historyBlockSig(sessionId: string): string {
+        const rows = this.db
+            .prepare("SELECT block_id, tier, active, covered_hash, summary_hash FROM blocks WHERE session_id = ? ORDER BY ord, block_id")
+            .all(sessionId) as Record<string, unknown>[];
+        const h = createHash("sha256");
+        for (const r of rows) h.update(`${r.block_id as string}\u0000${r.tier as number}\u0000${r.active as number}\u0000${r.covered_hash as string}\u0000${r.summary_hash as string}\n`);
+        return `${rows.length}:${h.digest("hex")}`;
+    }
+
+    /** Block rows without the rendered views (payload = the kernel block). */
+    historyBlocks(sessionId: string): { blockId: string; tier: number; startRef: number | null; endRef: number | null; active: boolean; createdAt: number; payloadJson: string }[] {
+        const rows = this.db
+            .prepare("SELECT block_id, tier, start_ref, end_ref, active, created_at, payload_json FROM blocks WHERE session_id = ? ORDER BY ord, block_id")
+            .all(sessionId) as Record<string, unknown>[];
+        return rows.map((r) => ({
+            blockId: r.block_id as string,
+            tier: r.tier as number,
+            startRef: (r.start_ref as number | null) ?? null,
+            endRef: (r.end_ref as number | null) ?? null,
+            active: (r.active as number) === 1,
+            createdAt: r.created_at as number,
+            payloadJson: r.payload_json as string,
+        }));
+    }
+
+    /** One page of live rows after `afterSeq`, by seq. */
+    historyRows(sessionId: string, afterSeq: number, limit: number): HistoryRow[] {
+        const rows = this.db
+            .prepare("SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.seq > ? AND m.retired_at IS NULL ORDER BY m.seq LIMIT ?")
+            .all(sessionId, afterSeq, Math.max(1, Math.floor(limit))) as Record<string, unknown>[];
+        return rows.map(historyRowOf);
+    }
+
+    /** Live rows whose ref number lies in [lo, hi], by ref then seq. */
+    historyRowsByRefRange(sessionId: string, lo: number, hi: number): HistoryRow[] {
+        const rows = this.db
+            .prepare("SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.retired_at IS NULL AND COALESCE(r.ref_num, m.ref_num) BETWEEN ? AND ? ORDER BY ref_num, m.seq")
+            .all(sessionId, lo, hi) as Record<string, unknown>[];
+        return rows.map(historyRowOf);
+    }
+
+    /** Lowest and highest ref number with a live row; null = none. */
+    historyRefBounds(sessionId: string): { min: number; max: number } | null {
+        const r = this.db
+            .prepare("SELECT MIN(COALESCE(r.ref_num, m.ref_num)) AS lo, MAX(COALESCE(r.ref_num, m.ref_num)) AS hi FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id WHERE m.session_id = ? AND m.retired_at IS NULL")
+            .get(sessionId) as { lo: number | null; hi: number | null } | undefined;
+        if (!r || r.lo === null || r.hi === null || r.lo === undefined || r.hi === undefined) return null;
+        return { min: r.lo, max: r.hi };
     }
 
     /** #4739: live message rows for EXACTLY the given seqs — the bounded

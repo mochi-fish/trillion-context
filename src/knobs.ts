@@ -329,6 +329,14 @@ export function autoModeForgeEnabled(): boolean {
     return loadConfigFile().autoModeForge?.enabled !== false;
 }
 
+/** TRILLION_HISTORY > history.enabled > true (mochi-fish/trillion-context#2:
+ *  the read-only history API; "0"/"false" = off — no token file, routes 404). */
+export function historyApiEnabled(): boolean {
+    const envRaw = process.env.TRILLION_HISTORY;
+    if (envRaw !== undefined) return !(envRaw === "0" || envRaw === "false");
+    return loadConfigFile().history?.enabled !== false;
+}
+
 // --- pi/omp plugin tool guardrails (#3066, #3331) — read in the pi/omp host
 // process, so the env tier is what the launcher forwards; the FILE tier reads
 // the same state dir's config the proxy reads. ---

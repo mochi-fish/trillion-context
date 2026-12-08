@@ -2383,6 +2383,14 @@ export class SessionStore {
         }
     }
 
+    /** history API v1 (mochi-fish/trillion-context#2): the unified store's
+     *  read-only history slice. Null when the unified store is off, degraded
+     *  or on a network backend. Never triggers recovery. */
+    unifiedHistoryReads(): import("./storage/store.js").HistoryStoreReads | null {
+        if (!this.shadow || this.shadow.stats.disabled) return null;
+        return this.shadow.historyReads();
+    }
+
     /** fork search v2 (11-20): one bounded page of stored rows for the
      *  search corpus (retired included, media not hydrated). Null when the
      *  unified store is unavailable — the caller then keeps the old search. */
