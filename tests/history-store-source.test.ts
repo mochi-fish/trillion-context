@@ -15,7 +15,7 @@ import { UnifiedStore, type HistoryStoreReads } from "../src/storage/store.ts";
 import { storeHistorySource } from "../src/history/store-source.ts";
 import { _setHistoryIndexCapForTest, expandHistory, HistoryStoreError, parseExpandRequest, parseSearchRequest, searchHistory } from "../src/history/core.ts";
 import { TOMBSTONE_MASK_TEXT, clearTombstoneCacheForTest } from "../src/fish/tombstones.ts";
-import { DAY, T0, seedHistoryFixture } from "./helpers/history-store-fixture.ts";
+import { DAY, T0, seedHistoryFixture, seedSession } from "./helpers/history-store-fixture.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "history-store-source-"));
 const dbDir = path.join(root, "db");
@@ -24,6 +24,17 @@ mkdirSync(tombDir, { recursive: true });
 writeFileSync(path.join(tombDir, "tombstones.jsonl"), `${JSON.stringify({ ref: "m00009" })}\n`);
 const store = UnifiedStore.open(path.join(dbDir, "index.db"));
 seedHistoryFixture(store, { tombstonesDir: tombDir, archiveDir: path.join(root, "archive") });
+// a conversation with a hole in its stored refs (m00003–m00004 never stored)
+seedSession(store, {
+    id: "conv-g",
+    msgs: [
+        { ref: 1, role: "user", text: "first line", at: T0 },
+        { ref: 2, role: "assistant", text: "second line", at: T0 + 1000 },
+        { ref: 5, role: "user", text: "fifth line", at: T0 + 2000 },
+        { ref: 6, role: "assistant", text: "sixth line", at: T0 + 3000 },
+    ],
+    blocks: [{ id: "g1", tier: 1, refs: [1, 2, 5, 6], topic: "lines", summary: "four lines", createdAt: T0 + 4000 }],
+});
 
 test.after(() => {
     store.close();
@@ -83,7 +94,7 @@ test("multi-conversation merge: score order, request-order tie-break, determinis
     const swapped = await search({ query: "帐篷", conversationIds: ["conv-b", "conv-a"], limit: 20 });
     assert.deepEqual(new Set(swapped.results.map((x) => `${x.conversationId}/${x.blockId}`)), new Set(ids));
     const b1 = r1.results.find((x) => x.blockId === "b1")!;
-    assert.deepEqual(b1.ref, { start: 1, end: 6 });
+    assert.deepEqual(b1.ref, { start: "m00001", end: "m00006" }, "the store's own m-ref strings");
     assert.deepEqual(b1.roles, ["assistant", "tool", "user"]);
     assert.equal(b1.expandable, true);
     assert.deepEqual(b1.occurredAt, { lo: T0, hi: T0 + 140_000 }, "A/A2 absent: B intervals from first-sight stamps");
@@ -141,18 +152,18 @@ test("tombstones: recalled rows are never searchable; summaries of blocks touchi
     const b2 = r.results.find((x) => x.blockId === "b2");
     assert.ok(b2, "b2 still found by its other words");
     assert.equal(b2.summary, TOMBSTONE_MASK_TEXT);
-    const ex = expand({ conversationId: "conv-a", ref: { start: 8, end: 30 } });
+    const ex = expand({ conversationId: "conv-a", ref: { start: "m00008", end: "m00030" } });
     assert.ok(ex.ok);
-    const nine = ex.value.messages.find((m) => m.ref === 9)!;
+    const nine = ex.value.messages.find((m) => m.ref === "m00009")!;
     assert.equal(nine.text, TOMBSTONE_MASK_TEXT);
-    assert.deepEqual(ex.value.messages.map((m) => m.ref), [8, 9, 10, 11, 12], "clipped to what is stored");
+    assert.deepEqual(ex.value.messages.map((m) => m.ref), ["m00008", "m00009", "m00010", "m00011", "m00012"], "clipped to what is stored");
     assert.deepEqual(ex.value.missing, []);
 });
 
 test("expand by block: reasoning not served, tool rows labelled, occurrence and first sight per message", () => {
     const ex = expand({ conversationId: "conv-a", blockId: "b1" });
     assert.ok(ex.ok);
-    assert.deepEqual(ex.value.messages.map((m) => m.ref), [1, 2, 4, 5, 6]);
+    assert.deepEqual(ex.value.messages.map((m) => m.ref), ["m00001", "m00002", "m00004", "m00005", "m00006"]);
     assert.ok(!JSON.stringify(ex.value).includes("PRIVATE-REASONING-SENTINEL"));
     assert.equal(ex.value.messages[0]!.text, "周末去湖边露营吧，记得带蓝色帐篷");
     assert.deepEqual(ex.value.messages[0]!.occurredAt, { at: T0 });
@@ -172,12 +183,30 @@ test("expand: unknown block 404, archived and unknown conversations report missi
     assert.ok(!nb.ok && nb.fail.status === 404 && nb.fail.error === "block_not_found");
     const sub = expand({ conversationId: "conv-a|sub:0123abcd", blockId: "s1" });
     assert.ok(!sub.ok && sub.fail.status === 404);
-    const arch = expand({ conversationId: "conv-z", ref: { start: 1, end: 3 } });
+    const arch = expand({ conversationId: "conv-z", ref: { start: "m00001", end: "m00003" } });
     assert.ok(arch.ok);
-    assert.deepEqual(arch.value.missing, [{ start: 1, end: 3, reason: "archived" }]);
-    const gone = expand({ conversationId: "nope", ref: { start: 1, end: 3 } });
+    assert.deepEqual(arch.value.missing, [{ start: "m00001", end: "m00003", reason: "archived" }]);
+    const gone = expand({ conversationId: "nope", ref: { start: "m00001", end: "m00003" } });
     assert.ok(gone.ok);
-    assert.deepEqual(gone.value.missing, [{ start: 1, end: 3, reason: "not_stored" }]);
+    assert.deepEqual(gone.value.missing, [{ start: "m00001", end: "m00003", reason: "not_stored" }]);
+});
+
+test("expand: holes in the stored refs come back as missing m-ref ranges; integer ends are read leniently", () => {
+    const ex = expand({ conversationId: "conv-g", blockId: "g1" });
+    assert.ok(ex.ok);
+    assert.deepEqual(ex.value.messages.map((m) => m.ref), ["m00001", "m00002", "m00005", "m00006"]);
+    assert.deepEqual(ex.value.missing, [{ start: "m00003", end: "m00004", reason: "not_stored" }]);
+    const byInts = expand({ conversationId: "conv-g", ref: { start: 0, end: 6 } });
+    assert.deepEqual(byInts, ex, "0..6 as integers is the same range, clipped to what is stored");
+    const empty = expand({ conversationId: "conv-g", ref: { start: 0, end: 0 } });
+    assert.ok(empty.ok);
+    assert.deepEqual([empty.value.messages, empty.value.missing], [[], []]);
+    for (const ref of [{ start: "m00006", end: "m00001" }, { start: "6", end: "m00007" }, { start: "m6x", end: "m00007" }, { start: "m00001", end: "m99999999" }, { start: -1, end: 2 }]) {
+        const p = parseExpandRequest({ audience: "owner", conversationId: "conv-g", ref });
+        assert.ok(!p.ok && p.fail.status === 400, JSON.stringify(ref));
+    }
+    const short = parseExpandRequest({ audience: "owner", conversationId: "conv-g", ref: { start: "m1", end: "m6" } });
+    assert.ok(short.ok && short.value.ref!.start === 1 && short.value.ref!.end === 6, "unpadded m-refs are the same numbers");
 });
 
 test("degraded: past the index cap a conversation is searched by substring and says so", async () => {
@@ -212,8 +241,9 @@ test("read-only: no writes on the store connection, index files and directory un
     const before = { changes: totalChanges(), files: listing(), db: fileHash(path.join(dbDir, "index.db")) };
     for (const q of ["帐篷", "", "周日", "kayak"]) await search({ query: q, conversationIds: ["conv-a", "conv-b", "conv-d", "conv-z", "dsh-conv-1"], limit: 20 });
     expand({ conversationId: "conv-a", blockId: "b2" });
-    expand({ conversationId: "conv-a", ref: { start: 1, end: 12 } });
-    expand({ conversationId: "conv-z", ref: { start: 1, end: 2 } });
+    expand({ conversationId: "conv-a", ref: { start: "m00001", end: "m00012" } });
+    expand({ conversationId: "conv-z", ref: { start: "m00001", end: "m00002" } });
+    expand({ conversationId: "conv-g", blockId: "g1" });
     assert.equal(totalChanges(), before.changes, "no INSERT / UPDATE / DELETE on the connection");
     assert.deepEqual(listing(), before.files, "no new files beside index.db");
     assert.equal(fileHash(path.join(dbDir, "index.db")), before.db);

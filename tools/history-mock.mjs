@@ -11,10 +11,12 @@
 //   { "id": "sess-01", "messages": [ { "ref": "m00001", "role": "owner|her|other",
 //     "speaker": "…", "ts": "<ISO>", "text": "…" }, … ] }
 // Roles map owner / other → "user", her → "assistant". `ts` is the message's
-// first-sight stamp and its exact occurrence ({ at }). The expand text is
-// "<speaker>：<text>". The token is written to <state-dir>/history-token;
-// send it as the x-trillion-token header. Binds 127.0.0.1 only and applies the
-// proxy's loopback Host / Origin rules. Prints one JSON line when listening.
+// first-sight stamp and its exact occurrence ({ at }). Refs in responses are
+// the corpus strings ("m00001"; a gap with no message uses the store form).
+// The expand text is "<speaker>：<text>". The token is written to
+// <state-dir>/history-token; send it as the x-trillion-token header. Binds
+// 127.0.0.1 only and applies the proxy's loopback Host / Origin rules. Prints
+// one JSON line when listening.
 
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -34,8 +36,6 @@ function refNum(ref) {
     return Number(m[1]);
 }
 
-const mref = (n) => `m${String(n).padStart(5, "0")}`;
-
 /** Load <dir>/sessions-v2.jsonl into mock conversations. */
 function loadCorpus(dir, blockSize = 16) {
     const text = readFileSync(path.join(dir, "sessions-v2.jsonl"), "utf8");
@@ -48,7 +48,7 @@ function loadCorpus(dir, blockSize = 16) {
             if (!role) throw new Error(`unknown corpus role: ${String(m.role).slice(0, 20)}`);
             const at = Date.parse(m.ts);
             if (!Number.isFinite(at)) throw new Error("bad ts in corpus");
-            return { seq: i, ref: refNum(m.ref), role, speaker: String(m.speaker ?? ""), text: String(m.text ?? ""), at };
+            return { seq: i, ref: refNum(m.ref), label: String(m.ref), role, speaker: String(m.speaker ?? ""), text: String(m.text ?? ""), at };
         });
         msgs.sort((a, b) => a.ref - b.ref);
         const blocks = [];
@@ -62,12 +62,12 @@ function loadCorpus(dir, blockSize = 16) {
                 start,
                 end,
                 refs: part.map((m) => m.ref),
-                summary: `Mock block ${mref(start)}–${mref(end)}.`,
+                summary: `Mock block ${part[0].label}–${part[part.length - 1].label}.`,
                 summarySearchable: true,
                 createdAt: part[part.length - 1].at,
             });
         }
-        conversations.set(String(s.id), { msgs, blocks });
+        conversations.set(String(s.id), { msgs, blocks, labels: new Map(msgs.map((m) => [m.ref, m.label])) });
     }
     return conversations;
 }
@@ -105,6 +105,10 @@ function mockSource(conversations, scope = "mock") {
                 refBounds() {
                     if (c.msgs.length === 0) return null;
                     return { min: c.msgs[0].ref, max: c.msgs[c.msgs.length - 1].ref };
+                },
+                // the corpus spelling for refs it has; gaps use the store form
+                refLabel(n) {
+                    return c.labels.get(n);
                 },
             };
         },

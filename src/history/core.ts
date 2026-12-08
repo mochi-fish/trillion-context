@@ -25,6 +25,7 @@
  */
 
 import { createHash } from "node:crypto";
+import { indexToRef } from "acp-kernel";
 import { redactSecretsInText } from "../log-mask.js";
 import { compileSettings, cutWindows, scrubText, type CorpusMessage, type Window } from "../search-cjk/corpus.js";
 import { GramIndex } from "../search-cjk/gram-index.js";
@@ -119,6 +120,9 @@ export interface HistorySession {
     readRange(lo: number, hi: number): HistoryRangeRow[];
     /** Lowest and highest ref with a live stored row; null = none. */
     refBounds(): { min: number; max: number } | null;
+    /** The source's own spelling of ref n (the mock: the corpus string);
+     *  undefined = the store's form (acp-kernel indexToRef, "m00120"). */
+    refLabel?(n: number): string | undefined;
 }
 
 export interface HistorySource {
@@ -179,6 +183,41 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
 
 const isInt = (v: unknown): v is number => typeof v === "number" && Number.isSafeInteger(v);
 
+/** Ref n as the API spells it: the source's own string, else the store's
+ *  m-ref form (the kernel's indexToRef — the same tokens the store keeps
+ *  beside start_ref / end_ref and the model sees). */
+function refLabel(sess: HistorySession | null, n: number): string {
+    const own = sess?.refLabel?.(n);
+    if (own !== undefined) return own;
+    // a number the kernel never issues cannot come from the store; never
+    // fail a response over one
+    return refIssuable(n) ? indexToRef(n) : `m${n}`;
+}
+
+/** The kernel issues refs 1..its ceiling; 0 is only a lenient range start. */
+function refIssuable(n: number): boolean {
+    try {
+        indexToRef(n);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+const MREF_RE = /^m(\d{1,12})$/;
+
+/** An expand range end: "m00120" (documented) or a plain integer (lenient). */
+function parseRefValue(v: unknown): number | null {
+    let n: number;
+    if (typeof v === "string") {
+        const m = MREF_RE.exec(v);
+        if (!m) return null;
+        n = Number(m[1]);
+    } else if (isInt(v)) n = v;
+    else return null;
+    return n === 0 || refIssuable(n) ? n : null;
+}
+
 const ISO_RE = /^\d{4}-\d{2}-\d{2}(?:[Tt ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:[Zz]|[+-]\d{2}:?\d{2})?)?$/;
 
 function parseInstant(v: unknown): number | null | undefined {
@@ -238,8 +277,10 @@ export function parseExpandRequest(body: unknown): Parsed<ExpandRequest> {
         blockId = body.blockId;
     } else {
         const r = body.ref;
-        if (!isPlainObject(r) || !isInt(r.start) || !isInt(r.end) || r.start < 0 || r.end < r.start) return bad("ref must be {start, end}: integers with 0 <= start <= end.");
-        ref = { start: r.start, end: r.end };
+        const start = isPlainObject(r) ? parseRefValue(r.start) : null;
+        const end = isPlainObject(r) ? parseRefValue(r.end) : null;
+        if (start === null || end === null || end < start) return bad("ref must be {start, end}: m-refs like \"m00120\", start <= end.");
+        ref = { start, end };
     }
     let maxChars = EXPAND_DEFAULT_CHARS;
     let capped = false;
@@ -504,7 +545,7 @@ interface SearchResultItem {
     conversationId: string;
     sessionId: string;
     blockId: string;
-    ref: { start: number; end: number };
+    ref: { start: string; end: string };
     occurredAt: { lo: number; hi: number } | null;
     seenAt: { start: number; end: number };
     roles: string[];
@@ -629,7 +670,7 @@ export async function searchHistory(source: HistorySource, req: SearchRequest): 
             conversationId: c.sess.conversationId,
             sessionId: c.sess.sessionId,
             blockId: c.f.block.blockId,
-            ref: { start: c.f.block.start, end: c.f.block.end },
+            ref: { start: refLabel(c.sess, c.f.block.start), end: refLabel(c.sess, c.f.block.end) },
             occurredAt: c.f.occurredAt,
             seenAt: c.f.seenAt,
             roles: c.f.roles,
@@ -648,8 +689,8 @@ export async function searchHistory(source: HistorySource, req: SearchRequest): 
 
 interface ExpandResponse {
     v: number;
-    messages: Array<{ ref: number; role: string; occurredAt: HistoryOcc | null; seenAt: number | null; text: string }>;
-    missing: Array<{ start: number; end: number; reason: "archived" | "not_stored" }>;
+    messages: Array<{ ref: string; role: string; occurredAt: HistoryOcc | null; seenAt: number | null; text: string }>;
+    missing: Array<{ start: string; end: string; reason: "archived" | "not_stored" }>;
     truncated: boolean;
 }
 
@@ -666,17 +707,20 @@ export function expandHistory(source: HistorySource, req: ExpandRequest): { ok: 
         lo = b.start;
         hi = b.end;
     } else {
-        lo = req.ref!.start;
+        // refs start at 1: a lenient 0 start means "from the first"
+        lo = Math.max(req.ref!.start, 1);
         hi = req.ref!.end;
     }
     const out: ExpandResponse = { v: HISTORY_API_VERSION, messages: [], missing: [], truncated: req.capped };
+    if (lo > hi) return { ok: true, value: out };
+    const label = (n: number): string => refLabel(sess, n);
     if (!sess || sess.archived) {
-        out.missing.push({ start: lo, end: hi, reason: sess ? "archived" : "not_stored" });
+        out.missing.push({ start: label(lo), end: label(hi), reason: sess ? "archived" : "not_stored" });
         return { ok: true, value: out };
     }
     const bounds = sess.refBounds();
     if (!bounds) {
-        out.missing.push({ start: lo, end: hi, reason: "not_stored" });
+        out.missing.push({ start: label(lo), end: label(hi), reason: "not_stored" });
         return { ok: true, value: out };
     }
     // clip to what is stored
@@ -695,7 +739,7 @@ export function expandHistory(source: HistorySource, req: ExpandRequest): { ok: 
         const gap = n <= hi && !present.has(n);
         if (gap && run === null) run = n;
         if (!gap && run !== null) {
-            out.missing.push({ start: run, end: n - 1, reason: "not_stored" });
+            out.missing.push({ start: label(run), end: label(n - 1), reason: "not_stored" });
             run = null;
         }
     }
@@ -708,11 +752,11 @@ export function expandHistory(source: HistorySource, req: ExpandRequest): { ok: 
             out.truncated = true;
             let cut = left;
             if (cut > 0 && text.charCodeAt(cut - 1) >= 0xd800 && text.charCodeAt(cut - 1) <= 0xdbff) cut--;
-            if (cut > 0) out.messages.push({ ref: r.ref, role: r.role, occurredAt: r.occurredAt, seenAt: r.seenAt, text: `${text.slice(0, cut)}…` });
+            if (cut > 0) out.messages.push({ ref: label(r.ref), role: r.role, occurredAt: r.occurredAt, seenAt: r.seenAt, text: `${text.slice(0, cut)}…` });
             break;
         }
         left -= text.length;
-        out.messages.push({ ref: r.ref, role: r.role, occurredAt: r.occurredAt, seenAt: r.seenAt, text });
+        out.messages.push({ ref: label(r.ref), role: r.role, occurredAt: r.occurredAt, seenAt: r.seenAt, text });
     }
     return { ok: true, value: out };
 }

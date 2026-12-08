@@ -154,9 +154,10 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
         // search
         const s = await post("/__trillion/v1/history/search", { query: "帐篷", conversationIds: ["conv-a", "conv-b", "conv-a|sub:0123abcd"], audience: "owner" });
         assert.equal(s.status, 200);
-        const sj = s.json() as { v: number; results: Array<{ conversationId: string; blockId: string }>; perConversation: Array<{ state: string }> };
+        const sj = s.json() as { v: number; results: Array<{ conversationId: string; blockId: string; ref: { start: string; end: string } }>; perConversation: Array<{ state: string }> };
         assert.equal(sj.v, 1);
         assert.ok(sj.results.some((x) => x.conversationId === "conv-a" && x.blockId === "b1"));
+        assert.deepEqual(sj.results.find((x) => x.blockId === "b1")!.ref, { start: "m00001", end: "m00006" });
         assert.ok(sj.results.some((x) => x.conversationId === "conv-b" && x.blockId === "c1"));
         assert.deepEqual(sj.perConversation.map((p) => p.state), ["ok", "ok", "unknown_conversation"]);
         const timeWindow = await post("/__trillion/v1/history/search", { conversationIds: ["conv-a", "conv-b"], audience: "owner", since: new Date(T0 + 4 * 86_400_000).toISOString() });
@@ -165,10 +166,12 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
         // expand
         const e = await post("/__trillion/v1/history/expand", { conversationId: "conv-a", blockId: "b1", audience: "owner" });
         assert.equal(e.status, 200);
-        assert.deepEqual((e.json().messages as Array<{ ref: number }>).map((m) => m.ref), [1, 2, 4, 5, 6]);
+        assert.deepEqual((e.json().messages as Array<{ ref: string }>).map((m) => m.ref), ["m00001", "m00002", "m00004", "m00005", "m00006"]);
         assert.ok(!e.body.includes("PRIVATE-REASONING-SENTINEL"));
-        const arch = await post("/__trillion/v1/history/expand", { conversationId: "conv-z", ref: { start: 1, end: 1 }, audience: "owner" });
-        assert.deepEqual(arch.json().missing, [{ start: 1, end: 1, reason: "archived" }]);
+        const arch = await post("/__trillion/v1/history/expand", { conversationId: "conv-z", ref: { start: "m00001", end: "m00001" }, audience: "owner" });
+        assert.deepEqual(arch.json().missing, [{ start: "m00001", end: "m00001", reason: "archived" }]);
+        const byRef = await post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "m00001", end: "m00006" }, audience: "owner" });
+        assert.deepEqual(byRef.json(), e.json(), "the block's m-ref range expands to the same messages");
 
         // 400 / 403 / 404 / 405 / 413
         const nine = Array.from({ length: 9 }, (_, i) => `c${i}`);
@@ -176,6 +179,8 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
             [post("/__trillion/v1/history/search", { conversationIds: nine, audience: "owner" }), 400, "bad_request"],
             [post("/__trillion/v1/history/search", { conversationIds: ["conv-a"], audience: "owner", limit: 21 }), 400, "bad_request"],
             [post("/__trillion/v1/history/search", "{not json"), 400, "bad_request"],
+            [post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "m00009", end: "m00002" }, audience: "owner" }), 400, "bad_request"],
+            [post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "b1", end: "m00002" }, audience: "owner" }), 400, "bad_request"],
             [post("/__trillion/v1/history/search", { conversationIds: ["conv-a"], audience: "group" }), 403, "forbidden_audience"],
             [post("/__trillion/v1/history/search", { conversationIds: ["conv-a"] }), 403, "forbidden_audience"],
             [post("/__trillion/v1/history/expand", { conversationId: "conv-a", blockId: "nope", audience: "owner" }), 404, "block_not_found"],

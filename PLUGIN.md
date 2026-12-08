@@ -274,7 +274,7 @@ Lets a host-side plugin find and quote old turns of **its own main conversations
   "results": [
     {
       "conversationId": "…", "sessionId": "…", "blockId": "b12",
-      "ref": { "start": 140, "end": 171 },
+      "ref": { "start": "m00140", "end": "m00171" },
       "occurredAt": { "lo": 1759287600000, "hi": 1759291200000 },
       "seenAt": { "start": 1759287600000, "end": 1759291260000 },
       "roles": ["assistant", "user"],
@@ -290,15 +290,17 @@ Lets a host-side plugin find and quote old turns of **its own main conversations
 }
 ```
 
-Times are Unix milliseconds. `occurredAt` is when the messages were really said (recorded occurrence, else the first-sight stamps), `null` when unknown; `seenAt` is when the proxy first saw them. `indexState` is `"degraded"` when a conversation is too large to index and was searched by plain substring instead; `indexVersion` changes when any of the searched conversations changes (it is not stable across proxy restarts).
+Refs are the store's own m-ref strings — `m` and the zero-padded message number, the same tokens the model and DSH show (`m00140`; past `m99999` they simply grow) — in search results, expand messages and `missing` alike, so a caller lines results up with its own records by conversation + ref range. Times are Unix milliseconds. `occurredAt` is when the messages were really said (recorded occurrence, else the first-sight stamps), `null` when unknown; `seenAt` is when the proxy first saw them. `indexState` is `"degraded"` when a conversation is too large to index and was searched by plain substring instead; `indexVersion` changes when any of the searched conversations changes (it is not stable across proxy restarts).
 
-**`POST /__trillion/v1/history/expand`** — `{"conversationId": "…", "audience": "owner", "blockId": "b12"}` or `{…, "ref": {"start": 140, "end": 171}}`, optional `maxChars` (default 8000, at most 32000).
+Scores are raw BM25 (with `search_context`'s evidence gate), not probabilities, and a query on a topic the conversations never had can still list weak hits. A caller that wants "no result" for absent topics applies its own minimum score: on the evaluation corpus of `tests/history-corpus-eval.test.ts` the right blocks scored about 3.5 at the 5th percentile (median about 11), while 12 of the 25 questions with no answer still had a hit scoring 6 or more — any floor trades recall for quiet, so pick it from your own data.
+
+**`POST /__trillion/v1/history/expand`** — `{"conversationId": "…", "audience": "owner", "blockId": "b12"}` or `{…, "ref": {"start": "m00140", "end": "m00171"}}` (m-ref strings, start ≤ end; anything else is `400`), optional `maxChars` (default 8000, at most 32000).
 
 ```json
 {
   "v": 1,
-  "messages": [{ "ref": 140, "role": "user", "occurredAt": { "at": 1759287600000 }, "seenAt": 1759287600000, "text": "…" }],
-  "missing": [{ "start": 150, "end": 152, "reason": "not_stored" }],
+  "messages": [{ "ref": "m00140", "role": "user", "occurredAt": { "at": 1759287600000 }, "seenAt": 1759287600000, "text": "…" }],
+  "missing": [{ "start": "m00150", "end": "m00152", "reason": "not_stored" }],
   "truncated": false
 }
 ```

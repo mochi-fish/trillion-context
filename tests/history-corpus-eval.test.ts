@@ -55,7 +55,7 @@ interface Question {
 interface Result {
     conversationId: string;
     blockId: string;
-    ref: { start: number; end: number };
+    ref: { start: string; end: string };
     occurredAt: { lo: number; hi: number } | null;
     seenAt: { start: number; end: number };
     roles: string[];
@@ -104,7 +104,7 @@ function call(method: string, pathname: string, body?: unknown, headers: Record<
 }
 
 const refNum = (r: string): number => Number(/^m0*(\d+)$/.exec(r)![1]);
-const covers = (x: Result, refs: number[]): boolean => refs.some((n) => x.ref.start <= n && n <= x.ref.end);
+const covers = (x: Result, refs: number[]): boolean => refs.some((n) => refNum(x.ref.start) <= n && n <= refNum(x.ref.end));
 
 test("corpus files are the pinned bytes", () => {
     const manifest = JSON.parse(readFileSync(path.join(CORPUS, "manifest-v2.json"), "utf8"));
@@ -141,7 +141,13 @@ test("auth, guards and argument errors", async () => {
         assert.equal((await call("POST", SEARCH, big, { "content-length": String(big.length) })).status, 413);
     }
     assert.equal((await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", blockId: "b999" })).status, 404);
-    assert.equal((await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", blockId: "b1", ref: { start: 1, end: 2 } })).status, 400);
+    assert.equal((await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", blockId: "b1", ref: { start: "m00001", end: "m00002" } })).status, 400);
+    // ref ends are m-refs (plain non-negative integers tolerated); anything else, or start > end, is 400
+    for (const ref of [{ start: "m00012", end: "m00008" }, { start: "00008", end: "m00012" }, { start: "M00008", end: "m00012" }, { start: "m-1", end: "m00012" }, { start: "m00008" }, { start: -1, end: 3 }, { start: 1.5, end: 3 }, { start: "m00008", end: "m99999999" }]) {
+        const r = await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", ref });
+        assert.equal(r.status, 400, JSON.stringify(ref));
+        assert.equal(r.json.error, "bad_request");
+    }
     assert.equal((await call("GET", SEARCH)).status, 405);
     // a non-loopback Host is refused before anything else
     assert.equal((await call("POST", SEARCH, body, { host: "evil.example" })).status, 403);
@@ -292,16 +298,23 @@ test("scenarios s01–s12 (the six pending ones settled by the v1 contract)", as
     assert.equal(s08.json.perConversation[0].state, "no_blocks");
 
     // s09 expand around m00010 (window 2) by ref, and the block that holds it
-    const s09 = await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", ref: { start: 8, end: 12 } });
+    const s09 = await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", ref: { start: "m00008", end: "m00012" } });
     assert.equal(s09.status, 200);
-    assert.deepEqual(s09.json.messages.map((m: { ref: number }) => m.ref), [8, 9, 10, 11, 12]);
+    assert.deepEqual(s09.json.messages.map((m: { ref: string }) => m.ref), ["m00008", "m00009", "m00010", "m00011", "m00012"]);
     assert.deepEqual(s09.json.missing, []);
+    const lenient = await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", ref: { start: 8, end: 12 } });
+    assert.deepEqual(lenient.json, s09.json, "plain integers are read as the same refs");
     const hold = (await search("s01", { query: "带划痕的陶土杯", limit: 5 })).json.results as Result[];
-    const blk = hold.find((x) => x.ref.start <= 10 && 10 <= x.ref.end);
+    for (const x of hold) {
+        assert.match(x.ref.start, /^m\d{5,}$/);
+        assert.match(x.ref.end, /^m\d{5,}$/);
+    }
+    const blk = hold.find((x) => refNum(x.ref.start) <= 10 && 10 <= refNum(x.ref.end));
     assert.ok(blk, "a block holds m00010");
     const s09b = await call("POST", EXPAND, { conversationId: "sess-01", audience: "owner", blockId: blk.blockId });
-    assert.ok(s09b.json.messages.some((m: { ref: number }) => m.ref === 10));
-    assert.ok(s09b.json.messages.every((m: { ref: number }) => m.ref >= blk.ref.start && m.ref <= blk.ref.end));
+    assert.equal(s09b.json.messages[0].ref, blk.ref.start, "the same strings in search and expand");
+    assert.ok(s09b.json.messages.some((m: { ref: string }) => m.ref === "m00010"));
+    assert.ok(s09b.json.messages.every((m: { ref: string }) => refNum(m.ref) >= refNum(blk.ref.start) && refNum(m.ref) <= refNum(blk.ref.end)));
 
     // s10 merged across rooms: at most 5 in all, ranked by score, not by room
     const s10 = await search("s10");
