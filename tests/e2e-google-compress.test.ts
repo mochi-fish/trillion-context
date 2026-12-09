@@ -164,7 +164,11 @@ function startMockGemini(state: RelayState, threshold: number = LIVE_BYTES_THRES
             const refIds = parseRefIds(body);
             state.sinceDemand++;
             const noShrinkAfterDemand = state.sinceDemand <= 2 && bytes >= state.lastDemandBytes * 0.9;
-            const shouldCompress = bytes > threshold && refIds.length >= 12 && !noShrinkAfterDemand;
+            // The demanded range is refIds[2]..refIds[n-10]: with n >= 14 it spans at least three
+            // messages (~1.4K chars, over the kernel's 1000-char fold minimum). With n = 12 it was a
+            // single message that the kernel refuses; whether the byte threshold first tripped at 12
+            // refs depended on the size of the injected prompt and tool text, not on the proxy.
+            const shouldCompress = bytes > threshold && refIds.length >= 14 && !noShrinkAfterDemand;
             if (shouldCompress) {
                 state.lastDemandBytes = bytes;
                 state.sinceDemand = 0;

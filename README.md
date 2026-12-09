@@ -69,7 +69,7 @@
 - **近期未折尾巴检索与非主人轮 Fail-Closed（`includeUnfoldedTail` + `enforceAudience`）**：将尚未折叠的近期对话纳入统一 BM25 检索；全路径按信封头与账本内生执行 `turnReaders ⊆ rowReaders`（规范键 `"owner"` 并兼容旧 `"cat"` 别名）与 `tombstones` 撤回自过滤，非主人轮遇到缺少已匹配 `readers` 的尾巴行一律 Fail-Closed 拒显，杜绝正文伪造提权。
 - **`builtinSynonyms` 与 `promiseFlip`**：内置高频中文同义词互通（如 `周易 ↔ 易经`、`我的世界 ↔ mc`、`杀戮尖塔 ↔ sts`），并在追问约定时支持 `你 ↔ 我` 人称翻转检索。
 - **分层 `decompress` 与内联分页（`decompressHierarchy`）**：对 `T2`/`T3` 高阶块默认展示直接子块目录（块号、发生日期跨度、可见条数与脱敏首句），支持 `offset` / `limit` 直接在对话内分页读取底层原话（无需写 `toFile` 临时文件）；`acp_status` 支持按事件时间升序排列（`acpStatusChronological`）与 `[bN]` 摘要块锚点（`summaryAnchorBlockId`）。
-- **内置中文规则包 `0.4.1`**：随包附带 [`packs/fish.json`](packs/fish.json)（`0.4.1`，在 `0.4.0` 上加了「提醒与定时任务写明办没办」），并与 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 配套使用。
+- **内置中文规则包 `0.4.1`**：随包附带 [`packs/fish.json`](packs/fish.json)（`0.4.1`，在 `0.4.0` 上加了「提醒与定时任务写明办没办」和「摘要之间的原消息先看时间」），并与 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 配套使用。
 
 ### 3. 📅 旧话相对日期内联括号注记（`fish.dateNotes` · `reldate v3`）
 - 在 `search_context` 与 `decompress` 工具执行返回时，按单条事件真实时间将无歧义中文相对日期换算为内联括号（如 `下周三（=2026-11-25）`）。

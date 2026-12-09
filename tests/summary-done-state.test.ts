@@ -39,3 +39,29 @@ test("shipped fish pack: 办了几点 / 还开着带时刻, at every tier", () =
     assert.match(pack.prompts.tier2DistillRules!, /提醒和定时任务办了的留一句「办了（几点）」。/);
     assert.match(pack.prompts.tier3CondenseRules!, /提醒和定时任务写明办了没有、几点。/);
 });
+
+// Stale-context guard (E): the compress tool tells the model that raw messages
+// left between two summaries are older history. One sentence, on every
+// declaration the proxy serves (OpenAI / Anthropic / Responses / Google
+// shapes, the lean pack override, the external-summary rewrite, the fish
+// pack's Chinese override).
+const STALE_RAW = "Raw messages left between summaries are older history; check their time before acting on them.";
+
+test("compress tool description carries the stale-raw sentence on every served shape", async () => {
+    const k = await import("acp-kernel");
+    assert.ok(k.COMPRESS_TOOL.description.endsWith(`Use when content is genuinely consumed. ${STALE_RAW}`));
+    for (const t of [k.COMPRESS_TOOL_OPENAI.function, k.COMPRESS_TOOL_RESPONSES, k.COMPRESS_TOOL_GOOGLE]) {
+        assert.equal(t.description, k.COMPRESS_TOOL.description);
+    }
+    assert.ok(k.leanPack.surface.toolPrompts?.compress?.description?.endsWith(STALE_RAW));
+});
+
+test("external-summary rewrite keeps the sentence; fish pack says it in Chinese", async () => {
+    const { withExternalSummaryTools } = await import("../src/external-summary-surface.ts");
+    const { ACP_TOOLS_OPENAI } = await import("acp-kernel");
+    const adapted = withExternalSummaryTools(ACP_TOOLS_OPENAI, true) as Array<{ function?: { name?: string; description?: string } }>;
+    const compress = adapted.find((t) => t.function?.name === "compress");
+    assert.ok(compress?.function?.description?.includes(STALE_RAW));
+    const pack = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8")) as { toolPrompts: { compress: { description: string } } };
+    assert.ok(pack.toolPrompts.compress.description.endsWith("两段摘要中间留着没压的原消息是旧事，照着办之前先看它是什么时候的。"));
+});

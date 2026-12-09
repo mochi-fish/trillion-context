@@ -173,7 +173,8 @@ export function withExternalSummaryTools<T>(tools: readonly T[], enabled: boolea
         const copy = structuredClone(tool) as T & { name?: string; description?: string; parameters?: unknown; input_schema?: unknown; function?: { name?: string; description?: string; parameters?: unknown } };
         const declaration = copy.function ?? copy;
         if (declaration.name !== "compress") return tool;
-        declaration.description = "Compress selected consumed ranges using the configured independent summary service." + EXTERNAL_SUMMARY_NOTE;
+        // The middle sentence is the same one COMPRESS_TOOL carries (stale-context guard).
+        declaration.description = "Compress selected consumed ranges using the configured independent summary service. Raw messages left between summaries are older history; check their time before acting on them." + EXTERNAL_SUMMARY_NOTE;
         if (declaration.parameters) declaration.parameters = adaptSchema(declaration.parameters);
         if (copy.input_schema) copy.input_schema = adaptSchema(copy.input_schema);
         return copy;

@@ -89,7 +89,7 @@ test("lean pack keeps rules default, one-line tool descriptions, adapters namesp
   assert.deepEqual(leanPack.surface.prompts ?? {}, {});
   assert.equal(
     leanPack.surface.toolPrompts?.compress?.description,
-    "Replace consumed conversation ranges with self-contained summaries using mNNNNN or bN refs; batch multiple ranges into ONE call (a single string may hold every range).",
+    "Replace consumed conversation ranges with self-contained summaries using mNNNNN or bN refs; batch multiple ranges into ONE call (a single string may hold every range). Raw messages left between summaries are older history; check their time before acting on them.",
   );
   assert.ok(
     leanPack.surface.adapters && typeof leanPack.surface.adapters === "object",

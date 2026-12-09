@@ -183,7 +183,7 @@ export const defaultPack: Pack = {
 const LEAN_TOOL_PROMPTS: ToolPrompts = {
   compress: {
     description:
-      "Replace consumed conversation ranges with self-contained summaries using mNNNNN or bN refs; batch multiple ranges into ONE call (a single string may hold every range).",
+      "Replace consumed conversation ranges with self-contained summaries using mNNNNN or bN refs; batch multiple ranges into ONE call (a single string may hold every range). Raw messages left between summaries are older history; check their time before acting on them.",
     paramDescriptions: {
       content:
         "ONE JSON-escaped string holding ALL ranges — one block per range, first line 'm00150–m00220 optional topic', remaining lines the summary markdown.",

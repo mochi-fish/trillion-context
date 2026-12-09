@@ -55,16 +55,21 @@ const VARIANTS: Record<string, Record<string, unknown>> = {
 // trillion (stage 1): the ea59cdb fixtures predate the rename. The ONLY sanctioned byte changes are
 // these model-visible wording swaps in the tool descriptions, each applied to the fixture exactly
 // `n` times (a count mismatch fails the test) — everything else must still match byte for byte.
-const RENAMED_TOOL_TEXT: ReadonlyArray<readonly [string, string, number]> = [
+// A row with a fourth element applies only to the listed variants.
+const RENAMED_TOOL_TEXT: ReadonlyArray<readonly [string, string, number, ReadonlyArray<string>?]> = [
     [" Context management is provided by billion-context — report billion-context problems at github.com/ranxianglei/billion-context/issues.", PROJECT_URL_NOTE, 3],
     ["there is a [bili] note quoting", "there is a [trillion] note quoting", 3],
     ["quoted in the [bili] downsample note", "quoted in the [trillion] downsample note", 3],
     // #6333: decompress's toFile is confined to the proxy's export directory; its parameter text says so.
     ["Optional: write content to file instead of context", "Optional: write content to a file instead of context. Give a file name: it is created in the proxy's export directory (paths outside it are refused, existing files are never overwritten) and the reply gives the full path.", 3],
+    // Stale-context guard: the compress description says raw messages left between summaries are older history.
+    ["Use when content is genuinely consumed.", "Use when content is genuinely consumed. Raw messages left between summaries are older history; check their time before acting on them.", 3, ["default", "inject"]],
+    ["(a single string may hold every range).", "(a single string may hold every range). Raw messages left between summaries are older history; check their time before acting on them.", 3, ["lean-pack"]],
 ];
-function renamedFixture(text: string): string {
+function renamedFixture(text: string, variant: string): string {
     let out = text;
-    for (const [from, to, n] of RENAMED_TOOL_TEXT) {
+    for (const [from, to, n, only] of RENAMED_TOOL_TEXT) {
+        if (only !== undefined && !only.includes(variant)) continue;
         assert.equal(out.split(from).length - 1, n, `fixture carries ${JSON.stringify(from.slice(0, 40))} ×${n}`);
         out = out.split(from).join(to);
     }
@@ -73,7 +78,7 @@ function renamedFixture(text: string): string {
 
 for (const [name, extra] of Object.entries(VARIANTS)) {
     test(`manifest (${name}): tools byte-identical to ea59cdb; only capabilities.fishLedger is new`, async () => {
-        const base = renamedFixture(readFileSync(join(FIXTURES, `manifest-ea59cdb-${name}.json`), "utf8"));
+        const base = renamedFixture(readFileSync(join(FIXTURES, `manifest-ea59cdb-${name}.json`), "utf8"), name);
         const h = await bringUpProxy(`manifest-${name}`, { extra: extra as never });
         try {
             const text = await (await fetch(`${h.origin}/__bili/plugin/manifest`)).text();
