@@ -232,6 +232,7 @@ KEEP VERBATIM — never paraphrase or abbreviate:
 - Purpose behind significant actions (hypothesis, question, goal — not just what was done).
 - Open questions and unresolved TODOs.
 - Open objectives: user-requested work neither completed nor superseded gets a one-line "Open objectives:" entry with message refs; scan absorbed block summaries too. Last to drop, first to restore at every tier — carrying is not a directive to re-execute unconfirmed.
+- Done-state: mark each request, reminder or scheduled task in the range handled, with when ("reminder (m00230, due 08:00) — handled 08:04"); an unhandled one stays in Open objectives with its time.
 - Message refs of key anchors (m00420, m00510–m00520) for decompress.
 
 DROP — keep the signal, discard the vessel: verbose logs once the error/result is captured; duplicate reads; consumed exploration (search hits, agent returns, successful outputs); dead ends (one lesson line: "tried X, failed because Y"); back-and-forth once the final position is kept; repeated status checks. For each dropped item add one line of CONTENT: what it covers ("probe.py: tests n-gram baseline..."), not where it lives.

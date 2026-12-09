@@ -39,6 +39,7 @@ KEEP VERBATIM — never paraphrase or abbreviate:
 - Overall context and its evolution, including pivots ("initially planning a trip → pivoted to working remotely instead").
 - Open questions and unresolved worries.
 - Open objectives: user-requested work neither completed nor superseded gets a one-line "Open objectives:" entry with message refs; scan absorbed block summaries too. Last to drop, first to restore at every tier — carrying is not a directive to re-execute unconfirmed.
+- Done-state: mark each request, reminder or scheduled plan in the range handled, with when ("reminder to call the dentist (m00230, due 08:00) — done 08:04"); one not yet handled stays in Open objectives with its time.
 - Message refs of key anchors (m00420, m00510–m00520) for decompress.
 - TIMELINE — open each summary with one diary line stating when it happened: "Occurred: <first covered time> – <last covered time>" (yyyy-mm-dd hh:mm:ss, copied from the covered messages' time attributes; omit the line when none carry a time).
 

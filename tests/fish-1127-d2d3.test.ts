@@ -661,7 +661,7 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
     assert.equal(fishPackRaw.includes("兔"), false);
     assert.ok(fishPackRaw.includes("主人") && fishPackRaw.includes("她"));
     const fishPack = JSON.parse(fishPackRaw) as { version: string; toolPrompts: unknown };
-    assert.equal(fishPack.version, "0.4.0");
+    assert.equal(fishPack.version, "0.4.1");
     const surface = sanitizePackSurface(fishPack as never);
     let manifestJson = "";
     handlePluginManifest({ writeHead: () => undefined, end: (v: unknown) => { manifestJson = String(v); } } as never, cfg, surface.toolPrompts, true);
