@@ -2385,6 +2385,7 @@ export async function handlePluginTool(
     const body: Record<string, unknown> = { ok: true, tool, conversationId };
     if (result.outcome !== undefined) body.outcome = result.outcome;
     if (result.blocksCreated !== undefined) body.blocksCreated = result.blocksCreated;
+    if (result.rawIslands !== undefined) body.rawIslands = result.rawIslands;
     body.result = sentResult;
     if (retrievalExport !== undefined) body.retrievalExport = retrievalExport;
     res.writeHead(200, { "content-type": "application/json" });

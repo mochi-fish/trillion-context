@@ -1,3 +1,5 @@
+import type { RawIsland } from "./raw-islands.js";
+
 // #1875: machine-readable business outcome for executed proxy tools. The HTTP
 // envelope's ok already means "transport + execution succeeded"; outcome adds
 // whether the REQUESTED EFFECT happened. Compress is tri-valued (applied /
@@ -46,6 +48,9 @@ export interface ProxyToolResult {
     // rides them as an ephemeral carrier message; plugin-lane hosts open the
     // local path named in the receipt text instead (string protocol).
     image?: { base64: string; mediaType: string };
+    // Stale-context guard: raw runs left between two summaries that hold user
+    // messages (src/raw-islands.ts); the receipt text names them too.
+    rawIslands?: RawIsland[];
 }
 
 export function toolOk(text: string): ProxyToolResult {

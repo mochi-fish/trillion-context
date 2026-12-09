@@ -22,6 +22,7 @@ import { safePrefix, safeSuffix, scrubLoneSurrogates } from "./text-safe.js";
 import { applyConfiguredCompression } from "./external-summary-compress.js";
 import { unpromptedGateOf } from "./unprompted-gate.js";
 import { describeUncoveredRuns, shortTokenCount, uncoveredHistoryRuns } from "./uncovered.js";
+import { describeRawIslands, findRawIslands } from "./raw-islands.js";
 import { configFileHint } from "./paths.js";
 
 export type RewriteCtx = {
@@ -1692,13 +1693,30 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
         // (ctx.lastNudge) minus the submitted spans — a partial fold still shows
         // what was offered but not folded; recovery for rejected refs rides the
         // error note above (#1495/#847), not the range list.
+        // Stale-context guard: raw runs left between two summaries that hold
+        // user messages read like fresh requests. Name them (refs, size, the
+        // blocks around them, age of the newest user message from stored
+        // stamps) so the model folds them or at least dates them. Model-
+        // initiated folds only; bili's own overflow folds have no reader.
+        const rawIslands = trackLoop ? findRawIslands(ctx.compressMessages ?? ctx.messages, res.state) : [];
+        const islandNote = describeRawIslands(rawIslands);
+        if (islandNote !== "") {
+            // refs, block ids and ages only — no conversation text, so the log
+            // copy carries it too (#1718 scope is excerpts).
+            msg += `
+${islandNote}`;
+            logMsg += `
+${islandNote}`;
+        }
         const tail = postCompressTail(ctx, r.errors.length === 0, ranges);
         msg += tail;
         logMsg += tail;
         ctx.log(`[acp-proxy: ${logMsg}]`);
         // #1875: blocksCreated > 0 with parse-dropped entries or per-range apply
         // errors is a PARTIAL fold — neither clean applied nor refused.
-        return compressResult(msg, dropped !== "" || r.errors.length > 0 ? "partial" : "applied", r.blocksCreated);
+        const result = compressResult(msg, dropped !== "" || r.errors.length > 0 ? "partial" : "applied", r.blocksCreated);
+        if (rawIslands.length > 0) result.rawIslands = rawIslands;
+        return result;
     } catch (err) {
         ctx.log(`[acp-proxy: compress failed: ${String(err)}]`);
         const specKey = normalizedSpecKey(ranges);
