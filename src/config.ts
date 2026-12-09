@@ -3052,8 +3052,8 @@ export function resolveMessageTimestamps(fileCompress?: CompressSettings, env: N
 
 /** `compress.messageTimestamps` string forms (the booleans map: true = "all",
  *  false = off). */
-export type MessageTimestampSetting = "inbound" | "all";
-export type MessageTimestampMode = "off" | MessageTimestampSetting;
+type MessageTimestampSetting = "inbound" | "all";
+type MessageTimestampMode = "off" | MessageTimestampSetting;
 
 /** Stale-context follow-up: which messages carry the <acp> time attribute.
  *  Env TRILLION_MESSAGE_TIMESTAMPS wins: "0" = off, "inbound" = inbound, "all"

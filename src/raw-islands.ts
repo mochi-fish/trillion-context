@@ -41,7 +41,7 @@ export interface RawIsland {
 
 /** How many islands the receipt line lists by name (the structured field
  *  carries all of them up to RAW_ISLAND_FIELD_CAP). */
-export const RAW_ISLANDS_LISTED = 3;
+const RAW_ISLANDS_LISTED = 3;
 const RAW_ISLAND_FIELD_CAP = 20;
 
 function isUserWritten(m: CoreMessage): boolean {
