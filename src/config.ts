@@ -3074,6 +3074,13 @@ export function resolveMessageTimestampMode(fileCompress?: CompressSettings, env
     return "inbound";
 }
 
+/** Whether TRILLION_MESSAGE_TIMESTAMPS is set, i.e. overrides the file value
+ *  in resolveMessageTimestampMode (the settings page says so). */
+export function messageTimestampModeFromEnv(env: NodeJS.ProcessEnv = process.env): boolean {
+    const raw = env.TRILLION_MESSAGE_TIMESTAMPS;
+    return raw !== undefined && raw !== "";
+}
+
 /** #1660: explicit override of the zcode lane's port (env only — the store
  *  is re-derived at every bootstrap, nothing is baked at install time).
  *  Defined means a strict-port launch; undefined means the lane's sticky

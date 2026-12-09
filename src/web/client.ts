@@ -149,6 +149,40 @@ export function readStoredValue(store: { getItem(key: string): string | null }, 
     return alt === "" ? null : store.getItem(alt);
 }
 
+// compress.messageTimestamps on the settings page: a three-way control (off /
+// inbound, the default / all) instead of a checkbox. A checkbox cannot tell the
+// default ("inbound": unset) from "all", so toggling it moved users between the
+// two. The control writes the boolean forms with the same meaning as the
+// strings (unset = "inbound", true = "all", false = off), which builds that
+// only take booleans also accept. A hand-written "inbound" or "all" string
+// reads as its choice and stays as written until another choice is picked.
+// Inlined into the browser IIFE below via toString(), like the helpers above.
+export function messageTimestampChoice(stored: unknown): string {
+    if (stored === undefined || stored === "inbound") return "inbound";
+    if (stored === false) return "off";
+    if (stored === true || stored === "all") return "all";
+    return "";
+}
+export function applyMessageTimestampChoice(compress: Record<string, unknown>, choice: string): boolean {
+    if (choice !== "off" && choice !== "inbound" && choice !== "all") return false;
+    if (messageTimestampChoice(compress.messageTimestamps) === choice) return false;
+    if (choice === "off") compress.messageTimestamps = false;
+    else if (choice === "all") compress.messageTimestamps = true;
+    else delete compress.messageTimestamps;
+    return true;
+}
+// The whole-draft edit the control's change handler makes: never leaves a
+// phantom empty compress block (choosing inbound on a file whose only compress
+// key was messageTimestamps removes the block, so the file round-trips).
+export function setMessageTimestampChoice(draft: Record<string, unknown>, choice: string): void {
+    const cur = draft.compress;
+    const had = cur !== null && typeof cur === "object" && !Array.isArray(cur) ? cur as Record<string, unknown> : null;
+    const c: Record<string, unknown> = had ?? {};
+    if (!applyMessageTimestampChoice(c, choice)) return;
+    if (Object.keys(c).length === 0) { if (had) delete draft.compress; }
+    else draft.compress = c;
+}
+
 export const WEB_CLIENT = `(function () {
     "use strict";
     const stripJsoncComments = ${stripJsoncComments.toString()};
@@ -157,6 +191,9 @@ export const WEB_CLIENT = `(function () {
     const adminRelayActiveInDraft = ${adminRelayActiveInDraft.toString()};
     const blogCacheStale = ${blogCacheStale.toString()};
     const readStoredValue = ${readStoredValue.toString()};
+    const messageTimestampChoice = ${messageTimestampChoice.toString()};
+    const applyMessageTimestampChoice = ${applyMessageTimestampChoice.toString()};
+    const setMessageTimestampChoice = ${setMessageTimestampChoice.toString()};
     const MESSAGES=${JSON.stringify(MESSAGES)};
     let locale = "zh-CN";
     try {
@@ -4005,7 +4042,23 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
             dbg.inp.checked = draft.debug === true;
             ptRow.inp.checked = draft.passthrough === true;
             imgRow.inp.checked = draft.imageRescale !== false;
-            tsRow.inp.checked = cp ? cp.messageTimestamps !== false : true;
+            const tsStored = cp ? cp.messageTimestamps : undefined;
+            const tsv = messageTimestampChoice(tsStored);
+            while (tsSel.options.length > 0) tsSel.removeChild(tsSel.lastChild);
+            TS_CHOICES.forEach((name) => {
+                const o = document.createElement("option");
+                o.value = name;
+                o.textContent = name === "off" ? t("cfg.q_message_ts_off") : name === "all" ? t("cfg.q_message_ts_all") : t("cfg.q_message_ts_inbound");
+                tsSel.appendChild(o);
+            });
+            if (tsv === "") {
+                const o = document.createElement("option");
+                o.value = "";
+                o.textContent = JSON.stringify(tsStored) + " *";
+                tsSel.appendChild(o);
+            }
+            tsSel.value = tsv;
+            updateTsNote(tsStored, tsv);
             const ab = (cp && cp.absorb && typeof cp.absorb === "object" && !Array.isArray(cp.absorb)) ? cp.absorb : null;
             abRow.inp.checked = ab ? ab.enabled === true : false;
             cafRow.inp.checked = cp ? cp.compressAtFoldPoint === true : false;
@@ -4214,26 +4267,40 @@ if (d.keepalive) kv(parts, t("det.keepalive"), d.keepalive.tierLabel + " · " + 
         const packSel = document.createElement("select");
         packSel.className = "field-input mono";
         qCtrls.push(packSel);
-        // #4313 display gate — default ON since the leak-audit follow-up;
-        // unchecking writes an EXPLICIT false (deleting the key would
-        // silently resolve back to on). Sits ABOVE the prompt-pack row.
-        const tsRow = row("quick-message-ts", t("cfg.q_message_ts"));
-        qCtrls.push(tsRow.inp);
-        tsRow.inp.addEventListener("change", () => commit((d) => {
-            const c = compressOf(d);
-            if (tsRow.inp.checked) {
-                if (!c) return;
-                delete c.messageTimestamps;
-                // never leave a phantom empty container: an uncheck→recheck
-                // cycle must round-trip byte-identical to the saved config,
-                // or the dirty flag lints forever on a no-op
-                if (Object.keys(c).length === 0) delete d.compress;
-            } else {
-                if (typeof c !== "object" || c === null || Array.isArray(c)) d.compress = {};
-                d.compress.messageTimestamps = false;
-            }
-        }));
-        void tsRow.ctl;
+        // #4313 display gate: three-way select (off / inbound, the default /
+        // all). Stored forms: off = false, all = true, inbound = key removed
+        // (unset is the default) — see applyMessageTimestampChoice. Only a
+        // change event writes, so a save that never touches this control keeps
+        // the stored value as written (unset stays unset). Sits ABOVE the
+        // prompt-pack row.
+        const TS_CHOICES = ["off", "inbound", "all"];
+        const tsSel = document.createElement("select");
+        tsSel.className = "field-input mono";
+        tsSel.id = "quick-message-ts";
+        qCtrls.push(tsSel);
+        const tsw = document.createElement("div");
+        tsw.style.cssText = "display:flex;gap:12px;align-items:center;flex-wrap:wrap";
+        const tslab = document.createElement("label");
+        tslab.htmlFor = "quick-message-ts";
+        tslab.style.cssText = "flex:0 1 auto;max-width:520px";
+        tslab.textContent = t("cfg.q_message_ts");
+        tsw.appendChild(tslab);
+        tsw.appendChild(tsSel);
+        box.appendChild(tsw);
+        const tsNote = document.createElement("div");
+        tsNote.style.cssText = "margin:-6px 0 4px;font-size:12px;color:#57606a";
+        box.appendChild(tsNote);
+        // cfg.messageTimestamps (GET /config): the mode the saved file and
+        // the env var give; env true = TRILLION_MESSAGE_TIMESTAMPS is set and
+        // wins over the file, whatever this control says.
+        const tsRun = cfg && cfg.messageTimestamps && typeof cfg.messageTimestamps === "object" ? cfg.messageTimestamps : null;
+        function updateTsNote(stored, choice) {
+            const env = tsRun && tsRun.env === true ? t("cfg.q_message_ts_env", { mode: String(tsRun.mode) }) : "";
+            if (choice === "") { tsNote.textContent = t("cfg.q_message_ts_custom", { raw: JSON.stringify(stored) }) + env; return; }
+            const src = stored === undefined ? t("cfg.q_message_ts_src_unset") : t("cfg.q_message_ts_src_file", { raw: JSON.stringify(stored) });
+            tsNote.textContent = t("cfg.q_message_ts_now", { v: choice, src: src }) + env;
+        }
+        tsSel.addEventListener("change", () => commit((d) => setMessageTimestampChoice(d, tsSel.value)));
         // #5470 fold-point carrier relocation — default OFF (opt-in); uncheck
         // deletes the key so the file stays clean (mirrors the absorb row).
         const cafRow = row("quick-compress-at-fold-point", t("cfg.q_cafp"));

@@ -17,6 +17,8 @@ import {
     parseUpstreamProxyMode,
     passthroughState,
     rejectLegacyRoute,
+    messageTimestampModeFromEnv,
+    resolveMessageTimestampMode,
     type UpstreamProxyMode,
 } from "../config.js";
 import { log } from "../logger.js";
@@ -253,6 +255,13 @@ export async function handleConfigGet(res: ServerResponse): Promise<void> {
         externalSummaryCredentialStatus: credentialDetail,
         agentProviders: agentRegistryStatus(),
         passthrough: passthroughState(process.env),
+        // The message-timestamp mode the saved file and the env var give
+        // (the env var wins when set), so the settings page can show the
+        // effective value next to the file's own.
+        messageTimestamps: {
+            mode: resolveMessageTimestampMode({ messageTimestamps: rawCompress?.messageTimestamps as boolean | "inbound" | "all" | undefined }, process.env),
+            env: messageTimestampModeFromEnv(process.env),
+        },
         ...(existsSync(configFile()) ? { raw: hideInvalidSummary ? JSON.stringify(config, null, 2) : readFileSync(configFile(), "utf8") } : {}),
         ...(parseError ? { parseError } : {}),
     }, null, 2));
