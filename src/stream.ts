@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { collectBlockContent, countMessageTokens, defaultCountTokens, formatRanges, formatTagTime, hideConsumedCompressCalls, indexToRef, parseBoundary, storeCoveredOriginals, viableRanges, type CompressionCore, type Config, type CompressionBlock, type CompressibleRange, type CoreMessage, type CompressionState, type NudgeDecision, type CompressParseDiagnostics, refToIndex } from "acp-kernel";
+import { blockCoverageTimes, collectBlockContent, countMessageTokens, defaultCountTokens, formatRanges, formatTagTime, hideConsumedCompressCalls, indexToRef, parseBoundary, storeCoveredOriginals, viableRanges, type CompressionCore, type Config, type CompressibleRange, type CoreMessage, type CompressionState, type NudgeDecision, type CompressParseDiagnostics, refToIndex } from "acp-kernel";
 import { loadConfigFile, resolveMessageTimestamps } from "./config.js";
 import { excludeDeadRefRanges, handleAcpStatus, liveCompressionRanges } from "./acp-status.js";
 import { handleAcpCache, prefixTokensBeforeRef, recordCacheFoldsFromBlocks } from "./cache-ledger.js";
@@ -503,33 +503,10 @@ export function summaryFingerprintLine(blockId: string, summary: string, range?:
     return ` · ${blockId} full summary ${summary.length}ch${span} · head "${head}" … tail "${tail}"`;
 }
 
-/** #4313: resolve a block's covered time window from the persisted first-sight
- *  stamps (tokenSnapshot discipline). ALL covered ids — the effective message
- *  ids plus any resolvable boundary refs (bN-shaped boundary specs are not
- *  raw ids and simply don't resolve) — must carry a stamp; one unknown time
- *  anywhere in the coverage voids the range instead of silently narrowing it
- *  (a range that starts late would claim events happened later than they
- *  did). The receipt then keeps its pre-feature format. */
-export function blockCoverageTimes(block: CompressionBlock, state: CompressionState): { startTs: number; endTs: number } | null {
-    const stamps = state.tsStamps;
-    if (!stamps) return null;
-    let lo: number | undefined;
-    let hi: number | undefined;
-    const covered: Array<{ id: string; ts?: number }> = [];
-    const consider = (id: string | undefined | null) => {
-        if (!id || covered.some((e) => e.id === id)) return;
-        covered.push({ id, ts: stamps[id] });
-    };
-    for (const id of block.effectiveMessageIds) consider(id);
-    consider(block.startRef ? state.messageRefs.byRef[block.startRef] : undefined);
-    consider(block.endRef ? state.messageRefs.byRef[block.endRef] : undefined);
-    for (const { ts } of covered) {
-        if (typeof ts !== "number") return null; // never invent / narrow a range
-        if (lo === undefined || ts < lo) lo = ts;
-        if (hi === undefined || ts > hi) hi = ts;
-    }
-    return lo !== undefined && hi !== undefined ? { startTs: lo, endTs: hi } : null;
-}
+/** #4313: a block's covered time window from the persisted first-sight
+ *  stamps. Lives in the kernel now (the rendered summary header uses the same
+ *  window); re-exported here for existing importers. */
+export { blockCoverageTimes };
 
 // #1718: log-safe variant of the fingerprint line. Summaries are
 // conversation-derived text (local paths, task state, decisions, commands), so

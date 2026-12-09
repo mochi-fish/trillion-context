@@ -39,6 +39,8 @@ export {
   summaryMessageId,
   isSummaryMessageId,
   isRenderedSummaryMessage,
+  blockCoverageTimes,
+  summaryTimeSpan,
 } from "./prune.js";
 export { syncBlocks } from "./sync.js";
 export {

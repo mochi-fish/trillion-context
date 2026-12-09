@@ -1,5 +1,6 @@
 import { activeBlocks, coveredMessageIds } from "./state.js";
-import type { CompressionState, CoreMessage } from "./types.js";
+import { formatTagTime } from "./render-refs.js";
+import type { CompressionBlock, CompressionState, CoreMessage } from "./types.js";
 
 export const SUMMARY_HEADER = "[Compressed conversation section]";
 
@@ -107,8 +108,67 @@ export function isRenderedSummaryMessage(
   );
 }
 
+/** #4313: resolve a block's covered time window from the persisted first-sight
+ *  stamps (tokenSnapshot discipline). ALL covered ids — the effective message
+ *  ids plus any resolvable boundary refs (bN-shaped boundary specs are not
+ *  raw ids and simply don't resolve) — must carry a stamp; one unknown time
+ *  anywhere in the coverage voids the range instead of silently narrowing it
+ *  (a range that starts late would claim events happened later than they
+ *  did). Reads stored values only, never the wall clock, so the result is the
+ *  same on every render and across restarts. Shared by the compress-receipt
+ *  fingerprint span and the rendered summary header (`summaryTimes`). */
+export function blockCoverageTimes(
+  block: CompressionBlock,
+  state: CompressionState,
+): { startTs: number; endTs: number } | null {
+  const stamps = state.tsStamps;
+  if (!stamps) return null;
+  let lo: number | undefined;
+  let hi: number | undefined;
+  const covered: Array<{ id: string; ts?: number }> = [];
+  const consider = (id: string | undefined | null) => {
+    if (!id || covered.some((e) => e.id === id)) return;
+    covered.push({ id, ts: stamps[id] });
+  };
+  for (const id of block.effectiveMessageIds) consider(id);
+  consider(block.startRef ? state.messageRefs.byRef[block.startRef] : undefined);
+  consider(block.endRef ? state.messageRefs.byRef[block.endRef] : undefined);
+  for (const { ts } of covered) {
+    if (typeof ts !== "number") return null; // never invent / narrow a range
+    if (lo === undefined || ts < lo) lo = ts;
+    if (hi === undefined || ts > hi) hi = ts;
+  }
+  return lo !== undefined && hi !== undefined
+    ? { startTs: lo, endTs: hi }
+    : null;
+}
+
+/** The time span a rendered summary header carries: ` [start – end]` in the
+ *  <acp> time attribute's format, or "" when the coverage has no complete
+ *  stamp set. Same bytes as the compress-receipt fingerprint span. */
+export function summaryTimeSpan(
+  block: CompressionBlock,
+  state: CompressionState,
+): string {
+  const range = blockCoverageTimes(block, state);
+  return range
+    ? ` [${formatTagTime(range.startTs)} – ${formatTagTime(range.endTs)}]`
+    : "";
+}
+
 export interface PruneOptions {
   injectSummaries?: boolean;
+  /**
+   * Stale-context guard: when true, each rendered summary header states the
+   * time span of the messages its block covers —
+   * `[Compressed conversation section] [2026-12-08 08:00:12 – 2026-12-08 16:05:40]`.
+   * A raw message left between two summaries can then be dated against the
+   * summary after it without reading its text. Built from stored stamps only
+   * (blockCoverageTimes), so the bytes are identical on every render. Hosts
+   * set it with the message-timestamp display gate; unset/false keeps the
+   * legacy header bytes.
+   */
+  summaryTimes?: boolean;
   /**
    * Chronological head anchoring for views with NO provider prefix cache at
    * stake (session handoff/restore docs). Default (false) is the pin-safe
@@ -203,6 +263,7 @@ export function prune(
             ? lastUserIndex
             : messages.length,
         visibleCompressCallIds,
+        options.summaryTimes === true,
       )
     : [];
   // Summary ids of every block this session has ever created — active or
@@ -240,6 +301,8 @@ interface SummaryAnchor {
   blockId: string;
   summary: string;
   topic?: string;
+  /** Header time span (summaryTimeSpan) or undefined when not rendered. */
+  span?: string;
   insertAt: number;
   /** True when no anchor id was present in the input (the substrate is off
    *  the wire). Unresolved anchors park before the newest user message and
@@ -260,6 +323,7 @@ function collectSummaryAnchors(
   // blocks created by one of these skip their anchor render (see the
   // collection site above for the rationale and the safety conditions).
   visibleCompressCallIds: Set<string>,
+  summaryTimes: boolean,
 ): SummaryAnchor[] {
   const anchors: SummaryAnchor[] = [];
   for (const block of activeBlocks(state)) {
@@ -273,11 +337,13 @@ function collectSummaryAnchors(
     // previously-pruned view): keeps the summary stable in place instead of
     // jumping to index 0 when the raw ids are no longer in the input.
     const existingIndex = summaryIndexById.get(summaryMessageId(block.blockId));
+    const span = summaryTimes ? summaryTimeSpan(block, state) : "";
     if (existingIndex !== undefined) {
       anchors.push({
         blockId: block.blockId,
         summary: block.summary,
         topic: block.topic,
+        ...(span ? { span } : {}),
         insertAt: existingIndex,
       });
       continue;
@@ -307,6 +373,7 @@ function collectSummaryAnchors(
       blockId: block.blockId,
       summary: block.summary,
       topic: block.topic,
+      ...(span ? { span } : {}),
       // Unresolved (no anchor id present in this input): park before the
       // newest user message — see prune() for the #3640/#2733 reasoning.
       // Tail-parking (the pre-#3640 behavior) let stale summaries land after
@@ -547,9 +614,10 @@ function rebuildMessages(
 
 function renderSummary(anchor: SummaryAnchor): CoreMessage {
   const body = anchor.summary.trim();
-  const topicLine = anchor.topic
-    ? `${SUMMARY_HEADER} — ${anchor.topic}`
-    : SUMMARY_HEADER;
+  // The span sits right after the header (startsWith(SUMMARY_HEADER) guards
+  // stay intact) and before the topic: metadata, not prose to imitate.
+  const head = SUMMARY_HEADER + (anchor.span ?? "");
+  const topicLine = anchor.topic ? `${head} — ${anchor.topic}` : head;
   const text = body.length === 0 ? topicLine : `${topicLine}\n${body}`;
   return {
     id: summaryMessageId(anchor.blockId),

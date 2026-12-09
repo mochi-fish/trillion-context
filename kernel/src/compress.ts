@@ -1145,7 +1145,7 @@ export function createCore(ports: Ports = {}): CompressionCore {
       createStampTimestampsNode(timestampsOn),
       assignRefsNode,
       syncBlocksNode,
-      pruneNode,
+      createPruneNode(timestampsOn),
       preTransformSnapshotNode,
       ccrStoreNode,
       absorbHideNode,
@@ -1329,20 +1329,27 @@ const syncBlocksNode: PipelineNode = {
   },
 };
 
-const pruneNode: PipelineNode = {
+// Stale-context guard: with the timestamp display gate on, every rendered
+// summary header carries its block's stored time span (prune summaryTimes),
+// so a raw message left between two summaries can be dated against them.
+// Off = the exact legacy header bytes.
+function createPruneNode(summaryTimes: boolean): PipelineNode {
+  return {
   name: "prune",
   run(io, ctx) {
     return {
       ...io,
       messages: prune(io.messages, io.state, {
         isCompressTool: ctx.config.isCompressTool,
+        ...(summaryTimes ? { summaryTimes: true } : {}),
       }),
       // #2663: keep the pre-prune resent array reachable so recommend can
       // judge foldability on the same input class applyCompression sees.
       effects: { ...io.effects, originalMessages: io.messages },
     };
   },
-};
+  };
+}
 
 const absorbHideNode: PipelineNode = {
   name: "absorb-hide",
