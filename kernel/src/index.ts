@@ -302,7 +302,7 @@ export {
   createRenderRefsNode,
   formatTagTime,
 } from "./render-refs.js";
-export type { RenderStrategy } from "./render-refs.js";
+export type { RenderStrategy, TimestampMode } from "./render-refs.js";
 export { resolveTransformChannel } from "./transform-channel.js";
 export type { TransformChannel } from "./transform-channel.js";
 export {

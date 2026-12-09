@@ -335,7 +335,7 @@
 | `compress.neverPreserveRecentTools` | string[] ([] valid) | ["decompress", "search_context", "read", "bash"] (kernel) | — | 从近期保护区排除（立即可压）；空数组合法＝不排除任何工具（最大保护）。 |
 | `compress.preserveRecentTools` | string[] | n/a (subtraction form) | — | 减法形式：近期区工具减去本列表得到完全保护；此处空数组按笔误拒绝。 |
 | `compress.visibilityMarkers` | boolean | true | — | 在 compress/decompress/search_context/acp_status 结果后追加可见性标记；关闭可抑制模型模仿叙述。 |
-| `compress.messageTimestamps` | boolean | true | TRILLION_MESSAGE_TIMESTAMPS | 为压缩消息记录附加不可变墙钟时间戳：线上 ACP 标签的 time="…" 属性、压缩回执指纹行和渲染摘要抬头的 [start – end] 覆盖跨度、渲染摘要的 Occurred 行。默认开启：每条消息首次出现时铸不可变戳、确定性渲染（历史重发字节稳定）；设为 false 可精确复现特性前（pre-#4313）的线上字节。 |
+| `compress.messageTimestamps` | boolean \| "inbound" \| "all" | "inbound" | TRILLION_MESSAGE_TIMESTAMPS | 为压缩消息记录附加不可变墙钟时间戳：线上 ACP 标签的 time="…" 属性、压缩回执指纹行和渲染摘要抬头的 [start – end] 覆盖跨度、渲染摘要的 Occurred 行。不写或 "inbound"（默认）：只有进来的消息（用户消息、工具结果）带 time=，模型自己的回复不带，模型就没有自己带戳的话可模仿。true 或 "all"：每条带标签的消息都带 time=。false：关，线上字节与特性前（pre-#4313）逐字节一致。每条消息首次出现时铸不可变戳、确定性渲染（历史重发字节稳定）。别为了防模型回显时间戳而关掉它：默认已经不在模型自己的回复上标时间。 |
 | `compress.rules` | boolean | false | — | 通过注入的 acp_rule 工具提供持久模型提醒——对折叠硬保护；pi/omp 提供 /acp-rule 命令。仅代理模式生效——插件模式下宿主自管工具面，此项无效。 |
 | `compress.injectTool` | boolean | true | ACP_COMPRESS_TOOL | 向客户端注册 acp_compress 工具（仅全局层级生效）。 |
 | `compress.injectNudge` | boolean | true | ACP_COMPRESS_NUDGE | 窗口填满过程中发送增长提醒（仅全局层级生效）。 |
@@ -1738,10 +1738,16 @@ ACP 原生 agent（当前为 `pi` 扩展）会在每个进程内向代理上报�
 
 #### `messageTimestamps`
 
-- **类型：** `boolean`
-- **默认值：** `true`
+- **类型：** `boolean | "inbound" | "all"`
+- **默认值：** `"inbound"`
 - **状态：** ACTIVE
 - **说明：** 消息时间戳（#4313，PR #5236；缓存审计跟进后改为默认开）：trillion 在每条消息首次出现时铸一个不可变的本地时间戳并渲染出来——线上每条 `<acp>` 压缩标签带上 `time="yyyy-MM-dd HH:mm:ss"` 属性、每次 compress 回执的指纹行和每个渲染出的块摘要抬头追加 `[start – end]` 覆盖跨度（`[Compressed conversation section] [start – end] — topic`，取块覆盖消息的存戳，有一条没有戳就不写）、渲染出的块摘要带 Occurred 行。可见成本约每条消息 8 token。存戳是确定性渲染输入（只读存储值、不读墙钟），历史重发逐轮字节稳定——生产会话审计显示开关前后提示词缓存命中率相同。设为 `false` 可精确复现特性前（pre-#4313）的线上字节（无 time 属性、原提示词文案、指纹行和摘要抬头都无跨度）。存储层无论开关都会记录时间戳，之后翻开开关即可浮现全史、无需丢数据。标志首次解析为开的那个重启，每个活跃会话付一次冻结前缀缓存重写。解析顺序：env（`TRILLION_MESSAGE_TIMESTAMPS`；`0` 强制关，其他任何值强制开，约定同 TRILLION_RESIGN）＞配置文件，且在每个代理实例启动时一次性解析——改开关需要重启实例。
+
+  **哪些消息带时间。** 不写或 `"inbound"`（默认）：`time` 属性只标在进来的消息上（用户消息、工具结果），模型自己的回复和工具调用不标。工具结果算进来的：它从模型外面来，结果是什么时候拿到的靠它的时间判断；代理宿主本来就不给工具内容打标签。`true` 或 `"all"`：每条带标签的消息都标时间（有这个选项之前的行为）。`false`：关。回执跨度、摘要抬头跨度和带时间的提示词跟着开关走，`"inbound"` 和 `"all"` 下一样；`"inbound"` 时 ACP TAGS 提示段会告诉模型它自己的回复不带时间。env 取值：`0` 关、`inbound`、`all`，其他非空值按 all（原来写 `1` 的字节不变）；空串等于没写。
+
+  **升级。** 用默认值的会话，助手消息上的 `time` 属性没了、ACP TAGS 换成 inbound 的写法：重启后每个活跃会话付一次前缀缓存重写，之后稳定。想保持原来的字节就写 `true`（或 `"all"`）。
+
+  **别为了防模型回显时间戳而关掉它。** 模型模仿的是它在自己以前回复上看到的戳；默认已经不在那里标，1.0.3 的回显剥离也还在。关掉时间戳会把区分新旧消息的日期一起拿掉（比如一条已经办过的定时提醒）。
 
 ### 注入开关（仅全局生效）
 
@@ -1972,7 +1978,7 @@ ACP 原生 agent（当前为 `pi` 扩展）会在每个进程内向代理上报�
 | `TRILLION_MAX_SESSIONS` | `sessions.max` | 256 |
 | `TRILLION_MAX_SHRINK_PER_COMPRESS` | `network.maxShrinkPerCompress` | unset |
 | `TRILLION_MCP_PROXY` | `native.attachUrl` | unset (discover per lane) |
-| `TRILLION_MESSAGE_TIMESTAMPS` | `compress.messageTimestamps` | true |
+| `TRILLION_MESSAGE_TIMESTAMPS` | `compress.messageTimestamps` | "inbound" |
 | `TRILLION_MITM` | `mitm.enabled` | true |
 | `TRILLION_MITM_DOMAINS` | `mitm.domains` | [] |
 | `TRILLION_MITM_HANDSHAKE_TIMEOUT_MS` | `mitm.handshakeTimeoutMs` | 10000 |

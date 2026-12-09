@@ -335,7 +335,7 @@ This index is generated from `website/config-reference/*.yaml` — edit the seed
 | `compress.neverPreserveRecentTools` | string[] ([] valid) | ["decompress", "search_context", "read", "bash"] (kernel) | — | Excluded from the recent protection zone (immediately compressible); an empty array excludes nothing (maximum protection). |
 | `compress.preserveRecentTools` | string[] | n/a (subtraction form) | — | Subtraction form: recent-zone tools minus this list get full protection; an empty array here is rejected as a typo. |
 | `compress.visibilityMarkers` | boolean | true | — | Append visibility markers after compress/decompress/search_context/acp_status results; off stops imitated narration. |
-| `compress.messageTimestamps` | boolean | true | TRILLION_MESSAGE_TIMESTAMPS | Attach immutable wall-clock time stamps to compressed-message records: time= on the wire's ACP tags, a [start – end] coverage span in compress receipts and in rendered summary headers, and an Occurred line in summaries. ON by default: each message gets one immutable first-sight stamp rendered deterministically, so re-rendered history stays byte-stable (no prompt-cache cost beyond the one enabling-restart prefix rewrite). Set false to reproduce the pre-#4313 bytes exactly. |
+| `compress.messageTimestamps` | boolean \| "inbound" \| "all" | "inbound" | TRILLION_MESSAGE_TIMESTAMPS | Attach immutable wall-clock time stamps to compressed-message records: time= on the wire's ACP tags, a [start – end] coverage span in compress receipts and in rendered summary headers, and an Occurred line in summaries. Unset or "inbound" (default): time= only on messages that came in (user messages, tool results), not on the model's own replies, so the model has no stamped line of its own to imitate. true or "all": time= on every tagged message. false: off, the pre-#4313 bytes exactly. Each message gets one immutable first-sight stamp rendered deterministically, so re-rendered history stays byte-stable. Don't turn timestamps off to stop a model echoing them; the default already keeps them off its own replies. |
 | `compress.rules` | boolean | false | — | Persistent model reminders delivered through an injected acp_rule tool, hard-protected from folds; pi/omp expose an /acp-rule command. Proxy-mode only — inert in plugin mode, where the host owns the tool surface. |
 | `compress.injectTool` | boolean | true | ACP_COMPRESS_TOOL | Register the acp_compress tool for clients (global level only). |
 | `compress.injectNudge` | boolean | true | ACP_COMPRESS_NUDGE | Send growth nudges as the window fills (global level only). |
@@ -1731,10 +1731,16 @@ Optional surface blocks: `prompts` (inline rule-text overrides), `nudgeSections`
 
 #### `messageTimestamps`
 
-- **Type:** `boolean`
-- **Default:** `true`
+- **Type:** `boolean | "inbound" | "all"`
+- **Default:** `"inbound"`
 - **Status:** ACTIVE
 - **Description:** Message timestamps (#4313, PR #5236; ON by default since the leak-audit follow-up): trillion mints each message one immutable local-time stamp at first sight and renders it — a `time="yyyy-MM-dd HH:mm:ss"` attribute on every `<acp>` compression tag on the wire, a `[start – end]` coverage span appended to each compress-receipt fingerprint line and to the header of every rendered block summary (`[Compressed conversation section] [start – end] — topic`, from the stored stamps of the messages the block covers; omitted when any of them has no stamp), and an Occurred line in rendered block summaries. Cost is about 8 tokens per message when visible. Stamps are deterministic render inputs (rendered from stored values, never wall clock), so re-rendered history stays byte-stable turn over turn; live-session audits showed identical prompt-cache hit rates with the flag on vs off. Set `false` to reproduce the pre-#4313 bytes exactly (no time attribute, original prompt texts, no fingerprint or summary-header span). Storage records the stamps either way, so opting in later surfaces full history without data loss. The first restart after which the flag resolves true pays one frozen-prefix cache rewrite per active session. Resolution is env (`TRILLION_MESSAGE_TIMESTAMPS`; `0` forces off, any other value forces on, same convention as TRILLION_RESIGN) over the config file, resolved once per proxy instance — changing the flag needs a restart.
+
+  **Which messages show their time.** Unset or `"inbound"` (the default): the `time` attribute goes on messages that came in (user messages and tool results), not on the model's own replies or tool calls. Tool results count as inbound because they arrive from outside the model and their time is what dates a result; proxy hosts never tag tool content anyway. `true` or `"all"`: every tagged message carries its time (the behavior before this option existed). `false`: off. Receipt spans, summary-header spans and the timestamped prompt wording follow the on/off gate, so they are the same under `"inbound"` and `"all"`; the ACP TAGS prompt section tells the model, under `"inbound"`, that its own replies carry no time. Env values: `0` off, `inbound`, `all`, any other non-empty value = all (so an existing `1` keeps its bytes); empty = unset.
+
+  **Upgrading.** Sessions on the default lose the `time` attribute on assistant messages and get the inbound ACP TAGS wording: one prefix-cache rewrite per active session after the restart, then stable. Set `true` (or `"all"`) to keep the previous bytes.
+
+  **Don't turn timestamps off to stop a model echoing them.** Models copy the stamp they see on their own earlier replies; the default no longer puts one there, and the 1.0.3 echo strip still removes leaks. Turning timestamps off also removes the dates that tell an old message from a new one (for example a scheduled reminder that was already handled).
 
 ### Injection toggles (global only)
 
@@ -1973,7 +1979,7 @@ File keys resolve only when the matching env var is unset. Defaults in parenthes
 | `TRILLION_MAX_SESSIONS` | `sessions.max` | 256 |
 | `TRILLION_MAX_SHRINK_PER_COMPRESS` | `network.maxShrinkPerCompress` | unset |
 | `TRILLION_MCP_PROXY` | `native.attachUrl` | unset (discover per lane) |
-| `TRILLION_MESSAGE_TIMESTAMPS` | `compress.messageTimestamps` | true |
+| `TRILLION_MESSAGE_TIMESTAMPS` | `compress.messageTimestamps` | "inbound" |
 | `TRILLION_MITM` | `mitm.enabled` | true |
 | `TRILLION_MITM_DOMAINS` | `mitm.domains` | [] |
 | `TRILLION_MITM_HANDSHAKE_TIMEOUT_MS` | `mitm.handshakeTimeoutMs` | 10000 |

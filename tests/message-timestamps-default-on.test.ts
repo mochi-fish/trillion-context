@@ -2,7 +2,7 @@
 // with no TRILLION_MESSAGE_TIMESTAMPS in the environment and a realistic user
 // config file that does NOT mention compress.messageTimestamps, every
 // production call site must resolve ON:
-//   - src/server.ts createCore(...) → { timestamps: true }
+//   - src/server.ts createCore(...) → { timestamps: "inbound" } (the default mode)
 //   - src/stream.ts receipt span gate (summaryFingerprintLine span)
 //   - src/external-summary-surface.ts prompt-variant selection
 // The opt-out contract itself (file false / env "0" ⇒ pre-feature bytes) is
@@ -15,8 +15,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { FUNCTION_ACP_TAGS_TIMESTAMPED, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED } from "acp-kernel";
-import { loadConfigFile, resolveMessageTimestamps } from "../src/config.ts";
+import { FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED } from "acp-kernel";
+import { loadConfigFile, resolveMessageTimestampMode, resolveMessageTimestamps } from "../src/config.ts";
 import { messageTimestampSections } from "../src/external-summary-surface.ts";
 
 const SANDBOX = mkdtempSync(path.join(tmpdir(), "trillion-4313-defaulton-"));
@@ -50,8 +50,10 @@ test("production default: scrubbed env + config without the key ⇒ ON at every 
         assert.equal(resolveMessageTimestamps(fileCompress), true);
         // ...and each concrete exit resolves to the TIMESTAMPED rendering path
         assert.equal(resolveMessageTimestamps(fileCompress, {}), true);
+        // stale-context follow-up: the default mode is "inbound"
+        assert.equal(resolveMessageTimestampMode(fileCompress), "inbound");
         const sections = messageTimestampSections({ howToCompress: LEAN_HOW_TO_COMPRESS });
-        assert.equal(sections?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED);
+        assert.equal(sections?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND);
         assert.equal(sections?.howToCompress, LEAN_HOW_TO_COMPRESS_TIMESTAMPED);
     } finally {
         delete process.env.TRILLION_CONFIG_FILE;

@@ -27,7 +27,7 @@ import type { MessageContentStore } from "./content-store.js";
 import { applyMessageFilters, listMessageFilters } from "./filter/index.js";
 import { activeBlockSpans } from "./block-map.js";
 import { createRenderRefsNode } from "./render-refs.js";
-import type { RenderStrategy } from "./render-refs.js";
+import type { RenderStrategy, TimestampMode } from "./render-refs.js";
 import {
   collectFailedCompressCallIds,
   collectLatestProtected,
@@ -83,8 +83,11 @@ export interface Ports {
    *  ts values are carried but never displayed). Set true by hosts whose
    *  session opted in via compress.messageTimestamps / TRILLION_MESSAGE_TIMESTAMPS.
    *  Resolved ONCE per core (instance scope) — storage-layer stamping stays
-   *  unconditional either way, so enabling later renders full history times. */
-  timestamps?: boolean;
+   *  unconditional either way, so enabling later renders full history times.
+   *  true / "all": every tagged message shows its time; "inbound": only
+   *  messages the model did not write (user, tool, system) — stamping,
+   *  summary-header spans and everything else behave as for "all". */
+  timestamps?: boolean | TimestampMode;
 }
 
 export interface CompressionCore {
@@ -345,7 +348,13 @@ export function createCore(ports: Ports = {}): CompressionCore {
   const countTokens = ports.countTokens ?? defaultCountTokens;
   // #4313 toggle: single gate for both pipeline nodes (stamp + render);
   // captured once per core so every lane built from this core agrees.
-  const timestampsOn = ports.timestamps === true;
+  const timestampMode: TimestampMode | null =
+    ports.timestamps === true || ports.timestamps === "all"
+      ? "all"
+      : ports.timestamps === "inbound"
+        ? "inbound"
+        : null;
+  const timestampsOn = timestampMode !== null;
 
   function applyCompression(
     input: ApplyCompressionInput,
@@ -1164,7 +1173,7 @@ export function createCore(ports: Ports = {}): CompressionCore {
       emergencyTruncateNode,
     ];
     if (strategy === "none") return base;
-    return [...base, createRenderRefsNode(strategy, { timestamps: timestampsOn })];
+    return [...base, createRenderRefsNode(strategy, { timestamps: timestampMode ?? false })];
   }
 
   return {

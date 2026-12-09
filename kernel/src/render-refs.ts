@@ -16,6 +16,27 @@ import type { PipelineNode, PipelineContext, NodeIO } from "./pipeline.js";
  */
 export type RenderStrategy = "all" | "text-only" | "none";
 
+/**
+ * Which tagged messages carry the time attribute (stale-context follow-up):
+ *  - "inbound": every message the model did not write — user messages, tool
+ *    results, system text. The model's own replies and tool calls carry no
+ *    time, so there is no stamped line of its own for it to copy.
+ *  - "all": every tagged message (the original #4313 behavior).
+ * The render functions also take a boolean: true = "all", false = no time.
+ */
+export type TimestampMode = "inbound" | "all";
+
+/** The stored stamp to render for one message under a timestamp setting, or
+ *  undefined for no time attribute. Reads message.ts only (never the clock). */
+function tagTime(
+  message: CoreMessage,
+  timestamps: boolean | TimestampMode,
+): number | undefined {
+  if (timestamps === false) return undefined;
+  if (timestamps === "inbound" && message.role === "assistant") return undefined;
+  return message.ts;
+}
+
 /** Format token count: <1K raw, <10K "X.YK", >=10K "XK". */
 function formatTokens(tokens: number): string {
   if (tokens < 1000) return String(tokens);
@@ -83,7 +104,7 @@ function renderMessage(
   strategy: RenderStrategy,
   snapshot: Record<string, number> | null = null,
   deferred: ReadonlySet<string> | null = null,
-  timestamps = false,
+  timestamps: boolean | TimestampMode = false,
 ): CoreMessage {
   const ref = refForRaw(map, message.id);
   if (!ref || ref === BLOCKED_REF) return message;
@@ -128,7 +149,8 @@ function renderMessage(
   // messageTimestamps / TRILLION_MESSAGE_TIMESTAMPS) — absent for pre-feature
   // messages AND for every message while the flag is off, so off renders
   // byte-identical to pre-#4313 masters even when ts values are hydrated.
-  const prefix = acpTag(ref, tokens, type, timestamps ? message.ts : undefined) + "\n";
+  // "inbound" leaves the model's own messages without a time (tagTime).
+  const prefix = acpTag(ref, tokens, type, tagTime(message, timestamps)) + "\n";
 
   if (!cleanText) return { ...message, text: prefix };
   return { ...message, text: prefix + cleanText };
@@ -139,7 +161,7 @@ export function renderVisibleRefs(
   state: CompressionState,
   countTokens: (text: string) => number = (text) => Math.ceil(text.length / 4),
   strategy: RenderStrategy = "all",
-  timestamps = false,
+  timestamps: boolean | TimestampMode = false,
 ): CoreMessage[] {
   // Legacy behavior: recompute tokens every render (snapshot = null).
   const map = state.messageRefs;
@@ -165,7 +187,7 @@ export function renderWithSnapshot(
   state: CompressionState,
   countTokens: (text: string) => number = (text) => Math.ceil(text.length / 4),
   strategy: RenderStrategy = "all",
-  timestamps = false,
+  timestamps: boolean | TimestampMode = false,
 ): RenderWithSnapshotResult {
   const map = state.messageRefs;
   const snapshot = { ...(state.tokenSnapshot ?? {}) };
@@ -179,13 +201,16 @@ export function renderWithSnapshot(
 }
 
 /** Factory: build a render-refs node bound to a specific render strategy and
- *  timestamp flag (#4313 toggle — `timestamps` gates the <acp> time attribute;
- *  default false renders legacy bytes). */
+ *  timestamp setting (#4313 toggle — `timestamps` gates the <acp> time
+ *  attribute: true / "all" on every tagged message, "inbound" on messages the
+ *  model did not write; default false renders legacy bytes). */
 export function createRenderRefsNode(
   strategy: RenderStrategy,
-  options?: { timestamps?: boolean },
+  options?: { timestamps?: boolean | TimestampMode },
 ): PipelineNode {
-  const timestamps = options?.timestamps === true;
+  const t = options?.timestamps;
+  const timestamps: boolean | TimestampMode =
+    t === true || t === "all" ? "all" : t === "inbound" ? "inbound" : false;
   return {
     name: "render-refs",
     run(io: NodeIO, ctx: PipelineContext): NodeIO {

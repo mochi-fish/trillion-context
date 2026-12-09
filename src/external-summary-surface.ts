@@ -1,7 +1,7 @@
-import { FUNCTION_ACP_TAGS_TIMESTAMPED, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED, type CompressPromptSections } from "acp-kernel";
+import { FUNCTION_ACP_TAGS_TIMESTAMPED, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED, type CompressPromptSections } from "acp-kernel";
 import type { ResolvedKernelConfig } from "./compress-settings.js";
 import { AUTO_FOLD_TARGET_MIN } from "./external-summary-settings.js";
-import { loadConfigFile, resolveMessageTimestamps } from "./config.js";
+import { loadConfigFile, resolveMessageTimestampMode } from "./config.js";
 import { noGhostwriteOn } from "./no-ghostwrite.js";
 
 export const EXTERNAL_SUMMARY_NOTE = "\n\n[External summary mode: the conversation model selects consumed ranges; the configured independent summary service generates the authoritative summary. Pass ONE 'content' string JSON-encoding an array of {startId, endId, topic?} objects (the string parameter accepts a JSON-encoded array; do not send a raw JSON array argument). summary is optional and, if supplied, only a non-authoritative hint, not the committed summary. Selected source text and read-only context are sent to the configured service using its separate credentials. All candidates failing leaves originals unchanged. This mode overrides instructions above requiring you to write the final summary.]";
@@ -37,14 +37,17 @@ export function conversationPromptSections(sections: CompressPromptSections | un
  *  `null` deletions win over the variant — same priority as every
  *  SectionOverride) and the lean-pack how-to-compress block by identity match
  *  (the full default never carried the diary-line rule, so nothing else
- *  swaps). Hybrid builders keep their plain one-line ACP TAGS in both states. */
+ *  swaps). Hybrid builders keep their plain one-line ACP TAGS in both states.
+ *  The acpTags variant follows the mode: "inbound" (the default) says only
+ *  messages that came in carry a time; "all" keeps the original wording. */
 export function messageTimestampSections(
     sections: CompressPromptSections | undefined,
     kind: "function" | "hybrid" = "function",
 ): CompressPromptSections | undefined {
-    if (!resolveMessageTimestamps(loadConfigFile().compress)) return sections;
+    const mode = resolveMessageTimestampMode(loadConfigFile().compress);
+    if (mode === "off") return sections;
     const out: CompressPromptSections = { ...sections };
-    if (kind === "function" && out.acpTags === undefined) out.acpTags = FUNCTION_ACP_TAGS_TIMESTAMPED;
+    if (kind === "function" && out.acpTags === undefined) out.acpTags = mode === "inbound" ? FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND : FUNCTION_ACP_TAGS_TIMESTAMPED;
     if (out.howToCompress === LEAN_HOW_TO_COMPRESS) out.howToCompress = LEAN_HOW_TO_COMPRESS_TIMESTAMPED;
     return out;
 }

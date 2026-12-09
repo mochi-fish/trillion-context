@@ -22,11 +22,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import type { CoreMessage } from "acp-kernel";
 import { createCore, createInitialState, defaultConfig, assignRefs, emptyRefMap } from "acp-kernel";
-import { FUNCTION_ACP_TAGS_TIMESTAMPED, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED } from "acp-kernel";
+import { FUNCTION_ACP_TAGS_TIMESTAMPED, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND, LEAN_HOW_TO_COMPRESS, LEAN_HOW_TO_COMPRESS_TIMESTAMPED } from "acp-kernel";
 import { parseCompressInput } from "../src/compress-tool.ts";
 import { applyRanges, type RewriteCtx } from "../src/stream.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
-import { resolveMessageTimestamps } from "../src/config.ts";
+import { parseCompressSettings, resolveMessageTimestampMode, resolveMessageTimestamps } from "../src/config.ts";
 import { messageTimestampSections } from "../src/external-summary-surface.ts";
 
 const SANDBOX = mkdtempSync(path.join(tmpdir(), "trillion-4313-toggle-"));
@@ -84,7 +84,8 @@ test("messageTimestampSections: explicit-off returns the input by reference (zer
 test("messageTimestampSections: PRODUCTION DEFAULT selects TIMESTAMPED variants (no env, absent config)", () => {
     setToggleLayers(undefined); // deletes the ambient pin ⇒ honest production path
     const swapped = messageTimestampSections({ howToCompress: LEAN_HOW_TO_COMPRESS });
-    assert.equal(swapped?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED);
+    // default mode "inbound": the tag section says only incoming messages carry a time
+    assert.equal(swapped?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND);
     assert.equal(swapped?.howToCompress, LEAN_HOW_TO_COMPRESS_TIMESTAMPED);
 });
 
@@ -101,6 +102,50 @@ test("messageTimestampSections: ON selects variants without stomping overrides",
     assert.equal(preserved?.howToCompress, customHow);
     // hybrid kind leaves acpTags alone (its TAGS section was never time-modified)
     assert.equal(messageTimestampSections({ howToCompress: LEAN_HOW_TO_COMPRESS }, "hybrid")?.acpTags, undefined);
+});
+
+// ── stale-context follow-up: "inbound" / "all" modes ─────────────────────────
+
+test("resolveMessageTimestampMode: env > file > default \"inbound\"", () => {
+    // file layer
+    assert.equal(resolveMessageTimestampMode(undefined, {}), "inbound");
+    assert.equal(resolveMessageTimestampMode({}, {}), "inbound");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: "inbound" }, {}), "inbound");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: "all" }, {}), "all");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: true }, {}), "all", "true keeps the pre-follow-up bytes");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: false }, {}), "off");
+    // env layer wins: 0 off, inbound, all, any other non-empty value = all
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: "all" }, { TRILLION_MESSAGE_TIMESTAMPS: "0" }), "off");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: false }, { TRILLION_MESSAGE_TIMESTAMPS: "inbound" }), "inbound");
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: false }, { TRILLION_MESSAGE_TIMESTAMPS: "all" }), "all");
+    assert.equal(resolveMessageTimestampMode(undefined, { TRILLION_MESSAGE_TIMESTAMPS: "1" }), "all");
+    assert.equal(resolveMessageTimestampMode(undefined, { TRILLION_MESSAGE_TIMESTAMPS: "anything" }), "all");
+    // empty env = unset
+    assert.equal(resolveMessageTimestampMode({ messageTimestamps: false }, { TRILLION_MESSAGE_TIMESTAMPS: "" }), "off");
+    assert.equal(resolveMessageTimestampMode(undefined, { TRILLION_MESSAGE_TIMESTAMPS: "" }), "inbound");
+    // the display gate is on for both modes
+    assert.equal(resolveMessageTimestamps({ messageTimestamps: "inbound" }, {}), true);
+    assert.equal(resolveMessageTimestamps({ messageTimestamps: "all" }, {}), true);
+});
+
+test("parseCompressSettings: messageTimestamps accepts booleans, \"inbound\" and \"all\" only", () => {
+    for (const v of [true, false, "inbound", "all"] as const) {
+        assert.equal(parseCompressSettings({ messageTimestamps: v })?.messageTimestamps, v);
+    }
+    for (const bad of ["yes", "Inbound", 1, null]) {
+        assert.equal(parseCompressSettings({ messageTimestamps: bad }), undefined, String(bad));
+    }
+});
+
+test("messageTimestampSections: \"all\" keeps the original tag wording, \"inbound\" the inbound one", () => {
+    setToggleLayers(undefined, JSON.stringify({ compress: { messageTimestamps: "all" } }));
+    assert.equal(messageTimestampSections({ howToCompress: LEAN_HOW_TO_COMPRESS })?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED);
+    setToggleLayers(undefined, JSON.stringify({ compress: { messageTimestamps: "inbound" } }));
+    const inbound = messageTimestampSections({ howToCompress: LEAN_HOW_TO_COMPRESS });
+    assert.equal(inbound?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND);
+    assert.equal(inbound?.howToCompress, LEAN_HOW_TO_COMPRESS_TIMESTAMPED);
+    setToggleLayers("inbound", JSON.stringify({ compress: { messageTimestamps: "all" } }));
+    assert.equal(messageTimestampSections(undefined)?.acpTags, FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND, "env wins");
 });
 
 // ── receipt fingerprint SPAN gate (applyRanges) ──────────────────────────────

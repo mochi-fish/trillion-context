@@ -185,6 +185,14 @@ export const FUNCTION_ACP_TAGS_TIMESTAMPED = `ACP TAGS
 
 Addressable messages in the conversation are annotated with a <acp tokens="2.1K" type="tool:bash" time="2026-10-30 09:02:11">m00175</acp> tag showing its reference ID, approximate token size, content type, and local time of occurrence (yyyy-mm-dd hh:mm:ss). Ordering: smaller ref number = earlier message; smaller time = earlier message. These tags are system metadata injected by the proxy. NEVER echo, repeat, or reference these XML tags in your responses — the tags must not appear in your output. Use only the ref ID (e.g. m00005) inside compress calls, never the XML wrapper. The token size is approximate — treat it as a relative guide, not an exact count.`;
 
+/** Stale-context follow-up: the ACP TAGS section for `messageTimestamps:
+ *  "inbound"` (the default) — only messages that came in carry a time, and
+ *  the model is told its own replies have none, so it has no stamped line of
+ *  its own to imitate. */
+export const FUNCTION_ACP_TAGS_TIMESTAMPED_INBOUND = `ACP TAGS
+
+Addressable messages in the conversation are annotated with a \x3cacp tokens="2.1K" type="tool:bash" time="2026-10-30 09:02:11"\x3em00175\x3c/acp\x3e tag showing its reference ID, approximate token size, content type, and, on messages that came in (user messages, tool results), the local time they arrived (yyyy-mm-dd hh:mm:ss). Your own replies carry no time; never write one into your output. Ordering: smaller ref number = earlier message; smaller time = earlier message. These tags are system metadata injected by the proxy. NEVER echo, repeat, or reference these XML tags in your responses — the tags must not appear in your output. Use only the ref ID (e.g. m00005) inside compress calls, never the XML wrapper. The token size is approximate — treat it as a relative guide, not an exact count.`;
+
 const TEXT_ACP_TAGS_DEFAULT = `ACP TAGS
 
 Addressable messages in the conversation are annotated with a <acp tokens="2.1K" type="tool:bash">m00175</acp> tag showing its reference ID, approximate token size, and content type. These tags are system metadata. NEVER echo these history tags. Use only the ref ID (e.g. m00005), never the XML wrapper.`;

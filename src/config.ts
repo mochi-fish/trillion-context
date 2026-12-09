@@ -622,8 +622,22 @@ export type CompressSettings = {
      *  (provider/model overrides are ignored for display, mirroring how the
      *  gate flows into one shared CompressionCore). NOTE:
      *  tests/preload-test-env.mjs pins the display gate OFF for the suite,
-     *  keeping byte-comparing baselines on pre-feature wire bytes. */
-    messageTimestamps?: boolean;
+     *  keeping byte-comparing baselines on pre-feature wire bytes.
+     *
+     *  Which messages show the time (stale-context follow-up):
+     *   - unset or "inbound" (the default): messages that came in — user
+     *     messages, tool results, system text — carry `time="…"`; the
+     *     model's own replies and tool calls do not, so there is no stamped
+     *     line of its own for it to imitate (the 1.0.3 echo strip stays as a
+     *     backstop). Tool results count as inbound: they arrive from outside
+     *     the model like user messages, and their time is what dates a
+     *     result; proxy hosts (render strategy "text-only") never tag tool
+     *     content anyway.
+     *   - true or "all": every tagged message, the pre-follow-up behavior.
+     *   - false: off (pre-#4313 bytes).
+     *  Summary-header spans, receipt spans and the timestamped prompt
+     *  variants follow the display gate (on for "inbound" and "all"). */
+    messageTimestamps?: boolean | MessageTimestampSetting;
      /** Force preflight summarization calls to use streaming (SSE) instead of
       *  the default non-stream call (#2133). The error-driven self-learn flag
       *  (`session.metadata.preflightStreamSummary`) fires on any 400 from a
@@ -3033,9 +3047,31 @@ export function resolveClaudeNativePort(env: NodeJS.ProcessEnv = process.env): n
  *  NOTE: tests/preload-test-env.mjs pins the display gate OFF for the whole
  *  suite so byte-comparing baselines keep their pre-feature wire bytes. */
 export function resolveMessageTimestamps(fileCompress?: CompressSettings, env: NodeJS.ProcessEnv = process.env): boolean {
+    return resolveMessageTimestampMode(fileCompress, env) !== "off";
+}
+
+/** `compress.messageTimestamps` string forms (the booleans map: true = "all",
+ *  false = off). */
+export type MessageTimestampSetting = "inbound" | "all";
+export type MessageTimestampMode = "off" | MessageTimestampSetting;
+
+/** Stale-context follow-up: which messages carry the <acp> time attribute.
+ *  Env TRILLION_MESSAGE_TIMESTAMPS wins: "0" = off, "inbound" = inbound, "all"
+ *  or any other non-empty value = all (the pre-follow-up "any non-0 value
+ *  enables" reading, so existing "1"/"true" settings keep their bytes); empty
+ *  = unset. File: false = off, true / "all" = all, "inbound" = inbound,
+ *  unset = "inbound" (the new default). The display gate
+ *  (resolveMessageTimestamps) is on for both inbound and all. */
+export function resolveMessageTimestampMode(fileCompress?: CompressSettings, env: NodeJS.ProcessEnv = process.env): MessageTimestampMode {
     const raw = env.TRILLION_MESSAGE_TIMESTAMPS;
-    if (raw !== undefined) return raw !== "0";
-    return fileCompress?.messageTimestamps !== false;
+    if (raw !== undefined && raw !== "") {
+        if (raw === "0") return "off";
+        return raw === "inbound" ? "inbound" : "all";
+    }
+    const v = fileCompress?.messageTimestamps;
+    if (v === false) return "off";
+    if (v === true || v === "all") return "all";
+    return "inbound";
 }
 
 /** #1660: explicit override of the zcode lane's port (env only — the store
@@ -3675,8 +3711,9 @@ export function parseCompressSettings(v: unknown): (CompressSettings & { injectT
         else out.visibilityMarkers = obj.visibilityMarkers;
     }
     if ("messageTimestamps" in obj) {
-        if (typeof obj.messageTimestamps !== "boolean") ok = false;
-        else out.messageTimestamps = obj.messageTimestamps;
+        const v = obj.messageTimestamps;
+        if (typeof v !== "boolean" && v !== "inbound" && v !== "all") ok = false;
+        else out.messageTimestamps = v;
     }
     if ("streamSummary" in obj) {
         if (typeof obj.streamSummary !== "boolean") ok = false;
