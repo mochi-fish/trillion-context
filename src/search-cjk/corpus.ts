@@ -475,66 +475,101 @@ function makeWindow(id: number, blockId: string, msg0: CorpusMessage, lines: Lin
     return { id, blockId, lane: msg0.lane, laneLabel: msg0.laneLabel, kind: msg0.kind, weight: msg0.weight, text, lower: foldSameLength(text), spans, refFirst, refLast };
 }
 
+/** Incremental per-lane window builder shared by `cutWindows` and incremental tail indexing. */
+export class IncrementalLaneWindower {
+    private readonly blockId: string;
+    private readonly head: CorpusMessage;
+    private cur: Line[] = [];
+    private curLen = 0;
+    private fresh = 0;
+
+    constructor(blockId: string, head: CorpusMessage) {
+        this.blockId = blockId;
+        this.head = head;
+    }
+
+    private flushCommitted(nextId: () => number): Window | null {
+        if (this.cur.length === 0 || this.fresh === 0) return null;
+        const w = makeWindow(nextId(), this.blockId, this.head, this.cur);
+        // carry: the last line, plus earlier lines while the carry stays <= overlap
+        const carry: Line[] = [];
+        let cl = 0;
+        for (let i = this.cur.length - 1; i >= 0; i--) {
+            const len = lineText(this.cur[i]!).length + 1;
+            if (carry.length > 0 && cl + len > WINDOW_OVERLAP) break;
+            carry.unshift(this.cur[i]!);
+            cl += len;
+        }
+        if (carry.length === this.cur.length) {
+            this.cur = [];
+            this.curLen = 0;
+        } else {
+            this.cur = carry;
+            this.curLen = cl;
+        }
+        this.fresh = 0;
+        return w;
+    }
+
+    /** Append one message; returns any newly completed windows. */
+    pushMessage(m: CorpusMessage, nextId: () => number): Window[] {
+        const out: Window[] = [];
+        for (const l of m.lines) {
+            const len = lineText(l).length + 1;
+            if (len > WINDOW_CHARS) {
+                const flushed = this.flushCommitted(nextId);
+                if (flushed) out.push(flushed);
+                this.cur = [];
+                this.curLen = 0;
+                this.fresh = 0;
+                const prefix = l.speaker ? `${l.speaker}：` : "";
+                const body = l.text;
+                const step = WINDOW_CHARS - WINDOW_OVERLAP;
+                for (let at = 0; at < body.length; at += step) {
+                    let s0 = at;
+                    let e0 = Math.min(body.length, at + WINDOW_CHARS - prefix.length);
+                    if (s0 > 0 && s0 < body.length) { const c = body.charCodeAt(s0); if (c >= 0xdc00 && c <= 0xdfff) s0++; }
+                    if (e0 > 0 && e0 < body.length) { const c = body.charCodeAt(e0 - 1); if (c >= 0xd800 && c <= 0xdbff) e0--; }
+                    const piece = makeWindow(nextId(), this.blockId, this.head, [{ ref: l.ref, speaker: l.speaker, text: body.slice(s0, e0) }]);
+                    piece.chunked = true;
+                    out.push(piece);
+                    if (e0 >= body.length) break;
+                }
+                continue;
+            }
+            if (this.curLen + len > WINDOW_CHARS && this.fresh > 0) {
+                const flushed = this.flushCommitted(nextId);
+                if (flushed) out.push(flushed);
+            }
+            this.cur.push(l);
+            this.curLen += len;
+            this.fresh++;
+        }
+        return out;
+    }
+
+    /** Finalize and return the trailing partial window (mutates state). */
+    finish(nextId: () => number): Window | null {
+        return this.flushCommitted(nextId);
+    }
+
+    /** Build a non-mutating snapshot of the current un-flushed partial tail window. */
+    previewTailWindow(id: number): Window | null {
+        if (this.cur.length === 0 || this.fresh === 0) return null;
+        return makeWindow(id, this.blockId, this.head, this.cur);
+    }
+}
+
 /** Cut one lane's message sequence (one block) into windows. */
 export function cutWindows(blockId: string, msgs: CorpusMessage[], nextId: () => number): Window[] {
     const out: Window[] = [];
     if (msgs.length === 0) return out;
-    const head = msgs[0]!;
-    // a long single line is chunked on its own (800 / 120)
-    const flat: Line[] = [];
-    for (const m of msgs) for (const l of m.lines) flat.push(l);
-    let cur: Line[] = [];
-    let curLen = 0;
-    let fresh = 0; // lines in `cur` not yet emitted in an earlier window
-    const flush = (): void => {
-        if (cur.length === 0 || fresh === 0) return;
-        out.push(makeWindow(nextId(), blockId, head, cur));
-        // carry: the last line, plus earlier lines while the carry stays <= overlap
-        const carry: Line[] = [];
-        let cl = 0;
-        for (let i = cur.length - 1; i >= 0; i--) {
-            const len = lineText(cur[i]!).length + 1;
-            if (carry.length > 0 && cl + len > WINDOW_OVERLAP) break;
-            carry.unshift(cur[i]!);
-            cl += len;
-        }
-        if (carry.length === cur.length) {
-            cur = [];
-            curLen = 0;
-        } else {
-            cur = carry;
-            curLen = cl;
-        }
-        fresh = 0;
-    };
-    for (const l of flat) {
-        const len = lineText(l).length + 1;
-        if (len > WINDOW_CHARS) {
-            flush();
-            cur = [];
-            curLen = 0;
-            fresh = 0;
-            const prefix = l.speaker ? `${l.speaker}：` : "";
-            const body = l.text;
-            const step = WINDOW_CHARS - WINDOW_OVERLAP;
-            for (let at = 0; at < body.length; at += step) {
-                let s0 = at;
-                let e0 = Math.min(body.length, at + WINDOW_CHARS - prefix.length);
-                if (s0 > 0 && s0 < body.length) { const c = body.charCodeAt(s0); if (c >= 0xdc00 && c <= 0xdfff) s0++; }
-                if (e0 > 0 && e0 < body.length) { const c = body.charCodeAt(e0 - 1); if (c >= 0xd800 && c <= 0xdbff) e0--; }
-                const piece = makeWindow(nextId(), blockId, head, [{ ref: l.ref, speaker: l.speaker, text: body.slice(s0, e0) }]);
-                piece.chunked = true;
-                out.push(piece);
-                if (e0 >= body.length) break;
-            }
-            continue;
-        }
-        if (curLen + len > WINDOW_CHARS && fresh > 0) flush();
-        cur.push(l);
-        curLen += len;
-        fresh++;
+    const lw = new IncrementalLaneWindower(blockId, msgs[0]!);
+    for (const m of msgs) {
+        for (const w of lw.pushMessage(m, nextId)) out.push(w);
     }
-    flush();
+    const last = lw.finish(nextId);
+    if (last) out.push(last);
     return out;
 }
 

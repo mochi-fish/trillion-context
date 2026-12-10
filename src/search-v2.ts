@@ -1263,9 +1263,17 @@ export function rankWindows(
             }
         }
     }
+    const content = p.groups.filter((g) => g.content);
+    const tooBroad =
+        passed.length === 0 &&
+        near.length === 0 &&
+        partial.length === 0 &&
+        content.length > 0 &&
+        p.missing.length === 0 &&
+        content.every((g) => !isStrong(index, g.df));
     const order = (a: Scored, b: Scored): number => b.score - a.score || a.doc - b.doc;
     const out = (xs: Scored[]): RankedWindow[] => [...xs].sort(order).map((x) => ({ doc: x.doc, score: x.score }));
-    return { tooBroad: false, noUnits: false, passed: out(passed), near: out(near), partial: out(partial) };
+    return { tooBroad, noUnits: false, passed: out(passed), near: out(near), partial: out(partial) };
 }
 
 interface RankedWindow {

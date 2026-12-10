@@ -74,6 +74,29 @@ export class GramIndex {
         return id;
     }
 
+    /** Remove the most recently added document (LIFO). `text` must match what was passed to `add`. */
+    popLast(text: string): void {
+        if (this.docLen.length === 0) return;
+        const id = this.docLen.length - 1;
+        const keys = new Set<GramKey>();
+        forEachIndexToken(text, (k) => {
+            keys.add(k);
+        });
+        for (const k of keys) {
+            const t = this.dict.get(k);
+            if (t === undefined) continue;
+            const arr = this.postings[t]!;
+            if (arr.length > 0 && (arr[arr.length - 1]! >> 4) === id) {
+                arr.pop();
+            }
+        }
+        const len = this.docLen.pop()!;
+        if (len > 0) {
+            this.totalLen -= len;
+            this.nonEmptyDocs--;
+        }
+    }
+
     /** Document frequency of one key. */
     df(key: GramKey): number {
         const t = this.dict.get(key);

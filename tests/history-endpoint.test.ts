@@ -160,6 +160,12 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
         assert.deepEqual(sj.results.find((x) => x.blockId === "b1")!.ref, { start: "m00001", end: "m00006" });
         assert.ok(sj.results.some((x) => x.conversationId === "conv-b" && x.blockId === "c1"));
         assert.deepEqual(sj.perConversation.map((p) => p.state), ["ok", "ok", "unknown_conversation"]);
+        assert.equal(s.json().tooBroad, undefined);
+        const broad = await post("/__trillion/v1/history/search", { query: "怎么样", conversationIds: ["conv-a"], audience: "owner" });
+        assert.equal(broad.status, 200);
+        assert.deepEqual(broad.json().results, []);
+        assert.equal(broad.json().tooBroad, true);
+        assert.equal(typeof broad.json().notice, "string");
         const timeWindow = await post("/__trillion/v1/history/search", { conversationIds: ["conv-a", "conv-b"], audience: "owner", since: new Date(T0 + 4 * 86_400_000).toISOString() });
         assert.deepEqual((timeWindow.json().results as Array<{ blockId: string }>).map((x) => x.blockId), ["c1"]);
 
@@ -173,6 +179,17 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
         const byRef = await post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "m00001", end: "m00006" }, audience: "owner" });
         assert.deepEqual(byRef.json(), e.json(), "the block's m-ref range expands to the same messages");
 
+        // aggregate
+        const ag = await post("/__trillion/v1/history/aggregate", { mode: "by_day", query: "帐篷", conversationIds: ["conv-a", "conv-b"], audience: "owner" });
+        assert.equal(ag.status, 200, ag.body);
+        const agj = ag.json() as { v: number; mode: string; summary: { totalMessages: number; distinctDays: number; maxDayGap: number }; buckets: Array<{ count: number }> };
+        assert.equal(agj.v, 1);
+        assert.equal(agj.mode, "by_day");
+        assert.equal(agj.summary.totalMessages, 3);
+        assert.equal(agj.summary.distinctDays, 2);
+        assert.equal(agj.summary.maxDayGap, 5);
+        assert.deepEqual(agj.buckets.map((b) => b.count), [1, 2]);
+
         // 400 / 403 / 404 / 405 / 413
         const nine = Array.from({ length: 9 }, (_, i) => `c${i}`);
         const cases: Array<[Promise<Reply>, number, string]> = [
@@ -182,6 +199,8 @@ test("history API on the proxy: token file, auth, gates, contract paths, zero wr
             [post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "m00009", end: "m00002" }, audience: "owner" }), 400, "bad_request"],
             [post("/__trillion/v1/history/expand", { conversationId: "conv-a", ref: { start: "b1", end: "m00002" }, audience: "owner" }), 400, "bad_request"],
             [post("/__trillion/v1/history/search", { conversationIds: ["conv-a"], audience: "group" }), 403, "forbidden_audience"],
+            [post("/__trillion/v1/history/aggregate", { conversationIds: ["conv-a"], audience: "group" }), 403, "forbidden_audience"],
+            [post("/__trillion/v1/history/aggregate", { conversationIds: ["conv-a"], audience: "owner", mode: "bogus" }), 400, "bad_request"],
             [post("/__trillion/v1/history/search", { conversationIds: ["conv-a"] }), 403, "forbidden_audience"],
             [post("/__trillion/v1/history/expand", { conversationId: "conv-a", blockId: "nope", audience: "owner" }), 404, "block_not_found"],
             [call(port, "GET", "/__trillion/v1/history/search", auth), 405, "method_not_allowed"],

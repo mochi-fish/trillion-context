@@ -9,17 +9,18 @@
  *   GET  /__trillion/v1/history/health
  *   POST /__trillion/v1/history/search
  *   POST /__trillion/v1/history/expand
+ *   POST /__trillion/v1/history/aggregate
  *
  * (`/__bili/v1/history/…` is the same route: the proxy rewrites the prefix.)
  */
 
 import type http from "node:http";
-import { expandHistory, HISTORY_API_VERSION, HistoryStoreError, parseExpandRequest, parseSearchRequest, searchHistory, type HistorySource } from "./core.js";
+import { aggregateHistory, expandHistory, HISTORY_API_VERSION, HistoryStoreError, parseAggregateRequest, parseExpandRequest, parseSearchRequest, searchHistory, type HistorySource } from "./core.js";
 import { historyTokenMatches } from "./token.js";
 
-type HistoryRoute = "health" | "search" | "expand";
+type HistoryRoute = "health" | "search" | "expand" | "aggregate";
 
-const ROUTE_RE = /^\/__(?:bili|trillion)\/v1\/history\/(health|search|expand)(?:\?[^#]*)?$/;
+const ROUTE_RE = /^\/__(?:bili|trillion)\/v1\/history\/(health|search|expand|aggregate)(?:\?[^#]*)?$/;
 
 /** The history route a request URL names, or null. */
 export function historyRouteOf(url: string | undefined): HistoryRoute | null {
@@ -150,6 +151,14 @@ export async function serveHistory(route: HistoryRoute, req: http.IncomingMessag
             if (!p.ok) return send(res, p.fail.status, fail(p.fail.error, p.fail.message));
             if (!deps.ready()) return send(res, 503, fail("index_unavailable", "The proxy is still starting."));
             const out = await searchHistory(deps.source(), p.value);
+            lastIndexState = out.indexState;
+            return send(res, 200, out);
+        }
+        if (route === "aggregate") {
+            const p = parseAggregateRequest(json);
+            if (!p.ok) return send(res, p.fail.status, fail(p.fail.error, p.fail.message));
+            if (!deps.ready()) return send(res, 503, fail("index_unavailable", "The proxy is still starting."));
+            const out = await aggregateHistory(deps.source(), p.value);
             lastIndexState = out.indexState;
             return send(res, 200, out);
         }
