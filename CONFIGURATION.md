@@ -33,10 +33,20 @@
 | **Config file (explicit)** | value of `TRILLION_CONFIG_FILE` (or the legacy `BILI_CONFIG_FILE`) | points directly at any JSON file |
 | **CLI flag** | `--config <FILE>` | same as `TRILLION_CONFIG_FILE`; highest precedence for the file path |
 | **Session data** | `~/.local/share/trillion-context/sessions/` | persisted compression state, grows over time |
+| **State & live instances** | `~/.local/state/trillion-context/` | `trillion.log`, per-instance discovery files `instances/*.json`, `history-token`, and legacy fallback `proxy-origin` |
 
 On first run, `trillion-context` seeds an empty template (`{ "providers": {} }`) at the config path so you have something to edit. It never overwrites an existing file.
 
 The config file is a pure override layer — every field is optional. Anything unset falls through to the built-in default.
+
+### Live proxy discovery (`state/instances/`)
+
+External tools and host-side adapters (for example clients calling `/__trillion/v1/history/*`) should discover the running proxy from `<stateDir>/instances/*.json` (`~/.local/state/trillion-context/instances/`, or under `TRILLION_HOME/state`, `$XDG_STATE_HOME`, or an in-place `billion-context` state directory):
+
+1. Read `*.json` under `<stateDir>/instances/`. Each file holds a `RegistryEntry` (`{ instanceId, pid, port, origin, startedAt, lane?, portReleasedAt?, host?, passthrough?, mitmDomains?, modelWindows?, modelMaxOutputs?, codeFingerprint?, sessionsDir? }`).
+2. Keep only entries whose `pid` is alive (`process.kill(pid, 0)` succeeds or throws `EPERM`) and `portReleasedAt` is unset (dead markers from crashed processes stay until the next registration reaps them).
+3. Match your `lane` (from `TRILLION_LAUNCHER_LANE`, e.g. `"dsh"`; manually started `trillion start` daemons omit `lane`), and pick the **latest** entry by `startedAt`. Optionally verify readiness with `GET <origin>/__trillion/health` (`/__bili/health`).
+4. Keep `<stateDir>/proxy-origin` **only as a compatibility fallback** when `<stateDir>/instances/` yields no matching live entry — `proxy-origin` is a single shared pointer (last-writer-wins across lanes). See [PLUGIN.md §9](PLUGIN.md#9-read-only-owner-history-__trillionv1history-fork) for the full contract.
 
 ---
 

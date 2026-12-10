@@ -22,6 +22,8 @@
 
 **宿主侧上下文计量与模型实际视图按设计不一致(#2837):**plugin 模式下宿主本地持久会话日志有意保持无损 —— 完整未折叠历史会因前缀缓存与严格回显而重发(见 TECHNICAL-NOTES.md「两种压缩模式」)。因此宿主或其插件从该本地日志算出的任何计量,量的都是**未折叠的本地表面**,而不是下一次请求实际携带的量;压缩生效期间本地数字远高于真实输入属预期,不是压缩卡死。有效尺寸以代理为准:读 `/acp`(或 `GET /__bili/plugin/status` 的 `contextTokens`,来源见 `contextTokensSource`),不要本地重新推算。
 
+**跨会话检索([#2](https://github.com/mochi-fish/trillion-context/issues/2)):**折叠块按 dsh 会话 id 分桶存储,因此新会话里的 `search_context` / `decompress` 只能看见当前会话自己的历史。宿主侧插件需要检索或引用更早主会话的原话时,请改走只读主人历史接口(`/__trillion/v1/history/*`,请求头携带 `<stateDir>/history-token` 中的口令;详见 [PLUGIN.md §9](PLUGIN.md#9-read-only-owner-history-__trillionv1history-fork))。发现存活代理时,请先扫描 `<stateDir>/instances/*.json`:核对 `pid` 存活(且未带 `portReleasedAt` 关闭标记)、过滤同一 `lane`(如 `"dsh"`),并按 `startedAt` 取最新的实例 `origin`;`<stateDir>/proxy-origin` 仅作无匹配实例时的兼容回退。
+
 ## Kimi Code(Moonshot)
 
 三种对齐模式:`trillion kimi`(启动器,证书 MITM —— README 快速上手 方式 2)、`/bili/` URL 前缀,以及原生插件模式(`trillion plugin install kimi`,#963)。Kimi Code v2 的插件体系是纯声明式的(`kimi.plugin.json`:MCP server、hooks、skills —— 没有进程内 JS 执行),所以 bili 无法像 pi/opencode/dsh 那样补丁客户端的 fetch 栈。取而代之,插件带两个小型 node 脚本,在客户端外围完成工作:

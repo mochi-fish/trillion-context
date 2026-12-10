@@ -587,9 +587,75 @@ export function windowShare(key: "maxContextLimit" | "emergencyThresholdPercent"
 
 function parsePercent(v: number | string): number {
     if (typeof v === "number") return v;
+    if (typeof v !== "string") return Number.NaN;
     const s = v.trim();
     if (s.endsWith("%")) return Number(s.slice(0, -1)) / 100;
     return Number(s);
+}
+
+function validateCompressBlockShares(s: CompressSettings | undefined): void {
+    if (!s) return;
+    if (s.maxContextLimit !== undefined) windowShare("maxContextLimit", s.maxContextLimit);
+    if (s.emergencyThresholdPercent !== undefined) windowShare("emergencyThresholdPercent", s.emergencyThresholdPercent);
+}
+
+/** Validate `compress.maxContextLimit` and `compress.emergencyThresholdPercent`
+ *  at proxy/engine startup (global + provider/model routes) so invalid values
+ *  like raw token counts emit `[compress] ... is IGNORED` immediately instead of
+ *  waiting for the first proxied request. Uses `windowShare` so process-scoped
+ *  deduplication is shared with request-time `applyCompressSettings`. */
+export function validateStartupCompressShares(
+    globalCompress?: CompressSettings,
+    routes?: ProviderRoutes,
+): void {
+    validateCompressBlockShares(globalCompress);
+    if (!routes) return;
+    for (const route of Object.values(routes)) {
+        validateCompressBlockShares(route.compress);
+        if (!route.models) continue;
+        for (const model of Object.values(route.models)) {
+            validateCompressBlockShares(model.compress);
+        }
+    }
+}
+
+function formatSharePct(pct: number): string {
+    return `${Math.round(pct * 10000) / 100}%`;
+}
+
+/** Format one concise startup summary line of the effective global compress
+ *  configuration (no secrets, no local paths). */
+export function formatEffectiveCompressLog(opts: {
+    kernelConfig: Config;
+    modelContextLimit: number;
+    compress?: CompressSettings & { injectTool?: boolean; injectNudge?: boolean };
+    passthrough?: boolean;
+}): string {
+    const s = opts.compress ?? {};
+    const base = opts.kernelConfig;
+    const limit = resolveContextLimitValue(s.modelContextLimit, opts.modelContextLimit);
+    const limitRaw = typeof s.modelContextLimit === "string" && s.modelContextLimit.trim().endsWith("%")
+        ? `${limit}(${s.modelContextLimit.trim()})`
+        : `${limit}`;
+    const maxPct = (s.maxContextLimit !== undefined ? windowShare("maxContextLimit", s.maxContextLimit) : undefined)
+        ?? base.nudge.maxContextLimitPct;
+    const emergencyPct = (s.emergencyThresholdPercent !== undefined ? windowShare("emergencyThresholdPercent", s.emergencyThresholdPercent) : undefined)
+        ?? base.nudge.emergencyThresholdPct;
+    const nudgeGrowth = s.nudgeGrowthTokens !== undefined && s.nudgeGrowthTokens > 0
+        ? s.nudgeGrowthTokens
+        : base.nudge.growthFloor;
+    const preserveMsgs = s.preserveRecentMessages ?? base.preserveRecentMessages;
+    const preserveTok = s.preserveRecentTokens ?? base.preserveRecentTokens;
+    const minRange = s.minCompressRangeChars ?? s.minCompressRange ?? base.compress.minCompressRange;
+    const tiers = s.tiers ?? base.tiers.enabled;
+    const tool = s.injectTool !== false;
+    const nudge = s.injectNudge !== false;
+    const search = s.search?.engine === "cjk" ? "cjk" : "substring";
+    return `[compress] effective (global): modelContextLimit=${limitRaw} maxContextLimit=${formatSharePct(maxPct)} emergencyThresholdPercent=${formatSharePct(emergencyPct)} nudgeGrowthTokens=${nudgeGrowth} preserveRecent=${preserveMsgs}msg/${preserveTok}tok minRange=${minRange} tiers=${tiers} tool=${tool} nudge=${nudge} search=${search}${opts.passthrough ? " passthrough=true" : ""}`;
+}
+
+export function _resetWindowShareWarningsForTest(): void {
+    seenBadWindowShare.clear();
 }
 
 /** Resolve the per-request kernel Config for one proxied request: the pure

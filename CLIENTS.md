@@ -210,7 +210,11 @@ folded blocks are keyed by the dsh session id, so `search_context` /
 `decompress` in a new conversation only see that conversation's own folded
 history. A host-side plugin that needs an earlier conversation's wording uses
 the read-only, owner-only history routes instead (`/__trillion/v1/history/*`,
-token file `<stateDir>/history-token`; PLUGIN.md §9).
+token file `<stateDir>/history-token`; [PLUGIN.md §9](PLUGIN.md#9-read-only-owner-history-__trillionv1history-fork)).
+To find the live proxy origin, read `<stateDir>/instances/*.json`, keep entries
+whose `pid` is alive (and `portReleasedAt` is absent) in the same `lane`
+(`"dsh"`), and pick the latest by `startedAt`; keep `<stateDir>/proxy-origin`
+only as a compatibility fallback when no matching instance entry exists.
 
 ## Kimi Code (Moonshot)
 

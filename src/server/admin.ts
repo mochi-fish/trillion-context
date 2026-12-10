@@ -6,7 +6,7 @@ import { APIG_RESIGN_SCHEME, KNOWN_SIGNATURE_SCHEMES, readPendingRefusals, unres
 import { handleAcpCache, readKeySwitchStats, readModelSwitchStats, readProjSwitchStats, readPromptSwitchStats } from "../cache-ledger.js";
 import type { ProxyOptions } from "../config.js";
 import { loadConfigFile, loadNamedProviders, loadOptions, loadRoutes, resolveResignSettings } from "../config.js";
-import { applyCompressSettings, listResolvedPacks, resolveCompressSurfaceDetailed } from "../compress-settings.js";
+import { applyCompressSettings, listResolvedPacks, resolveCompressSurfaceDetailed, validateStartupCompressShares } from "../compress-settings.js";
 import { clearConflictEvents, summarizeConflicts } from "../conflict-watch.js";
 import { cannotResolveTarget, getAdvisoryState } from "../advisory.js";
 import { getResolverWedgeState } from "../resolver-wedge.js";
@@ -460,6 +460,7 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             opts.namedProviders ??= {};
             for (const k of Object.keys(opts.namedProviders)) delete opts.namedProviders[k];
             Object.assign(opts.namedProviders, loadNamedProviders());
+            validateStartupCompressShares(opts.compress, opts.routes);
         }, opts.port);
     }
     if (req.method === "POST" && req.url === "/__bili/config/reload") return handleConfigReload(opts, res, log);
@@ -970,6 +971,7 @@ function handleConfigReload(opts: ProxyOptions, res: http.ServerResponse, log: (
     // re-creates the needed agent lazily via proxyDispatcher().
     resetProxyCache();
     const names = Object.keys(fresh);
+    validateStartupCompressShares(opts.compress, opts.routes);
     log("info", `[acp-web] routes hot-reloaded (${names.length} providers): ${names.join(", ") || "(none)"}`);
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true, count: names.length, routes: names }));

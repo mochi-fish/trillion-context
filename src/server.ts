@@ -6,7 +6,7 @@ import tls from "node:tls";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
 import { createCore, type CompressionCore, type CompressionState, type Config, type CoreMessage, type NudgeDecision, type Prompts, type PackSurface, defaultPrompts, deactivateBlock } from "acp-kernel";
-import { resolveCompress, resolveCompressPrompts, resolveCompressSurfaceDetailed, resolveRequestConfig, type ResolvedKernelConfig } from "./compress-settings.js";
+import { formatEffectiveCompressLog, resolveCompress, resolveCompressPrompts, resolveCompressSurfaceDetailed, resolveRequestConfig, validateStartupCompressShares, type ResolvedKernelConfig } from "./compress-settings.js";
 import { dropCompressReasoningIds, type CompressReasoningConfig } from "./reasoning-drop.js";
 import type { ProxyOptions, ResignSettings } from "./config.js";
 import { isOwnAdminPath } from "./own-route.js";
@@ -1489,6 +1489,8 @@ export async function startServer(opts: ProxyOptions): Promise<http.Server> {
         if (envKnobs.length > 0) {
             log("info", `[config] env overrides active (win over the config file): ${envKnobs.join(", ")}`);
         }
+        validateStartupCompressShares(opts.compress, opts.routes);
+        log("info", formatEffectiveCompressLog(opts));
         // #3062: rollout state for the registry — the whole block is skipped
         // while the registry is empty (the mechanism ships gating nothing; each
         // adopter adds its own entry). The id prefix + bucket numbers let

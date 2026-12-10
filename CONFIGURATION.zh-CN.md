@@ -33,10 +33,20 @@
 | **配置文件（显式指定）** | `TRILLION_CONFIG_FILE`（或旧名 `BILI_CONFIG_FILE`）的值 | 直接指向任意 JSON 文件 |
 | **CLI 参数** | `--config <FILE>` | 与 `TRILLION_CONFIG_FILE` 等价，文件路径优先级最高 |
 | **会话数据** | `~/.local/share/trillion-context/sessions/` | 持久化的压缩状态，会随时间增长 |
+| **状态与活代理发现** | `~/.local/state/trillion-context/` | 日志 `trillion.log`、按实例存放的 `instances/*.json`、`history-token`，以及兼容回退用的 `proxy-origin` |
 
 首次运行时，`trillion-context` 会在配置路径下生成一个空模板（`{ "providers": {} }`），方便你直接编辑。它**不会**覆盖已存在的文件。
 
 配置文件是一个纯粹的覆盖层 —— 每个字段都是可选的。任何未设置的字段都会回退到内置默认值。
+
+### 活代理发现（`state/instances/`）
+
+外部工具与宿主侧插件（例如调用 `/__trillion/v1/history/*` 的客户端）应通过 `<stateDir>/instances/*.json` 发现正在运行的代理（默认 `~/.local/state/trillion-context/instances/`，或跟随 `TRILLION_HOME/state`、`$XDG_STATE_HOME`、原地沿用的 `billion-context` 状态目录）：
+
+1. 读取 `<stateDir>/instances/` 下的所有 `*.json` 文件。每个文件记录一个 `RegistryEntry`（`{ instanceId, pid, port, origin, startedAt, lane?, portReleasedAt?, host?, passthrough?, mitmDomains?, modelWindows?, modelMaxOutputs?, codeFingerprint?, sessionsDir? }`）。
+2. 只保留 `pid` 仍存活（`process.kill(pid, 0)` 成功或返回 `EPERM`）且未设置 `portReleasedAt` 的条目（异常退出留下的死文件会保留到下次代理启动清理）。
+3. 按 `lane` 过滤（来自 `TRILLION_LAUNCHER_LANE`，如 `"dsh"`；手工 `trillion start` 起的守护进程不带 `lane`），在同 `lane` 的存活条目中取 `startedAt` 最新的那一个。需要时可再用 `GET <origin>/__trillion/health`（或 `/__bili/health`）核验就绪状态。
+4. `<stateDir>/proxy-origin` **仅作兼容回退**：它是跨 lane 共享的单文件指针（后写者覆盖，容易指向其他客户端的代理），只在 `state/instances/` 找不到匹配活实例时再回退读取。完整契约见 [PLUGIN.md §9](PLUGIN.md#9-read-only-owner-history-__trillionv1history-fork)。
 
 ---
 

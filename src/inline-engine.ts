@@ -11,6 +11,7 @@ import http from "node:http";
 import { EventEmitter } from "node:events";
 import { Buffer } from "node:buffer";
 import { ensureConfigTemplate, loadOptions } from "./config.js";
+import { formatEffectiveCompressLog, validateStartupCompressShares } from "./compress-settings.js";
 import { ensureSqliteEngine } from "./storage/engine-bootstrap.js";
 import { recordEngineBootstrap } from "./storage/runtime-status.js";
 import { resolveProxy, resolveProxyDecision } from "./upstream-proxy.js";
@@ -476,6 +477,8 @@ async function startInlineEngine(): Promise<InlineEngine> {
     // No bind/announce step exists inline — ready the moment context is up.
     ctx.markBootReady();
     ctx.log("info", `[inline] compression engine running in-process (${INLINE_ORIGIN}) — no proxy spawned`);
+    validateStartupCompressShares(opts.compress, opts.routes);
+    ctx.log("info", formatEffectiveCompressLog(opts));
     const dispatchHttp = makeHttpDispatch(ctx);
     // Codex Responses WS lane (#3278 follow-up): boot the loopback-only WS
     // bridge alongside the engine. Failure is non-fatal — the native WS
