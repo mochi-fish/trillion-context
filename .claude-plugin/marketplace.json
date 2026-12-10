@@ -12,7 +12,7 @@
       "name": "billion-context",
       "source": "./",
       "description": "trillion-context (a fork of billion-context) — context-compression plugin for Claude Code · month-long single sessions (billions of tokens) · high compression quality even in small context windows (100K is enough) · 5× fewer tokens",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "author": {
         "name": "ranxianglei"
       },
