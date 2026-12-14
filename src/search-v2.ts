@@ -356,11 +356,13 @@ function prepareQuery(query: string, s: SearchV2Settings, index: GramIndex): Pre
     }
     const absentPos = new Set<number>();
     for (const g of absent) {
+        // isWordUnit scans the whole position list. Charge an absent word once.
+        const unitWeight = isWordUnit(g) ? index.idf(0) / g.pos.length : index.idf(0);
         for (const x of g.pos) {
             if ((x >= 0 && zero[x]) || posWeight.has(x)) continue;
             absentPos.add(x);
             const code = x >= 0 ? q.charCodeAt(x) : -1;
-            const w = x >= 0 && isCjkCode(code) ? index.idf(index.df(code)) : isWordUnit(g) ? index.idf(0) / g.pos.length : index.idf(0);
+            const w = x >= 0 && isCjkCode(code) ? index.idf(index.df(code)) : unitWeight;
             posWeight.set(x, w);
         }
     }
