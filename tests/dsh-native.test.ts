@@ -722,6 +722,7 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
             _resetRegisterForTest(proxy.origin);
             const ctx = mockCtx();
             apply(ctx);
+            assert.ok(ctx.registrationOrder().includes("on:trillion-context/tools-ready"));
             // under node:test the fetch patch is deliberately NOT installed
             assert.equal(ctx.registeredCommands.length, 2);
             assert.equal(ctx.registeredCommands[0].name, "acp");
@@ -1136,6 +1137,7 @@ test("apply() is a no-op under the kill switches", async () => {
             apply(ctx);
             assert.equal(ctx.registeredTools.length, 0);
             assert.equal(ctx.registeredCommands.length, 0);
+            assert.ok(!ctx.registrationOrder().includes("on:trillion-context/tools-ready"));
             // #3354/#3662: a kill-switched bili must neither register the
             // overlay nor declare the lane owned — the gate entry then leaves
             // every preset row stock while its service keeps them bootable.

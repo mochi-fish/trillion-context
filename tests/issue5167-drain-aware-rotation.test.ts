@@ -29,6 +29,7 @@ import type { ProxyInstanceFile } from "../src/instance.ts";
 import { ensureProxyRunning, type SpawnChild, type SpawnFn } from "../src/launcher.ts";
 import { rotatePinnedStaleProxy, _setPinnedRotationWaitForTest } from "../src/agent/dsh-native.ts";
 import { Agent, getGlobalDispatcher, setGlobalDispatcher } from "undici";
+import { forwardTool } from "../src/agent/shared.ts";
 
 const CHILD_PID = 42_471;
 
@@ -191,6 +192,41 @@ test("#5167 launcher rotation still times out a holder that truly keeps its list
     } finally {
         console.error = origErr;
     }
+});
+
+test("a preferred-port probe must not send the new session's tool to the draining predecessor", async (t) => {
+    const old = await startDrainingResident(t);
+    const prev = getGlobalDispatcher();
+    const pool = new Agent({ connections: 1, pipelining: 1 });
+    setGlobalDispatcher(pool);
+    t.after(async () => { setGlobalDispatcher(prev); await pool.destroy(); });
+    // Release the listener while the first health check is in flight. Its
+    // accepted socket can still serve requests after the new child binds.
+    old.srv.prependOnceListener("request", () => old.srv.close());
+    const child = http.createServer((req, res) => {
+        req.resume();
+        res.setHeader("content-type", "application/json");
+        res.end(JSON.stringify({ ok: true, pid: CHILD_PID, instanceId: "mine-1", result: "new child" }));
+    });
+    t.after(() => { child.close(); child.closeAllConnections(); });
+    let ticks = 0;
+    const handle = await ensureProxyRunning(
+        { host: "127.0.0.1", port: old.port, passthrough: false, debug: false, lane: "dsh", parentPid: 999_999 },
+        {
+            spawnImpl: () => makeFakeChild(CHILD_PID),
+            readInstanceFile: () => undefined,
+            listRegistryInstances: () => child.listening ? [mineMarker(old.port)] : [],
+            sleep: async () => {
+                if (++ticks === 2) {
+                    assert.equal(old.srv.listening, false);
+                    await new Promise<void>(resolve => child.listen(old.port, "127.0.0.1", resolve));
+                }
+                assert.ok(ticks <= 3);
+            },
+        },
+    );
+    const reply = await forwardTool(handle.origin, "test-session", "search_context", { query: "折纸" }, undefined, true);
+    assert.equal(reply.text, "new child");
 });
 
 test("#5167 pinned rotation returns true for a draining resident — no more attach-anyway", async (t) => {

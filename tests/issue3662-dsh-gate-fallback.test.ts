@@ -139,7 +139,7 @@ test("#3662: both patch carriers mount the gate entry alongside trillion-context
     try {
         const bundle = fs.readFileSync(path.join(TESTS_DIR, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
         assert.ok(bundle.includes(GATE_INSERT), "bundle patch must insert the always-on gate entry after the trillion-context entry");
-        for (const id of ["preset-standard", "preset-ptc", "preset-minimal", "preset-cordis"]) {
+        for (const id of ["preset-standard", "preset-chat", "preset-ptc", "preset-minimal", "preset-cordis"]) {
             assert.ok(bundle.includes(`- id: ${id}\n  inject: [${TRILLION_COMPACTION_DISABLE_SERVICE}]\n`));
         }
         // launcher overlay, bare lane (shim resolves the subpath export)
