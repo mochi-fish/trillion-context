@@ -1091,7 +1091,7 @@ export function createTrillionArtifactFilter(onDrop?: (snippet: string) => void)
     };
 }
 
-export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidueWarn?: (snippet: string) => void, absorbInstructed?: boolean, requestText?: string): TagEchoFilter {
+export function createTagEchoFilter(onDrop?: (snippet: string, completePair: boolean) => void, onResidueWarn?: (snippet: string) => void, absorbInstructed?: boolean, requestText?: string): TagEchoFilter {
     let held = "";
     /** Settled prose deferred alongside a NON-definite tag-head tail: it
      *  carries a dead ref-close unit whose verdict is content-determined
@@ -1151,17 +1151,17 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
     // the cap drops repeatedly until its close. swallowSessionCounted keeps
     // any one swallow session at exactly one count.
     let swallowSessionCounted = false;
-    const recordDrop = (snippet: string) => {
+    const recordDrop = (snippet: string, completePair = false) => {
         droppedAny = true;
         if (onDrop && !notified) {
             notified = true;
-            onDrop(snippet);
+            onDrop(snippet, completePair);
         }
     };
     /** One self-contained artifact resolved by a single drop call. */
-    const drop = (snippet: string) => {
+    const drop = (snippet: string, completePair = false) => {
         dropCount += 1;
-        recordDrop(snippet);
+        recordDrop(snippet, completePair);
     };
     /** Any drop inside a live swallow session — the session counts once. */
     const dropSwallowSpan = (snippet: string) => {
@@ -1589,7 +1589,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string) => void, onResidu
                 swallowBareOpen = bare;
                 swallowed = "";
             } else {
-                drop(m[0]);
+                drop(m[0], m === p);
             }
         }
         return out;

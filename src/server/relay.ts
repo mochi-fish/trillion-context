@@ -2058,7 +2058,7 @@ async function forwardCaptured(
                         wireBodyText,
                         upstreamMeta,
                         reply,
-                        pluginEmptyTurnOpts,
+                        { ...pluginEmptyTurnOpts, streamErrorShape: opts.streamErrorShape },
                     );
                 }
             } else {
@@ -2265,6 +2265,7 @@ async function forwardCaptured(
                     undefined,
                     upstreamMeta,
                     reply,
+                    { streamErrorShape: opts.streamErrorShape },
                 );
             }
         } else if (

@@ -2617,7 +2617,7 @@ export async function pipePluginChatWithStrip(
     // swallows the original response object, hence optional.
     upstreamMeta?: UpstreamMeta,
     reply?: HandoffReply,
-    emptyTurnOpts?: { policy?: EmptyTurnPolicy; turnHasCompletedTool?: boolean },
+    emptyTurnOpts?: { policy?: EmptyTurnPolicy; turnHasCompletedTool?: boolean; streamErrorShape?: "protocol" | "completion" },
 ): Promise<void> {
     let reader = stream.getReader();
     let decoder = new TextDecoder("utf-8");
@@ -2643,8 +2643,10 @@ export async function pipePluginChatWithStrip(
     // write through the request logger landed in the SAME tee file, doubling
     // every count taken from bili.log.
     const who = session ? `[${session.id}] ` : "";
-    const onTagDrop = (snippet: string) => {
-        droppedTagInFrame = true;
+    const onTagDrop = (snippet: string, completePair: boolean) => {
+        // A full refs-only pair is gone in its entirety. Any remaining
+        // prose is outside it and must not trigger an empty-turn retry.
+        droppedTagInFrame = !completePair;
         sawStrippedEcho = true;
         loggerLog("warn", `${who}[tag-echo] stripped model-emitted render tag (plugin passthrough): ${snippet.slice(0, 80).replace(/\n/g, " ")}`);
     };
@@ -2666,6 +2668,7 @@ export async function pipePluginChatWithStrip(
     // or content blocks must not share partial-tag state. Tool-call arguments
     // never flow through a stream (#1039): they are forwarded verbatim.
     interface PipeStream {
+        tags: TagEchoFilter;
         filter: TagEchoFilter;
         field: string;
         index: number;
@@ -2683,7 +2686,8 @@ export async function pipePluginChatWithStrip(
             // openai reasoning fields — the thinking channel is NEVER
             // rewritten, only the visible text channel is.
             const signedThinking = field === "thinking" || (protocol === "openai" && (field === "reasoning_content" || field === "reasoning"));
-            s = { filter: signedThinking ? createIdentityStreamFilter() : composeStreamFilters(composeStreamFilters(createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText), createMarkerLineFilter(onMarkerDrop)), createTrillionArtifactFilter(onTrillionDrop)), field, index };
+            const tags = signedThinking ? createIdentityStreamFilter() : createTagEchoFilter(onTagDrop, onResidueWarn, absorbInstructed, requestText);
+            s = { tags, filter: signedThinking ? tags : composeStreamFilters(composeStreamFilters(tags, createMarkerLineFilter(onMarkerDrop)), createTrillionArtifactFilter(onTrillionDrop)), field, index };
             streams.set(key, s);
         }
         return s;
@@ -2719,6 +2723,12 @@ export async function pipePluginChatWithStrip(
     let sawToolUse = false;
     let sawThinking = false;
     let visibleTextChars = 0;
+    let hasVisibleText = false;
+    const noteVisibleText = (text: string) => {
+        visibleTextChars += text.length;
+        // Includes text released alongside a dropped tag, unlike answerProse.
+        hasVisibleText ||= /\S/.test(text);
+    };
     /** Of visibleTextChars, the post-filter prose that is NOT released markup:
      *  the answer surface a host can act on. Whitespace-only prose (a bare
      *  "\n\n" from a degenerate stop) is not an answer — the #2756 gate tests
@@ -2794,7 +2804,7 @@ export async function pipePluginChatWithStrip(
      *  attempt it came from. Consults truncationRetried: a request whose stream
      *  already spent its one re-issue on a zero-visible cut (#2171) cannot also
      *  re-send on a degenerate completion — one re-issue per request, total. */
-    const retryEmptyTurn = async (reason: string | undefined): Promise<boolean> => {
+    const retryEmptyTurn = async (reason: string | undefined): Promise<boolean | "exhausted"> => {
         if (refetch === undefined || truncationRetried) return false;
         // #2303: a terminal turn whose visible prose ends with a compression-draft
         // closing tag and no tool call is non-converged even though it has visible
@@ -2831,18 +2841,7 @@ export async function pipePluginChatWithStrip(
                 return false;
             }
         }
-        if (degenerateRetried) {
-            // The retry degenerated too. An empty turn is indistinguishable from a
-            // model that produced nothing and the session reads as idle while it is
-            // dead, so the client gets an error the host would never surface (#870).
-            log?.("[plugin] degenerate terminal turn again after the retry; emitting an in-band error (#870)");
-            // #870 deliberately chose a COMPLETED turn carrying the error text (visible to the host); keep the legacy shape here regardless of the global streamErrorShape default.
-            // #2689: hand the emitter the client-known stream state — the error
-            // block opens at the next free index (blocksForwarded), and no
-            // message_start is synthesized when the first attempt already sent one.
-            emitStreamError(res, protocol, "the turn degenerated again after the continuation nudge", undefined, "completion", { blockIndex: blocksForwarded, messageStarted: sawMessageStart });
-            return true;
-        }
+        if (degenerateRetried) return "exhausted";
         // A turn the model left genuinely bare — no thought, no stripped echo,
         // no released markup — is the upstream's own empty answer, not a stall:
         // re-issuing it double-bills an empty completion (#732/#821 keep the
@@ -2997,7 +2996,7 @@ export async function pipePluginChatWithStrip(
                 appendReply(s.field, replyIndex, tail);
                 proseAcc += tail;
                 if (s.field === "content" || s.field === "text") {
-                    visibleTextChars += tail.length;
+                    noteVisibleText(tail);
                     // #1760: a released tail is preserved content unless its bytes
                     // are orphan markup — counting held CJK prose as residue made
                     // every single-line non-ASCII answer read as degenerate.
@@ -3103,6 +3102,24 @@ export async function pipePluginChatWithStrip(
         for (const s of streams.values()) total += s.filter.stats().dropCount;
         if (total > 1) loggerLog("warn", `${who}[tag-echo] stripped ${total} occurrence(s) total in this response`);
     };
+    // #7: distinct, nonzero refs evade the raw enumeration guard. Count
+    // actual removals (not log callbacks, which fire once per filter) only
+    // after the whole delta, including any coalesced prose, has been parsed.
+    const silentRenderLoop = () => {
+        if (!sawStrippedEcho || sawToolUse || hasVisibleText) return false;
+        let count = 0;
+        for (const s of streams.values()) count += s.tags.stats().dropCount;
+        return count >= 20;
+    };
+    const failStream = (message: string) => {
+        void reader.cancel().catch(() => {});
+        reply?.discard();
+        settleUsage();
+        maybeSummarizeStrips();
+        settleWitnesses();
+        loggerLog("error", who + "[plugin] " + message);
+        emitStreamError(res, protocol, message, undefined, emptyTurnOpts?.streamErrorShape, { blockIndex: blocksForwarded, messageStarted: sawMessageStart });
+    };
     const pushField = (field: string, index: number, text: string): [string, boolean] => {
         const s = filterFor(field, index);
         const clean = s.filter.push(text);
@@ -3202,7 +3219,7 @@ export async function pipePluginChatWithStrip(
                         if (containsEchoResidue(v)) loggerLog("warn", `[tag-echo] fast path forwarded echo-residue-shaped bytes (#2190): ${v.slice(0, 80).replace(/\n/g, " ")}`);
                     }
                     if (field === "content") {
-                        visibleTextChars += v.length;
+                        noteVisibleText(v);
                         answerProse += v;
                     }
                     continue;
@@ -3226,7 +3243,7 @@ export async function pipePluginChatWithStrip(
                 else {
                     keptText = true;
                     if (field === "content") {
-                        visibleTextChars += clean.length;
+                        noteVisibleText(clean);
                         // What a dropped tag leaves behind is its own interior: the
                         // host finds no tool call in it and stalls the turn. Decide
                         // by branch, not by subtracting from the string end: the flag
@@ -3377,7 +3394,7 @@ export async function pipePluginChatWithStrip(
                 if (containsEchoResidue(raw)) loggerLog("warn", `[tag-echo] fast path forwarded echo-residue-shaped bytes (#2190): ${raw.slice(0, 80).replace(/\n/g, " ")}`);
             }
             if (field === "text" && raw.length > 0) {
-                visibleTextChars += raw.length;
+                noteVisibleText(raw);
                 answerProse += raw;
             }
             return rawEvent + "\n\n";
@@ -3386,13 +3403,13 @@ export async function pipePluginChatWithStrip(
         appendReply(field, index, clean);
         if (!changed) {
             if (field === "text" && raw.length > 0) {
-                visibleTextChars += raw.length;
+                noteVisibleText(raw);
                 answerProse += raw;
             }
             return rawEvent + "\n\n";
         }
         if (field === "text" && clean.length > 0) {
-            visibleTextChars += clean.length;
+            noteVisibleText(clean);
             if (droppedTagInFrame) {
                 // The whole clean slice is the dropped tag's own interior (#2756:
                 // markup, not an answer).
@@ -3491,7 +3508,7 @@ export async function pipePluginChatWithStrip(
                         if (containsEchoResidue(raw)) loggerLog("warn", `[tag-echo] fast path forwarded echo-residue-shaped bytes (#2190): ${raw.slice(0, 80).replace(/\n/g, " ")}`);
                     }
                     if (field === "text") {
-                        visibleTextChars += raw.length;
+                        noteVisibleText(raw);
                         // #2756 review: every visibleTextChars site feeds the
                         // answer gate — this lane was missing from it.
                         answerProse += raw;
@@ -3516,7 +3533,7 @@ export async function pipePluginChatWithStrip(
                 else {
                     keptText = true;
                     if (field === "text") {
-                        visibleTextChars += clean.length;
+                        noteVisibleText(clean);
                         // Parity with the openai/anthropic lanes (#2769): what a
                         // dropped tag leaves behind is its own interior — markup,
                         // not an answer — so it must not feed the answer gate once
@@ -3707,7 +3724,12 @@ export async function pipePluginChatWithStrip(
                     // can carry content AND the finish reason, so its own text has to
                     // count before the turn may be called empty. The event's output is
                     // dropped only when the retry takes the turn over.
-                    if (turnTerminal !== undefined && (await retryEmptyTurn(turnTerminal))) continue;
+                    if (silentRenderLoop()) return failStream("render-tag loop: stripped at least 20 echoes without an answer or tool call");
+                    if (turnTerminal !== undefined) {
+                        const retry = await retryEmptyTurn(turnTerminal);
+                        if (retry === "exhausted") return failStream("the turn degenerated again after the continuation nudge");
+                        if (retry) continue;
+                    }
                     if (out.length > 0) await write(offsetRetryIndices(out));
                 }
             }

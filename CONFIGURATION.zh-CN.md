@@ -1409,6 +1409,12 @@ ACP 原生 agent（当前为 `pi` 扩展）会在每个进程内向代理上报�
 
 ### CompressSettings 字段
 
+#### `emptyTurnPolicy`
+
+可选 `default`（默认）和 `allow_after_tool`。DSH 插件的流式消息由代理判定。当前用户轮已经有完成的工具结果时，后者允许只有思考、没有新工具或正文的正常结束直接收尾。当前轮没有完成的工具时，符合空答条件的回复最多重试一次。选择 `allow_after_tool` 时，再次空答也允许收尾。异常断流和连续渲染标签不属于正常结束。该选项只控制代理。若上游响应经过过滤后没有任何内容块，DSH 的 OpenAI 兼容适配器仍可能报 `EMPTY_RESPONSE` 并由宿主重试。
+
+默认策略下重试仍为空时，聊天流按照 `compat.streamErrorShape` 报错。默认 `protocol` 使用协议错误帧。显式设为 `completion` 会把错误作为普通回复文字交给客户端，可能进入历史。续写提示只加在发给上游的重试副本里，不改本地用户原文。
+
 #### `modelContextLimit`
 
 - **类型：** `number | string`

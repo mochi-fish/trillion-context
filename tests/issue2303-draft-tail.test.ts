@@ -210,13 +210,13 @@ test("#2303 chat: a length-cut draft tail stays on the truncation path, not this
     assert.equal(calls, 0, "finish_reason=length is not a clean terminal for this gate");
 });
 
-test("#2303 chat: a draft-tail RETRY degenerates into the in-band error (#870 path)", async () => {
+test("#2303 chat: a draft-tail RETRY reports a protocol error (#870 path)", async () => {
     const out: string[] = [];
     const refetch = () => Promise.resolve(streamOf(draftTailTurn()));
     await pipePluginChatWithStrip(streamOf(draftTailTurn()), makeRes(out), "openai", makeSession(), undefined, refetch);
     const text = out.join("");
     assert.ok(
-        text.includes("[ACP] stream error"),
+        text.includes('"code":"stream_error"'),
         "the client is told, rather than left with a second silent draft tail",
     );
 });
