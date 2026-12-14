@@ -64,7 +64,7 @@ import { decodeRequestBody } from "../content-encoding.js";
 import { dshContextTabEnabled, dshContextTabLabel, limitsDecodedBytes } from "../knobs.js";
 import { MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
-import { bodyOverWindowDetail as sharedBodyOverWindowDetail, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
+import { bodyOverWindowDetail as sharedBodyOverWindowDetail, boundedToolsReady, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
 import { asciiHeaderValue, fetchHealthAnswer, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
 import { bumpFishClientStat, FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER, fishRequestIdForRequest } from "../fish-request.js";
@@ -2993,11 +2993,14 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // Tests drive registration explicitly via _spawnForTest — skip the wait
     // under NODE_TEST_CONTEXT (a mock apply() with no spawn armed would
     // otherwise burn the full 2s cap on every call).
-    // A co-installed companion can start its own session before the host
-    // finishes activation. Share this bounded wait with it, never restart it.
-    const armed = process.env.NODE_TEST_CONTEXT === undefined ? registerArmed() : Promise.resolve();
-    ctx.on?.("trillion-context/tools-ready", () => armed);
-    await armed;
+    // The companion snapshots tools before fetch. Start the same bounded
+    // first-attempt wait here, so fetch cannot spend a second timeout on it.
+    const firstAttempt = state.toolsReady;
+    ctx.on?.("trillion-context/tools-ready", () => {
+        if (state.toolsReady === firstAttempt) state.toolsReady = boundedToolsReady(state);
+        return state.toolsReady;
+    });
+    if (process.env.NODE_TEST_CONTEXT === undefined) await registerArmed();
 }
 
 /** Test hook: reset the module-level registration lifecycle so suites can

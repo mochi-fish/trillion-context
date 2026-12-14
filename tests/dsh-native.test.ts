@@ -710,6 +710,7 @@ function mockCtx() {
         setProfileContext: (pc: { startedBundles?: readonly string[] } | undefined) => (profileContext = pc),
         reflect: { provide: (name: string, value: unknown) => { order.push(`provide:${name}`); providedServices.push({ name, value }); } },
         providedServices,
+        bail: (event: string) => (listeners[event]?.[0] as (() => unknown) | undefined)?.(),
         registrationOrder: () => [...order],
     };
 }
@@ -730,7 +731,11 @@ test("apply() attach mode: registers manifest tools verbatim, gates headers, for
 
             // headers gate on toolsReady — no session, no headers; and before
             // registration completes nothing is stamped
-            await waitFor(() => ctx.registeredTools.length === 1, "manifest tool registration (ctx)");
+            const ready = ctx.bail("trillion-context/tools-ready");
+            assert.equal(ctx.bail("trillion-context/tools-ready"), ready, "repeated listeners share one deadline");
+            assert.equal(_stateToolsReadyForTest(), ready, "fetch shares the companion's deadline");
+            await ready;
+            assert.equal(ctx.registeredTools.length, 1, "the companion composes its first tool list at this point");
             const tool = ctx.registeredTools[0];
             assert.equal(tool.name, "compress");
             // parameters pass through verbatim (the manifest's JSON Schema)

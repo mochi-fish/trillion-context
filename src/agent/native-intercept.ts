@@ -916,6 +916,11 @@ async function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | undefined>
     }
 }
 
+export function boundedToolsReady(state: NativeInterceptState): Promise<unknown> | undefined {
+    if (state.toolsReady === undefined) return undefined;
+    return withTimeout(state.toolsReady, state.readyTimeoutMs ?? 15000);
+}
+
 export async function readyOrigin(state: NativeInterceptState): Promise<string | undefined> {
     if (state.origin !== undefined) return state.origin;
     return withTimeout(state.ready, state.readyTimeoutMs ?? 15000);
@@ -1386,10 +1391,10 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
         // request proceeds un-stamped (wire mode).
         let gateLogged = false;
         const waitToolsGate = async (): Promise<void> => {
-            const gate = state.toolsReady;
+            const gate = boundedToolsReady(state);
             if (gate === undefined) return;
             const t0 = Date.now();
-            await withTimeout(gate, state.readyTimeoutMs ?? 15000);
+            await gate;
             const held = Date.now() - t0;
             if (!gateLogged && held >= 50) {
                 gateLogged = true;
