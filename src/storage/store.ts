@@ -978,7 +978,7 @@ export class UnifiedStore {
                 watermark = messages.length > 0 ? messages[messages.length - 1].seq : delta.trustedSeq;
             } else {
                 const full = this.remapPlanToAbsolute(input);
-                messages = full.messages;
+                messages = full.toInsert;
                 watermark = full.watermark;
                 // #3285: authoritative-set discipline for messages — same as
                 // blocks / refs / dead_refs / ccr_entries below, but ONLY when
@@ -1005,7 +1005,8 @@ export class UnifiedStore {
                 // the boot watermark reset still re-establishes delta trust).
                 if (opts?.completeLog === true && !this.hasLaneExt(s.sessionId)) {
                     const incomingIds = new Set<string>();
-                    for (const m of messages) {
+                    // The sweep needs every identity, including unchanged rows.
+                    for (const m of input.messages) {
                         incomingIds.add(`${m.msgId}\u0000${m.identity ?? identityOfStoredContent(m.content)}`);
                     }
                     const staleRows = this.db
@@ -1533,7 +1534,7 @@ export class UnifiedStore {
     /** Full-ingest path of ingestSession, extracted for readability: the
      *  absolute-seq remap plus the #3133 watermark alignment decision.
      *  Mutates input.session.tailJson (pointer sequences become absolute). */
-    private remapPlanToAbsolute(input: IngestSessionInput): { messages: MessageRow[]; watermark: number | null } {
+    private remapPlanToAbsolute(input: IngestSessionInput): { toInsert: MessageRow[]; watermark: number | null } {
         const s = input.session;
         // Absolute-seq remap (#2671 soak finding): planIngest assigns seq
         // RELATIVE to the current snapshot's log (pluginSnapshot first,
@@ -1645,9 +1646,12 @@ export class UnifiedStore {
         // #4390: a rewound message that comes back reactivates in place —
         // the tombstone clears, the original seq is reused, and the view
         // heals without a duplicate row even on completeLog-less saves.
-        for (const seq of retiredSeqs) {
-            const back = messages.some((m) => m.seq === seq);
-            if (back) this.db.prepare("UPDATE messages SET retired_at = NULL WHERE session_id = ? AND seq = ?").run(s.sessionId, seq);
+        if (retiredSeqs.length > 0) {
+            // Index the remapped window once instead of scanning it for every tombstone.
+            const present = new Set(messages.map((m) => m.seq));
+            for (const seq of retiredSeqs) {
+                if (present.has(seq)) this.db.prepare("UPDATE messages SET retired_at = NULL WHERE session_id = ? AND seq = ?").run(s.sessionId, seq);
+            }
         }
         const remapSeqs = (seqs: number[] | null | undefined): number[] | null | undefined =>
             seqs === null || seqs === undefined ? seqs : seqs.map((p) => planToAbs.get(p) ?? p);
@@ -1659,7 +1663,11 @@ export class UnifiedStore {
             ...(pluginSnapshotSeqs !== undefined ? { pluginSnapshotSeqs } : {}),
             ...(tailSeqs !== undefined ? { tailSeqs } : {}),
         });
-        return { messages, watermark };
+        // With no repairs every reused seq already owns these exact bytes.
+        // Repairs can delete a sibling (#4793), and media mappings may need
+        // restoring after reactivation (#4506). Keep those writes intact.
+        const toInsert = repairs.length > 0 ? messages : messages.filter((m) => !hashBySeq.has(m.seq) || m.media?.length);
+        return { toInsert, watermark };
     }
 
     /** #3133: the session's ingest watermark — the absolute seq backing the

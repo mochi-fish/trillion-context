@@ -82,6 +82,21 @@ test("#5756: repeated completeLog saves skip already-retired rows (no re-stamp, 
         const liveCount = () => count("SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND retired_at IS NULL", SID);
         const sentinelCount = () => count("SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND retired_at = ?", SID, SENTINEL);
 
+        // Count element reads, including the remapped rows produced by
+        // Array.map. SQL counts miss a full window scan per tombstone.
+        let reads = 0;
+        class CountedRows<T> extends Array<T> {
+            constructor(size: number) {
+                super(size);
+                return new Proxy(this, {
+                    get(target, key, receiver) {
+                        if (typeof key === "string" && /^\d+$/.test(key)) reads++;
+                        return Reflect.get(target, key, receiver);
+                    },
+                });
+            }
+        }
+
         // Statement counter: wraps db.prepare around each save so the test
         // measures the issue's own metric (statements per save) on whatever
         // sqlite engine the driver picked.
@@ -91,7 +106,9 @@ test("#5756: repeated completeLog saves skip already-retired rows (no re-stamp, 
             stmts = 0;
             raw.prepare = (q: string) => { stmts++; return origPrepare(q); };
             try {
-                store.ingestSession(planIngest(mkSession(SID, corpus.slice(corpus.length - W))), undefined, { completeLog: true });
+                const input = planIngest(mkSession(SID, corpus.slice(-W)));
+                input.messages = CountedRows.from(input.messages);
+                store.ingestSession(input, undefined, { completeLog: true });
             } finally {
                 raw.prepare = origPrepare;
             }
@@ -131,11 +148,20 @@ test("#5756: repeated completeLog saves skip already-retired rows (no re-stamp, 
             `steady-state save re-paid the first-time retirement work (save2=${save2} stmts, save3=${save3} stmts)`,
         );
 
-        // Save 4: identical window, pure steady-state save — zero drift.
-        saveWindowCounted(c308);
+        // Save 4: an unchanged text window needs no message or refcount writes.
+        reads = 0;
+        const save4 = saveWindowCounted(c308);
+        assert.ok(save4 < W, `unchanged ${W}-row window still cost ${save4} statements`);
+        assert.ok(reads > 0 && reads < W * 10, `${reads} element reads for a ${W}-row window`);
         assert.equal(sentinelCount(), 304 - W);
         assert.equal(retiredCount(), 308 - W);
         assert.equal(liveCount(), W);
+
+        // A partial save has no completeLog sweep to mask a missed reactivation.
+        // Plan slot 0 must restore absolute seq 1 alone.
+        store.ingestSession(planIngest(mkSession(SID, [c308[1]])));
+        assert.equal(count("SELECT COUNT(*) AS n FROM messages WHERE session_id = ? AND seq = 1 AND retired_at IS NULL", SID), 1);
+        assert.equal(retiredCount(), 308 - W - 1);
 
         // Rewind-redo (#4390/#4506): the full history comes back — every
         // tombstone reactivates in place and the image mapping is restored.
