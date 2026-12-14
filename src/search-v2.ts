@@ -19,7 +19,9 @@
  * substring path unchanged.
  */
 
-import type { CompressionState } from "acp-kernel";
+import type { SearchRow } from "./storage/store.js";
+import type { CompressionState, CoreMessage } from "acp-kernel";
+import { imSendEvidence } from "./fish/im-sources.js";
 import type { Session } from "./session.js";
 import { getStore } from "./persist.js";
 import { toolFail, toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
@@ -99,7 +101,9 @@ const DUP_JACCARD = 0.6;
 const SUMMARY_MAX_BLOCKS = 3;
 const SUMMARY_SNIPPET = 120;
 const SUMMARY_MAX_CHARS = 400;
-const AROUND_SPAN = 40;
+// A call and its result can be 48 refs apart during a long turn.
+// Keep the visible neighbour count and character budget unchanged.
+const AROUND_SPAN = 64;
 const AROUND_EACH = 10;
 const AROUND_MAX_CHARS = 1500;
 /** Leftover excerpt budget given to the reply right after a hit, per hit. */
@@ -628,9 +632,11 @@ function lineAt(w: Window, pos: number): Window["spans"][number] | undefined {
 }
 
 interface Cut {
+    lines: Array<{ ref: number; speaker: string }>;
     text: string;
     refLo: number;
     refHi: number;
+    aroundRef: number;
     mark: string;
     /** Ref and speaker of the excerpt's last line. */
     lastRef: number;
@@ -641,7 +647,7 @@ interface Cut {
     noteHits: number;
 }
 
-function cutExcerpt(w: Window, hits: SpanHit[], len: number, natural: { start: number; end: number }, p: Prepared, tf: number[], dates: SearchDateNoter | null = null): Cut {
+function cutExcerpt(w: Window, hits: SpanHit[], len: number, natural: { start: number; end: number }, p: Prepared, tf: number[], dates: SearchDateNoter | null, literal: string): Cut {
     let start: number;
     let end: number;
     if (natural.end - natural.start <= len) {
@@ -660,15 +666,23 @@ function cutExcerpt(w: Window, hits: SpanHit[], len: number, natural: { start: n
         if (spk && start < line.start + spk.length) start = line.start;
         else prefix = spk ? `${spk}……` : "……";
     }
-    const body = safeSlice(w.text, start, end);
+    const bs = safeBounds(w.text, start, end);
+    const body = w.text.slice(bs[0], bs[1]);
     const tail = end < w.text.length && w.text.charCodeAt(end) !== 0x0a ? "……" : "";
-    const mark = markNeedle(p, tf, prefix + body + tail);
-    const plain = markFirst(prefix + body + tail, mark);
+    const excerpt = prefix + body + tail;
+    const lower = literal ? foldSameLength(excerpt) : "";
+    // For the around suggestion, prefer a complete quote over a fragment
+    // repeated by a different speaker earlier in the same excerpt.
+    const mark = literal && lower.includes(literal) ? literal : markNeedle(p, tf, excerpt);
+    const plain = markFirst(excerpt, mark);
+    // A lead-in can belong to a different speaker. Locate the highlight in the
+    // original line spans, before date annotations or a following reply are added.
+    const pos = mark ? lower.indexOf(mark) : -1;
+    const focus = pos < 0 ? undefined : lineAt(w, bs[0] + Math.max(0, pos - prefix.length));
     // fork（日期，D5）：开着时同一段原话加注记（每行用自己的锚点），【】不标进注记里；关着时一个字节不变
     let noteHits = 0;
     let out = plain;
     if (dates) {
-        const bs = safeBounds(w.text, start, end);
         const noted = dates.slice(w, bs[0], bs[1], dates.maxPerSnippet);
         noteHits = noted.hits;
         if (noteHits > 0) out = markFirstOutside(prefix + noted.text + tail, mark);
@@ -682,7 +696,10 @@ function cutExcerpt(w: Window, hits: SpanHit[], len: number, natural: { start: n
     }
     if (!Number.isFinite(refLo)) { refLo = w.refFirst; refHi = w.refLast; }
     const last = lineAt(w, Math.max(start, end - 1));
-    return { text: out, refLo, refHi, mark, lastRef: last?.ref ?? refHi, lastSpeaker: last?.speaker ?? "", rawLen: plain.length, noteHits };
+    // Each scrubbed source line spans one row in the excerpt. Include the
+    // empty side of a cut exactly on a newline, so later lines stay aligned.
+    const lines = w.spans.filter(sp => sp.end >= bs[0] && sp.start <= bs[1]);
+    return { text: out, lines, refLo, refHi, aroundRef: focus?.ref ?? refLo, mark, lastRef: last?.ref ?? refHi, lastSpeaker: last?.speaker ?? "", rawLen: plain.length, noteHits };
 }
 
 /** safeSlice 实际切的范围（不切开代理对）。 */
@@ -957,6 +974,69 @@ function buildEffectiveCorpusView(
     };
 }
 
+// The plugin can search its live tail before the debounced store write.
+// Include the very same messages in receipt checks and around. An existing
+// ledger row (even a retired one) always wins over the in-memory copy.
+function exchangeRows(session: Session, rows: RowSource, lo: number, hi: number, tail: boolean): SearchRow[] | null {
+    const stored = rows.byRefRange(session.id, lo, hi);
+    const current = tail ? session.transient?.pluginMessages?.original : undefined;
+    if (!stored || !current?.length) return stored;
+    const present = new Set(stored.map(row => row.refNum));
+    const refs = session.state.messageRefs;
+    const result = [...stored];
+    let seq = stored.reduce((max, row) => Math.max(max, row.seq), 0);
+    for (const m of current) {
+        const ref = refs.byRaw[m.id];
+        if (!ref || refs.byRef?.[ref] !== m.id) continue;
+        const n = Number(ref.slice(1));
+        if (n < lo || n > hi || present.has(n)) continue;
+        result.push({ seq: ++seq, refNum: n, role: m.role, kind: m.contentType, retired: false, content: JSON.stringify(m) });
+        present.add(n);
+    }
+    return result;
+}
+
+// Inspect the same bounded ledger interval for both keyword hits and around.
+// A receipt can have stricter readers than the words in the chat.
+function readExchange(
+    rows: SearchRow[], state: CompressionState, s: SearchV2Settings, ts: TombstoneSet | null,
+    ledger: ReadersLedgerIndex | null, turnAud: TurnAudience | null,
+) {
+    const refs = state.messageRefs;
+    const texts = new Map<number, string>();
+    const status = new Map<number, string>();
+    const originals = new Map<number, number>();
+    const tools: CoreMessage[] = [];
+    for (const row of rows) {
+        const ref = row.refNum;
+        if (ref === null || texts.has(ref)) continue;
+        let m: CoreMessage;
+        try { m = JSON.parse(row.content) as CoreMessage; } catch { continue; }
+        if (typeof m?.text === "string") texts.set(ref, m.text);
+        if (m?.role === "assistant" && m.contentType === "tool-call" && m.toolName === "im_send") status.set(ref, "发送未核实");
+        if (!row.retired && m?.toolCallId && refs.byRef?.[mref(ref)] === m.id) tools.push(m);
+    }
+    for (const [ref, { ack, status: outcome }] of imSendEvidence(tools, refs, ts)) {
+        const receipt = refs.byRaw[ack.id]!;
+        const refNum = Number(receipt.slice(1));
+        if (turnAud && !isRowAllowedForAudience(resolveRowReaders({ refNum, rawId: ack.id, rawText: ack.text }, ledger, s), turnAud)) continue;
+        const call = Number(ref.slice(1));
+        status.set(call, outcome === "sent" ? `已发，回执 ${receipt}` : `当时待放行，后续未核实，回执 ${receipt}`);
+        originals.set(refNum, call);
+    }
+    return { texts, status, originals };
+}
+
+// A single date over a whole excerpt can backdate later replies. Unknown
+// times also break a run instead of inheriting a neighbour's clock.
+function stampDates(lines: string[], dates: Array<string | null>): string | null {
+    if (dates.every(d => d === dates[0])) return dates[0] ?? null;
+    for (const [i, date] of dates.entries()) {
+        if (i === 0 || date !== dates[i - 1]) lines[i] = `〔${date ?? "时间不明"}〕\n${lines[i]}`;
+    }
+    return null;
+}
+
 /** The search: null = cannot serve (caller falls back to the old path). */
 async function executeSearchContextV2(
     args: Record<string, unknown>,
@@ -1011,7 +1091,21 @@ async function executeSearchContextV2(
             return null;
         };
     }
+    // Read evidence only for the few visible self lines left after ranking
+    // and clipping. Neither the ranking nor the original text budget changes.
+    const known = new Map<number, string | undefined>();
+    const statusOf = (ref: number) => {
+        if (known.has(ref)) return known.get(ref);
+        const got = exchangeRows(session, opts.rows, Math.max(0, ref - AROUND_SPAN), ref + AROUND_SPAN, settings.includeUnfoldedTail);
+        if (!got) return undefined;
+        const live = got.filter(r => !r.retired && (r.kind === "tool-call" || r.kind === "tool-result")).sort((a, b) => a.seq - b.seq);
+        const { status } = readExchange(live, state, settings, ts, ledger, turnAud);
+        for (const [id, label] of status) if (label !== "发送未核实") known.set(id, label);
+        known.set(ref, status.get(ref));
+        return known.get(ref);
+    };
     const text = renderSearch(query, limit, corpus, state, settings, {
+        statusOf: opts.aroundOn ? statusOf : undefined,
         aroundOn: opts.aroundOn === true,
         dates,
         dateHeaderOfRef,
@@ -1033,7 +1127,7 @@ export function renderSearch(
     corpus: Corpus,
     state: CompressionState,
     s: SearchV2Settings,
-    opts: { aroundOn?: boolean; dates?: SearchDateNoter | null; dateHeaderOfRef?: (refNum: number) => string | null; filteredNote?: string } = {},
+    opts: { aroundOn?: boolean; statusOf?: (ref: number) => string | undefined; dates?: SearchDateNoter | null; dateHeaderOfRef?: (refNum: number) => string | null; filteredNote?: string } = {},
 ): { out: string; hits: number; edge: number; summaries: number; units: number } {
     const dates = opts.dates ?? null;
     const docs = corpus.windows;
@@ -1102,7 +1196,8 @@ export function renderSearch(
     prepared.forEach((x, i) => {
         const len = lens[i]!;
         if (len <= 0) return;
-        cuts.push({ x, cut: cutExcerpt(x.w, x.hits, len, x.nat, p, x.c.tf, dates) });
+        const literal = opts.aroundOn && cuts.length === 0 ? foldSameLength(q.trim()) : "";
+        cuts.push({ x, cut: cutExcerpt(x.w, x.hits, len, x.nat, p, x.c.tf, dates, literal) });
     });
     // what the budget leaves goes to the reply right after a hit (the next
     // line of the same chat, said by someone else): a question shows its answer
@@ -1121,6 +1216,7 @@ export function renderSearch(
             k.cut.noteHits += noted.hits;
             k.cut.text += `\n${noted.hits > 0 ? noted.text + piece.slice(core) : piece}`;
         } else k.cut.text += `\n${piece}`;
+        k.cut.lines.push({ ref: nx.ref, speaker: nx.speaker });
         k.cut.refHi = Math.max(k.cut.refHi, nx.ref);
         left -= piece.length + 1;
     }
@@ -1130,15 +1226,25 @@ export function renderSearch(
     let tip: { ref: number; mark: string; block: string } | null = null;
     for (const { x, cut } of cuts) {
         n++;
-        tip ??= { ref: cut.refLo, mark: cut.mark, block: x.w.blockId };
+        tip ??= { ref: cut.aroundRef, mark: cut.mark, block: x.w.blockId };
         const span = cut.refLo === cut.refHi ? mref(cut.refLo) : `${mref(cut.refLo)}–${mref(cut.refHi)}`;
         const up = topParent(parents, x.w.blockId);
         const upNote = up ? `（已折进 ${up}）` : "";
         // fork（日期 / 11-27）：includeDateHeader 开着时在命中头行前置 UTC+9 发生日期（YYYY-MM-DD HH:mm / YYYY-MM-DD）；关着时逐字节同旧版
-        const dateHead = opts.dateHeaderOfRef ? opts.dateHeaderOfRef(cut.refLo) : null;
+        let dateHead = opts.dateHeaderOfRef?.(cut.refLo) ?? null;
+        const lines = cut.text.split("\n");
+        if (opts.statusOf && lines.length === cut.lines.length) {
+            const labels = cut.lines.map((l, i) => lines[i] && l.speaker === s.selfName ? opts.statusOf!(l.ref) : undefined);
+            if (labels.some(Boolean)) {
+                for (const [i, line] of lines.entries()) {
+                    if (line) lines[i] = `${mref(cut.lines[i]!.ref)} ${labels[i] ? `〔${labels[i]}〕` : ""}${line}`;
+                }
+                if (opts.dateHeaderOfRef) dateHead = stampDates(lines, cut.lines.map(l => opts.dateHeaderOfRef!(l.ref)));
+            }
+        }
         const missNote = useNear && x.c.miss ? `（「${charsAt(p, x.c.miss).join("」「")}」没对上）` : "";
         const head = `[${n}] ${dateHead ? `${dateHead} · ` : ""}${x.w.blockId} · ${laneTitle(x.w)} · ${span}${upNote}${missNote}`;
-        items.push(`${head}\n${cut.text.split("\n").map((l) => `  ${l}`).join("\n")}`);
+        items.push(`${head}\n  ${lines.join("\n").replaceAll("\n", "\n  ")}`);
     }
     // summary path
     const compiled = compileSettings(s);
@@ -1298,10 +1404,10 @@ export function executeSearchAround(
     const around = typeof args.around === "string" ? args.around.trim() : "";
     const m = /^m0*(\d+)$/.exec(around);
     if (!m) return toolFail(`[search_context 没执行：around 要填结果里的 m 编号，比如 "m12345"]`);
-    const target = Number(m[1]);
+    let target = Number(m[1]);
     const lo = Math.max(0, target - AROUND_SPAN);
     const hi = target + AROUND_SPAN;
-    const got = rows.byRefRange(session.id, lo, hi);
+    const got = exchangeRows(session, rows, lo, hi, settings.includeUnfoldedTail);
     if (got === null) return null;
     // fork（G2 终审 I1）：看得到的编号 = 有活行的，或被某个块盖住的（decompress 够得着的那些）。
     // 只剩旧一代、又没有块盖住的行（会话已经不带它们，比如被拿掉的消息）不给看，编号本身也答「没有」。
@@ -1315,7 +1421,7 @@ export function executeSearchAround(
     const audOpts = { ownerIds: settings.ownerIds, ownerLabels: settings.ownerLabels, headPatterns: settings.headPatterns };
     const ledger = loadReadersLedger(settings.readersLedgerDir ?? rt.readersLedgerDir, audOpts);
     const enforceAud = settings.enforceAudience || rt.enforceAudience === true || ledger !== null || args.__audience !== undefined;
-    const turnAud = enforceAud
+    const turnAud = (enforceAud || settings.includeUnfoldedTail)
         ? resolveCurrentTurnAudience(session, undefined, { ...audOpts, ledger, explicitAudience: args.__audience })
         : null;
     const byRef = session.state.messageRefs?.byRef ?? {};
@@ -1324,24 +1430,18 @@ export function executeSearchAround(
     const c = compileSettings(s);
     const labels = new Map<string, string>();
     const byRefMap = new Map<number, CorpusMessage>();
-    const rawTextMap = new Map<number, string>();
+    const orderedRows = got.filter(r => !r.retired || r.refNum === null || !liveHere.has(r.refNum)).sort((a, b) => a.seq - b.seq);
+    const { texts, status, originals } = readExchange(orderedRows, session.state, s, ts, ledger, turnAud);
     // seq order: her visible text right after a desk message joins the desk
     const follow: { follow: FollowLane | null } = { follow: null };
-    for (const row of [...got].sort((a, b) => a.seq - b.seq)) {
-        if (row.retired && row.refNum !== null && liveHere.has(row.refNum)) continue;
-        if (row.refNum !== null && !rawTextMap.has(row.refNum)) {
-            try {
-                const pj = JSON.parse(row.content) as { text?: unknown };
-                if (typeof pj?.text === "string") rawTextMap.set(row.refNum, pj.text);
-            } catch { /* ignore */ }
-        }
+    for (const row of orderedRows) {
         const msg = classifyRow(row, s, c, labels);
         applyFollow(follow, msg, c.ownerLabels);
         if (!msg) continue;
         if (!reachable(msg.ref)) continue; // G2 终审 I1（分道照旧按全部行走，和语料一样）
         const refStr = mref(msg.ref);
         const rawId = byRef[refStr] ?? null;
-        const rawTxt = rawTextMap.get(msg.ref) ?? msg.lines.map((l) => l.text).join("\n");
+        const rawTxt = texts.get(msg.ref) ?? msg.lines.map((l) => l.text).join("\n");
         if (isTombstoneHit(ts, { ref: refStr, refNum: msg.ref, msgId: rawId, text: rawTxt })) {
             if (msg.ref === target) return toolOk(`（${mref(target)} 已撤回或删除，不再显示。）`);
             continue;
@@ -1357,10 +1457,14 @@ export function executeSearchAround(
         if (!prev || (!prev.live && msg.live)) byRefMap.set(msg.ref, msg);
         else if (prev.live === msg.live) for (const l of msg.lines) if (!prev.lines.some((x) => x.text === l.text && x.speaker === l.speaker)) prev.lines.push(l);
     }
+    // Only follow a receipt if the original was independently visible.
+    const original = originals.get(target);
+    if (original !== undefined && byRefMap.has(original)) target = original;
     const center = byRefMap.get(target);
     if (!center) return toolOk(`（${mref(target)} 不是对话或看过的东西（可能是工具回执或想法），没有前后可看；换一个结果里的 m 编号。）`);
     const lane = center.lane;
-    const refs = [...byRefMap.keys()].filter((r) => byRefMap.get(r)!.lane === lane).sort((a, b) => a - b);
+    // The map was populated in ledger order. A stable m number can survive a rewrite.
+    const refs = [...byRefMap.keys()].filter((r) => byRefMap.get(r)!.lane === lane);
     const lineOf = (r: number): string => byRefMap.get(r)!.lines.map((l) => `${r === target ? "→ " : ""}${mref(r)} ${l.speaker ? `${l.speaker}：` : ""}${l.text}`).join("\n");
     const ci = refs.indexOf(target);
     const chosen = new Set<number>([target]);
@@ -1381,11 +1485,12 @@ export function executeSearchAround(
         }
         if (!progressed && used >= AROUND_MAX_CHARS - 20) break;
     }
-    let body = [...chosen].sort((a, b) => a - b).map(lineOf).join("\n");
+    const ordered = refs.filter(r => chosen.has(r));
+    let lines = ordered.map(lineOf);
     // fork（日期，D5）：前后的对话（中心那一路是 talk 才标）每行用自己的锚点加注记；超长要截的不标（截法按原话算）
     let datesLegend = "";
     let noted = false;
-    if (fishDateNotesWanted() && center.kind === "talk" && body.length <= AROUND_MAX_CHARS) {
+    if (fishDateNotesWanted() && center.kind === "talk" && used <= AROUND_MAX_CHARS) {
         const dn = openSearchDateNoter(session.id, session.state, rows, ext);
         if (dn) {
             const notedLine = (r: number): string => byRefMap.get(r)!.lines.map((l) => {
@@ -1393,32 +1498,58 @@ export function executeSearchAround(
                 const nl = dn.line(null, lt, r, l.speaker, lt.length, Number.MAX_SAFE_INTEGER, l.noDates === true);
                 return `${r === target ? "→ " : ""}${mref(r)} ${nl.text}`;
             }).join("\n");
-            const nb = [...chosen].sort((a, b) => a - b).map(notedLine).join("\n");
+            const nb = ordered.map(notedLine);
             datesLegend = dn.legend();
             dn.done();
-            if (datesLegend) { body = nb; noted = true; }
+            if (datesLegend) { lines = nb; noted = true; }
         }
     }
-    if (body.length > AROUND_MAX_CHARS && !noted) body = `${safeSlice(body, 0, AROUND_MAX_CHARS)}……`;
+    // A target longer than the budget is always the only selected message.
+    if (used > AROUND_MAX_CHARS) lines[0] = `${safeSlice(lines[0]!, 0, AROUND_MAX_CHARS)}……`;
     const query = typeof args.query === "string" ? args.query.trim() : "";
     if (query) {
         const hubs = new Set(s.hubs.map((h) => foldSameLength(h)));
-        for (const u of queryUnits(foldSameLength(query))) {
-            if (u.single && hubs.has(u.surfaces[0]!)) continue;
-            const mk = noted ? markFirstOutside(body, u.surfaces[0]!) : markFirst(body, u.surfaces[0]!);
-            if (mk !== body) { body = mk; break; }
+        const folded = foldSameLength(query);
+        const units = queryUnits(folded).filter(u => !u.single || !hubs.has(u.surfaces[0]!));
+        const mark = noted ? markFirstOutside : markFirst;
+        // Keep the reference intact, even when the query contains its digits.
+        const highlight = (i: number, needle: string): boolean => {
+            const line = lines[i]!;
+            const start = line.indexOf(" ", line.startsWith("→ ") ? 2 : 0) + 1;
+            const text = line.slice(start);
+            const marked = mark(text, needle);
+            if (marked === text) return false;
+            lines[i] = line.slice(0, start) + marked;
+            return true;
+        };
+        if (units.length && !highlight(ordered.indexOf(target), folded)) {
+            for (const u of units) if (lines.some((_, i) => highlight(i, u.surfaces[0]!))) break;
         }
     }
-    const label = center.laneLabel;
+    const speaker = lane.startsWith("qq:private:") && center.lines.length === 1 ? center.lines[0]!.speaker : "";
+    const label = speaker === s.selfName || speaker === s.ownerName
+        ? `${center.laneLabel}，中心行标注「${speaker}」` : center.laneLabel;
+
+    const delivery = status.get(target);
+    const evidence = delivery ? `，im_send ${delivery === "发送未核实" ? "调用，未核实发出" : delivery}` : "";
+    let annotated = false;
+    for (const [i, r] of ordered.entries()) {
+        const label = status.get(r);
+        if (r === target || !label) continue;
+        lines[i] = lines[i]!.replace(/^m\d+ /, `$&〔${label}〕`);
+        annotated = true;
+    }
     let aroundDate = "";
     if (settings.includeDateHeader) {
         const tz = fishDateNotesTz();
         const occ = openOccLookup(session.id, session.state, rows, ext);
-        const dt = formatOccWhenHeader(occ.whenOf(target), tz);
-        if (dt) aroundDate = `${dt} · `;
+        const dates = ordered.map(r => formatOccWhenHeader(occ.whenOf(r), tz));
+        const header = stampDates(lines, dates);
+        if (header) aroundDate = `${header} · `;
+        else if (dates.some(Boolean)) annotated = true;
     }
-    // G2 复核 F6：有注记时正文会比 ${AROUND_MAX_CHARS} 字长（括号是加上去的），头行照实说；没有注记时这一行逐字节不变
-    return toolOk(`${mref(target)} 前后（${aroundDate}${label}，同一处的，最多 ${AROUND_MAX_CHARS} 字${noted ? "，日期括号另算" : ""}）：\n${body}${datesLegend ? `\n${datesLegend}` : ""}`);
+    const extra = annotated ? "，时间与回执标注另算" : "";
+    return toolOk(`${mref(target)} 前后（${aroundDate}${label}${evidence}，同一处的，最多 ${AROUND_MAX_CHARS} 字${noted ? "，日期括号另算" : ""}${extra}）：\n${lines.join("\n")}${datesLegend ? `\n${datesLegend}` : ""}`);
 }
 
 // ------------------------------------------------------------ dispatch

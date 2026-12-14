@@ -322,7 +322,7 @@ function collectDecompressLeafItems(
     for (const m of sourceMsgs) msgById.set(m.id, m);
 
     // Optional SQLite row lookup for covered ref span when messages left the live window
-    let rowByRefNum = new Map<number, { role: string; kind: string; text: string; rawContent: string }>();
+    const rowByRefNum = new Map<number, { role: string; contentType: string; text: string; toolName?: string }>();
     let minRef = Infinity;
     let maxRef = -Infinity;
     for (const rawId of block.effectiveMessageIds ?? []) {
@@ -348,7 +348,7 @@ function collectDecompressLeafItems(
                     if (kind === "reasoning" || role === "system") continue;
                     const txt = typeof parsed.text === "string" ? parsed.text : "";
                     if (!txt) continue;
-                    rowByRefNum.set(r.refNum, { role, kind, text: txt, rawContent: r.content });
+                    rowByRefNum.set(r.refNum, { role, contentType: kind, text: txt, toolName: parsed.toolName });
                 } catch {
                     /* ignore unparseable row */
                 }
@@ -362,24 +362,16 @@ function collectDecompressLeafItems(
         const ref = byRaw[rawId] ?? byRaw[baseId] ?? null;
         const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
         const refNum = rm ? Number(rm[1]) : null;
-        const liveMsg = msgById.get(rawId) ?? msgById.get(baseId);
-        if (liveMsg) {
-            if (liveMsg.contentType === "reasoning" || liveMsg.role === "system") continue;
-            const txt = liveMsg.text ?? "";
-            if (!txt) continue;
-            const label = liveMsg.contentType === "tool-call"
-                ? `[${ref ?? rawId}] assistant tool_call ${liveMsg.toolName ?? ""}: ${txt}`
-                : liveMsg.contentType === "tool-result"
-                    ? `[${ref ?? rawId}] tool_result ${liveMsg.toolName ?? ""}: ${txt}`
-                    : `[${ref ?? rawId}] ${liveMsg.role}: ${txt}`;
-            rawCandidates.push({ ref, refNum, rawId, role: liveMsg.role, rawText: txt, rendered: label });
-            continue;
-        }
-        const stRow = refNum !== null ? rowByRefNum.get(refNum) : undefined;
-        if (stRow) {
-            const label = `[${ref ?? `m${String(refNum).padStart(5, "0")}`}] ${stRow.role}: ${stRow.text}`;
-            rawCandidates.push({ ref, refNum, rawId, role: stRow.role, rawText: stRow.text, rendered: label });
-        }
+        const msg = msgById.get(rawId) ?? msgById.get(baseId) ?? (refNum !== null ? rowByRefNum.get(refNum) : undefined);
+        if (!msg || msg.contentType === "reasoning" || msg.role === "system") continue;
+        const txt = msg.text ?? "";
+        if (!txt) continue;
+        const label = msg.contentType === "tool-call"
+            ? `[${ref ?? rawId}] assistant tool_call ${msg.toolName ?? ""}: ${txt}`
+            : msg.contentType === "tool-result"
+                ? `[${ref ?? rawId}] tool_result ${msg.toolName ?? ""}: ${txt}`
+                : `[${ref ?? rawId}] ${msg.role}: ${txt}`;
+        rawCandidates.push({ ref, refNum, rawId, role: msg.role, rawText: txt, rendered: label });
     }
 
     // Fallback: parse cached.full.text into message entries if neither liveMsgs nor SQLite rows resolved

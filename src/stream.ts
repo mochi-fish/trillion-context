@@ -7,6 +7,10 @@ import { type Session, cacheBlockContent, markDirty, residentPressure, scrubTurn
 import { COMPRESS_TOOL_NAME, parseCompressInput, ABSORB_TOOL_NAME, type ParsedRange } from "./compress-tool.js";
 import { effectiveAbsorbConfig, executeAbsorb, isProxyToolFor } from "./absorb.js";
 import { executeSearchContextTarget, resolveDecompress } from "./decompress-shared.js";
+import { anchorImQuotes } from "./fish/im-sources.js";
+import { effectiveFishRuntime } from "./fish/runtime-state.js";
+import { loadTombstones } from "./fish/tombstones.js";
+import { effectiveSearchV2 } from "./search-v2.js";
 import { ONE_CALL_HINT } from "acp-kernel";
 import { adoptContentStore, contentStoreOf, ccrEnabled, drainPendingRetrievals, executeRetrieve, retrieveToolName } from "./store.js";
 import { recordThreadTail } from "./server/thread-tracking.js";
@@ -1230,6 +1234,15 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
         {
             const view = ctx.compressMessages ?? ctx.messages;
             const byRaw = res.state.messageRefs?.byRaw;
+            if (ctx.session.meta.activePack === "fish" || ctx.session.meta.activePack === "companion") {
+                const messages = new Map(view.map(m => [m.id, m]));
+                const tombstones = loadTombstones(effectiveFishRuntime(ctx.session, ctx.config).tombstonesDir ?? effectiveSearchV2(ctx.session)?.tombstonesDir);
+                for (const b of res.state.blocks) {
+                    if (beforeSummaries.get(b.blockId) !== b.summary) {
+                        b.summary = anchorImQuotes(b.summary, b.effectiveMessageIds, messages, res.state.messageRefs, tombstones);
+                    }
+                }
+            }
             const pathEnv = hostImagePathsOn(ctx.config) ? hostImagePathEnv() : undefined;
             const noPath = pathEnv ? hostImageNoPathMap(ctx.session, view, pathEnv) : undefined;
             if (noPath) hostImageNoPath = new Map(noPath);
