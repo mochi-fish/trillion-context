@@ -1412,6 +1412,12 @@ For each request, the proxy resolves the settings by longest-URL-prefix match (t
 
 ### CompressSettings fields
 
+#### `emptyTurnPolicy`
+
+Choose `default` (the default) or `allow_after_tool`. The proxy handles streaming replies from DSH plugins. With `allow_after_tool` a clean thinking-only stop after a completed tool result in the current user turn can finish without a retry. With no completed tool, an eligible empty stop can retry once. This policy allows another empty stop to finish cleanly. Truncated streams and render-tag loops are separate failures. This setting controls the proxy. If no content blocks remain after filtering, the DSH OpenAI-compatible adapter may still report `EMPTY_RESPONSE` and the host may retry.
+
+With the default policy, an exhausted empty-turn retry on chat streams uses `compat.streamErrorShape`. The default `protocol` emits an error frame. Explicit `completion` renders the error as ordinary reply text, which can enter chat history. Only the upstream retry copy gets the continuation nudge. Stored user text is unchanged.
+
 #### `modelContextLimit`
 
 - **Type:** `number | string`

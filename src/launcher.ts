@@ -5772,7 +5772,9 @@ export async function ensureProxyRunning(
             const stale = !isProxyInstanceFile(inst) || !isPidAlive(inst.pid);
             if (stale) {
                 const preferredOrigin = proxyOrigin(opts.host, port);
-                const info = await fetchHealthInfo(preferredOrigin);
+                // This listener may belong to a draining predecessor. Keep
+                // its socket out of the pool used for the new child's tools.
+                const info = await fetchHealthInfo(preferredOrigin, { noKeepAlive: true });
                 if (info?.ok && child.pid !== undefined && info.pid === child.pid) {
                     settleZonePort(port);
                     startOwnerHeartbeat(preferredOrigin, watchPid);

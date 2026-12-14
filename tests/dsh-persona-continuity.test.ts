@@ -30,7 +30,8 @@ import { createHash } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { defaultConfig } from "acp-kernel";
+import { createCore, defaultConfig } from "acp-kernel";
+import { anthropicToCore } from "acp-kernel/wire";
 import { startServer } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { prefixAffinity } from "../src/prefix-affinity.ts";
@@ -63,8 +64,8 @@ const REVIEW_SYSTEM = "You are the final authorization reviewer for exactly one 
 const forkKey = (conv: string, system: string): string =>
     `${conv}|sub:${createHash("sha256").update(system, "utf8").digest("hex").slice(0, 16)}`;
 
-const msgs = (n: number, tag = "main"): { role: string; content: string }[] =>
-    Array.from({ length: n }, (_, i): { role: string; content: string } => ({
+const msgs = (n: number, tag = "main"): { role: "user" | "assistant"; content: string }[] =>
+    Array.from({ length: n }, (_, i): { role: "user" | "assistant"; content: string } => ({
         role: i % 2 === 0 ? "user" : "assistant",
         content: `${tag}-${i + 1}-` + "z".repeat(6000),
     }));
@@ -165,13 +166,15 @@ test("live twin: same corpus through resolveSessionOrder — every row lands on 
 // ---------------------------------------------------------------------------
 // e2e rigs (openai + anthropic lanes), mirroring dsh-persona-fingerprint.
 // ---------------------------------------------------------------------------
-type Rig = { proxyPort: number; upstreamPort: number; proxy: http.Server; upstream: http.Server };
+type Rig = { proxyPort: number; upstreamPort: number; proxy: http.Server; upstream: http.Server; lastBody: () => string };
 
 async function startRig(): Promise<Rig> {
+    let lastBody = "";
     const upstream = http.createServer((req, res) => {
         let b = "";
         req.on("data", (c: Buffer) => (b += c.toString("utf8")));
         req.on("end", () => {
+            lastBody = b;
             res.writeHead(200, { "content-type": "application/json" });
             res.end(JSON.stringify({
                 id: "chatcmpl-1",
@@ -218,7 +221,7 @@ async function startRig(): Promise<Rig> {
         mitm: { enabled: false, domains: [] },
     } as ProxyOptions);
     await once(proxy, "listening");
-    return { proxyPort: (proxy.address() as { port: number }).port, upstreamPort, proxy, upstream };
+    return { proxyPort: (proxy.address() as { port: number }).port, upstreamPort, proxy, upstream, lastBody: () => lastBody };
 }
 
 async function closeRig(rig: Rig): Promise<void> {
@@ -309,6 +312,73 @@ test("e2e openai lane #2241/#4438: model switch keeps the raw key (anchor migrat
         await r5.text();
         assert.equal(getSession(CONV).stats.requests, 3, "diverged history did NOT ride the raw key");
         assert.ok(peekSession(forkKey(CONV, SYSTEM_B)), "diverged + system change forks (conservative)");
+    } finally {
+        await closeRig(rig);
+    }
+});
+
+test("dsh #6: only a unique, complete conversation prefix can keep a derived lane across prompt edits", () => {
+    const id = "dsh-sub";
+    const route = (history: unknown[], tag: string, host?: "dsh") =>
+        resolveSessionOrder(id, history, tag, MODEL, undefined, undefined, undefined, undefined, host).key;
+    resetSessionOrderForTest();
+    assert.equal(route(msgs(9, "other"), SYSTEM_A), id);
+    const first = route(msgs(9), SYSTEM_B, "dsh");
+    assert.equal(first, forkKey(id, SYSTEM_B));
+    const next = [...msgs(10), { role: "system", content: "budget" }, ...msgs(1, "new")];
+    assert.equal(route(next, "new notes", "dsh"), first);
+    const edited = [...next];
+    edited[4] = { role: "user", content: "different" };
+    assert.equal(route(edited, "different history", "dsh"), forkKey(id, "different history"));
+    assert.equal(route(next, "other client"), forkKey(id, "other client"));
+    assert.equal(route(next, "ambiguous", "dsh"), forkKey(id, "ambiguous"));
+    route(msgs(3, "short"), "short", "dsh");
+    assert.equal(route(msgs(9, "short"), "long", "dsh"), forkKey(id, "long"));
+});
+
+test("dsh #6: a copied transcript with disjoint host ids cannot take over a derived lane", () => {
+    resetSessionOrderForTest();
+    const id = "dsh-copy";
+    resolveSessionOrder(id, msgs(9, "other"), SYSTEM_A, MODEL);
+    const first = resolveSessionOrder(id, msgs(9), SYSTEM_B, MODEL).key;
+    const route = (tag: string, msg: string) => resolveSessionOrder(id, msgs(10), tag, MODEL,
+        undefined, undefined, [msg], key => key === first ? ["original"] : ["unrelated"], "dsh").key;
+    assert.equal(route("updated prompt", "original"), first);
+    assert.equal(route("copied transcript", "copy"), forkKey(id, "copied transcript"));
+});
+
+test("e2e dsh #6: an anthropic history already under |sub: keeps that session through repeated note changes", async () => {
+    const rig = await startRig();
+    const id = "dshc-derived-anthropic";
+    try {
+        const url = `http://127.0.0.1:${rig.proxyPort}/bili/http://127.0.0.1:${rig.upstreamPort}/v1/messages`;
+        const headers = { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": id };
+        const send = async (system: string, messages: unknown[]) => {
+            const body = JSON.stringify({ model: MODEL, max_tokens: 64_000, system: [{ type: "text", text: system }], messages });
+            const response = await fetch(url, { method: "POST", headers, body });
+            await response.text();
+            assert.equal(response.status, 200);
+        };
+        await send(SYSTEM_A, msgs(9, "other"));
+        await send(SYSTEM_B, msgs(9));
+        const lane = peekSession(forkKey(id, SYSTEM_B));
+        assert.ok(lane);
+        const summary = "fold retained after a note change, with enough text to pass the summary length gate";
+        const messages = anthropicToCore({ messages: msgs(9) }).msgs;
+        lane.state = createCore().applyCompression({
+            ranges: [{ startRef: "m00001", endRef: "m00004", summary }],
+            messages, state: lane.state, config: defaultConfig(200_000),
+        }).state;
+        assert.ok(lane.state.blocks.some((b) => b.active));
+        for (const n of [11, 13]) {
+            await send(SYSTEM_B + " note " + n, msgs(n));
+            assert.ok(rig.lastBody().includes(summary));
+            assert.ok(!rig.lastBody().includes("main-2-zzzz"));
+            assert.ok(rig.lastBody().includes("main-" + n + "-zzzz"));
+        }
+        assert.equal(lane.stats.requests, 3);
+        assert.equal(peekSession(id)?.stats.requests, 1);
+        assert.equal(peekSession(forkKey(id, SYSTEM_B + " note 11")), undefined);
     } finally {
         await closeRig(rig);
     }

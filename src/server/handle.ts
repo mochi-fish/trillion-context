@@ -1270,6 +1270,7 @@ async function handleRequest(
                           onSessionResolveEvent,
                           inboundMsgIds,
                           storedMsgIdsOf,
+                          "dsh",
                       ))
                   : (googleIdentity?.value ?? googleSignal))
             : protocol === "anthropic"
@@ -1304,6 +1305,7 @@ async function handleRequest(
                                onSessionResolveEvent,
                                inboundMsgIds,
                                storedMsgIdsOf,
+                               "dsh",
                            ))
                      : claudeAnthropicPersonaOrderApplies(req.headers) && opts.subagentSplit !== false
                        && !sideRequestLike && personaSystemText !== ""
@@ -1351,6 +1353,7 @@ async function handleRequest(
                           onSessionResolveEvent,
                           inboundMsgIds,
                           storedMsgIdsOf,
+                          "dsh",
                       )
                     : openaiIdentity?.value ?? openaiSignal)
               : codexTurn
@@ -1378,6 +1381,7 @@ async function handleRequest(
                           onSessionResolveEvent,
                           inboundMsgIds,
                           storedMsgIdsOf,
+                          "dsh",
                       )
                  : opts.stableSystemAnchor && pluginAgentHeader(req.headers) === undefined
                    // #1085: with anchoring on (plain-proxy mode only — see the

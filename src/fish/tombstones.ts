@@ -228,8 +228,15 @@ export function isTombstoneHit(
         }
         if (ts.sha256s.size > 0) {
             const body = text.replace(ACP_PREFIX_RE, "");
-            const digest = createHash("sha256").update(body, "utf8").digest("hex");
-            if (ts.sha256s.has(digest)) return true;
+            const withdrawn = (s: string) => ts.sha256s.has(createHash("sha256").update(s, "utf8").digest("hex"));
+            if (withdrawn(body)) return true;
+            // im_send stores JSON arguments, but a withdrawal can name the
+            // exact message body. Check before any display normalization.
+            if (body.trimStart().startsWith("{") && body.includes('"chat"')) {
+                let args;
+                try { args = JSON.parse(body); } catch { return false; }
+                if (typeof args.chat === "string" && [args.text_zh_cn, args.text].some(t => typeof t === "string" && withdrawn(t))) return true;
+            }
         }
     }
     return false;

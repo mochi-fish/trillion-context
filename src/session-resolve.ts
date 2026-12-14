@@ -293,7 +293,7 @@ function record(rawId: string, turns: NeutralTurn[], tagHash: string, model?: st
  *  zero-state `|sub:` child. Requests without stamped ids — or with an
  *  unavailable store view — take exactly the pre-change path.
  *
- *  `readStoredMsgIds` (#5719, LAST param): `(key) => readonly string[] | null`
+ *  `readStoredMsgIds` (#5719): `(key) => readonly string[] | null`
  *  — the recorded msg_ids for a conversation key (production:
  *  getStore().unifiedAllMessageIds — #5312's full historical id set, live AND
  *  retired rows, identity-only with no content hydration). Invoked AT MOST
@@ -301,7 +301,7 @@ function record(rawId: string, turns: NeutralTurn[], tagHash: string, model?: st
  *  hot path. null = store unavailable (latch-off / legacy epoch) →
  *  byte-evidence only.
  */
-export function resolveSessionOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null): SessionOrderResolution {
+export function resolveSessionOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh"): SessionOrderResolution {
     const list = Array.isArray(history) ? (history as unknown[]) : [];
     const turns = neutralTurns(list);
     // #5719: normalize the incoming stamped ids ONCE (malformed/absent →
@@ -500,6 +500,36 @@ export function resolveSessionOrder(rawId: string, history: unknown, personaTag?
         // three-segment form so distinct same-type runs never share a
         // compression session; empty degrades to the two-segment key.
         const laneKey = disc !== "" ? `${rawId}|sub:${fp16(tag)}:${fp16(disc)}` : `${rawId}|sub:${fp16(tag)}`;
+        // mochi-fish #6: the living DSH history may already own a derived
+        // key. Only reuse a unique full conversation prefix, never a partial
+        // match or a dispatch lane. Keep the session itself, including refs.
+        if (host === "dsh" && disc === "" && mainShaped(kinds) && !skeletons.has(laneKey)) {
+            const prefix = rawId + "|sub:";
+            let match: string | undefined;
+            for (const [key, prior] of skeletons) {
+                if (!key.startsWith(prefix) || !/^[a-f0-9]{16}$/.test(key.slice(prefix.length)) || !mainShaped(prior.kinds)) continue;
+                const depth = prior.kinds.filter((k) => !HARNESS_ROLES.has(k)).length;
+                if (depth < CONTINUATION_MIN_RUN || maxAlignedFragRun(kinds, incomingFrags, prior.kinds, prior.frags) !== depth) continue;
+                if (match !== undefined) {
+                    match = undefined;
+                    break;
+                }
+                match = key;
+            }
+            if (match !== undefined && inboundIds && readStoredMsgIds) {
+                // A copied transcript can match every fragment. Don't reuse
+                // the candidate if its known message ids contradict the host.
+                const stored = readStoredMsgIds(match);
+                if (stored?.length) {
+                    const known = new Set(stored);
+                    if (!inboundIds.some(id => known.has(id))) match = undefined;
+                }
+            }
+            if (match !== undefined) {
+                record(match, turns, tagHash, model ?? skeletons.get(match)?.model);
+                return { key: match, action: "reanchor", reason: "DSH prompt changed on a unique continuing persona history (#6)" };
+            }
+        }
         record(laneKey, turns, tagHash, model);
         return { key: laneKey, action: "derived-persona", reason: "persona text changed without continuing history — persona lane" };
     }
@@ -605,12 +635,12 @@ export function applyOrderSnapshot(entries: OrderSkeletonEntry[]): number {
  *  resolver is content-blind and keys by order+id with fragment guards,
  *  so those parameters are simply gone.
  *
- *  `msgIds` (#5719) and `readStoredMsgIds` (#5719) are deliberately the LAST
- *  parameters so every existing call site stays source-compatible; pass the
+ *  `msgIds` and `readStoredMsgIds` (#5719) remain optional. Pass the
  *  validated `biliMsgIds` array (src/msgid-pin.ts `incomingMsgIdsOf`) plus
  *  the unified-store msg_id lookup so the fork-exit rung can prove identity
  *  by sessionid+msgid when the byte-level evidence was destroyed in the same
- *  turn (#5517 compound failure). The lookup is invoked lazily, at most once. */
+ *  turn (#5517 compound failure). DSH may also check the one derived
+ *  candidate before reusing it (#6). */
 /** #5686 visibility seam (optional): observers of state-changing outcomes.
  *  Production used to discard everything but the key, so every fork
  *  (derived-*) and migration (reanchor) ran with zero durable trace — the
@@ -620,8 +650,8 @@ export function applyOrderSnapshot(entries: OrderSkeletonEntry[]): number {
  *  resolution. */
 type SessionResolveObserver = (rawId: string, r: SessionOrderResolution) => void;
 
-export function personaConversationOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, onResolve?: SessionResolveObserver, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null): string {
-    const res = resolveSessionOrder(rawId, history, personaTag ?? "", declaredModel, laneToken, laneDiscriminator, msgIds, readStoredMsgIds);
+export function personaConversationOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, onResolve?: SessionResolveObserver, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh"): string {
+    const res = resolveSessionOrder(rawId, history, personaTag ?? "", declaredModel, laneToken, laneDiscriminator, msgIds, readStoredMsgIds, host);
     if (onResolve !== undefined) {
         try {
             onResolve(rawId, res);

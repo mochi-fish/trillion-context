@@ -481,19 +481,68 @@ test("plugin chat retries a turn whose only visible output was an unclosed rende
     );
 });
 
-test("plugin chat emits an in-band error when the retry degenerates too", async () => {
+test("plugin chat emits a single protocol error when the retry degenerates too", async () => {
     const out: string[] = [];
     const refetch = () => Promise.resolve(streamOf([chatChunk({ role: "assistant" }), chatStop(), DONE]));
     await pipePluginChatWithStrip(streamOf(unclosedEchoTurn()), makeRes(out), "openai", makeSession(), undefined, refetch);
     const text = out.join("");
-    assert.ok(
-        text.includes("[ACP] stream error"),
-        "the client is told, rather than left with an empty turn the host never reports",
-    );
-    // The error block closes the turn for the client; the retry stream's own
-    // terminator still follows it, which the client ignores because it stopped at
-    // the error's.
-    assert.equal((text.match(/\[DONE\]/g) ?? []).length, 2, "the error's terminal, then the retry's trailing terminator");
+    assert.match(text, /"code":"stream_error"/);
+    assert.doesNotMatch(text, /\[ACP\] stream error/);
+    assert.equal((text.match(/\[DONE\]/g) ?? []).length, 1);
+});
+
+test("mochi-fish #7: stop consecutive changing render refs before a successful terminal or another retry", async () => {
+    const out: string[] = [];
+    let cancelled = false;
+    let n = 0;
+    let retries = 0;
+    const stream = new ReadableStream<Uint8Array>({
+        pull(controller) {
+            if (n === 80) return controller.close();
+            const frame = anthropicEchoOnlyTurn()[2]!.replace("m00155", "m" + (10000 + n++)).replace(TAG_CLOSE, TAG_CLOSE + " ");
+            controller.enqueue(new TextEncoder().encode(frame));
+        },
+        cancel() { cancelled = true; },
+    });
+    await pipePluginChatWithStrip(stream, makeRes(out), "anthropic", makeSession(), undefined, async () => { retries++; return null; });
+    assert.ok(cancelled && n <= 21, '20 stripped occurrences plus at most one prefetched delta');
+    assert.equal(retries, 0);
+    assert.match(out.join(""), /event: error\n.*"code":"stream_error"/);
+    assert.doesNotMatch(out.join(""), /message_stop|\[ACP\] stream error/);
+});
+
+test("mochi-fish #7: a short burst, real prose or tool input must not trigger the silent render guard", async () => {
+    const tags = Array.from({ length: 20 }, (_, i) => TAG_OPEN + "m" + (10000 + i) + TAG_CLOSE);
+    const chunks = tags.map(content => chatChunk({ content }));
+    for (const frames of [
+        [...chunks.slice(0, 19), chatChunk({ content: "visible" })],
+        [chatChunk({ content: "visible" }), ...chunks],
+        [chatChunk({ content: tags.join("") + "visible" })],
+    ]) {
+        const out: string[] = [];
+        let retries = 0;
+        await pipePluginChatWithStrip(streamOf([...frames, chatStop(), DONE]), makeRes(out), "openai", makeSession(),
+            undefined, async () => { retries++; return null; });
+        assert.equal(retries, 0, "real prose alongside completed tags cannot be an empty turn");
+        assert.match(out.join(""), /visible/);
+        assert.doesNotMatch(out.join(""), /stream_error/);
+    }
+    const args = JSON.stringify({ text: tags.join("") });
+    const call = chatChunk({ tool_calls: [{ index: 0, id: "x", type: "function", function: { name: "write", arguments: args } }] });
+    const out: string[] = [];
+    await pipePluginChatWithStrip(streamOf([call, ...chunks, chatStop("tool_calls"), DONE]), makeRes(out), "openai", makeSession());
+    assert.ok(out.join("").includes(call));
+    assert.doesNotMatch(out.join(""), /stream_error/);
+});
+
+test("mochi-fish #7: second empty Anthropic stop is a single native error, not another assistant message", async () => {
+    const out: string[] = [];
+    await pipePluginChatWithStrip(streamOf(anthropicEchoOnlyTurn()), makeRes(out), "anthropic", makeSession(),
+        undefined, async () => streamOf(anthropicEchoOnlyTurn()));
+    const text = out.join("");
+    assert.deepEqual(sseEvents(text).filter(e => ["error", "message_stop"].includes(e.event)).map(e => e.event), ["error"]);
+    assert.doesNotMatch(text, /\[ACP\] stream error/);
+
 });
 
 /** Parse the emitted SSE text back into {event, data} pairs (test-side only). */
@@ -521,7 +570,8 @@ function sseEvents(raw: string): { event: string; data: Record<string, unknown> 
 test("plugin chat (anthropic) #870: the in-band error block is well-formed at the next free index", async () => {
     const out: string[] = [];
     const refetch = () => Promise.resolve(streamOf(anthropicEchoOnlyTurn()));
-    await pipePluginChatWithStrip(streamOf(anthropicEchoOnlyTurn()), makeRes(out), "anthropic", makeSession(), undefined, refetch);
+    await pipePluginChatWithStrip(streamOf(anthropicEchoOnlyTurn()), makeRes(out), "anthropic", makeSession(), undefined, refetch,
+        undefined, undefined, undefined, undefined, undefined, { streamErrorShape: "completion" });
     const text = out.join("");
     assert.ok(text.includes("[ACP] stream error"), "#870 fired");
 

@@ -31,6 +31,8 @@
 # own inject list on these entries, merge manually in BOTH layers.
 - id: preset-standard
   inject: [trillionBasicCompactionPolicy]
+- id: preset-chat
+  inject: [trillionBasicCompactionPolicy]
 - id: preset-ptc
   inject: [trillionBasicCompactionPolicy]
 - id: preset-minimal

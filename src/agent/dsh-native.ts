@@ -2993,7 +2993,11 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // Tests drive registration explicitly via _spawnForTest — skip the wait
     // under NODE_TEST_CONTEXT (a mock apply() with no spawn armed would
     // otherwise burn the full 2s cap on every call).
-    if (process.env.NODE_TEST_CONTEXT === undefined) await registerArmed();
+    // A co-installed companion can start its own session before the host
+    // finishes activation. Share this bounded wait with it, never restart it.
+    const armed = process.env.NODE_TEST_CONTEXT === undefined ? registerArmed() : Promise.resolve();
+    ctx.on?.("trillion-context/tools-ready", () => armed);
+    await armed;
 }
 
 /** Test hook: reset the module-level registration lifecycle so suites can
