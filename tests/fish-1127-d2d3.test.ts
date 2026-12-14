@@ -633,6 +633,8 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
     assert.ok(dirRes.text.includes("子块目录"));
     assert.ok(dirRes.text.includes("b1（T1 · 2026-11-20"));
     assert.ok(dirRes.text.includes("b2（T1 · 2026-11-20"));
+    assert.ok(!dirRes.text.includes(b1.topic!) && !dirRes.text.includes(b1.summary), "a partially withdrawn child only lists visible metadata");
+    assert.ok(dirRes.text.includes(b2.summary), "a complete child still gets a preview");
     assert.ok(dirRes.text.includes("offset: 0, limit: 30"));
 
     // 2) Pagination on b3 (`offset: 0, limit: 1`) omits tombstoned m00002 (`DEAD_RECALL`) and paginates inline!
@@ -654,6 +656,20 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
     const grpB1 = resolveDecompress({ blockId: "b1", offset: 0, limit: 10 }, { core, config: cfg, messages: grpTurnMsgs, compressMessages: grpTurnMsgs, session, log: () => {} });
     assert.ok(grpB1.text.includes("0 条可见"));
     assert.ok(!grpB1.text.includes("桂花乌龙"));
+
+    // The directory and the page have the same reader. Only a complete child can show its whole-block text.
+    const mixed = { ...b1, directMessageIds: ["u1", "u3"], effectiveMessageIds: ["u1", "u3"] };
+    const seen = { ...b2, effectiveMessageIds: ["r", "u3"] };
+    session.state.blocks = [mixed, seen, b3];
+    const messages: CoreMessage[] = [{ id: "r", role: "assistant", contentType: "reasoning" }, ...grpTurnMsgs];
+    const mixedCtx = { core, config: cfg, messages, compressMessages: messages, session, log: () => {} };
+    const dir = resolveDecompress({ blockId: "b3" }, mixedCtx);
+    assert.ok(dir.text.includes("b1（T1") && dir.text.includes(b2.summary));
+    assert.ok(!dir.text.includes(mixed.topic!) && !dir.text.includes(mixed.summary));
+    const visible = resolveDecompress({ blockId: "b1", limit: 10 }, mixedCtx);
+    assert.ok(visible.text.includes("一起拼热红酒") && !visible.text.includes("桂花乌龙"));
+    seen.effectiveMessageIds = ["missing", "u3"];
+    assert.ok(!resolveDecompress({ blockId: "b3" }, mixedCtx).text.includes(b2.summary));
 
     // 4) Validate packs/fish.json v0.4.0 & manifest with decompressHierarchy=true
     const fishPackRaw = readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8");

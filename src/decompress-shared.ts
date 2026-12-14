@@ -313,7 +313,7 @@ function collectDecompressLeafItems(
     turnAud: TurnAudience | null,
     ledger: ReadersLedgerIndex | null,
     audOpts: { ownerIds?: readonly string[]; ownerLabels?: readonly string[]; headPatterns?: readonly string[] } | undefined,
-): { items: DecompressLeafItem[]; filteredCount: number } {
+): { items: DecompressLeafItem[]; filteredCount: number; complete: boolean } {
     const state = ctx.session.state;
     const byRaw = state.messageRefs?.byRaw ?? {};
     const byRef = state.messageRefs?.byRef ?? {};
@@ -345,7 +345,11 @@ function collectDecompressLeafItems(
                     const parsed = JSON.parse(r.content) as { role?: string; contentType?: string; text?: string; toolName?: string };
                     const role = parsed.role ?? r.role;
                     const kind = parsed.contentType ?? r.kind;
-                    if (kind === "reasoning" || role === "system") continue;
+                    if (kind === "reasoning" || role === "system") {
+                        // Known non-dialogue row. Keep its kind only, so it isn't mistaken for a missing message.
+                        rowByRefNum.set(r.refNum, { role, contentType: kind, text: "" });
+                        continue;
+                    }
                     const txt = typeof parsed.text === "string" ? parsed.text : "";
                     if (!txt) continue;
                     rowByRefNum.set(r.refNum, { role, contentType: kind, text: txt, toolName: parsed.toolName });
@@ -356,6 +360,7 @@ function collectDecompressLeafItems(
         }
     }
 
+    let complete = block.effectiveMessageIds.length > 0;
     const rawCandidates: Array<{ ref: string | null; refNum: number | null; rawId: string | null; role: string; rawText: string; rendered: string }> = [];
     for (const rawId of block.effectiveMessageIds ?? []) {
         const baseId = rawId.includes("#") ? rawId.slice(0, rawId.indexOf("#")) : rawId;
@@ -363,9 +368,12 @@ function collectDecompressLeafItems(
         const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
         const refNum = rm ? Number(rm[1]) : null;
         const msg = msgById.get(rawId) ?? msgById.get(baseId) ?? (refNum !== null ? rowByRefNum.get(refNum) : undefined);
-        if (!msg || msg.contentType === "reasoning" || msg.role === "system") continue;
-        const txt = msg.text ?? "";
-        if (!txt) continue;
+        if (msg?.contentType === "reasoning" || msg?.role === "system") continue;
+        if (!msg?.text) {
+            complete = false;
+            continue;
+        }
+        const txt = msg.text;
         const label = msg.contentType === "tool-call"
             ? `[${ref ?? rawId}] assistant tool_call ${msg.toolName ?? ""}: ${txt}`
             : msg.contentType === "tool-result"
@@ -421,7 +429,7 @@ function collectDecompressLeafItems(
         items.push({ ref: c.ref, refNum: c.refNum, rawId: c.rawId, text: c.rendered });
     }
 
-    return { items, filteredCount };
+    return { items, filteredCount, complete: complete && filteredCount === 0 };
 }
 
 export function resolveDecompress(
@@ -521,9 +529,11 @@ export function resolveDecompress(
                     hiddenChildren++;
                     continue;
                 }
-                const span = blockOccSpanOf(child, ctx.session.state, occ, tz, metaStamps);
+                // Topic and summary describe the whole child. Dates and counts can be scoped to visible rows.
+                const visible = check.complete ? child : { effectiveMessageIds: check.items.flatMap(item => item.rawId ? [item.rawId] : []) };
+                const span = blockOccSpanOf(visible, ctx.session.state, occ, tz, metaStamps);
                 const dateLabel = span.label ?? "日期未知";
-                const preview = sanitizeChildPreviewLine(child, ts);
+                const preview = check.complete ? sanitizeChildPreviewLine(child, ts) : "（仅部分原话可见，按子块号查看）";
                 childRows.push({
                     id: child.blockId,
                     line: `- ${child.blockId}（T${child.tier ?? 1} · ${dateLabel} · ${check.items.length} 条）：${preview}`,
