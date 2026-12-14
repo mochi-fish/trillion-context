@@ -1290,7 +1290,8 @@ export function renderSearch(
         if (content.length > 0 && p.missing.length === 0 && content.every((g) => !isStrong(corpus.index, g.df))) {
             const most = content.reduce((m, g) => Math.max(m, g.df), 0);
             return {
-                out: `「${q}」：这些字词到处都有（约 ${most} 处都沾得上），单靠它们分不出是哪一段，太宽了；加一个更具体的词（人名、地方、东西、数字）一起找。\n${NOT_FOUND_TAIL}`,
+                out: `「${q}」：这些字词到处都有（约 ${most} 处都沾得上），单靠它们分不出是哪一段，太宽了；加一个更具体的词（人名、地方、东西、数字）一起找。`
+                    + (s.includeUnfoldedTail ? "" : "\n" + NOT_FOUND_TAIL),
                 hits: 0,
                 edge,
                 summaries: 0,

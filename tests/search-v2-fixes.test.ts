@@ -392,6 +392,10 @@ test("H-1: a word everywhere is 太宽, not 没找到; hubs only is 太宽", () 
     const r = renderSearch("现在", 5, C, W.state, S).out;
     assert.match(r, /太宽/);
     assert.ok(!r.includes("在折起来的旧对话里没找到"), r);
+    assert.match(r, /只找了折起来的部分/);
+    const recent = renderSearch("现在", 5, C, W.state, { ...S, includeUnfoldedTail: true }).out;
+    assert.match(recent, /太宽/);
+    assert.doesNotMatch(recent, /只找了折起来的部分/);
     assert.match(renderSearch("兔 你 我", 5, C, W.state, S).out, /太宽/);
 });
 
