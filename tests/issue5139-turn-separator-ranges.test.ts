@@ -169,7 +169,14 @@ test("#5139: acp_status offers the full recoverable mass when the send view carr
 });
 
 test("#5139: post-compress internal re-request keeps offering everything around the new block", () => {
-    const fx = setupFixture(buildOriginal);
+    // Give rB a companion here. Once a block exists, prune removes orphan
+    // reasoning. A span across mid1 used to hide that loss by including
+    // rB numerically, even though the offer no longer saw it.
+    const fx = setupFixture(() => {
+        const messages = buildOriginal();
+        messages.splice(messages.findIndex((m) => m.id === "mid1"), 0, textMsg("replyB", "assistant", "Checking."));
+        return messages;
+    });
     assert.ok(fx.sendView.some((m) => isResponsesTurnSeparatorId(m.id)), "repro precondition: separator present in the round-1 send view");
 
     // A previous request's loop round folded the middle mass (mid1) — the
@@ -191,6 +198,8 @@ test("#5139: post-compress internal re-request keeps offering everything around 
     const live = liveCompressionRanges(ctx);
     assert.ok(live, "live recompute produced a verdict");
     assertEndpointsResolve("post-compress", live!.ranges, fx.refs);
+    const mid = refNum(fx.refs.mid1);
+    assert.ok(!live!.ranges.some((r) => spanCovers(r, mid, mid)), "the offer must not fold the middle block again");
     assert.ok(
         live!.ranges.some((r) => spanCovers(r, refNum(fx.refs.rB), refNum(fx.refs.rB))),
         `the reasoning mass right before the new block (rB) must stay offered: ${JSON.stringify(live!.ranges.map((r) => `${r.startRef}-${r.endRef}`))}`,

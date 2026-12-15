@@ -68,17 +68,17 @@ async function runCoveredRange(protectLatest = false, pairBoundary = false, unkn
 }
 
 test("preflight skips fully covered raw chunks and relaxes unusable normal ranges to fold a large recent result", async () => {
-    const { result, summaries, logs } = await runCoveredRange();
+    const { result, summaries, logs, session } = await runCoveredRange();
+    assert.ok(session.state.blocks.some((b) => b.blockId === "b1" && b.active && b.summary === SUMMARY));
     assert.equal(result.fitsWindow, true, JSON.stringify(result));
     assert.ok(result.compressedRanges > 0);
     assert.ok(summaries.join("").includes("LATEST_LARGE ".repeat(90000)), "the complete tool result, including the pair-expanded tail, must reach the summarizer");
     assert.ok(summaries.every((content) => content.length <= Math.floor(272000 * 0.6) * 4), "each summary input obeys the chunk budget");
     assert.ok(summaries.every((content) => !content.includes("HIDDEN_RAW")), "covered raw chunks must not be resummarized by raw ref");
     assert.ok(logs.some((message) => message.includes("relaxing soft protection")));
-    // #1372: the already-covered skip must leave a diagnosable trace carrying
-    // the kernel's verdict (previously silent; the behavioral guarantee that
-    // covered raw is never re-summarized is the HIDDEN_RAW check above).
-    assert.ok(logs.some((message) => message.includes("preview rejected") && message.includes("already covered")), logs.join("\n"));
+    // No recommendation spans the old block, so there should be no
+    // covered chunk to reject. The stale-offer case is pinned in #1372.
+    assert.ok(!logs.some((message) => message.includes("preview rejected") && message.includes("already covered")), logs.join("\n"));
 });
 
 test("preflight keeps hard-protected tools excluded after unusable normal ranges", async () => {

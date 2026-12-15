@@ -90,3 +90,24 @@ test("#1372: preflight names unresolvable nudge refs instead of reporting zero v
     assert.ok(logs.some((l) => l.includes("skipping range m99999:m99998") && l.toLowerCase().includes("absent")), `warn log must record the skip point (got: ${logs.join("\n")})`);
     assert.equal(session.state.blocks.filter((b) => b.active).length, 1, "no blocks created or destroyed");
 });
+
+test("#1372: a stale offer covering an existing block still reports the preview verdict", async () => {
+    const { core, config, messages, session } = makeOverflowFixture();
+    const ref = session.state.messageRefs.byRaw.covered!;
+    const logs: string[] = [];
+    const result = await preflightCompress({
+        core: {
+            ...core,
+            processTurn(input) {
+                const turn = core.processTurn(input);
+                if (turn.nudge) turn.nudge.compressibleRanges = [{ startRef: ref, endRef: ref, count: 1, tokens: 220000, toolPct: 0, textPct: 100 }];
+                return turn;
+            },
+        },
+        session, config, prompts: defaultPrompts, protocol: "responses",
+        url: "http://127.0.0.1:9/v1/chat/completions", headers: {}, model: "test",
+        log: (_level, message) => logs.push(message),
+    }, messages);
+    assert.equal(result.compressedRanges, 0);
+    assert.ok(logs.some((message) => message.includes("preview rejected") && message.includes("already covered")), logs.join("\n"));
+});

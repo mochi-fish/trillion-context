@@ -312,9 +312,8 @@ export function buildCompressibleRanges(
   // hosts leave holes in the ref map (compressed messages leave the array, refs
   // stay assigned) and insert mid-array summary nodes with fresh HIGH refs —
   // ref arithmetic fragments every range there and emits startRef > endRef
-  // pairs. Only a numbered-ref message physically skipped between two entries
-  // interrupts; unrefed/BLOCKED consume no slot. On dense append-only hosts the
-  // two rules coincide, so ranges are byte-identical to the old behavior.
+  // pairs. A synthetic summary or covered message always breaks the group.
+  // Other unrefed/BLOCKED messages remain transparent.
   let skipSinceCompressible = false;
   let skipSinceProtected = false;
   let msgIndex = -1;
@@ -330,13 +329,15 @@ export function buildCompressibleRanges(
 
   for (const msg of messages) {
     msgIndex++;
-    const ref = state.messageRefs.byRaw[msg.id];
-    if (!ref || ref === "BLOCKED") continue;
+    // prune inserts summaries after ref assignment. Skipping an unnumbered
+    // summary here would recommend a span that consumes the block on apply.
     if (isSyntheticOrPruned(msg, covered)) {
       skipSinceCompressible = true;
       skipSinceProtected = true;
       continue;
     }
+    const ref = state.messageRefs.byRaw[msg.id];
+    if (!ref || ref === "BLOCKED") continue;
 
     // Live checkpoint carriers (#335/#2663): a message rendering the summary
     // of a still-active block sits outside that block's coverage on purpose

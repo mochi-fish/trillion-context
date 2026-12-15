@@ -390,6 +390,54 @@ test("buildCompressibleRanges: synthetic (covered) summary node still splits ran
   assert.equal(ranges.compressible[1]!.endRef, "m00005");
 });
 
+test("recommendations keep a pruned summary between two fresh spans", () => {
+  const core = createCore();
+  const cfg = config({
+    compress: {
+      minCompressRange: 2000,
+      maxSummaryLength: 2000,
+      minSummaryLength: 1,
+    },
+  });
+  const messages = ["a", "b", "c", "d"].map((id) => msg(id, id.repeat(3000)));
+  const folded = core.applyCompression({
+    messages,
+    state: assignAll(messages),
+    config: cfg,
+    ranges: [{ startRef: "m00002", endRef: "m00003", summary: "earlier work" }],
+  });
+  assert.equal(folded.result.blocksCreated, 1);
+  const turn = core.processTurn({
+    messages,
+    state: folded.state,
+    config: cfg,
+    tokenCount: 5000,
+  });
+  const ranges = turn.nudge!.compressibleRanges;
+  assert.deepEqual(
+    ranges.map(({ startRef, endRef }) => [startRef, endRef]),
+    [
+      ["m00001", "m00001"],
+      ["m00004", "m00004"],
+    ],
+  );
+  const applied = core.applyCompression({
+    messages,
+    state: turn.state,
+    config: cfg,
+    ranges: ranges.map(({ startRef, endRef }) => ({
+      startRef,
+      endRef,
+      summary: "fresh work",
+    })),
+  });
+  assert.equal(applied.result.blocksCreated, 2);
+  assert.equal(
+    applied.state.blocks.find((b) => b.blockId === "b1")?.active,
+    true,
+  );
+});
+
 test("buildCompressibleRanges: protected groups segment by array adjacency too", () => {
   // A compressible message physically between two protected tool-calls splits
   // them (dense-host behavior preserved); a bare ref-map hole does not.

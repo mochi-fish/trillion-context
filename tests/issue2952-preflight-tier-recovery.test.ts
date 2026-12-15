@@ -38,7 +38,8 @@ function buildFixture(o: FixtureOpts) {
     config.preserveRecentTokens = 0;
     config.compress.minCompressRange = 100;
     const messages: CoreMessage[] = [
-        { id: "early", role: "user", contentType: "text", text: filler(500, "EARLY") },
+        // Clear the 200-token viability floor without borrowing text across a summary.
+        { id: "early", role: "user", contentType: "text", text: filler(1000, "EARLY") },
     ];
     for (let i = 0; i < o.blockCount; i++) {
         messages.push({ id: `u${i}`, role: "user", contentType: "text", text: filler(o.blockChars, `HISTU${i}`) });
