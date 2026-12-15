@@ -96,7 +96,7 @@ function lastUserMessageText(protocol: string, parsed: unknown): string | undefi
             : messages.at(-1);
         if (last?.role !== "user") return undefined;
         const content = protocol === "google" ? last.parts : last.content;
-        return textOfContent(Array.isArray(content) ? content.slice(-1) : content);
+        return textOfContent(Array.isArray(content) ? [content.at(-1)] : content);
     }
     for (let i = messages.length - 1; i >= 0; i--) {
         const m = messages[i];
