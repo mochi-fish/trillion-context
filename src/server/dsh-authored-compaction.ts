@@ -87,9 +87,8 @@ type WireProtocol = "openai" | "anthropic" | "responses";
  *  anthropic: the message event order CC's parser accepts (autoModeForge
  *  shape); responses: the codex prompt-forge body (a plain assistant message
  *  item — protocol-standard, codex-specific only in name). Returns null for
- *  any other protocol (caller falls through to the refusal — dsh speaks no
- *  Google wire, and an undecidable shape must never emit a malformed
- *  response). */
+ *  any other protocol. Google generation uses the local refusal because
+ *  the forged response formats below do not cover that wire. */
 export function buildDshCompactionForgeBody(
     protocol: WireProtocol,
     text: string,

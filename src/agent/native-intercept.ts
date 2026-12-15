@@ -15,7 +15,7 @@ import { mediaBytesOfWireBody } from "./media-bytes.js";
 import * as pfChannel from "./pf-channel.js";
 import { probeLiveness, type LivenessVerdict } from "../liveness.js";
 import { TRILLION_PASSTHROUGH_HEADER, CALIBRATED_TEXT_TOKEN_RATIO, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
-import { DSH_COMPACTION_MARKER_SNIFF, isDshCompactionCall } from "../server/dsh-compaction-guard.js";
+import { hasDshCompactionMarker, isDshCompactionCall } from "../server/dsh-compaction-guard.js";
 import { APIG_RESIGN_HEADER, APIG_RESIGN_CREDENTIAL_HEADER, APIG_RESIGN_SCHEME, clearSignedRefusal, encodeApigCredential, inboundSignedScheme, recordSignedRefusal, resignEnabled, resignPassthroughEnabled, signedRefusal } from "../apig-resign.js";
 import { containsOwnAdminPath, isOwnTunnelSegment } from "../own-route.js";
 
@@ -469,7 +469,7 @@ function outgoingHeadersOf(input: string | URL | Request, init?: RequestInit): R
 }
 
 /** #2592/#2709: client-side mirror of the passthrough lane's cheap ASCII
- *  prefilter — true when the dispatch body contains DSH_COMPACTION_MARKER_SNIFF
+ *  prefilter — true when the dispatch body contains a DSH compaction marker
  *  (the exact bytes the server sniffs; imported, not re-derived). A hit is NOT
  *  decisive (a conversation that merely quotes the directive matches too); the
  *  diverted request lands on the proxy's unattributed passthrough lane, where
@@ -483,7 +483,7 @@ function outgoingHeadersOf(input: string | URL | Request, init?: RequestInit): R
  *  input's own body (spec: init overrides), mirroring fetchMethodOf. */
 async function dshCompactionMarkerInBody(input: string | URL | Request, init?: RequestInit): Promise<boolean> {
     const text = await readableModelBodyText(input, init);
-    return text !== undefined && text.includes(DSH_COMPACTION_MARKER_SNIFF);
+    return text !== undefined && hasDshCompactionMarker(text);
 }
 
 /** #5686: readable plain-text form of a dispatch body for marker probing.
@@ -531,12 +531,8 @@ async function readableModelBodyText(input: string | URL | Request, init?: Reque
 
 /** #5686: which protocol wire shape this model URL speaks, for the
  *  client-side marker-DECISIVE check (isDshCompactionCall needs the wire
- *  family to know whether to read messages[] or input[]). chat/completions
- *  and bare /completions speak openai; /responses speaks responses; 
- *  /messages speaks anthropic (openai-compatible gateways included — both
- *  read messages[]). Google/custom wires are undecidable here and stay out
- *  of scope exactly like the server-side guard header rules (§PROTOCOL
- *  COVERAGE). */
+ *  family to know whether to read messages[], input[] or contents[]).
+ *  Only Google generation endpoints can produce a checkpoint, not countTokens. */
 function modelProtocolHintFromUrl(url: string): string | null {
     let pathname: string;
     try {
@@ -547,6 +543,7 @@ function modelProtocolHintFromUrl(url: string): string | null {
     if (pathname.includes("/chat/completions") || pathname.endsWith("/completions")) return "openai";
     if (pathname.includes("/responses")) return "responses";
     if (pathname.endsWith("/messages")) return "anthropic";
+    if (pathname.endsWith(":generatecontent") || pathname.endsWith(":streamgeneratecontent")) return "google";
     return null;
 }
 
@@ -1475,7 +1472,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // only legal outcome for THIS call class. Only a MARKER-DECISIVE
             // call refuses (final user message starts with COMPACTION_
             // INSTRUCTION via isDshCompactionCall — quoting the directive
-            // mid-body, Google/custom wires, and unreadable/stream bodies keep
+            // mid-body, custom wires, and unreadable/stream bodies keep
             // today's direct semantics exactly; fail-open per #2496/#4912).
             // Routed /bili/ dispatches are excluded — they still reach a bili
             // instance whose own guards (#2043 lane) handle the call with full
@@ -1489,7 +1486,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
                 isModelApiUrl(dispatchUrl)
             ) {
                 const bodyText = prep.outcome === "restored" ? prep.body : await readableModelBodyText(defaultInput, init);
-                if (bodyText !== undefined && bodyText.includes(DSH_COMPACTION_MARKER_SNIFF)) {
+                if (bodyText !== undefined && hasDshCompactionMarker(bodyText)) {
                     const hint = modelProtocolHintFromUrl(dispatchUrl);
                     if (hint !== null) {
                         let parsed: unknown;

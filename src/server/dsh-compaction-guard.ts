@@ -31,16 +31,10 @@
  * tracks Claude Code's system prompts (#970).
  *
  * PROTOCOL COVERAGE (#2360): the whitelist used to read openai/anthropic ONLY.
- * dsh's desktop lane speaks Responses (/v1/responses, /responses/compact), so
- * every compaction call on that wire hit the protocol check and returned
- * false BEFORE the marker was ever examined — the second AND-condition
- * failure after #2193's SHAPE fix (marker-decisive but protocol-blind, and
- * the pass-through stayed completely silent: no warn, no refusal, the exact
- * failure direction #2193 eliminated). All three lanes are now marker-
- * decisive with the same final-user-message rule; each wire contributes its
- * last role=user text (messages[] for openai/anthropic, input[] for
- * responses). Google's contents/parts shape stays out of scope — dsh speaks
- * no Google wire.
+ * The desktop lane also speaks Responses (/v1/responses, /responses/compact).
+ * DSH's pi-ai adapter sends Google contents[].parts[]. DeepSeek's
+ * Anthropic adapter merges adjacent user messages, so the appended
+ * directive can be the final block of one message.
  *
  * Deliberately unconditional (auto pressure, context-overflow recovery, and
  * manual /compact all send the same envelope — the traffic layer cannot tell
@@ -51,11 +45,19 @@
  * ("step compaction failed: <message>; continuing the turn").
  */
 
-/** Stable opening sentence of dsh's COMPACTION_INSTRUCTION template
+/** Opening sentence of the older DSH COMPACTION_INSTRUCTION template
  * (verbatim from @deepseek-ai/dsh-compaction-basic, tracked per dsh release
  * like MAIN_SYSTEM_PREFIXES tracks Claude Code's system prompts, #970). */
 export const DSH_COMPACTION_INSTRUCTION_PREFIX =
     "You are now acting as a compaction engine for this AI coding assistant";
+
+// dsh-compaction-basic 0.2.3-alpha.4 and 0.3.0-rc.2 share an opening with
+// Codex. Only DSH appends this checkpoint-only instruction.
+const DSH_CHECKPOINT_ONLY = "- Output only the checkpoint text: do not call any tool.";
+
+export function isDshCheckpointPrompt(text: string): boolean {
+    return text.startsWith("You are performing a CONTEXT CHECKPOINT COMPACTION.") && text.includes(DSH_CHECKPOINT_ONLY);
+}
 
 /** rc.1-era envelope size of the compaction call (replayed prefix collapsed +
  * directive; observed as 2 msgs at ~152K tokens in the #1727/#1729 logs).
@@ -81,13 +83,21 @@ function textOfContent(content: unknown): string {
     return out;
 }
 
-/** Text of the LAST role=user message for the messages-shaped protocols
- * (openai chat/completions, anthropic messages). Google's contents/parts
- * shape stays out of scope — dsh speaks no Google wire. */
+/** DSH appends one text block. In particular, do not read text from an
+ * earlier merged turn or from a Google function response. */
 function lastUserMessageText(protocol: string, parsed: unknown): string | undefined {
     if (parsed === null || typeof parsed !== "object") return undefined;
-    const messages = (parsed as Rec).messages;
+    const messages = protocol === "google" ? (parsed as Rec).contents : (parsed as Rec).messages;
     if (!Array.isArray(messages)) return undefined;
+    if (protocol === "google" || protocol === "anthropic") {
+        // DeepSeek flushes pending system updates after the user message.
+        const last: Rec | undefined = protocol === "anthropic"
+            ? messages.findLast(m => m?.role !== "system")
+            : messages.at(-1);
+        if (last?.role !== "user") return undefined;
+        const content = protocol === "google" ? last.parts : last.content;
+        return textOfContent(Array.isArray(content) ? content.slice(-1) : content);
+    }
     for (let i = messages.length - 1; i >= 0; i--) {
         const m = messages[i];
         if (m === null || typeof m !== "object") continue;
@@ -119,28 +129,22 @@ function lastResponsesInputUserText(parsed: unknown): string | undefined {
 /** Marker-decisive test (#2193): the final user message starts with the
  * versioned instruction prefix. Message count plays NO part — rc.2 replays
  * the full shadowed region (~1100+ msgs) and the old ≤4 bar made the guard
- * permanently blind while its pass-through stayed silent. Protocol coverage
- * (#2360): openai + anthropic read messages[], responses reads input[] — the
- * pre-#2360 whitelist returned false for the responses lane before the marker
- * was ever examined. */
+ * permanently blind while its pass-through stayed silent. */
 export function isDshCompactionCall(protocol: string | null, parsed: unknown): boolean {
     let finalUser: string | undefined;
     if (protocol === "responses") finalUser = lastResponsesInputUserText(parsed);
-    else if (protocol === "openai" || protocol === "anthropic") finalUser = lastUserMessageText(protocol, parsed);
+    else if (protocol === "openai" || protocol === "anthropic" || protocol === "google") finalUser = lastUserMessageText(protocol, parsed);
     if (finalUser === undefined) return false;
-    return finalUser.trimStart().startsWith(DSH_COMPACTION_INSTRUCTION_PREFIX);
+    const text = finalUser.trimStart();
+    return text.startsWith(DSH_COMPACTION_INSTRUCTION_PREFIX) || isDshCheckpointPrompt(text);
 }
 
-/** #2709: raw-ASCII sniff of the instruction marker — the first 48 bytes of
- * DSH_COMPACTION_INSTRUCTION_PREFIX. Used as a cheap prefilter on the
- * passthrough lane so ordinary background traffic (title-gen, plugin calls)
- * never pays a JSON.parse; a hit still goes through the full marker-decisive
- * check below, so a conversation that merely MENTIONS the instruction string
- * in ordinary text does not false-positive (the real check requires the final
- * user message to START with the prefix). Exported so the client-side fetch
- * patch (#2763) mirrors the EXACT same bytes instead of re-deriving the
- * length. */
-export const DSH_COMPACTION_MARKER_SNIFF = DSH_COMPACTION_INSTRUCTION_PREFIX.slice(0, 48);
+/** Cheap ASCII prefilter shared by the client and passthrough lane (#2709).
+ * Always verify the final user message before refusing. */
+const DSH_COMPACTION_MARKER_SNIFF = DSH_COMPACTION_INSTRUCTION_PREFIX.slice(0, 48);
+export function hasDshCompactionMarker(body: string | Buffer): boolean {
+    return body.includes(DSH_COMPACTION_MARKER_SNIFF) || body.includes(DSH_CHECKPOINT_ONLY);
+}
 
 /** #2709 process-level count of passthrough-lane refusals (no session exists
  * on that lane, so the per-session #2490 ledger cannot record them). Exported
@@ -166,7 +170,7 @@ export async function detectPassthroughDshCompactionCall(
 ): Promise<boolean> {
     if (protocol === null) return false;
     let candidate: Buffer | undefined;
-    if (bodyBuffer.includes(DSH_COMPACTION_MARKER_SNIFF)) {
+    if (hasDshCompactionMarker(bodyBuffer)) {
         candidate = bodyBuffer;
     } else {
         // A declared content-encoding hides the marker from the raw sniff —
@@ -179,7 +183,7 @@ export async function detectPassthroughDshCompactionCall(
         } catch {
             return false;
         }
-        if (!decoded.includes(DSH_COMPACTION_MARKER_SNIFF)) return false;
+        if (!hasDshCompactionMarker(decoded)) return false;
         candidate = decoded;
     }
     let parsed: unknown;

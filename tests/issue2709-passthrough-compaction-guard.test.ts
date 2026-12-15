@@ -191,6 +191,36 @@ test("#2709/#3666: the removed allowDshCompaction opt-in no longer relays (legac
     }
 });
 
+test("DSH Google checkpoints cannot reach upstream through either lane", async () => {
+    const h = await startHarness();
+    try {
+        const url = `http://127.0.0.1:${h.proxyPort}/bili/http://127.0.0.1:${h.upstreamPort}/v1beta/models/gemini-test:streamGenerateContent`;
+        const text = "You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.\n\n- Output only the checkpoint text: do not call any tool.";
+        const payload = JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }] });
+        for (const passthrough of [false, true]) {
+            const headers = new Headers({ "content-type": "application/json" });
+            if (passthrough) {
+                headers.set("x-bili-passthrough", "1");
+                headers.set("content-encoding", "gzip");
+            } else {
+                headers.set("x-bili-plugin", "dsh");
+                headers.set("x-bili-plugin-conversation", "checkpoint-google");
+            }
+            const resp = await fetch(url, { method: "POST", headers, body: passthrough ? gzipSync(payload) : payload });
+            assert.equal(resp.status, 422);
+            assert.match(await resp.text(), /dsh_compaction_refused/);
+        }
+        assert.equal(h.captured.length, 0);
+        const count = await fetch(url.replace(":streamGenerateContent", ":countTokens"), {
+            method: "POST", headers: { "content-type": "application/json", "x-bili-passthrough": "1" }, body: payload,
+        });
+        assert.equal(count.status, 200);
+        assert.equal(h.captured[0].body, payload);
+    } finally {
+        await h.close();
+    }
+});
+
 test("#2709: unparseable passthrough body relays verbatim (fail-open)", async () => {
     const h = await startHarness();
     try {

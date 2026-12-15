@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { isDshCheckpointPrompt } from "./server/dsh-compaction-guard.js";
 import type { CompressionBlock } from "acp-kernel";
 import { statusInputBaseline, type Session } from "./session.js";
 import { codexCompactMode as knobCodexCompactMode } from "./knobs.js";
@@ -127,8 +128,8 @@ export function hasCompactionPrompt(input: unknown): boolean {
         const item = input[i] as { type?: unknown; role?: unknown; content?: unknown } | undefined;
         if (!item || typeof item !== "object" || item.type !== "message") continue;
         if (item.role !== "user") return false;
-        const text = messageItemText(item.content);
-        return typeof text === "string" && text.trimStart().startsWith(CODEX_COMPACT_PROMPT_ANCHOR);
+        const text = messageItemText(item.content)?.trimStart();
+        return text !== undefined && text.startsWith(CODEX_COMPACT_PROMPT_ANCHOR) && !isDshCheckpointPrompt(text);
     }
     return false;
 }

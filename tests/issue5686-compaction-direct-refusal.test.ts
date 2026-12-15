@@ -94,6 +94,20 @@ test("#5686: anthropic /messages shape gets the /messages protocol envelope", as
     });
 });
 
+test("direct Google generation refuses DSH checkpoints but keeps countTokens untouched", async () => {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-test:";
+    const text = "You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.\n\n- Output only the checkpoint text: do not call any tool.";
+    const body = JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }] });
+    const { calls } = await withPatch({ ...DEAD_PROXY }, async (fetch) => {
+        for (const op of ["generateContent", "streamGenerateContent?alt=sse"]) {
+            const res = await fetch(url + op, { method: "POST", body });
+            assert.equal(res.status, 422);
+        }
+        assert.equal((await fetch(url + "countTokens", { method: "POST", body })).status, 200);
+    });
+    assert.deepEqual(calls.map(c => c.url), [url + "countTokens"]);
+});
+
 test("#5686: directive MENTIONED mid-body is not decisive — direct send preserved", async () => {
     const state: NativeInterceptState = { ...DEAD_PROXY };
     const { calls } = await withPatch(state, async (fetch) => {

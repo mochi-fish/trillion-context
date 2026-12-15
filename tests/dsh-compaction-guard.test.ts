@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { hasCompactionPrompt } from "../src/codex-compact.ts";
 import {
     DSH_COMPACTION_INSTRUCTION_PREFIX,
     DSH_COMPACTION_SHAPE_MSGS,
@@ -95,6 +96,41 @@ test("anthropic messages shape is covered", () => {
         { role: "user", content: [{ type: "text", text: INSTRUCTION }] },
     ] };
     assert.equal(isDshCompactionCall("anthropic", body), true);
+});
+
+// dsh-compaction-basic 0.2.3-alpha.4 and 0.3.0-rc.2 share Codex's
+// introduction but add their own final instructions.
+const HANDOFF = "You are performing a CONTEXT CHECKPOINT COMPACTION. Create a handoff summary for another LLM that will resume the task.";
+const CHECKPOINT = HANDOFF + "\n\n- Output only the checkpoint text: do not call any tool.";
+
+test("the DSH checkpoint and the stock Codex prompt stay distinct", () => {
+    for (const [text, dsh] of [[CHECKPOINT, true], [HANDOFF, false]] as const) {
+        const input = [{ type: "message", role: "user", content: [{ type: "input_text", text }] }];
+        assert.equal(isDshCompactionCall("responses", { input }), dsh);
+        assert.equal(hasCompactionPrompt(input), !dsh);
+        assert.equal(isDshCompactionCall("openai", openaiBody([{ role: "user", content: text }])), dsh);
+    }
+});
+
+test("DeepSeek merges adjacent user messages into separate Anthropic text blocks", () => {
+    const body = (...texts: string[]) => ({ messages: [{ role: "user", content: texts.map(text => ({ type: "text", text })) }] });
+    for (const directive of [INSTRUCTION, CHECKPOINT]) {
+        const merged = body("prior turn", directive);
+        assert.equal(isDshCompactionCall("anthropic", merged), true);
+        // DSH flushes pending system updates after the final user block.
+        const system = { role: "system", content: [{ type: "text", text: "clock update" }] };
+        assert.equal(isDshCompactionCall("anthropic", { messages: [...merged.messages, system] }), true);
+        assert.equal(isDshCompactionCall("anthropic", body("prior turn", directive, "why this prompt?")), false);
+    }
+});
+
+test("Google checks the final user part, never a model, earlier turn or tool response", () => {
+    const user = { role: "user", parts: [{ text: INSTRUCTION }] };
+    assert.equal(isDshCompactionCall("google", { contents: [user] }), true);
+    assert.equal(isDshCompactionCall("google", { contents: [{ ...user, role: "model" }] }), false);
+    assert.equal(isDshCompactionCall("google", { contents: [user, { role: "model", parts: [{ text: "ok" }] }] }), false);
+    assert.equal(isDshCompactionCall("google", { contents: [user, { role: "user", parts: [{ text: "continue" }] }] }), false);
+    assert.equal(isDshCompactionCall("google", { contents: [{ role: "user", parts: [{ functionResponse: { response: { text: CHECKPOINT } } }] }] }), false);
 });
 
 test("out-of-scope protocols and missing shapes never intercept", () => {

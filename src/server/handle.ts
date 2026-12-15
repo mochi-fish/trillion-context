@@ -492,6 +492,8 @@ async function handleRequest(
     // forward()'s own resolution). Same destination derivation as
     // buildForwardTarget, so the list matches what the processed path applies.
     const compatDropPaths = resolveCompatDropFields(opts.routes, forwardUpstreamUrl(req, opts, route), opts.compat?.dropFields);
+    // Google countTokens may carry an identical history but cannot create a checkpoint.
+    const googleTokenCount = protocol === "google" && googlePathKind(urlPath) === "count-tokens";
     // #1117: an unattributed in-process caller (native patch marked it — its
     // URL was already /bili/-routed by the settings overlay, so refusal was
     // impossible client-side) relays byte-untouched, mirroring a direct send
@@ -508,7 +510,7 @@ async function handleRequest(
         // direction — relay verbatim, today's behavior). The check decodes only
         // a COPY: the relay still forwards the original bytes with content-
         // encoding intact.
-        if (protocol !== null && req.method === "POST" && bodyBuffer.length > 0
+        if (protocol !== null && !googleTokenCount && req.method === "POST" && bodyBuffer.length > 0
             && await detectPassthroughDshCompactionCall(protocol, bodyBuffer, headerValue(req, "content-encoding"), async (enc, buf) => (await decodeRequestBody(enc, buf, knobLimitsDecodedBytes(), { signal: decodingSignal, onBytes: (bytes) => admission.observe(bytes) })).body)) {
             dshPassthroughGuardStats.refusals += 1;
             // #3013/#3022 (A3): first refusal warns; then every
@@ -2271,7 +2273,7 @@ async function handleRequest(
         // — rc.2 replays the full shadowed region (~1100+ msgs) and the old ≤4
         // bar made the guard silently pass through, letting a checkpoint land
         // and destroy the compression substrate. Protocol coverage (#2360):
-        // openai + anthropic + responses lanes are all marker-decisive — the
+        // openai, anthropic, responses and Google generation use the marker. The
         // pre-#2360 whitelist short-circuited responses (dsh desktop's actual
         // wire) before the marker was ever examined. Unconditional (#3651
         // removed the #2028 opt-out) — auto pressure, overflow recovery, and
@@ -2280,7 +2282,7 @@ async function handleRequest(
         // is dsh-side, caught, and recoverable. Runs before the #388
         // side-request lane: the compaction call is a full-budget request, so
         // only this guard can catch it.
-        if (protocol !== null && isDshCompactionCall(protocol, parsed)) {
+        if (protocol !== null && !googleTokenCount && isDshCompactionCall(protocol, parsed)) {
             // #3733: AUTHORED compaction — when the knob is on and the session
             // holds active fold blocks, answer the call LOCALLY with our folded
             // snapshot instead of refusing: zero egress (autoModeForge #2740
@@ -2300,8 +2302,8 @@ async function handleRequest(
             // checkpoint), not how much it sent. A replay-sized value crosses
             // the host's model window at ~window×4 bytes of replay and poisons
             // every later overflow heuristic that compares usage vs window.
-            const authored = forgeText !== null
-                ? buildDshCompactionForgeBody(protocol as "openai" | "anthropic" | "responses", forgeText, { inputTokens: Math.max(1, estimateCjkTokens(forgeText)), outputTokens: 0 }, (parsed as { stream?: unknown }).stream === true)
+            const authored = protocol !== "google" && forgeText !== null
+                ? buildDshCompactionForgeBody(protocol, forgeText, { inputTokens: Math.max(1, estimateCjkTokens(forgeText)), outputTokens: 0 }, (parsed as { stream?: unknown }).stream === true)
                 : null;
             if (authored !== null) {
                 log("info", `[${session.id}] dsh compaction call identified (final user message = COMPACTION_INSTRUCTION, ${inboundMsgs} msgs) — ANSWERED LOCALLY with the trillion snapshot (#3733 authored checkpoint): upstream not contacted, dsh records our tagged checkpoint; originals stay recoverable via CCR/export`);
