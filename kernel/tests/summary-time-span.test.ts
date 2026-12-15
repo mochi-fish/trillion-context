@@ -92,6 +92,25 @@ test("one covered id without a stamp voids the span (no narrowed range)", () => 
   assert.equal(summaryText(core, holed, uncarried).split("\n")[0], `${SUMMARY_HEADER} — Morning plans`);
 });
 
+test("a large block includes both boundary refs without quadratic deduplication", () => {
+  const state = folded();
+  const stamps = state.tsStamps!;
+  const ids = Array.from({ length: 48_000 }, (_, i) => `covered-${i}`);
+  for (const id of ids) stamps[id] = T0 + 2 * STEP;
+  const block = { ...state.blocks.find((b) => b.active)!, effectiveMessageIds: [...ids, ids[0]!] };
+
+  // Only the boundary refs supply the extremes. A scan of all earlier ids
+  // for every message would do over a billion comparisons in this one span.
+  const started = process.cpuUsage();
+  const range = blockCoverageTimes(block, state);
+  const { user, system } = process.cpuUsage(started);
+  assert.deepEqual(range, { startTs: T0, endTs: T0 + 4 * STEP });
+  assert.ok(user + system < 750_000, `coverage took ${user + system} µs of CPU`);
+
+  delete stamps["e"];
+  assert.equal(blockCoverageTimes(block, state), null);
+});
+
 test("timestamps off: the legacy header bytes exactly", () => {
   const on = createCore({ timestamps: true });
   const state = folded(on);

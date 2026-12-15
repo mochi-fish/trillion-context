@@ -125,19 +125,19 @@ export function blockCoverageTimes(
   if (!stamps) return null;
   let lo: number | undefined;
   let hi: number | undefined;
-  const covered: Array<{ id: string; ts?: number }> = [];
+  // Repeated ids cannot change the extrema. Read each stamp in place so
+  // large folds take linear time and need no separate list of covered ids.
   const consider = (id: string | undefined | null) => {
-    if (!id || covered.some((e) => e.id === id)) return;
-    covered.push({ id, ts: stamps[id] });
-  };
-  for (const id of block.effectiveMessageIds) consider(id);
-  consider(block.startRef ? state.messageRefs.byRef[block.startRef] : undefined);
-  consider(block.endRef ? state.messageRefs.byRef[block.endRef] : undefined);
-  for (const { ts } of covered) {
-    if (typeof ts !== "number") return null; // never invent / narrow a range
+    if (!id) return true;
+    const ts = stamps[id];
+    if (typeof ts !== "number") return false; // never invent / narrow a range
     if (lo === undefined || ts < lo) lo = ts;
     if (hi === undefined || ts > hi) hi = ts;
-  }
+    return true;
+  };
+  if (!block.effectiveMessageIds.every(consider)) return null;
+  if (block.startRef && !consider(state.messageRefs.byRef[block.startRef])) return null;
+  if (block.endRef && !consider(state.messageRefs.byRef[block.endRef])) return null;
   return lo !== undefined && hi !== undefined
     ? { startTs: lo, endTs: hi }
     : null;
