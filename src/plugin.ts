@@ -3016,12 +3016,13 @@ export async function pipePluginChatWithStrip(
         const s = streams.get(`${field}:${index}`);
         return s ? s.filter.flush() : "";
     };
+    let terminalWritten = false;
     const write = (s: string) => {
         if (res.destroyed || res.writableEnded) return;
         forwardedAny = true;
-        if (!res.write(Buffer.from(s, "utf8"))) {
-            return awaitDrain(res);
-        }
+        const ready = res.write(Buffer.from(s, "utf8"));
+        if (sawTerminal && !sawReplyError) terminalWritten = true;
+        if (!ready) return awaitDrain(res);
     };
     // #411: an aborted read (client cancel / upstream cut) must still land the
     // usage sniffed so far — anthropic message_start reports input_tokens
@@ -3776,6 +3777,12 @@ export async function pipePluginChatWithStrip(
         maybeSummarizeStrips();
         settleWitnesses();
         if (res.destroyed || res.writableEnded) {
+            // A host can close on message_stop / [DONE] / finishReason before HTTP EOF.
+            // No interrupted output to absorb. A failed terminal write still counts as an abort.
+            if (terminalWritten) {
+                log?.("client closed after terminal frame");
+                return;
+            }
             log?.("client aborted mid-stream");
             // #5293: the partial output of an aborted turn never reports usage — record the pre-abort anchor so the first nudge decision after resume can absorb that debt.
             if (session) noteAbortedTurn(session);
@@ -4552,7 +4559,6 @@ export async function pipePluginResponsesWithStrip(
                             const response = evOut["response"] as Record<string, unknown> | undefined;
                             const output = Array.isArray(response?.["output"]) && response["output"].length ? response["output"] : [...replyItems.entries()].sort(([a], [b]) => a - b).map(([, item]) => item);
                             captureHandoffJson(reply, "responses", { ...response, output });
-                            replyCompleted = true;
                         } else reply?.discard();
                         // Hosts finish on this frame, before EOF settles billing and late usage.
                         if (session && acc.inputTokens !== undefined && acc.inputTokens > 0) {
@@ -4561,6 +4567,7 @@ export async function pipePluginResponsesWithStrip(
                             markDirty(session);
                         }
                         await write(rebuild ? rebuildEvent(rawEvent, evOut) : rawEvent + "\n\n");
+                        if (type === "response.completed") replyCompleted = true;
                         continue;
                     }
                     if (type === "response.output_text.delta" && typeof ev["delta"] === "string") {
@@ -4653,6 +4660,10 @@ export async function pipePluginResponsesWithStrip(
         maybeSummarizeStrips();
         settleWitnesses();
         if (res.destroyed || res.writableEnded) {
+            if (replyCompleted) {
+                log?.("client closed after terminal frame");
+                return;
+            }
             log?.("client aborted mid-stream");
             // #5293: same as the chat lane — record the pre-abort anchor for the post-resume re-anchor.
             if (session) noteAbortedTurn(session);

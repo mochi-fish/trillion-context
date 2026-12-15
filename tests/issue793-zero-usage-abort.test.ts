@@ -2,7 +2,7 @@ import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import type { Config, CoreMessage } from "acp-kernel";
 import { createCore, createInitialState } from "acp-kernel";
-import { applyUsageSample, pipePluginChatWithStrip } from "../src/plugin.ts";
+import { applyUsageSample, pipePluginChatWithStrip, pipePluginResponsesWithStrip } from "../src/plugin.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { runCompressLoop, createAnthropicAdapter } from "../src/loop/index.ts";
 import { buildCompressSystemPrompt } from "../src/compress-tool.ts";
@@ -143,6 +143,44 @@ test("#411 control: a POSITIVE message_start still settles on abort (#793 must n
     await pipePluginChatWithStrip(failingStream([startReal], new Error("client aborted")), res, "anthropic", s);
     assert.equal(s.stats.lastInputTokens, 112712, "273 fresh + 112439 cached");
     assert.equal(s.stats.cacheSamples, 1);
+});
+
+for (const [wire, frames, complete] of [
+    ["anthropic", startReal + deltaReal + messageStop, true],
+    ["anthropic", startReal + deltaReal, false],
+    ["google", ev("message", { candidates: [{ content: { parts: [{ text: "ok" }] }, finishReason: "STOP" }] }), true],
+    ["openai", "data: [DONE]\n\n", true],
+    ["responses", ev("response.completed", { type: "response.completed", response: { status: "completed", output: [] } }), true],
+    ["responses", ev("response.output_text.delta", { type: "response.output_text.delta", delta: "partial" }), false],
+] as const) {
+    test(`plugin ${wire}: client close ${complete ? "after" : "before"} terminal ${complete ? "preserves" : "re-anchors"} nudge growth`, async () => {
+        const s = makeSession();
+        const { res, chunks } = makeRes();
+        // Close on the next read, after the client received the frames but before HTTP EOF.
+        const stream = new ReadableStream<Uint8Array>({
+            start(c) { c.enqueue(Buffer.from(frames)); },
+            pull(c) {
+                res.destroyed = true;
+                c.error(new Error("client closed"));
+            },
+        }, { highWaterMark: 0 });
+        if (wire === "responses") await pipePluginResponsesWithStrip(stream, res, s);
+        else await pipePluginChatWithStrip(stream, res, wire, s);
+        assert.ok(chunks.length > 0);
+        assert.equal(Boolean(s.transient?.abortReanchor), !complete);
+        if (wire === "anthropic" && complete) assert.equal(s.stats.outputTokens, 42);
+    });
+}
+
+test("receiving a terminal frame upstream is insufficient if writing it to the client fails", async () => {
+    const s = makeSession();
+    const { res } = makeRes();
+    res.write = () => {
+        res.destroyed = true;
+        throw new Error("client closed");
+    };
+    await pipePluginChatWithStrip(streamOf([messageStop]), res, "anthropic", s);
+    assert.ok(s.transient?.abortReanchor);
 });
 
 test("#793 plugin (anthropic): authoritative message_delta overrides the zero placeholder on normal completion", async () => {
