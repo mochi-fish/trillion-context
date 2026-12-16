@@ -604,14 +604,15 @@ test("performSelfRestart: replacement that binds the WRONG port is terminated an
     const { log, entries } = makeLog();
     const record: SpawnRecord = {};
     try {
+        // Pick a distinct port while the original is bound. Adding an offset can exceed 65535.
+        const { port: wrongPort, close } = await startHoldingServer();
+        await close();
         const pending = performSelfRestart({
             server, host: "127.0.0.1", port,
             installDir: makeInstall("1.0.1"),
             runningVersion: "1.0.0", diskVersion: "1.0.1",
             log, inFlightProvider: () => 0,
-            // The stub listens on port+9 instead of the freed port: it models a
-            // replacement that drifted via the old ladder after EADDRINUSE.
-            spawnImpl: makeSpawn(makeReadyStub("stub-misplaced.mjs"), port + 9, record),
+            spawnImpl: makeSpawn(makeReadyStub("stub-misplaced.mjs"), wrongPort, record),
             settleMs: 500, readyTimeoutMs: 5000,
             finish: () => assert.fail("must not finish when the replacement drifted"),
         });
@@ -621,10 +622,10 @@ test("performSelfRestart: replacement that binds the WRONG port is terminated an
         assert.ok(record.child?.pid, "replacement spawned");
         // The drifted replacement announces itself on the wrong port — exactly
         // what the parent's readiness loop must catch instead of trusting TCP.
-        writeRegistryEntry({ instanceId: "stub-misplaced", pid: record.child.pid, port: port + 9, origin: `http://127.0.0.1:${port + 9}`, startedAt: Date.now(), lane: "dsh" });
+        writeRegistryEntry({ instanceId: "stub-misplaced", pid: record.child.pid, port: wrongPort, origin: `http://127.0.0.1:${wrongPort}`, startedAt: Date.now(), lane: "dsh" });
         const result = await pending;
         assert.equal(result.ok, false, JSON.stringify(result));
-        assert.equal(result.error, `replacement-misplaced:${port + 9}`);
+        assert.equal(result.error, `replacement-misplaced:${wrongPort}`);
         assert.match(entries.join("\n"), /bound port \d+ instead of \d+ — terminating/s);
         assert.equal(await waitForListening(server), true, "original listener must be resumed");
         assert.equal(await requestOk(port), true, "resumed listener must serve");
