@@ -5,7 +5,7 @@ import net from "node:net";
 import tls from "node:tls";
 import { randomUUID } from "node:crypto";
 import { performance } from "node:perf_hooks";
-import { createCore, type CompressionCore, type CompressionState, type Config, type CoreMessage, type NudgeDecision, type Prompts, type PackSurface, defaultPrompts, deactivateBlock } from "acp-kernel";
+import { createCore, type CompressionCore, type CompressionState, type CompressionBlock, blockCoverageTimes, type Config, type CoreMessage, type NudgeDecision, type Prompts, type PackSurface, defaultPrompts, deactivateBlock } from "acp-kernel";
 import { formatEffectiveCompressLog, resolveCompress, resolveCompressPrompts, resolveCompressSurfaceDetailed, resolveRequestConfig, validateStartupCompressShares, type ResolvedKernelConfig } from "./compress-settings.js";
 import { dropCompressReasoningIds, type CompressReasoningConfig } from "./reasoning-drop.js";
 import type { ProxyOptions, ResignSettings } from "./config.js";
@@ -76,7 +76,7 @@ import {
     type GoogleSystemInstruction,
     type GoogleTool,
 } from "acp-kernel/wire";
-import { ABSORB_TOOL_NAME, COMPRESS_TOOL, TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, TRILLION_ACP_TOOLS_GOOGLE, TRILLION_ACP_TOOLS_GOOGLE_NO_RANGE, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_OPENAI_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, COMPRESS_TOOL_NAME, RULE_TOOL, RULE_TOOL_GOOGLE, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, absorbToolsFor, retrieveToolsFor, buildAcpTagsOnlyPrompt } from "./compress-tool.js";
+import { ABSORB_TOOL_NAME, COMPRESS_TOOL, parseCompressInput, TRILLION_ACP_TOOLS_ANTHROPIC, TRILLION_ACP_TOOLS_ANTHROPIC_NO_RANGE, TRILLION_ACP_TOOLS_GOOGLE, TRILLION_ACP_TOOLS_GOOGLE_NO_RANGE, TRILLION_ACP_TOOLS_OPENAI, TRILLION_ACP_TOOLS_OPENAI_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, COMPRESS_TOOL_NAME, RULE_TOOL, RULE_TOOL_GOOGLE, RULE_TOOL_OPENAI, RULE_TOOL_RESPONSES, absorbToolsFor, retrieveToolsFor, buildAcpTagsOnlyPrompt } from "./compress-tool.js";
 import { absorbEnabled, storeEffectiveAbsorb } from "./absorb.js";
 import { ccrEnabled, ccrLoopConfig, ccrPluginWireOk, contentStoreOf, executeRetrieve, pruneExpiredRetrievals, reconcileReloadedRetrievals, renderRetrievalNotes, retrieveToolName, snapshotPendingRetrievals, snapshotRetrievalNotes, storeEffectiveCcr, type CcrSettings } from "./store.js";
 import { buildIncomingImageIndex, pruneRetrieveImgExports } from "./image-restore.js";
@@ -86,7 +86,7 @@ import { armAutoFoldBackoff, autoFoldFloor, autoFoldWanted, AUTO_FOLD_BACKOFF_MS
 import { NO_GHOSTWRITE_MIN_OUTPUT, noGhostwriteOn, noteGhostwriteBlocked, noteGhostwriteOutputClamped } from "./no-ghostwrite.js";
 import { AUTO_FOLD_TARGET_MIN, AUTO_FOLD_MIN_BENEFIT_TOKENS } from "./external-summary-settings.js";
 import { auditStartupSummaryCredentials } from "./external-summary-credentials.js";
-import { applyRanges } from "./stream.js";
+import { applyRanges, summaryFingerprintLine } from "./stream.js";
 import { attachSubagentSessions } from "./subagent-sessions.js";
 import { buildSessionCacheReport, handleAcpCache, learnedImageReserve, noteClientAbort, noteFishEgress, readKeySwitchStats, readModelSwitchStats, settleUsageReport } from "./cache-ledger.js";
 import { extractBillingAttributionBlock, extractSummaryFromSse, preflightCompress, estimateCoreMessages, estimateCoreMessagesUpper, estimateCoreMessagesUpperBytes, selectDoomCoreMessages, describeCoreTextDuplication, estimateRawBodyTokens, type PreflightResult } from "./preflight.js";
@@ -2730,8 +2730,9 @@ export function warnResponsesReasoningPairs(
  *  while the client's own compress pair for that exact fold actually rides
  *  the (post-prepare) history. The pair is recognized by tool name plus the
  *  folded range quoted in its call args — flat {startId,endId} or
- *  {content:[{startId,endId}]}, both accepted by the plugin tool API. This
- *  restores the self-verifying carrier handoff a raw prefix strip lost: a
+ *  {content:[{startId,endId}]}. Line-form content also requires the original
+ *  draft and a matching successful receipt, including any appended footer.
+ *  This restores the self-verifying handoff a raw prefix strip lost: a
  *  pruned or contract-violating client (pair absent) keeps the anchor, so an
  *  active fold never ends up with zero carriers. It also covers kernel-side
  *  pruning: hideConsumedCompressCalls (KEEP_LAST_ORPHANED) runs in the
@@ -2749,16 +2750,30 @@ export function warnResponsesReasoningPairs(
  *  block with recorded refs needs exact matching) and each call's args are
  *  parsed at most ONCE, whereas the old per-block scan reparsed them for
  *  every block. */
-function buildCarrierIndex(messages: TrillionMessage[]): { callIds: Set<string>; compressCalls: TrillionMessage[]; ensureRangePairs: () => Map<string, Set<string>> } {
+function buildCarrierIndex(messages: TrillionMessage[], state: CompressionState) {
     const callIds = new Set<string>();
     const compressCalls: TrillionMessage[] = [];
+    // A legacy line-form call needs its own downstream receipt. Reused ids
+    // or multiple results can't establish which pair carried the block.
+    const receipts = new Map<string, string | null>();
     for (const m of messages) {
+        const id = m.toolCallId;
+        if (m.contentType === "tool-result" && id && receipts.has(id)) {
+            if (receipts.get(id) === null && !m.toolIsError) receipts.set(id, m.text ?? "");
+            else receipts.delete(id);
+        }
         if (m.contentType !== "tool-call") continue;
-        if (m.toolCallId) callIds.add(m.toolCallId);
-        if (m.toolName === COMPRESS_TOOL_NAME) compressCalls.push(m);
+        if (m.toolName === COMPRESS_TOOL_NAME) {
+            compressCalls.push(m);
+            if (id) receipts.set(id, null);
+        }
+        if (id && callIds.has(id)) receipts.delete(id);
+        if (id) callIds.add(id);
     }
+    const linePairs = new Map<string, { draft: string; topic?: string; receipt: string } | null>();
     let rangePairs: Map<string, Set<string>> | null = null;
-    const ensureRangePairs = (): Map<string, Set<string>> => {
+    const hasPluginCarrier = (b: CompressionBlock): boolean => {
+        if (!b.startRef || !b.endRef) return compressCalls.length > 0;
         if (!rangePairs) {
             rangePairs = new Map<string, Set<string>>();
             for (const c of compressCalls) {
@@ -2769,6 +2784,17 @@ function buildCarrierIndex(messages: TrillionMessage[]): { callIds: Set<string>;
                     continue;
                 }
                 const obj = parsed as { startId?: string; endId?: string; content?: unknown };
+                if (typeof obj?.content === "string" && !obj.startId) {
+                    const receipt = c.toolCallId && receipts.get(c.toolCallId);
+                    if (!receipt?.startsWith("[Compressed ")) continue;
+                    const { ranges } = parseCompressInput(obj, undefined, { quiet: true });
+                    for (const r of ranges) {
+                        if (!r.summary || !obj.content.includes(r.summary) || (r.topic && !obj.content.includes(r.topic))) continue;
+                        const key = JSON.stringify([r.startRef, r.endRef]);
+                        linePairs.set(key, linePairs.has(key) ? null : { draft: r.summary, topic: r.topic, receipt });
+                    }
+                    continue;
+                }
                 const ranges: Array<{ startId?: string; endId?: string }> = Array.isArray(obj?.content) ? (obj.content as Array<{ startId?: string; endId?: string }>) : [obj];
                 for (const r of ranges) {
                     if (typeof r?.startId !== "string" || !r.startId || typeof r?.endId !== "string" || !r.endId) continue;
@@ -2778,13 +2804,23 @@ function buildCarrierIndex(messages: TrillionMessage[]): { callIds: Set<string>;
                 }
             }
         }
-        return rangePairs;
+        if (rangePairs.get(b.startRef)?.has(b.endRef)) return true;
+        const pair = linePairs.get(JSON.stringify([b.startRef, b.endRef]));
+        if (!pair || (b.topic && b.topic !== pair.topic)) return false;
+        // A fold can add inline im_send citations or an image index. Only
+        // the latter rides the receipt verbatim, directly after this block's
+        // fingerprint. Never discard an anchor on range equality alone.
+        const { draft, receipt } = pair;
+        if (b.summary !== draft && !b.summary.startsWith(draft + "\n\n")) return false;
+        const fingerprint = summaryFingerprintLine(b.blockId, b.summary, blockCoverageTimes(b, state), draft);
+        const footer = b.summary === draft ? "" : b.summary.slice(draft.length + 1);
+        return receipt.includes("\n" + fingerprint + footer);
     };
-    return { callIds, compressCalls, ensureRangePairs };
+    return { callIds, hasPluginCarrier };
 }
 
 export function stripKernelSummaries(messages: TrillionMessage[], state: CompressionState): TrillionMessage[] {
-    const { callIds, compressCalls, ensureRangePairs } = buildCarrierIndex(messages);
+    const { callIds, hasPluginCarrier } = buildCarrierIndex(messages, state);
     const carried = new Set<string>();
     for (const b of state.blocks) {
         if (!b.active || !b.compressCallId) continue;
@@ -2798,7 +2834,7 @@ export function stripKernelSummaries(messages: TrillionMessage[], state: Compres
         // Preflight blocks (no compressCallId) keep skipping above: no tool
         // call exists for them, so their anchor is the only carrier.
         const present = isPluginFoldCallId(b.compressCallId)
-            ? (!b.startRef || !b.endRef ? compressCalls.length > 0 : ensureRangePairs().get(b.startRef)?.has(b.endRef) ?? false)
+            ? hasPluginCarrier(b)
             : callIds.has(b.compressCallId);
         if (present) {
             carried.add(`acp_summary_${b.blockId}`);
