@@ -9,6 +9,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createInitialState, type CompressionBlock, type CompressionState } from "acp-kernel";
 import type { TrillionMessage } from "acp-kernel/wire";
+import { summaryFingerprintLine } from "../src/stream.ts";
 import { stripKernelSummaries } from "../src/server.ts";
 
 function msg(partial: Partial<TrillionMessage> & { id: string }): TrillionMessage {
@@ -60,6 +61,65 @@ test("plugin block: exact range match via content array -> stripped", () => {
     const messages = [summary("pb0"), toolCall("c1", "compress", '{"content":[{"startId":"m1","endId":"m9"}]}'), tail(0)];
     const out = stripKernelSummaries(messages, stateWith([{ blockId: "pb0", active: true, compressCallId: "plugin_1", startRef: "m1", endRef: "m9" }]));
     assert.deepEqual(ids(out), ["tc_c1", "u0"]);
+});
+
+test("line-form plugin batch: remove only summaries fully carried by the visible call and receipt", () => {
+    const footer = "[image index\nimage 1, see storage]";
+    const draft = "Notes from the walk.";
+    const spoken = "She said 「I will bring tea」.";
+    const cited = "She said 「I will bring tea」（m00007）.";
+    const content = `m00001..m00005 walk\n${draft}\nm00006..m00008 tea\n${spoken}`;
+    const call = toolCall("native", "compress", JSON.stringify({ content }));
+    const full = `${draft}\n\n${footer}`;
+    const state = stateWith([
+        { blockId: "b1", active: true, compressCallId: "plugin_1", startRef: "m00001", endRef: "m00005", topic: "walk", summary: full },
+        { blockId: "b2", active: true, compressCallId: "plugin_1", startRef: "m00006", endRef: "m00008", topic: "tea", summary: cited },
+    ]);
+    const receipt = msg({ id: "ack", role: "tool", contentType: "tool-result", toolCallId: "native",
+        text: ["[Compressed two ranges]", summaryFingerprintLine("b1", full, null, draft), footer, summaryFingerprintLine("b2", cited)].join("\n") });
+    const messages = [summary("b1"), summary("b2"), call, receipt];
+    assert.deepEqual(stripKernelSummaries(messages, state), messages.slice(1));
+    assert.equal(call.text, JSON.stringify({ content }));
+    // The same title elsewhere in the batch is not this range's title.
+    state.blocks[0]!.topic = "tea";
+    assert.deepEqual(stripKernelSummaries(messages, state), messages);
+    state.blocks[0]!.topic = "walk";
+    const missing = [...messages.slice(0, -1), { ...receipt, text: receipt.text!.replace(footer, "") }];
+    assert.deepEqual(stripKernelSummaries(missing, state), missing);
+});
+
+test("line-form plugin summary needs the exact range, text and its own successful receipt", () => {
+    const text = "Talked about the ferry.";
+    const state = stateWith([{ blockId: "b3", active: true, compressCallId: "plugin_1", startRef: "m00001", endRef: "m00003", summary: text }]);
+    const call = toolCall("c", "compress", JSON.stringify({ content: `m00001..m00003\n${text}` }));
+    const receipt = msg({ id: "ack", role: "tool", contentType: "tool-result", toolCallId: "c",
+        text: "[Compressed one range]\n" + summaryFingerprintLine("b3", text) });
+    const anchor = summary("b3");
+    assert.deepEqual(stripKernelSummaries([anchor, call, receipt], state), [call, receipt]);
+    for (const pair of [
+        [call], [receipt, call], [call, { ...receipt, toolCallId: "other" }],
+        [call, call, receipt], [call, receipt, receipt],
+        [call, { ...receipt, toolIsError: true }],
+        [call, receipt, { ...call, toolCallId: "second" }, { ...receipt, toolCallId: "second" }],
+        [call, { ...receipt, text: receipt.text!.replace("[Compressed ", "[Compression FAILED: ") }],
+        [call, { ...receipt, text: receipt.text!.replace("b3 ", "b30 ") }],
+        [{ ...call, text: call.text!.replace("m00003", "m00004") }, receipt],
+        [{ ...call, text: call.text!.replace("ferry", "train") }, receipt],
+    ]) {
+        const view = [anchor, ...pair];
+        assert.deepEqual(stripKernelSummaries(view, state), view);
+    }
+    // A different topic or a newly known coverage window is unique to
+    // the anchor until the visible pair carries that metadata too.
+    const block = state.blocks[0]!;
+    block.topic = "different crossing";
+    assert.deepEqual(stripKernelSummaries([anchor, call, receipt], state), [anchor, call, receipt]);
+    delete block.topic;
+    block.effectiveMessageIds = ["source"];
+    state.tsStamps = { source: 1700000000000 };
+    assert.deepEqual(stripKernelSummaries([anchor, call, receipt], state), [anchor, call, receipt]);
+    receipt.text = "[Compressed one range]\n" + summaryFingerprintLine("b3", text, { startTs: state.tsStamps.source!, endTs: state.tsStamps.source! });
+    assert.deepEqual(stripKernelSummaries([anchor, call, receipt], state), [call, receipt]);
 });
 
 test("plugin block: range mismatch -> anchor kept", () => {
