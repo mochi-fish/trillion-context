@@ -340,7 +340,7 @@ let regAdoptLogged = false;
 // covered.
 export { DSH_BUILD_CHECK } from "./client-build-note.js";
 
-/** #3962: one-line overlay-coverage suffix for the durable profile notes.
+/** #3962: overlay coverage at profile discovery and the first scoped dispatch.
  * The bundle-patch gate rows target four factory preset ids a profile may not
  * ship (their miss is visible only in the host loader log); the #4147
  * structural transform records every entry it actually rewrote on the shared
@@ -1349,7 +1349,7 @@ function attributionOf(ctx: PluginContext): GateAttribution {
     if (scoped !== undefined && scoped.sid.length > 0) {
         if (!noticedScopedAttribution) {
             noticedScopedAttribution = true;
-            persistClientEvent("trillion-native-dsh: llm/stream attribution active — session id rides the request object (#4082)");
+            persistClientEvent("trillion-native-dsh: llm/stream attribution active — session id rides the request object (#4082)" + gateCoverageSuffix());
         }
         return { state: "ok", sid: scoped.sid };
     }
@@ -2902,59 +2902,39 @@ export async function apply(ctx: PluginContext): Promise<void> {
         }
     }
 
-    // #1772/#3354: in profiles bundling @deepseek-ai/dsh-web-app the RUNNING
-    // compaction-basic instance sits inside an agent preset (preset-standard's
-    // config.plugins) where no patch layer can address the NESTED row by id
-    // (#1772/#2360). Since #3354 bili disables those preset rows at LOAD TIME
-    // (the always-on trillion-context-compaction-gate entry, active while this module's
-    // verdict holds — #3662; vendored from
-    // deshark42/dsh-compaction-basic-disable, MIT), so native auto-compaction
-    // is off in these profiles too. The durable note confirms the stance and
-    // keeps the #2474 full-snapshot recipe as the fallback for dsh builds
-    // whose internal 'internal/config' hook moved. Surface it once through the
-    // durable channel (GUI hosts swallow stderr); ACP compression is
-    // unaffected.
+    // #1772/#3354: DSH Web runs compaction-basic inside nested preset rows.
+    // #12: profileContext may arrive after apply() returns. Report once when
+    // the bundle list arrives, but never defer a #5686 overlay failure.
     if (!webProfileWarned) {
-        let bundles: readonly string[] | undefined;
+        const gap = detectCompactionOverlayGap(ctx);
+        const report = (bundles: readonly string[] | undefined): void => {
+            if (webProfileWarned || (bundles === undefined && gap === null)) return;
+            const isWeb = bundles !== undefined && bundles.includes("@deepseek-ai/dsh-web-app");
+            webProfileWarned = true;
+            if (gap !== null) {
+                // #3806/#5686: overlay failed to latch -> boot-time alarm on ANY profile shape.
+                persistClientEvent(`profile${isWeb ? " bundles include @deepseek-ai/dsh-web-app and" : bundles === undefined ? " shape could not be introspected (older dsh build) and" : " (non-web-app bundle list) and"} the load-time compaction-disable overlay (#3354) could not latch on this dsh build (${gap}) — dsh native auto-compaction is likely ARMED here. trillion's wire-level refusal (#1729) refuses routed compaction calls but CANNOT stop dsh writing its checkpoint locally, so a landed checkpoint will destroy the compression substrate and surface later as a 'compression conflict' banner. Apply the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml now (a partial snippet silently drops everything not restated; see CONFIGURATION.md)`);
+            } else if (isWeb) {
+                persistClientEvent("profile bundles include @deepseek-ai/dsh-web-app — its agent presets run their own compaction-basic in nested rows no patch layer can address by id (#1772/#2360); trillion targets these rows with a load-time overlay (deshark42/dsh-compaction-basic-disable, MIT, #3354; structural match since #4147). This profile note alone does not confirm coverage. Check the first llm/stream attribution note for later rewrites. If you still see a dsh compaction checkpoint land on a newer/older dsh build — the overlay rides cordis' INTERNAL 'internal/config' hook and is version-sensitive — fall back to the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml (a partial snippet silently drops everything not restated; see CONFIGURATION.md)." + gateCoverageSuffix());
+            } else if (!nonWebTraceLogged) {
+                nonWebTraceLogged = true;
+                persistClientEvent("profile bundles do not include @deepseek-ai/dsh-web-app — the #3354 load-time compaction-disable middleware is registered anyway (it rewrites any entry's nested compaction-basic/command-compact rows through cordis' version-sensitive internal 'internal/config' hook, covering custom presets as of #4147), but no web-profile disable note applies here; if dsh native auto-compaction still lands in this profile, apply the #2474 full-snapshot override of preset-standard (CONFIGURATION.md) — and note the #1729 wire guard now refuses such native compaction calls unconditionally (the #2028 allowDshCompaction opt-in was removed in #3651)." + gateCoverageSuffix());
+            }
+        };
         try {
             if (typeof ctx.inject === "function") {
                 ctx.inject(["profileContext"], (sub) => {
-                    bundles = sub.profileContext?.startedBundles;
+                    const bundles = sub.profileContext?.startedBundles;
                     noteLateStartedBundles(bundles);
+                    report(bundles);
                 });
             } else {
-                bundles = ctx.profileContext?.startedBundles;
+                report(ctx.profileContext?.startedBundles);
             }
         } catch {
             // older dsh builds without the service: diagnostic only
         }
-        // #5686: the latch check (pure structural typeof probes on the cordis
-        // host surface — cheap, side-effect-free) runs for EVERY profile
-        // shape now. The pre-#5686 code only called it inside the
-        // @deepseek-ai/dsh-web-app branch, so every other form — in
-        // particular the desktop app-in-bundle layout where NO @deepseek-ai/*
-        // package sits under the profile and the core ships inside the app —
-        // booted SILENTLY when the #3354 disable middleware could not latch:
-        // native auto-compaction armed with zero boot-time signal while bili's
-        // wire refusals were its only backstop.
-        const isWeb = bundles !== undefined && bundles.includes("@deepseek-ai/dsh-web-app");
-        const gap = detectCompactionOverlayGap(ctx);
-        webProfileWarned = true;
-        if (gap !== null) {
-            // #3806/#5686: overlay failed to latch -> boot-time alarm on ANY profile shape.
-            persistClientEvent(`profile${isWeb ? " bundles include @deepseek-ai/dsh-web-app and" : bundles === undefined ? " shape could not be introspected (older dsh build) and" : " (non-web-app bundle list) and"} the load-time compaction-disable overlay (#3354) could not latch on this dsh build (${gap}) — dsh native auto-compaction is likely ARMED here. trillion's wire-level refusal (#1729) refuses routed compaction calls but CANNOT stop dsh writing its checkpoint locally, so a landed checkpoint will destroy the compression substrate and surface later as a 'compression conflict' banner. Apply the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml now (a partial snippet silently drops everything not restated; see CONFIGURATION.md)`);
-        } else if (isWeb) {
-            persistClientEvent("profile bundles include @deepseek-ai/dsh-web-app — its agent presets run their own compaction-basic in nested rows no patch layer can address by id (#1772/#2360); trillion disables those preset rows at load time via a vendored overlay (deshark42/dsh-compaction-basic-disable, MIT, #3354; since #4147 the match is structural, covering custom presets too), so dsh native auto-compaction stays OFF in this profile (ACP compression unaffected). If you still see a dsh compaction checkpoint land on a newer/older dsh build — the overlay rides cordis' INTERNAL 'internal/config' hook and is version-sensitive — fall back to the #2474 full-snapshot override of preset-standard in your profile's cordis.patch.yml (a partial snippet silently drops everything not restated; see CONFIGURATION.md)." + gateCoverageSuffix());
-        } else if (bundles !== undefined && !nonWebTraceLogged) {
-            // #3651: the web-profile note above is the ONLY confirmation that
-            // the #3354 overlay took effect, and it is scoped to dsh-web-app
-            // bundles — every other profile boots silently even though
-            // registerCompactionDisable ran unconditionally. Leave one durable
-            // trace so a field log can tell "overlay registered" from "profile
-            // shape unconfirmed".
-            nonWebTraceLogged = true;
-            persistClientEvent("profile bundles do not include @deepseek-ai/dsh-web-app — the #3354 load-time compaction-disable middleware is registered anyway (it rewrites any entry's nested compaction-basic/command-compact rows through cordis' version-sensitive internal 'internal/config' hook, covering custom presets as of #4147), but no web-profile disable note applies here; if dsh native auto-compaction still lands in this profile, apply the #2474 full-snapshot override of preset-standard (CONFIGURATION.md) — and note the #1729 wire guard now refuses such native compaction calls unconditionally (the #2028 allowDshCompaction opt-in was removed in #3651)." + gateCoverageSuffix());
-        }
+        if (gap !== null) report(undefined);
     }
 
     // #1677: forward the host-passed invocation — it carries the invoking agent's
