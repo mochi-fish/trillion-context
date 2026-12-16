@@ -20,7 +20,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { loadReadersLedger, resolveRowReaders, type AudienceClassifierOpts } from "./audience-filter.js";
 import { isTombstoneHit, loadTombstones, type TombstoneSet } from "./tombstones.js";
-import { formatDay, formatDayMinute } from "./occurrence.js";
+import { formatDay, formatDayMinute, readOccShards } from "./occurrence.js";
 
 // Indirection so scripts/check-dist-external.mjs treats node:sqlite like integrity-check.ts
 const NODE_SQLITE_SPEC = "node:sqlite";
@@ -226,8 +226,16 @@ interface RawSliceRow {
     role: string;
     kind: string;
     ts: number | null;
+    occurredAt?: number;
     content: string;
     retired: boolean;
+}
+
+function addStamps(target: Record<string, number>, stamps: unknown): void {
+    if (!stamps || typeof stamps !== "object" || Array.isArray(stamps)) return;
+    for (const [id, ms] of Object.entries(stamps)) {
+        if (typeof ms === "number" && Number.isFinite(ms) && ms > 0) target[id] = ms;
+    }
 }
 
 function readOfflineRowsFromSqlite(dbPath: string, requestedSessionId?: string): {
@@ -253,28 +261,30 @@ function readOfflineRowsFromSqlite(dbPath: string, requestedSessionId?: string):
         }
         if (!sessionId) throw new Error("[fish-export] no session found in offline database");
 
-        let tsStamps: Record<string, number> = {};
-        try {
-            const srow = db
-                .prepare("SELECT metadata_json FROM sessions WHERE session_id = ?")
-                .get(sessionId) as { metadata_json?: string | null } | undefined;
-            if (srow?.metadata_json) {
-                const meta = JSON.parse(srow.metadata_json) as { tsStamps?: Record<string, number> };
-                if (meta?.tsStamps && typeof meta.tsStamps === "object") tsStamps = meta.tsStamps;
+        // Kernel stamps live in kstate_json. Older exports can carry them in metadata_json.
+        const tsStamps: Record<string, number> = Object.create(null);
+        for (const column of ["metadata_json", "kstate_json"]) {
+            try {
+                const row = db.prepare(`SELECT ${column} AS data FROM sessions WHERE session_id = ?`)
+                    .get(sessionId) as { data: string } | undefined;
+                if (row?.data) addStamps(tsStamps, JSON.parse(row.data)?.tsStamps);
+            } catch {
+                /* optional in older offline copies */
             }
-        } catch {
-            /* optional metadata_json */
         }
 
         const occMap = new Map<string, number>();
+        let occurrences = new Map<string, number>();
         try {
             const occRows = db
-                .prepare("SELECT key, value_json FROM session_ext WHERE session_id = ? AND key LIKE 'fish:occ:%'")
-                .all(sessionId) as Array<{ key: string; value_json: string }>;
+                .prepare("SELECT key, value_json AS value, updated_at AS updatedAt FROM session_ext WHERE session_id = ? AND key LIKE 'fish:occ:%'")
+                .all(sessionId) as Array<{ key: string; value: string; updatedAt: number }>;
+            occurrences = readOccShards(sessionId, { list: () => occRows });
+            // Legacy per-ref entries are a separate namespace from the monthly message IDs.
             for (const r of occRows) {
-                const ref = r.key.slice("fish:occ:".length);
-                const parsed = JSON.parse(r.value_json) as { ms?: unknown };
-                if (typeof parsed?.ms === "number" && Number.isFinite(parsed.ms)) occMap.set(ref, parsed.ms);
+                if (!r.key.startsWith("fish:occ:m")) continue;
+                const parsed = JSON.parse(r.value) as { ms?: unknown };
+                if (typeof parsed?.ms === "number" && Number.isFinite(parsed.ms)) occMap.set(r.key.slice("fish:occ:".length), parsed.ms);
             }
         } catch {
             /* session_ext optional */
@@ -294,6 +304,7 @@ function readOfflineRowsFromSqlite(dbPath: string, requestedSessionId?: string):
         const rows: RawSliceRow[] = sqlRows.map((r) => ({
             seq: Number(r.seq),
             msgId: String(r.msg_id ?? ""),
+            occurredAt: occurrences.get(String(r.msg_id)),
             refNum: Number(r.ref_num),
             role: String(r.role ?? ""),
             kind: String(r.kind ?? ""),
@@ -316,10 +327,12 @@ function readOfflineRowsFromJson(jsonPath: string, requestedSessionId?: string):
 } {
     const raw = JSON.parse(readFileSync(jsonPath, "utf8")) as Record<string, unknown>;
     const sessionId = requestedSessionId?.trim() || (typeof raw.id === "string" ? raw.id : typeof raw.sessionId === "string" ? raw.sessionId : "offline-json");
-    const state = (raw.state ?? {}) as { messageRefs?: { byRaw?: Record<string, string> } };
+    const state = (raw.state ?? {}) as { tsStamps?: unknown; messageRefs?: { byRaw?: Record<string, string> } };
     const byRaw = state.messageRefs?.byRaw ?? {};
-    const meta = (raw.metadata ?? {}) as { tsStamps?: Record<string, number>; occ?: Record<string, number> };
-    const tsStamps = meta.tsStamps && typeof meta.tsStamps === "object" ? meta.tsStamps : {};
+    const meta = (raw.metadata ?? {}) as { tsStamps?: unknown; occ?: Record<string, number> };
+    const tsStamps: Record<string, number> = Object.create(null);
+    addStamps(tsStamps, meta.tsStamps);
+    addStamps(tsStamps, state.tsStamps);
     const occMap = new Map<string, number>();
     if (meta.occ && typeof meta.occ === "object") {
         for (const [k, v] of Object.entries(meta.occ)) if (typeof v === "number") occMap.set(k, v);
@@ -480,7 +493,7 @@ export function exportOfflineFishSlice(opts: FishExportOptions): FishExportSlice
         }
 
         const baseId = row.msgId.includes("#") ? row.msgId.slice(0, row.msgId.indexOf("#")) : row.msgId;
-        const ms = occMap.get(ref) ?? tsStamps[row.msgId] ?? tsStamps[baseId] ?? row.ts ?? null;
+        const ms = row.occurredAt ?? occMap.get(ref) ?? tsStamps[row.msgId] ?? tsStamps[baseId] ?? row.ts ?? null;
         const occurredAtUtc9 = ms !== null ? formatDayMinute(ms, tzOffsetMin) : null;
         const dayKey = naturalDayKey(ms, tzOffsetMin, boundaryHour);
         const resolvedReaders = resolveRowReaders({ refNum: row.refNum, rawId: row.msgId, rawText: cleaned.rawText }, ledger, opts);
