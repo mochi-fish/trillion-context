@@ -617,6 +617,9 @@ export interface Config {
   preserveRecentTools?: string[];
   preserveRecentMessages: number;
   preserveRecentTokens: number;
+  /** Extend the recent token floor to cover the last hours of visible history.
+   *  maxTokens limits this extension's target, before whole messages and pairs. */
+  preserveRecentWindow?: { hours: number; maxTokens: number };
   modelContextLimit: number;
   /** Instant tool-result absorption (see absorb.ts). Absent/disabled = feature off. */
   absorb?: AbsorbConfig;

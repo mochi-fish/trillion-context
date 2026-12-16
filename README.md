@@ -118,6 +118,7 @@ trillion --version
 | 配置路径 | 缺省值 | 启用效果 |
 |---|---|---|
 | `compress.sessions[<id>].noGhostwrite` | `false` | 越线只催陪伴体自写折叠，禁止旁路模型代写摘要 |
+| `compress.sessions[<id>].preserveRecentWindow` | 关闭 | 如 `{"hours":6,"maxTokens":24000}`，尽量多留最近 6 小时的原文，近期保护目标最多约 24000 token |
 | `compress.sessions[<id>].requireUsageSampleForTruncate` | `false` | 紧急截断仅认真实 provider 用量读数 |
 | `compress.sessions[<id>].limitMode` + `compress.modelWindows` | `"window"` | `"input"` 按模型独立窗口扣除输出预算算输入水位 |
 | `compress.sessions[<id>].truncateHoldAfterSwitch` | `0` | 换模型/判窗后 `1–8` 次请求内暂缓新增紧急截断 |
@@ -136,6 +137,8 @@ trillion --version
 | `fish.dateNotes` | 关闭 | 在 `search_context` / `decompress` 返回结果中附注 `reldate v3` 相对日期 |
 | `fishLedger` | 关闭 | 向 `fish-sessionless` 模型外证据账写请求清单哈希与用量 |
 | `autoUpdate` / `advisoryCheck` / `releaseNotesCheck` | `false` | 打开 npm 更新检查 / 安全公告监视 / 发布说明源（只查本仓自己的源） |
+
+`preserveRecentWindow` 依据代理首次看到消息的时间，在可保护的消息中从近期第一条往后保留。批量导入的时间可能偏晚，缺时间的消息不会单独延长保护。它不缩小原来的条数和 token 保护，也不展开已经折叠的历史。聊天密集时优先留最新的，完整消息和工具调用配对可能跨过预算。窗口溢出时仍可放宽软保护。调大预算会减少可折叠的内容。
 
 ## 🔒 零侵入开关承诺
 

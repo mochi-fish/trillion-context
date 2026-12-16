@@ -1594,7 +1594,7 @@ function readDeterministicProbeState(metadata: Record<string, unknown>): Determi
 // oldest content becomes foldable. The hard protectedTools exclusion is
 // computed independently of preserveRecent* and still applies.
 function relaxedConfig(config: Config): Config {
-    return { ...config, preserveRecentMessages: 0, preserveRecentTokens: 0 };
+    return { ...config, preserveRecentMessages: 0, preserveRecentTokens: 0, preserveRecentWindow: undefined };
 }
 
 // #330: the preflight's fit check must reflect the durable payload, not the
