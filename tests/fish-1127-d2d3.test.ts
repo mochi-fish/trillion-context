@@ -946,6 +946,54 @@ test("acp_status: chronological event-time sort + [Compressed conversation secti
 
 // ---------- 10. fish-export Offline Slicer & Live Path Hard-Refusal ----------
 
+test("fish-export: use occurrence and first-seen times across the 03:00 day boundary", (t) => {
+    const root = makeScratch("export-time");
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const sourcePath = path.join(root, "copy.db");
+    const sessionId = "clock";
+    const sent = Date.parse("2026-12-01T02:58:00+09:00");
+    const next = sent + 4 * 60_000;
+    const store = UnifiedStore.open(sourcePath);
+    store.ingestSession({
+        session: { ...makeSessionRow(sessionId, sent, next), kstateJson: JSON.stringify({ tsStamps: { reply: next, question: next } }) },
+        blocks: [], deadRefs: [], ccrEntries: [],
+        refs: [
+            { ord: 0, rawId: "reply", ref: "m00001", refNum: 1 },
+            { ord: 1, rawId: "question", ref: "m00002", refNum: 2 },
+        ],
+        messages: [
+            { seq: 0, msgId: "reply", ref: "m00001", refNum: 1, role: "assistant", kind: "text", content: JSON.stringify({ role: "assistant", text: "See you" }), ts: next },
+            { seq: 1, msgId: "question", ref: "m00002", refNum: 2, role: "user", kind: "text", content: JSON.stringify({ role: "user", text: "Back again" }), ts: next + 60_000 },
+        ],
+    });
+    store.setSessionExt(sessionId, "fish:occ:m00001", { ms: next });
+    store.setSessionExt(sessionId, "fish:occ:202612", { v: 1, m: { reply: sent } });
+    store.close();
+
+    const first = exportOfflineFishSlice({ sourcePath, sessionId });
+    assert.equal(first.dayKey, "2026-11-30");
+    assert.equal(first.nextCursorRef, "m00001");
+    const second = exportOfflineFishSlice({ sourcePath, sessionId, afterRef: first.nextCursorRef! });
+    assert.deepEqual(second.entries.map(e => [e.occurredAtUtc9, !!e.contextOnly]), [
+        ["2026-12-01 02:58", true],
+        ["2026-12-01 03:02", false],
+    ]);
+});
+
+test("fish-export: JSON state stamps take precedence without losing metadata-only times", (t) => {
+    const root = makeScratch("export-json");
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    const sourcePath = path.join(root, "session.json");
+    const now = Date.parse("2026-12-01T12:00:00+09:00");
+    writeFileSync(sourcePath, JSON.stringify({
+        state: { tsStamps: { a: now, b: "unknown" } },
+        metadata: { tsStamps: { a: now + 60_000, b: now + 120_000 } },
+        messages: [{ id: "a", text: "First" }, { id: "b", text: "Second" }],
+    }));
+    const slice = exportOfflineFishSlice({ sourcePath });
+    assert.deepEqual(slice.entries.map(e => e.occurredAtUtc9), ["2026-12-01 12:00", "2026-12-01 12:02"]);
+});
+
 test("fish-export: hard-refuses live paths (exit 2 / REFUSE_LIVE_PATH) and slices offline SQLite incrementally by m-cursor", (t) => {
     const home = homedir();
     const liveCandidates = [
