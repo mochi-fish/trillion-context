@@ -426,6 +426,20 @@ test("outboundSanitizePriorThinking: route-locked to DeepSeek, preserves in-prog
     assert.equal(JSON.stringify(pass2.messages), JSON.stringify(pass1.messages));
 });
 
+test("strip_loops keeps a completed tool call's empty signed thinking block", () => {
+    const messages = [
+        { role: "user", content: "check" },
+        { role: "assistant", content: [
+            { type: "thinking", thinking: "", signature: "sig" },
+            { type: "tool_use", id: "call_1", name: "her_note", input: { action: "list" } },
+        ] },
+        { role: "user", content: [{ type: "tool_result", tool_use_id: "call_1", content: "done" }] },
+        { role: "user", content: "next" },
+    ];
+    const result = sanitizePriorThinkingAnthropic(messages, "strip_loops", "https://api.deepseek.com", "deepseek-flash");
+    assert.deepEqual(result.messages, messages);
+});
+
 // ---------- 6. L1 Tombstones, Tool Compaction & W4 Hint ----------
 
 test("L1 tombstones + outboundCompactOldToolResults + W4 hint preserve m-numbers and assistant signatures", (t) => {

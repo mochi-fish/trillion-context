@@ -143,7 +143,6 @@ function isFillerMicroSentence(clause: string): boolean {
  *     real reasoning remains (triggering fallback to `drop_completed`).
  */
 export function stripThinkingLoopsText(thinking: string): string | null {
-    if (!thinking) return null;
     const parts = thinking.split(/([。！？!?；;\r\n]+)/);
     interface Seg {
         clause: string;
