@@ -210,6 +210,8 @@ export type ModelEntry = {
  *  field is optional; unset fields fall through to the kernel default. */
 /** fork（养成向）：一个会话自己的覆盖（见 CompressSettings.sessions）。 */
 export type SessionCompressOverride = {
+    /** 在原有条数和 token 保护之上，按首次看到的时间延长近期原文保留。 */
+    preserveRecentWindow?: Config["preserveRecentWindow"];
     /** 同 CompressSettings.modelContextLimit：绝对数，或 "70%" 这种按模型
      *  真实窗口算的比例。比全局 / 提供方 / 模型三级都优先。 */
     modelContextLimit?: number | string;
@@ -3384,6 +3386,7 @@ export function parseUpstreamProxyMode(value: string | undefined): UpstreamProxy
  *  prompts/surface/ccr cascade resolves before the session is bound, so a
  *  wider block would silently half-apply). */
 const SESSION_OVERRIDE_KEYS = [
+    "preserveRecentWindow",
     "modelContextLimit",
     "noGhostwrite",
     "foldHostFileImages",
@@ -3450,6 +3453,15 @@ export function sanitizeSessionCompressOverride(raw: unknown): { value?: Session
     const out: SessionCompressOverride = {};
     for (const key of Object.keys(o)) {
         if (!(SESSION_OVERRIDE_KEYS as readonly string[]).includes(key)) problems.push(`unknown key "${key}"`);
+    }
+    if (o.preserveRecentWindow !== undefined) {
+        const v = o.preserveRecentWindow;
+        if (v && typeof v === "object" && "hours" in v && "maxTokens" in v
+            && typeof v.hours === "number" && Number.isFinite(v.hours) && v.hours > 0
+            && typeof v.maxTokens === "number" && Number.isSafeInteger(v.maxTokens) && v.maxTokens > 0
+            && Object.keys(v).every((key) => key === "hours" || key === "maxTokens")) {
+            out.preserveRecentWindow = { hours: v.hours, maxTokens: v.maxTokens };
+        } else problems.push("preserveRecentWindow must contain only positive hours and a positive integer maxTokens");
     }
     if ("modelContextLimit" in o && o.modelContextLimit !== undefined) {
         const v = o.modelContextLimit;

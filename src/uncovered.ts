@@ -143,7 +143,7 @@ export function uncoveredHistoryRuns(input: UncoveredAuditInput): UncoveredRun[]
         .processTurn({
           ...base,
           state: clone,
-          config: { ...config, preserveRecentMessages: 0, preserveRecentTokens: 0 },
+          config: { ...config, preserveRecentMessages: 0, preserveRecentTokens: 0, preserveRecentWindow: undefined },
         })
         .nudge?.compressibleRanges ?? [],
     );
