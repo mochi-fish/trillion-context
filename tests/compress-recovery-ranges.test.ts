@@ -51,6 +51,20 @@ function advertisedRanges(text: string): Array<[string, string]> {
     return [...hint.matchAll(/(m\d+)\s*[–-]\s*(m\d+)/g)].map((match) => [match[1], match[2]]);
 }
 
+test("batch refusal reason distinguishes a split tool turn from a short summary", () => {
+    const ctx = makeCtx(5, 2);
+    ctx.messages[1] = { ...ctx.messages[1]!, contentType: "reasoning" };
+    ctx.messages[2] = { ...ctx.messages[2]!, contentType: "tool-call", toolName: "example", toolCallId: "c", text: "{}" };
+    ctx.messages[3] = { ...ctx.messages[3]!, role: "tool", contentType: "tool-result", toolName: "example", toolCallId: "c" };
+    const split = request(ctx, "m00002", "m00004");
+    assert.match(split.text, /protected-zone boundary/);
+    assert.equal(split.reason, "gate:protected-zone");
+
+    const short = request(makeCtx(5, 2), "m00001", "m00002", "short");
+    assert.match(short.text, /summary-length validation/);
+    assert.equal(short.reason, "gate:summary-length");
+});
+
 test("already-folded retry is a no-op receipt that recommends ranges which exclude protected messages and actually compress", () => {
     const ctx = makeCtx(12);
     fold(ctx, "m00001", "m00002");
