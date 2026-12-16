@@ -74,6 +74,10 @@ export interface CompressionBlock {
   directMessageIds: string[];
   effectiveMessageIds: string[];
   directBlockIds: string[];
+  /** Coverage preserved at re-anchor or inherited from a child, before
+   *  replacement ids acquire new stamps. null = unknown times. Absent on
+   *  untouched blocks, which still resolve their live ids directly. */
+  originalSpan?: Readonly<{ startTs: number; endTs: number }> | null;
   /** Token count of the original messages compressed by this block (for accurate reporting). */
   compressedTokens: number;
   createdAt: number;
