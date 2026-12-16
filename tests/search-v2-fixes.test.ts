@@ -343,6 +343,38 @@ test("a live receipt works before persistence without resurrecting retired rows"
     assert.doesNotMatch(await search(), /已发/);
 });
 
+test("unfolded search and around agree after a row leaves the session", async () => {
+    const w = new World();
+    const folded = w.owner("海棠折纸，进了摘要的蓝页");
+    w.rows[0]!.retired = true;
+    w.close("折纸", "");
+    const old = w.owner("海棠折纸，已经换掉的黄页");
+    w.rows[1]!.retired = true;
+    const recent = w.owner("海棠折纸，刚刚收到的红页");
+    const session = createSession("tail-retirement");
+    session.state = w.state;
+    session.state.messageRefs.byRef = Object.fromEntries(Object.entries(w.byRaw).map(([id, ref]) => [ref, id]));
+    const settings = { ...S, includeUnfoldedTail: true };
+    session.metadata.searchV2 = settings;
+    const source = w.source();
+    const find = async () => (await maybeSearchV2({ query: "海棠折纸", __audience: "owner" }, session, { around: true }, () => {}, source, null))!.text;
+    const around = (n: number) => executeSearchAround({ around: `m${n}`, __audience: "owner" }, session, settings, source)!.text;
+    assert.match(around(folded), /蓝页/);
+    assert.match(around(old), /没有 m00002 这个编号/);
+    const first = await find();
+    assert.match(first, /蓝页/);
+    assert.doesNotMatch(first, /黄页/);
+    assert.match(first, /近期未折[\s\S]*红页/);
+
+    // No new sequence number. The cached corpus and host snapshot still know this line.
+    session.transient = { pluginMessages: { original: w.rows.slice(1).map(r => JSON.parse(r.content)), processed: [] } };
+    w.rows[2]!.retired = true;
+    assert.match(around(recent), /没有 m00003 这个编号/);
+    const next = await find();
+    assert.match(next, /蓝页/);
+    assert.doesNotMatch(next, /近期未折|黄页|红页/);
+});
+
 test("around follows the matched reply inside a multi-speaker excerpt", async () => {
     const w = new World();
     w.owner("你说旧报纸折的小船，后来呢");

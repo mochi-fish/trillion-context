@@ -752,36 +752,43 @@ function laneTitle(w: Window): string {
 
 const TAIL_BLOCK_ID = "近期未折";
 
-function buildRefRawTextMap(
+function collectSearchRefs(
     session: Session,
     rows: RowSource,
     minRef: number,
     maxRef: number,
-): Map<number, string> {
-    const out = new Map<number, string>();
+    pending: Corpus["pending"] | undefined,
+) {
+    const rawTextByRef = new Map<number, string>();
+    const tailByRef = new Map<number, CorpusMessage>();
     const byRaw = session.state.messageRefs?.byRaw ?? {};
     const pm = session.transient?.pluginMessages?.original ?? session.pluginSnapshot ?? [];
     for (const m of pm) {
         const baseId = m.id.includes("#") ? m.id.slice(0, m.id.indexOf("#")) : m.id;
         const ref = byRaw[m.id] ?? byRaw[baseId];
         const rm = ref ? /^m0*(\d+)$/i.exec(ref) : null;
-        if (rm && typeof m.text === "string") out.set(Number(rm[1]), m.text);
+        if (rm && typeof m.text === "string") rawTextByRef.set(Number(rm[1]), m.text);
     }
     if (Number.isFinite(minRef) && Number.isFinite(maxRef) && maxRef >= minRef) {
         const got = rows.byRefRange(session.id, minRef, maxRef);
         if (got) {
             for (const r of got) {
-                if (r.refNum === null || out.has(r.refNum)) continue;
+                if (r.refNum === null) continue;
+                // A row can retire without a new sequence number. Check the current
+                // ledger even when the corpus or the host snapshot still has it.
+                const msg = !r.retired && pending?.get(r.refNum);
+                if (msg) tailByRef.set(r.refNum, { ...msg, lines: [...msg.lines] });
+                if (rawTextByRef.has(r.refNum)) continue;
                 try {
                     const p = JSON.parse(r.content) as { text?: unknown };
-                    if (typeof p?.text === "string") out.set(r.refNum, p.text);
+                    if (typeof p?.text === "string") rawTextByRef.set(r.refNum, p.text);
                 } catch {
                     /* ignore */
                 }
             }
         }
     }
-    return out;
+    return { rawTextByRef, tailByRef };
 }
 
 function buildEffectiveCorpusView(
@@ -812,7 +819,7 @@ function buildEffectiveCorpusView(
         minRef = Math.min(minRef, refNum);
         maxRef = Math.max(maxRef, refNum);
     }
-    const rawTextByRef = (turnAud || ts) ? buildRefRawTextMap(session, rows, minRef, maxRef) : new Map<number, string>();
+    const { rawTextByRef, tailByRef } = collectSearchRefs(session, rows, minRef, maxRef, needTail ? baseCorpus.pending : undefined);
 
     const refAllowed = (refNum: number, lane: string, spanText?: string): boolean => {
         const refStr = mref(refNum);
@@ -868,12 +875,8 @@ function buildEffectiveCorpusView(
 
     // Include unfolded tail messages when enabled (FAIL-CLOSED on non-owner turns when readers are unmatched!)
     if (needTail) {
-        const tailByRef = new Map<number, CorpusMessage>();
-        for (const [refNum, msg] of baseCorpus.pending.entries()) {
-            if (baseCorpus.consumed.has(refNum)) continue;
-            tailByRef.set(refNum, { ...msg, lines: [...msg.lines] });
-        }
-        // Also pick up any in-memory pluginMessages not yet flushed into corpus.pending
+        // Only unflushed messages may come from the host. A stored row,
+        // including a retired one, takes precedence just as it does for around.
         const pm = session.transient?.pluginMessages?.original ?? session.pluginSnapshot ?? [];
         if (pm.length > 0) {
             const compiled = compileSettings(settings);
@@ -885,7 +888,7 @@ function buildEffectiveCorpusView(
                 const rm = refStr ? /^m0*(\d+)$/i.exec(refStr) : null;
                 if (!rm) continue;
                 const refNum = Number(rm[1]);
-                if (baseCorpus.consumed.has(refNum) || tailByRef.has(refNum)) continue;
+                if (baseCorpus.seenRefs.has(refNum) || tailByRef.has(refNum)) continue;
                 if (typeof m.text === "string" && !rawTextByRef.has(refNum)) rawTextByRef.set(refNum, m.text);
                 const msg = classifyRow(
                     {
