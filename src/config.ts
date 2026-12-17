@@ -248,7 +248,7 @@ export type SessionCompressOverride = {
     outboundSanitizePriorThinking?: OutboundSanitizePriorThinkingMode;
     /** fork（11-27，D-02）：L1 出站旧工具结果指针化（保护 her_* / search_context / decompress / im_send / sts 等）。 */
     outboundCompactOldToolResults?: boolean | OutboundCompactToolResultsConfig;
-    /** fork（11-27，W4）：L1 为折叠/卸载的宿主附件图追加 read_image({ path }) 检索提示，不改动历史消息 ID。 */
+    /** fork（11-27，W4）：L1 为折叠/卸载的宿主附件图追加 read_image({ file_path }) 检索提示，不改动历史消息 ID。 */
     foldHostFileImageHint?: boolean;
     /** fork（11-27）：独立撤回墓碑目录或 JSONL 路径（默认关）。 */
     tombstonesDir?: string;
