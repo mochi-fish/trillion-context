@@ -1517,13 +1517,17 @@ export function executeSearchAround(
         const mark = noted ? markFirstOutside : markFirst;
         // Keep the reference intact, even when the query contains its digits.
         const highlight = (i: number, needle: string): boolean => {
-            const line = lines[i]!;
-            const start = line.indexOf(" ", line.startsWith("→ ") ? 2 : 0) + 1;
-            const text = line.slice(start);
-            const marked = mark(text, needle);
-            if (marked === text) return false;
-            lines[i] = line.slice(0, start) + marked;
-            return true;
+            const parts = lines[i]!.split("\n");
+            for (const [j, line] of parts.entries()) {
+                const start = line.indexOf(" ", line.startsWith("→ ") ? 2 : 0) + 1;
+                const text = line.slice(start);
+                const marked = mark(text, needle);
+                if (marked === text) continue;
+                parts[j] = line.slice(0, start) + marked;
+                lines[i] = parts.join("\n");
+                return true;
+            }
+            return false;
         };
         if (units.length && !highlight(ordered.indexOf(target), folded)) {
             for (const u of units) if (lines.some((_, i) => highlight(i, u.surfaces[0]!))) break;
