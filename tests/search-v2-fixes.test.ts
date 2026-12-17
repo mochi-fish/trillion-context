@@ -166,6 +166,33 @@ test("setup: the synthetic world builds", async () => {
     assert.ok(C.windows.length > 40, `windows ${C.windows.length}`);
 });
 
+test("private bridge suggestions keep their own label in keyword hits and around", async () => {
+    const w = new World();
+    const heading = "（整理程序按字面找的旧话，不一定相关：";
+    const anchor = "（近期挂着的线索锚点，不一定指同一件事，可顺着词用 context_search / context_query 翻原话：";
+    const prefix = `（QQ 私聊 · 兔 · ${PRIV}）\n`;
+    const card = `${heading}\n- 2026-11-02｜你当时说：${"小船".repeat(100)}明天去看海獭\n）`;
+    w.add("user", "text", { text: prefix + "晚安\n\n" + card });
+    w.add("user", "text", { text: prefix + `早安\n\n${anchor}\n- 便条｜${"天空".repeat(280)}昨天有流星\n）` });
+    w.add("user", "text", { text: prefix + "我在解释\n\n" + card + "\n以上是举例" });
+    w.owner("抄给你看\n\n" + card);
+    w.close("海边", "");
+    const session = createSession("private-offer");
+    session.state = w.state;
+    session.state.messageRefs.byRef = Object.fromEntries(Object.entries(w.byRaw).map(([id, ref]) => [ref, id]));
+    session.metadata.searchV2 = S;
+    const around = (ref: string, audience = "owner") => executeSearchAround({ around: ref, query: ref, __audience: audience }, session, S, w.source())!.text;
+    assert.match(around("m00001"), /→ m00001 兔：晚安\n→ m00001 附带旧话（待核）：（整理程序/);
+    assert.match(around("m00002"), /→ m00002 兔：早安\n→ m00002 附带旧话（待核）：（近期挂着/);
+    assert.match(around("m00003"), /→ m00003 兔：我在解释 （整理程序.*以上是举例/);
+    assert.match(around("m00004"), /→ m00004 兔：抄给你看 （整理程序/);
+    assert.doesNotMatch(around("m00002", GRP), /流星|海獭/);
+    const search = await maybeSearchV2({ query: "流星", __audience: "owner" }, session, { around: true }, () => {}, w.source(), null);
+    assert.match(items(search!.text)[0]!.text, /附带旧话（待核）：…….*流星/);
+    const lines = classifyRow(w.rows[0]!, S, compileSettings(S), new Map())!.lines;
+    assert.deepEqual(lines.map(l => l.noDates), [undefined, true]);
+});
+
 test("around distinguishes a confirmed im_send from a draft even if its quote was omitted", () => {
     const w = new World();
     w.her("船已经放进抽屉");
