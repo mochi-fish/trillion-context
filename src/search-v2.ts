@@ -1464,7 +1464,7 @@ export function executeSearchAround(
     const original = originals.get(target);
     if (original !== undefined && byRefMap.has(original)) target = original;
     const center = byRefMap.get(target);
-    if (!center) return toolOk(`（${mref(target)} 不是对话或看过的东西（可能是工具回执或想法），没有前后可看；换一个结果里的 m 编号。）`);
+    if (!center) return toolOk(`（${mref(target)} 没有可展开的原话。压缩范围的起止编号未必对应对话。可以把关键词填进 query，不填 around，再用结果里原话旁的 m 编号看前后。）`);
     const lane = center.lane;
     // The map was populated in ledger order. A stable m number can survive a rewrite.
     const refs = [...byRefMap.keys()].filter((r) => byRefMap.get(r)!.lane === lane);
