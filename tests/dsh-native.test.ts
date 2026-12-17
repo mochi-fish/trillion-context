@@ -10,6 +10,7 @@ import { __resetIncrementalClientForTests } from "../src/agent/incremental-clien
 import { isDshCompactionActive, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
 import { once } from "node:events";
 import { startServer } from "../src/server.ts";
+import { flushAllSessions } from "../src/session.ts";
 import { defaultConfig } from "acp-kernel";
 
 // #3370: the incremental-turn conversion must stamp the marker header on the
@@ -2674,7 +2675,11 @@ test("#3578 transition contract: disposed-scope refusal lands on the REAL /__bil
         _resetAttributionHealthForTest();
         _resetRegisterForTest(undefined);
         const server = srv;
-        if (server) await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+        if (server) {
+            await new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())));
+            // Closing the HTTP listener leaves sessions/index.db open on Windows.
+            await flushAllSessions();
+        }
         await new Promise<void>((resolve, reject) => upstream.close((e) => (e ? reject(e) : resolve())));
         rmrf(base);
         rmrf(stateHome);
