@@ -233,6 +233,11 @@ test("around: same lane, the target marked, reasoning never shown, bad refs expl
     assert.match(r.text, /→ m\d{5} 兔：最近在学【吉他】/);
     assert.ok(r.text.length <= 1600);
     assert.ok(!r.text.includes("想要不要提一下"), "reasoning never shown");
+    const hidden = fx.rows.find((row) => row.kind === "reasoning")!;
+    const around = `m${String(hidden.refNum).padStart(5, "0")}`;
+    const miss = executeSearchAround({ around, query: around }, session, s, fx.source)!;
+    assert.match(miss.text, /压缩范围.*关键词.*不填 around/);
+    assert.ok(!miss.text.includes(JSON.parse(hidden.content).text));
     const bad = executeSearchAround({ around: "12345" }, session, s, fx.source)!;
     assert.equal(bad.outcome, "failure");
 });
