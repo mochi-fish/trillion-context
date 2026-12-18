@@ -187,13 +187,14 @@ test("#841 resident historical session served from memory without disk", () => {
 test("#841 cold-loaded historical session: read-only, file untouched, no save scheduled", async () => {
     _resetSessionsForTest();
     const dir = mkdtempSync(path.join(tmpdir(), "trillion-xsearch-"));
+    const writer = new SessionStore({ dir, enabled: true, debounceMs: 0 });
+    let reader: SessionStore | undefined;
     try {
-        const writer = new SessionStore({ dir, enabled: true, debounceMs: 0 });
         const old = makeSession("pfa-old");
         compressInto(old);
         await writer.writeNow(old);
 
-        const reader = new SessionStore({ dir, enabled: true, debounceMs: 0 });
+        reader = new SessionStore({ dir, enabled: true, debounceMs: 0 });
         await reader.boot();
         _setStoreForTest(reader);
 
@@ -217,6 +218,8 @@ test("#841 cold-loaded historical session: read-only, file untouched, no save sc
         assert.deepEqual(allFiles.map((f) => readFileSync(f, "utf8")), before, "target session file must be byte-identical after search");
         assert.equal(reader.hasPending("pfa-old"), false, "read-only search must not schedule a save");
     } finally {
+        reader?.closeQuietly();
+        writer.closeQuietly();
         _setStoreForTest(new SessionStore({ enabled: false }));
         _resetSessionsForTest();
         rmrf(dir);
