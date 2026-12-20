@@ -1306,19 +1306,14 @@ export class UnifiedStore {
                     ex.payload_json === b.payloadJson) {
                     continue;
                 }
-                const summaryHash = this.putContent(b.summary, b.summaryHash);
-                const oneHash = b.one === null ? null : this.putContent(b.one, b.oneHash ?? undefined);
-                // Re-ingest of the same block id replaces the row (dry-run
-                // idempotence). Refcount math must distinguish identical
-                // re-ingest (bump then undo) from a true replacement (release
-                // the old hash, keep the new bump) — otherwise identical
-                // re-ingest drives the surviving refcount to zero.
-                // #4242: redirect the row BEFORE the undo/release so a
-                // released-to-zero old hash is no longer FK-referenced by
-                // this blocks row when the content DELETE fires. The
-                // identical-re-ingest undo (same hash) is a pure -1
-                // against the +1 bump and cannot reach zero while the row
-                // itself holds the reference.
+                // #26: survivedCount can change every turn. A refcount bump and
+                // undo would rewrite the overflow pages of an unchanged view.
+                const replaceSummary = ex?.summary_hash !== b.summaryHash;
+                const replaceOne = ex?.one_hash !== b.oneHash;
+                if (replaceSummary) this.putContent(b.summary, b.summaryHash);
+                if (replaceOne && b.one !== null) this.putContent(b.one, b.oneHash ?? undefined);
+                // #4242: acquire changed references before the upsert and
+                // release the old ones only after the row points at the new ones.
                 // Re-saves bind the TRANSCRIPT-resolved bounds, never the
                 // plan-local b.startSeq/endSeq: those are positions in THIS
                 // plan's log, and once a covered id's old generation is
@@ -1335,22 +1330,16 @@ export class UnifiedStore {
                     b.startRef,
                     b.endRef,
                     b.tier,
-                    summaryHash,
-                    oneHash,
+                    b.summaryHash,
+                    b.oneHash,
                     b.supersedesBlockId,
                     b.active ? 1 : 0,
                     b.createdAt,
                     b.coveredHash,
                     b.payloadJson,
                 );
-                if (ex) {
-                    if (ex.summary_hash === summaryHash) this.releaseContent(summaryHash);
-                    else this.releaseContent(ex.summary_hash);
-                    if (ex.one_hash !== null) {
-                        if (ex.one_hash === oneHash && oneHash !== null) this.releaseContent(oneHash);
-                        else this.releaseContent(ex.one_hash);
-                    }
-                }
+                if (ex && replaceSummary) this.releaseContent(ex.summary_hash);
+                if (ex && replaceOne && ex.one_hash !== null) this.releaseContent(ex.one_hash);
             }
 
             // dead_refs: tombstones can be LIFTED (backing message
