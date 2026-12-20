@@ -371,7 +371,8 @@ function classifyUser(raw: string, base: { ref: number; seq: number; live: boole
     const ch = lane.split(":")[0] ?? "";
     if (ch === "sts" && !s.includeSts) return null;
     const headerOwner = label !== null && c.ownerLabels.has(label);
-    const offer = headerOwner && lane.startsWith("qq:private:") ? OFFER_TAIL.exec(body) : null;
+    const privateOwner = lane.startsWith("qq:private:") && (headerOwner || c.ownerIds.has(lane.slice("qq:private:".length)));
+    const offer = privateOwner ? OFFER_TAIL.exec(body) : null;
     if (offer) body = body.slice(0, offer.index);
     const fixed = configuredLabel(s, lane, label);
     let laneLabel = fixed ?? (label ? laneDisplay(label) : lane === "main" ? SELF_LANE_LABEL : channelLabel(lane));

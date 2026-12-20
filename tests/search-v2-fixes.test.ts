@@ -193,6 +193,18 @@ test("private bridge suggestions keep their own label in keyword hits and around
     assert.deepEqual(lines.map(l => l.noDates), [undefined, true]);
 });
 
+test("a configured private id separates appended suggestions without assigning a sender to unlabelled text", () => {
+    const w = new World();
+    for (const lane of [PRIV, "qq:private:10002", GRP]) {
+        w.add("user", "text", { text: `（QQ 私聊 · 别名 · ${lane}）\n早安\n\n（整理程序按字面找的旧话，不一定相关：\n- 昨天有流星\n）` });
+    }
+    const c = compileSettings(S);
+    const lines = w.rows.map(r => classifyRow(r, S, c, new Map())!.lines);
+    assert.deepEqual(lines.map(row => row.map(l => l.speaker)), [["", "附带旧话（待核）"], [""], [""]]);
+    assert.equal(lines[0]![0]!.text, "早安");
+    assert.equal(lines[0]![1]!.noDates, true);
+});
+
 test("around distinguishes a confirmed im_send from a draft even if its quote was omitted", () => {
     const w = new World();
     w.her("船已经放进抽屉");
