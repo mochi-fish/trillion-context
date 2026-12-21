@@ -15,7 +15,8 @@ import {
     type IndexedImage,
     type RestorableImage,
 } from "../src/image-restore.ts";
-import { resolveDecompress, type ProxyToolCtx } from "../src/decompress-shared.ts";
+import { privateImageView, resolveDecompress, type ProxyToolCtx } from "../src/decompress-shared.ts";
+import { executeProxyToolAsync } from "../src/loop/core.ts";
 import { refForItemBytes } from "../src/image-rescale.ts";
 import type { WireProtocol } from "../src/util.js";
 
@@ -56,9 +57,7 @@ function buildIndex(proto: WireProtocol, body: unknown, excludeImaged = false, s
     return buildIncomingImageIndex(body, proto, state, sessionId);
 }
 function ctxWith(index: Map<string, IndexedImage[]> | undefined): ProxyToolCtx {
-    // Only the imageRef branch of resolveDecompress is exercised here; it touches
-    // nothing but session.incomingImageIndex and log, so a minimal ctx suffices.
-    return { session: { incomingImageIndex: index }, log: () => undefined } as unknown as ProxyToolCtx;
+    return { session: { metadata: {}, incomingImageIndex: index }, log: () => undefined } as unknown as ProxyToolCtx;
 }
 
 test("messageImageBytes: extracts base64 across all four wire sidecars", () => {
@@ -239,6 +238,137 @@ test("resolveDecompress({ imageRef }): lists, restores to file, and reports miss
     assert.equal(resolveDecompress({ imageRef: "" }, ctxWith(idx)).outcome, "failure");
     assert.match(resolveDecompress({ imageRef: "   " }, ctxWith(idx)).text, /blockId is required/, "whitespace imageRef no longer means list");
     assert.match(resolveDecompress({ imageRef: "list" }, ctxWith(undefined)).text, /No restorable images right now/, "absent index degrades gracefully");
+});
+
+test("private QQ attachments stay with their sender and disappear from the view when the attribution folds", () => {
+    const owner = "（QQ 私聊 · 甲 · qq:private:10001）";
+    const group = "（QQ 群 · 乙 · qq:group:50001）";
+    const handle = `Image "sample.jpg" (sha256:${"a".repeat(64)}); request preview 360x192px.`;
+    const part = (text: string) => ({ type: "text", text });
+    const history = anthropicToCore({ messages: [
+        { role: "user", content: [
+            part(owner), part(handle), { type: "image", source: { type: "file", file_id: "f1" } },
+            part(handle), { type: "image", source: { type: "base64", media_type: "image/png", data: PNG } },
+        ] },
+        { role: "assistant", content: "ok" },
+    ] } as never).msgs;
+    const ctx = ctxWith(undefined);
+    ctx.session.state = createInitialState();
+    ctx.session.state.messageRefs.byRaw[history[2]!.id] = "BLOCKED";
+    const turn = (text: string) => {
+        ctx.compressMessages = [...history, { role: "user", contentType: "text", text, id: "next" }];
+    };
+    turn(group);
+    assert.equal(privateImageView(history, ctx), history);
+    ctx.session.metadata.searchV2 = { engine: "cjk", enforceAudience: true, ownerIds: ["10001"] };
+    assert.deepEqual(privateImageView(history, ctx), [history[0], history[5]]);
+    assert.deepEqual(privateImageView(history.filter(m => !m.imagePart), ctx), [history[0], history[5]]);
+    turn("（QQ 私聊 · 丙 · qq:private:30003）");
+    assert.deepEqual(privateImageView(history, ctx), [history[0], history[5]]);
+    turn(owner);
+    assert.equal(privateImageView(history, ctx), history);
+    assert.deepEqual(privateImageView(history.slice(1), ctx), [history[5]]);
+    assert.deepEqual(privateImageView([history[0]!, history[2]!, history[5]!], ctx), [history[0], history[5]]);
+    // A covered image missing last turn can return with a fresh kernel id.
+    const returned = { ...history[4]!, id: history[4]!.id + "_1" };
+    assert.deepEqual(privateImageView([returned, history[5]!], ctx), [history[5]]);
+});
+
+test("DSH text replacements for private attachments stay private without an image block", () => {
+    const owner = "（QQ 私聊 · 甲 · qq:private:10001）";
+    const omitted = `[image omitted to fit request image limits; "test.png" (sha256:${"a".repeat(64)}). Normalized copy (read-only; may be resized or re-encoded): "/attachments/a" (1x1px, image/png).]`;
+    const textOnly = "[image omitted because this model accepts text only; attachment sha256:bbbbbbbb]";
+    const handle = `Image "test.png" (sha256:${"a".repeat(64)}); request preview 1x1px.`;
+    const history = anthropicToCore({ messages: [
+        { role: "user", content: [owner, omitted, textOnly, handle, "Image and text"].map(text => ({ type: "text", text })) },
+        { role: "assistant", content: "ok" },
+    ] } as never).msgs;
+    const ctx = ctxWith(undefined);
+    ctx.session.state = createInitialState();
+    const turn = (text: string) => {
+        ctx.compressMessages = [...history, { role: "user", contentType: "text", text, id: "next" }];
+    };
+    turn("（QQ 群 · 乙 · qq:group:50001）");
+    assert.equal(privateImageView(history, ctx), history);
+    ctx.session.metadata.searchV2 = { engine: "cjk", enforceAudience: true, ownerIds: ["10001"] };
+    assert.deepEqual(privateImageView(history, ctx), [history[0], history[4], history[5]]);
+    turn(owner);
+    assert.equal(privateImageView(history, ctx), history);
+    assert.deepEqual(privateImageView(history.slice(1), ctx), history.slice(4));
+});
+
+test("image tools respect the current audience, including split image parts and later turns", async () => {
+    const owner = "（甲 · qq:private:10001）";
+    const group = "（乙 · qq:group:50001）";
+    const picture = (text: string) => ({ role: "user", content: [
+        { type: "text", text }, { type: "text", text: "[attachment]" },
+        { type: "image", source: { type: "base64", media_type: "image/png", data: PNG } },
+    ] });
+    const ack = { role: "assistant", content: "…" };
+    // DeepSeek coalesces adjacent tool results and user messages into one
+    // wire role. The first wire part cannot designate the sender of every image.
+    const tool = { type: "tool_result", tool_use_id: "call1", content: "ok" };
+    const body = { messages: [
+        picture(owner), ack,
+        { role: "user", content: [tool, ...picture(group).content] }, ack,
+        { role: "user", content: [{ type: "text", text: group }, ...picture(owner).content] }, ack,
+    ] };
+    const history = anthropicToCore(body as never).msgs;
+    const state = createInitialState();
+    const refs = history.filter(m => m.imagePart).map((m, i) => {
+        const ref = `m0000${i + 1}`;
+        state.messageRefs.byRaw[m.id] = ref;
+        state.messageRefs.byRef[ref] = m.id;
+        return ref;
+    });
+    const ctx = ctxWith(buildIncomingImageIndex(body, "anthropic", state, "audience"));
+    ctx.session.state = state;
+    ctx.session.metadata.searchV2 = { engine: "cjk", enforceAudience: true, ownerIds: ["10001"] };
+    const turn = (text: string) => {
+        ctx.compressMessages = [...history, { role: "user", contentType: "text", text, id: "next" }];
+    };
+    const original = (ref: string) => executeProxyToolAsync("acp_read_original_image", { ref }, ctx);
+    const paths = (imageRef: string) => resolveDecompress({ imageRef }, ctx).text;
+    turn(group);
+    assert.doesNotMatch(paths("list"), /m00001/);
+    assert.doesNotMatch(paths("list"), /m00003/);
+    assert.equal((await original(refs[2]!)).image, undefined);
+    assert.match(paths("list"), /m00002/);
+    assert.doesNotMatch(paths(refs[0]!), /Restored/);
+    assert.equal((await original(refs[0]!)).image, undefined);
+    assert.match(paths(refs[1]!), /Restored/);
+    assert.equal((await original(refs[1]!)).image?.base64, PNG);
+    turn("（丙 · qq:private:30003）");
+    assert.doesNotMatch(paths("list"), /m0000[123]/);
+    assert.equal((await original(refs[0]!)).image, undefined);
+    turn(owner);
+    assert.match(paths(refs[0]!), /Restored/);
+    assert.equal((await original(refs[2]!)).image?.base64, PNG);
+    assert.equal((await original(refs[0]!)).image?.base64, PNG);
+    // The client can delete the containing message without knowing the image part's ref.
+    const dir = mkdtempSync(join(tmpdir(), "image-header-"));
+    ctx.session.metadata.searchV2 = { engine: "cjk", ownerIds: ["10001"], tombstonesDir: dir };
+    writeFileSync(join(dir, "tombstones.jsonl"), JSON.stringify({ msgId: history[0]!.id }));
+    assert.equal((await original(refs[0]!)).image, undefined);
+    assert.match(paths("list"), /m00002/);
+});
+
+test("the readers ledger and a subsequent deletion apply to both original-image tools", async () => {
+    const ref = "m00042";
+    const path = writeRestoredImage(ref, 0, pngImg, "ledger")!;
+    const ctx = ctxWith(new Map([[ref, [{ path, mediaType: "image/png", bytes: pngImg.bytes }]]]));
+    ctx.session.state = createInitialState();
+    ctx.messages = [{ id: "next", role: "user", contentType: "text", text: "（乙 · qq:group:50001）" }];
+    const dir = mkdtempSync(join(tmpdir(), "image-ledger-"));
+    writeFileSync(join(dir, "readers.jsonl"), JSON.stringify({ ref, readers: ["owner", "group:50001"] }));
+    ctx.session.metadata.searchV2 = { engine: "cjk", readersLedgerDir: dir, tombstonesDir: dir };
+    const original = () => executeProxyToolAsync("acp_read_original_image", { ref }, ctx);
+    assert.equal((await original()).image?.base64, PNG);
+    assert.match(resolveDecompress({ imageRef: ref }, ctx).text, /Restored/);
+    writeFileSync(join(dir, "tombstones.jsonl"), JSON.stringify({ ref }));
+    assert.equal((await original()).image, undefined);
+    assert.doesNotMatch(resolveDecompress({ imageRef: ref }, ctx).text, /Restored/);
+    assert.doesNotMatch(resolveDecompress({ imageRef: "list" }, ctx).text, /m00042/);
 });
 
 test("cross-session isolation: same ref number in two sessions never collides", () => {

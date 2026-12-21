@@ -31,7 +31,7 @@ import { applyImageRescalePass, executeReadOriginalImage } from "../image-rescal
 import { recordThreadTail } from "../server/thread-tracking.js";
 import { applyRanges } from "../stream.js";
 import { applyConfiguredCompression } from "../external-summary-compress.js";
-import { executeSearchContextTarget, resolveDecompress } from "../decompress-shared.js";
+import { executeSearchContextTarget, imageRefFilter, privateImageView, resolveDecompress } from "../decompress-shared.js";
 import { maybeSearchV2, type SearchLane } from "../search-v2.js";
 import { fishDateNotesWanted, readyFishDateNotes } from "../fish/date-notes.js";
 import { toolFail, type ProxyToolResult } from "../proxy-tool-result.js";
@@ -400,7 +400,7 @@ export async function executeProxyToolAsync(
     // #3400: async because it reads the spilled original from disk. The result
     // carries the image bytes; the loop attaches them as an ephemeral carrier
     // message (see proxyResults below).
-    if (toolName === READ_ORIGINAL_IMAGE_TOOL_NAME) return executeReadOriginalImage(args, ctx.session, (lvl, msg) => ctx.log(`[${lvl}] ${msg}`));
+    if (toolName === READ_ORIGINAL_IMAGE_TOOL_NAME) return executeReadOriginalImage(args, ctx.session, (lvl, msg) => ctx.log(`[${lvl}] ${msg}`), imageRefFilter(ctx));
     if (toolName === "search_context") {
         // fork search v2 (11-20): the cjk engine / around continuation; null
         // (switches off, no unified store, foreign session) ⇒ the old path.
@@ -756,7 +756,7 @@ export async function* runCompressLoop(
     // pass through byte-identical (deterministic encoder), so repeated calls
     // never perturb the upstream prefix cache.
     const rescaleForEncode = async (messages: CoreMessage[]): Promise<TrillionMessage[]> =>
-        applyImageRescalePass(messages as TrillionMessage[], { session: ctx.session, sessionId: ctx.session.id, log: (lvl, msg) => ctx.log(`[${lvl}] ${msg}`), maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(ctx.session) });
+        applyImageRescalePass(privateImageView(messages, ctx), { session: ctx.session, sessionId: ctx.session.id, log: (lvl, msg) => ctx.log(`[${lvl}] ${msg}`), maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(ctx.session) });
     const buildThreadBody = async (extra: CoreMessage[]): Promise<Record<string, unknown> | undefined> => {
         const tail = threadCurrentTail();
         if (tail === undefined) return undefined;

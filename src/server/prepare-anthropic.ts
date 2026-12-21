@@ -36,6 +36,7 @@ import { reconcileSystemAnchor } from "../system-anchor.js";
 import { isStrictReasoningEcho, modelIdOf } from "../strict-echo.js";
 import { logRawStripCounts, markerArtifactCount, stripRawStage } from "../marker/engine.js";
 import { imageRescaleMaxDim, renderNone as knobRenderNone } from "../knobs.js";
+import { privateImageView } from "../decompress-shared.js";
 import { applyImageRescalePass } from "../image-rescale.js";
 import { isAutoModeClassifier } from "../auto-mode-forge.js";
 import { countSystemAndToolsTokens, emergencyNudge, emergencyNudgeArmed, projectThinkingMass } from "./budget.js";
@@ -500,7 +501,8 @@ export async function prepareAnthropic(
         clientCacheControls = cacheControls;
         // #3400: egress image rescale — outbound copies only; the originals
         // stay in session state/persistence untouched.
-        const egressMessages = await applyImageRescalePass(processedMessages as TrillionMessage[], { session, sessionId, log, maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(session) });
+        const projected = privateImageView(processedMessages, { session, config, messages: originalMessages });
+        const egressMessages = await applyImageRescalePass(projected, { session, sessionId, log, maxDim: imageRescaleMaxDim(), toolArmed: imageRescaleToolArmed(session) });
         const rc = config as ResolvedKernelConfig;
         const stampedEgress = stampSummaryAnchorBlockIdsCore(egressMessages, rc.summaryAnchorBlockId === true || rc.acpStatusChronological === true);
         rebuiltMessages = coreToAnthropic(stampedEgress as TrillionMessage[], anthropicCacheMarks ?? cacheControls);
