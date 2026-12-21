@@ -23,6 +23,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { UnifiedStore, sha256Hex } from "../src/storage/store.ts";
+import { setLogCapture } from "../src/logger.ts";
 import { UnifiedShadow } from "../src/storage/shadow.ts";
 import type { LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage, CompressionBlock } from "../kernel/src/types.js";
@@ -308,4 +309,40 @@ test("#5744: slow-ingest diagnostics expose WAL size and the last checkpoint tri
     assert.ok(suffix.includes("WAL"), `suffix carries the WAL size: ${suffix}`);
     assert.ok(suffix.includes("lastCheckpoint=(busy="), `last tick triple present: ${suffix}`);
     assert.ok(suffix.includes("checkpointed=") && suffix.includes("took="), `tick duration present: ${suffix}`);
+});
+
+test("slow-ingest distinguishes a missing watermark from a refused tail, and counts fast saves", (t) => {
+    const dir = tmpdir("bili-slow-ingest-");
+    const { shadow, store } = openPair(dir);
+    t.after(() => {
+        setLogCapture(null);
+        shadow.close();
+        store.close();
+        rmBestEffort(dir);
+    });
+    const warnings: string[] = [];
+    setLogCapture((level, msg) => {
+        if (level === "warn" && msg.includes("slow-ingest:")) warnings.push(msg);
+    });
+    let elapsed = 0;
+    let step = 501;
+    t.mock.method(performance, "now", () => (elapsed += step));
+
+    shadow.record(mkLegacy(SID, 120, 0, null));
+    step = 0;
+    shadow.record(mkLegacy(SID, 121, 0, null));
+    step = 501;
+    shadow.record(mkLegacy(SID, 122, 0, null));
+    shadow.record(mkLegacy(SID, 121, 0, null));
+    const changed = mkLegacy(SID, 122, 0, null);
+    changed.lastMessages![120].text = "changed bytes at the trusted slot";
+    shadow.record(changed);
+
+    assert.equal(warnings.length, 4);
+    assert.match(warnings[0], /path=full took=\d+ms.*fallback=no-watermark shadowIngests=1 shadowDeltas=0/);
+    assert.match(warnings[1], /path=delta took=\d+ms.*shadowIngests=3 shadowDeltas=2/);
+    assert.doesNotMatch(warnings[1], /fallback=/);
+    assert.match(warnings[2], /path=full took=\d+ms.*fallback=tail-shape shadowIngests=4 shadowDeltas=2/);
+    assert.match(warnings[3], /fallback=boundary-changed shadowIngests=5 shadowDeltas=2/);
+    assert.doesNotMatch(warnings[3], /changed bytes/);
 });

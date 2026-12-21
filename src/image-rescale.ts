@@ -560,15 +560,22 @@ export async function refForItemBytes(session: Session, mediaType: string, b64: 
     const index = session.incomingImageIndex;
     if (!index) return undefined;
     const want = b64Bytes(b64);
-    const candidates: Array<{ ref: string; mediaType: string; bytes: number; path: string }> = [];
+    const candidates: Array<{ ref: string; path: string }> = [];
+    let digest: string | undefined;
     for (const [ref, entries] of index.entries()) {
         for (const e of entries) {
-            if (e.bytes === want && e.mediaType === mediaType) candidates.push({ ref, mediaType: e.mediaType, bytes: e.bytes, path: e.path });
+            if (e.bytes !== want || e.mediaType !== mediaType) continue;
+            // Equal-length frames would otherwise re-read every spill for every image.
+            if (e.sha256 !== undefined) {
+                digest ??= createHash("sha256").update(b64, "base64").digest("hex");
+                if (e.sha256 !== digest) continue;
+            }
+            candidates.push({ ref, path: e.path });
         }
     }
     if (candidates.length === 0) return undefined;
     // A resized outbound image can share its byte count with a different
-    // original. Size/MIME only narrow the search; even a sole candidate must
+    // original. Size, MIME and digest only narrow the search. Even a sole candidate must
     // still match its readable spill before the model is sent to that ref.
     let matched: string | undefined;
     for (const c of candidates) {
