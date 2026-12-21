@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import files from "node:fs/promises";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { anthropicToCore, googleToCore, openaiToCore, responsesToCore } from "acp-kernel/wire";
@@ -14,6 +16,7 @@ import {
     type RestorableImage,
 } from "../src/image-restore.ts";
 import { resolveDecompress, type ProxyToolCtx } from "../src/decompress-shared.ts";
+import { refForItemBytes } from "../src/image-rescale.ts";
 import type { WireProtocol } from "../src/util.js";
 
 // Isolate stateDir() (hence restoreExportDir()) under a throwaway dir before any
@@ -97,6 +100,30 @@ test("messageImageBytes: multi-image yields every part, not just the first", () 
     assert.equal(two.length, 2);
     assert.equal(two[0].mediaType, "image/png");
     assert.equal(two[1].mediaType, "image/gif");
+});
+
+test("equal-size frames read only matching spills and still verify the bytes", async (t) => {
+    const frames = ["first", "other", "third"].map(s => Buffer.from(s).toString("base64"));
+    const messages = frames.map(data => ({
+        role: "user", content: [{ type: "image_url", image_url: { url: "data:image/png;base64," + data } }],
+    }));
+    const index = buildIndex("openai", { model: "gpt", messages }, false, "same-size");
+    const { session } = ctxWith(index);
+    const refs = [...index.keys()];
+    assert.equal(refs.length, frames.length);
+    const read = t.mock.method(files, "readFile");
+    syncBuiltinESMExports();
+    t.after(() => {
+        read.mock.restore();
+        syncBuiltinESMExports();
+    });
+    for (const [i, body] of frames.entries()) {
+        assert.equal(await refForItemBytes(session, "image/png", body), refs[i]);
+    }
+    assert.equal(read.mock.callCount(), frames.length);
+
+    writeFileSync(index.get(refs[0])![0].path, "stale");
+    assert.equal(await refForItemBytes(session, "image/png", frames[0]), undefined);
 });
 
 test("buildIncomingImageIndex: indexes carried images by mNNNNN ref (all protocols)", () => {
