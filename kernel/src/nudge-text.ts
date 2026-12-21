@@ -77,6 +77,8 @@ function formatTierTargetBlocks(blocks: CompressionBlock[]): string {
 }
 
 const BLOCK_MAP_MAX_SHOWN = 8;
+const RANGE_MAX_SHOWN = 16;
+const PROTECTED_TOOL_LABEL_MAX_CHARS = 128;
 
 function formatBlockMap(spans: BlockSpan[]): string {
   if (spans.length === 0) return "";
@@ -202,24 +204,38 @@ export function formatRanges(
   }
   const userNote = (n: number): string =>
     n > 0 ? ` · ${n} user msg${n > 1 ? "s" : ""}` : "";
-  const lines = merged.map((e) => {
+  // Bound the shared nudge/status/recovery table *after* merging. Never join
+  // across holes to save space or let a protected-only prefix hide every offer.
+  let shown = merged;
+  if (merged.length > RANGE_MAX_SHOWN) {
+    const offers = merged.filter((e) => e.compressibleTokens > 0);
+    shown = (offers.length ? offers : merged).slice(0, RANGE_MAX_SHOWN);
+  }
+  const lines = shown.map((e) => {
     // Direction is notational (resolveBoundaries swaps reversed pairs), so
     // print endpoint labels ascending: non-monotonic-ref spans must not read
     // as malformed ranges (#2168, #1001).
     const [lo, hi] = orderedRefPair(e.startRef, e.endRef);
+    const names = e.protectedTools.join(", ");
+    const tools = names.length > PROTECTED_TOOL_LABEL_MAX_CHARS
+      ? `${e.protectedTools.length} tool${e.protectedTools.length === 1 ? "" : "s"}`
+      : names;
     const suffix =
       e.dangerous && e.compressibleTokens > 0
         ? "  ⚠️ NOT recommended unless you are certain."
         : "";
     if (e.protectedTokens > 0 && e.compressibleTokens === 0) {
-      return `  ${lo}–${hi}  ${e.count} msgs  ${formatK(e.tokens)} [PROTECTED: ${e.protectedTools.join(", ")} — not compressible]${suffix}`;
+      return `  ${lo}–${hi}  ${e.count} msgs  ${formatK(e.tokens)} [PROTECTED: ${tools} — not compressible]${suffix}`;
     }
     if (e.protectedTokens > 0 && e.compressibleTokens > 0) {
-      return `  ${lo}–${hi}  ${e.count} msgs  ${formatK(e.tokens)} [${formatK(e.compressibleTokens)} compressible | ${formatK(e.protectedTokens)} protected: ${e.protectedTools.join(", ")}]${userNote(e.userMsgs)}${suffix}`;
+      return `  ${lo}–${hi}  ${e.count} msgs  ${formatK(e.tokens)} [${formatK(e.compressibleTokens)} compressible | ${formatK(e.protectedTokens)} protected: ${tools}]${userNote(e.userMsgs)}${suffix}`;
     }
     return `  ${lo}–${hi}  ${e.count} msgs  ${formatK(e.tokens)} [tool ${e.toolPct}% | text ${e.textPct}%]${userNote(e.userMsgs)}${suffix}`;
   });
-  return `Compressible ranges (${merged.length}, oldest first):\n${lines.join("\n")}`;
+  const note = shown.length < merged.length
+    ? `, ${shown.length} shown; do not span gaps`
+    : "";
+  return `Compressible ranges (${merged.length}, oldest first${note}):\n${lines.join("\n")}`;
 }
 
 const DEFAULT_T2_GUIDANCE = `Your tier-1 compression summaries have accumulated. Distill them into a single denser tier-2 summary. Use block IDs as boundaries (startId and endId as bN). Any raw (uncompressed) messages sitting between the boundary blocks are absorbed into the tier-2 block as well — apply HOW TO COMPRESS to those raw messages and the TIER 2 distillation rules to the existing summaries, so the whole span is covered and nothing is lost.`;

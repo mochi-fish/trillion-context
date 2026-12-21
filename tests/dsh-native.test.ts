@@ -1163,12 +1163,12 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
     const stateHome = fs.mkdtempSync(path.join(os.tmpdir(), "trillion-dsh-webwarn-state-"));
     const logFile = path.join(stateHome, "trillion-context", LOG_FILE_NAME);
     // #3651: two durable notes now mention dsh-web-app — the web-profile note
-    // ("stays OFF in this profile") and the non-web-profile trace ("do not
+    // ("profile bundles include @deepseek-ai/dsh-web-app") and the non-web-profile trace ("do not
     // include …"). Disambiguate on their unique phrases, not the package name.
     const clientLines = (phrase: string): string[] => fs.existsSync(logFile)
         ? fs.readFileSync(logFile, "utf8").split("\n").filter((l) => l.includes("[dsh-client]") && l.includes(phrase))
         : [];
-    const warnLines = (): string[] => clientLines("stays OFF in this profile");
+    const warnLines = (): string[] => clientLines("profile bundles include @deepseek-ai/dsh-web-app");
     const nonWebTraceLines = (): string[] => clientLines("do not include @deepseek-ai/dsh-web-app");
     const webBundles = ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", DSH_PACKAGE];
     // #1791: hermetic fallback seam — a deferred probe must never reach a real
@@ -1183,7 +1183,8 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
             apply(ctx);
             assert.equal(warnLines().length, 1);
             assert.match(warnLines()[0], /#1772/);
-            // #3354: the note now states bili disables the preset rows at load
+            assert.match(warnLines()[0], /does not confirm coverage/);
+            // #3354: the note identifies the overlay targeting preset rows at load
             // time (vendored overlay, attribution preserved) and keeps the
             // #2474 full-snapshot recipe as the documented fallback — pin both
             // pointers so either regression is caught.
@@ -1246,6 +1247,24 @@ test("#1772 apply(): web-profile compaction caveat warns once in the durable log
             apply(bare);
             assert.equal(warnLines().length, 1);
             await _stateToolsReadyForTest();
+
+            // DSH Web 0.2.1-rc.5 delivers profileContext after apply returns.
+            fs.rmSync(logFile, { force: true });
+            _resetWebProfileWarningForTest();
+            _resetRegisterForTest(proxy.origin);
+            const late = mockCtx();
+            let deliver!: (sub: PluginContext) => void;
+            late.inject = (deps, callback) => {
+                if (deps.includes("profileContext")) deliver = callback;
+            };
+            await apply(late);
+            await _stateToolsReadyForTest();
+            assert.equal(warnLines().length, 0);
+            assert.equal(nonWebTraceLines().length, 0);
+            const sub = { ...late, profileContext: { startedBundles: webBundles } };
+            deliver(sub);
+            deliver(sub);
+            assert.equal(warnLines().length, 1);
         });
     } finally {
         _setSpawnForTest(undefined);

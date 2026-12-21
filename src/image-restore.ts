@@ -54,6 +54,8 @@ export interface RestorableImage {
 export interface IndexedImage {
     mediaType: string;
     bytes: number;
+    /** Computed at spill time. Only rules out candidates, never proves a match. */
+    sha256?: string;
     width?: number;
     height?: number;
     path: string;
@@ -289,15 +291,15 @@ export function buildIncomingImageIndex(
             // #1995 review: spill at index-time so the session retains only
             // metadata + path (never base64). Skip-if-exists keeps the steady
             // state to one stat per image per turn, not a full decode + write.
-            const path = writeRestoredImage(ref, i, im, sessionId);
-            if (!path) return;
+            const spill = spillImage(ref, i, im, sessionId);
+            if (!spill) return;
             let width: number | undefined;
             let height: number | undefined;
             try {
                 const d = decodeImageDims(im.b64);
                 if (d) { width = d.w; height = d.h; }
             } catch {}
-            arr.push({ mediaType: im.mediaType, bytes: im.bytes, width, height, path });
+            arr.push({ mediaType: im.mediaType, bytes: im.bytes, width, height, ...spill });
         });
     }
     return index;
@@ -432,16 +434,21 @@ function extFor(mediaType: string): string {
  *  lands in a different file, so a stale hit is impossible (orphaned old-gen
  *  files age out via the 7d prune). Returns null on write failure. */
 export function writeRestoredImage(ref: string, idx: number, img: RestorableImage, sessionId: string): string | null {
+    return spillImage(ref, idx, img, sessionId)?.path ?? null;
+}
+
+function spillImage(ref: string, idx: number, img: RestorableImage, sessionId: string) {
     const safeRef = ref.replace(/[^a-zA-Z0-9_-]/g, "-");
     const dir = restoreExportDir(sessionId);
     const body = Buffer.from(img.b64, "base64");
-    const digest = createHash("sha256").update(body).digest("hex").slice(0, 8);
-    const path = join(dir, `${safeRef}${idx > 0 ? `-${idx}` : ""}-${digest}.${extFor(img.mediaType)}`);
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    const path = join(dir, `${safeRef}${idx > 0 ? `-${idx}` : ""}-${sha256.slice(0, 8)}.${extFor(img.mediaType)}`);
     try {
-        if (existsSync(path)) return path;
-        mkdirSync(dir, { recursive: true });
-        writeFileSync(path, body, { mode: 0o600 });
-        return path;
+        if (!existsSync(path)) {
+            mkdirSync(dir, { recursive: true });
+            writeFileSync(path, body, { mode: 0o600 });
+        }
+        return { path, sha256 };
     } catch (e) {
         loggerLog("warn", `[image-restore] write failed (${path}): ${String(e)}`);
         return null;
