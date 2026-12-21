@@ -21,7 +21,7 @@
 
 import type { SearchRow } from "./storage/store.js";
 import type { CompressionState, CoreMessage } from "acp-kernel";
-import { imSendEvidence } from "./fish/im-sources.js";
+import { imSendEvidence, reviewedDraft } from "./fish/im-sources.js";
 import type { Session } from "./session.js";
 import { getStore } from "./persist.js";
 import { toolFail, toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
@@ -1018,13 +1018,27 @@ function readExchange(
         if (m?.role === "assistant" && m.contentType === "tool-call" && m.toolName === "im_send") status.set(ref, "发送未核实");
         if (!row.retired && m?.toolCallId && refs.byRef?.[mref(ref)] === m.id) tools.push(m);
     }
-    for (const [ref, { ack, status: outcome }] of imSendEvidence(tools, refs, ts)) {
+    for (const [ref, row] of imSendEvidence(tools, refs, ts)) {
+        const { ack, status: outcome } = row;
         const receipt = refs.byRaw[ack.id]!;
         const refNum = Number(receipt.slice(1));
         if (turnAud && !isRowAllowedForAudience(resolveRowReaders({ refNum, rawId: ack.id, rawText: ack.text }, ledger, s), turnAud)) continue;
         const call = Number(ref.slice(1));
         status.set(call, outcome === "sent" ? `已发，回执 ${receipt}` : `当时待放行，后续未核实，回执 ${receipt}`);
         originals.set(refNum, call);
+        if (row.status !== "queued" || !turnAud?.isOwnerTurn || turnAud.chatKey !== row.chat ||
+            !s.ownerIds.some(id => row.chat === `qq:private:${id}`)) continue;
+        const decision = reviewedDraft(tools, row, refs, ts);
+        if (!decision) continue;
+        const pair = [decision.review, decision.ack];
+        if (!pair.every(m => isRowAllowedForAudience(resolveRowReaders({
+            rawId: m.id, rawText: m.text, refNum: Number(refs.byRaw[m.id]!.slice(1)), lane: row.chat,
+        }, ledger, s), turnAud, false))) continue;
+        const choice = refs.byRaw[decision.review.id]!;
+        const sent = refs.byRaw[decision.ack.id]!;
+        status.set(call, `本行是初稿，回执 ${receipt}；后续选择${decision.label} ${choice}，同址发出回执 ${sent}`);
+        originals.set(Number(choice.slice(1)), call);
+        originals.set(Number(sent.slice(1)), call);
     }
     return { texts, status, originals };
 }
