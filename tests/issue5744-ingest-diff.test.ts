@@ -25,7 +25,7 @@ import * as path from "node:path";
 import { UnifiedStore, sha256Hex } from "../src/storage/store.ts";
 import { setLogCapture } from "../src/logger.ts";
 import { UnifiedShadow } from "../src/storage/shadow.ts";
-import type { LegacySessionLike } from "../src/storage/ingest.ts";
+import { planIngest, type LegacySessionLike } from "../src/storage/ingest.ts";
 import type { CoreMessage, CompressionBlock } from "../kernel/src/types.js";
 
 process.env.TRILLION_PERSIST_ZSTD = "0";
@@ -242,6 +242,23 @@ test("#5744: ccr add/change/delete lands exactly the incoming set with honest re
     const leftover = (store as unknown as { db: { prepare(q: string): { get(...a: unknown[]): unknown } } }).db
         .prepare("SELECT 1 FROM content WHERE hash = ?").get(droppedHash);
     assert.equal(leftover, undefined, "dropped key's blob was reclaimed");
+});
+
+test("#26: aging a block saves its counter without rewriting either content reference", (t) => {
+    const dir = tmpdir("trillion-block-age-");
+    const store = UnifiedStore.open(path.join(dir, "index.db"));
+    t.after(() => { store.close(); rmBestEffort(dir); });
+    const session = mkLegacy(SID, 100, 0, null);
+    store.ingestSession(planIngest(session));
+    // A +1 followed by -1 leaves the right count but dirties the large content row twice.
+    const { db } = store as unknown as { db: { exec(sql: string): void } };
+    db.exec(`CREATE TEMP TRIGGER unchanged_views BEFORE UPDATE OF refcount ON content
+        WHEN OLD.hash IN (SELECT summary_hash FROM blocks UNION ALL SELECT one_hash FROM blocks)
+        BEGIN SELECT RAISE(ABORT, 'unchanged block content touched'); END`);
+    session.state.blocks[0].survivedCount++;
+    store.ingestSession(planIngest(session));
+    assert.equal(JSON.parse(store.getBlocks(SID)[0].payloadJson).survivedCount, 3);
+    assert.deepEqual(store.getBlockContents(SID), session.blockContents);
 });
 
 test("#5744: a changed block releases its old summary blob and keeps refcounts honest", (t) => {
