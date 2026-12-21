@@ -271,11 +271,18 @@ export function planIngestDelta(
     boundary: { msgId: string; contentHash: string },
     hasRawTail: boolean,
     head?: { msgId: string } | null,
+    onRefusal?: (reason: string) => void,
 ): IngestPlan | null {
-    if (session.pluginSnapshot && session.pluginSnapshot.length > 0) return null;
+    if (session.pluginSnapshot && session.pluginSnapshot.length > 0) {
+        onRefusal?.("plugin-snapshot");
+        return null;
+    }
     // #3301: an import payload would be skipped as "trusted prefix" here — force
     // the full path so its rows actually land.
-    if (session.decompositionLog && session.decompositionLog.length > 0) return null;
+    if (session.decompositionLog && session.decompositionLog.length > 0) {
+        onRefusal?.("decomposition-log");
+        return null;
+    }
     const tail = session.lastMessages;
     const trustedLen = trustedTailSeqs.length;
     if (
@@ -296,6 +303,7 @@ export function planIngestDelta(
         tail.length < trustedLen ||
         trustedTailSeqs[trustedLen - 1] !== watermark
     ) {
+        onRefusal?.("tail-shape");
         return null;
     }
     // Boundary probe, content side: ONE serialization+hash of the tail slot
@@ -306,7 +314,10 @@ export function planIngestDelta(
     ingestSerializations.count++;
     // #3762: the stored boundary hash covers the MEDIA-SPLIT serialization;
     // split the probe the same way so image messages verify identically.
-    if (tail[trustedLen - 1].id !== boundary.msgId || splitMediaContent(probe).hash !== boundary.contentHash) return null;
+    if (tail[trustedLen - 1].id !== boundary.msgId || splitMediaContent(probe).hash !== boundary.contentHash) {
+        onRefusal?.("boundary-changed");
+        return null;
+    }
     // #3919 head probe: the positional assumption covers the whole trusted
     // prefix, but historically only its LAST slot was vouched for — a
     // rewrite of an older message below the boundary rode the delta until
@@ -316,7 +327,10 @@ export function planIngestDelta(
     // changes the id at zero serialization cost per save; mismatch fails
     // soft to the exact full path. Deeper same-id byte drift below the
     // boundary stays the sampled backstop's job (trade-off unchanged).
-    if (head !== undefined && head !== null && trustedLen > 1 && tail[0].id !== head.msgId) return null;
+    if (head !== undefined && head !== null && trustedLen > 1 && tail[0].id !== head.msgId) {
+        onRefusal?.("head-changed");
+        return null;
+    }
     const byRawRef = session.state.messageRefs.byRaw;
     const log: LogEntry[] = [];
     const appended: number[] = [];
