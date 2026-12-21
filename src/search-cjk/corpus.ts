@@ -349,6 +349,10 @@ function channelLabel(lane: string): string {
     return cleanName(ch ?? "聊天");
 }
 
+// The private QQ bridge appends this block after the message. Keep it searchable
+// under the same ref and audience. Its text alone cannot authenticate a speaker.
+const OFFER_TAIL = /\n\n（(?:整理程序按字面找的旧话，不一定相关|近期挂着的线索锚点，不一定指同一件事，可顺着词用 context_search \/ context_query 翻原话)：(?:\n- [^\n]+)+\n）$/;
+
 function classifyUser(raw: string, base: { ref: number; seq: number; live: boolean }, s: SearchV2Settings, c: Compiled, laneLabels: Map<string, string>): CorpusMessage | null {
     for (const d of c.drops) if (d.test(raw)) return null;
     let body = raw;
@@ -367,6 +371,9 @@ function classifyUser(raw: string, base: { ref: number; seq: number; live: boole
     const ch = lane.split(":")[0] ?? "";
     if (ch === "sts" && !s.includeSts) return null;
     const headerOwner = label !== null && c.ownerLabels.has(label);
+    const privateOwner = lane.startsWith("qq:private:") && (headerOwner || c.ownerIds.has(lane.slice("qq:private:".length)));
+    const offer = privateOwner ? OFFER_TAIL.exec(body) : null;
+    if (offer) body = body.slice(0, offer.index);
     const fixed = configuredLabel(s, lane, label);
     let laneLabel = fixed ?? (label ? laneDisplay(label) : lane === "main" ? SELF_LANE_LABEL : channelLabel(lane));
     if (label && !laneLabels.has(lane)) laneLabels.set(lane, laneLabel);
@@ -403,6 +410,7 @@ function classifyUser(raw: string, base: { ref: number; seq: number; live: boole
         const t = scrubText(body, c);
         if (t) lines.push({ ref: base.ref, speaker: s.ownerName, text: t });
     } else pushPlain(lines, base.ref, body, c);
+    if (offer) lines.push({ ref: base.ref, speaker: "附带旧话（待核）", text: scrubText(offer[0], c), noDates: true });
     if (lines.length === 0) return null;
     return { ...base, lane, laneLabel, kind: "talk", weight, lines };
 }
