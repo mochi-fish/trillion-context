@@ -537,6 +537,30 @@ test("H-2: the leftover budget shows the reply right after a hit", () => {
     assert.match(out, /你：老码头呀/, out);
 });
 
+test("finish the matched line without displacing its reply or changing the around target", async () => {
+    const w = new World();
+    w.owner("那两场你还都来吗？");
+    w.her("看樱花的事我改主意了。周六那场我就不来了，周日的约定还算数。");
+    const reply = "那我周日上午在车站的南出口等你，路上如果下雨就坐公交车吧。";
+    w.owner(reply, 1);
+    w.close("出游", "");
+    w.owner("陶艺课调时间了。" + "教室里有张长桌。".repeat(32));
+    w.close("上课", "");
+    const cp = (await ensureCorpus("finish-line", w.state, S, { rows: w.source() }))!;
+    const page = (budget: number) => renderSearch("看樱花", 1, cp, w.state, { ...S, budget }, { aroundOn: true }).out;
+    const tight = page(60);
+    const roomy = page(500);
+    for (const result of [tight, roomy]) {
+        assert.ok(result.includes(reply), result);
+        assert.match(result, /around: "m00002"/);
+    }
+    assert.doesNotMatch(tight, /周六那场/);
+    assert.match(roomy, /我改主意了。周六那场我就不来了，周日的约定还算数。/);
+    const long = renderSearch("陶艺课", 1, cp, w.state, S).out;
+    assert.match(long, /【陶艺课】调时间了。……/);
+    assert.doesNotMatch(long, /教室里/);
+});
+
 test("H-8: a summary line shows its topic once", () => {
     const out = renderSearch("取件码", 5, C, W.state, S).out;
     const line = out.split("\n").find((l) => l.startsWith("- ") && l.includes("周末和火锅"));
