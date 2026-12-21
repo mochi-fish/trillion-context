@@ -1116,7 +1116,7 @@ async function executeSearchContextV2(
         if (!got) return undefined;
         const live = got.filter(r => !r.retired && (r.kind === "tool-call" || r.kind === "tool-result")).sort((a, b) => a.seq - b.seq);
         const { status } = readExchange(live, state, settings, ts, ledger, turnAud);
-        for (const [id, label] of status) if (label !== "发送未核实") known.set(id, label);
+        // Only this ref was checked over its own full span. A neighbour's receipt can lie just outside.
         known.set(ref, status.get(ref));
         return known.get(ref);
     };

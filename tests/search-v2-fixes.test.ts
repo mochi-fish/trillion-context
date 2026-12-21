@@ -262,6 +262,33 @@ test("around keeps the exchange in ledger order and distinguishes neighbouring a
     assert.doesNotMatch(byReceipt("m00005"), /换一天/);
 });
 
+test("teaching review status follows the draft's own search span when an earlier hit is also visible", async () => {
+    for (const gap of [0, 1]) {
+        const w = new World();
+        w.owner("风筝放哪儿了");
+        w.her("风筝放好了");
+        w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "c1", text: `已发到 ${PRIV}。` });
+        w.her("风筝还在窗台");
+        const id = "t-1206-1030";
+        w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "c3", text: `交给主人看了，还没发出去（教学模式开着，这条是 ${id}）。主人放行了就照你写的发到 ${PRIV}；` });
+        // The second hit's own span ends at m00068. The earlier hit's ends at m00066.
+        while (w.rows.length < 66 + gap) w.tool("read", "普通工具输出");
+        w.add("assistant", "tool-call", { toolName: "im_review", toolCallId: "choice", text: JSON.stringify({ id, pick: "mine" }) });
+        w.add("tool", "tool-result", { toolName: "im_review", toolCallId: "choice", text: `已发到 ${PRIV}。` });
+        w.close("风筝", "");
+        const session = createSession(`teaching-span-${gap}`);
+        session.state = w.state;
+        session.state.messageRefs.byRef = Object.fromEntries(Object.entries(w.byRaw).map(([r, m]) => [m, r]));
+        session.metadata.searchV2 = S;
+        const around = executeSearchAround({ around: "m00004", __audience: PRIV }, session, S, w.source())!;
+        const found = await maybeSearchV2({ query: "风筝 窗台", __audience: PRIV }, session, { around: true }, () => {}, w.source());
+        const expected = gap ? /当时待放行，后续未核实，回执 m00005/ : /后续选择保留原稿 m00067，同址发出回执 m00068/;
+        assert.match(around.text, expected);
+        assert.match(found!.text, /已发，回执 m00003/);
+        assert.match(found!.text, expected);
+    }
+});
+
 test("teaching review links the later decision to its draft without disclosing the private review", async () => {
     const w = new World();
     w.owner("风筝放哪儿了");
