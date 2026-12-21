@@ -10,6 +10,7 @@ import { durableMessageToolPaths, withDurableProtection } from "./durable-messag
 import type { AnonymousProvenance } from "./anon-provenance.js";
 import type { WireProtocol } from "./util.js";
 import type { InboundSlot, SeamSlot } from "./cache-ledger.js";
+import type { IndexedImage } from "./image-restore.js";
 import { isResponsesTurnSeparatorId } from "./turn-separator.js";
 import type { FoldReconcileResult } from "./fold-reconcile.js";
 import type { UnpromptedGate } from "./unprompted-gate.js";
@@ -717,7 +718,7 @@ export type Session = {
      *  Values
      *  hold only metadata + the on-disk path (bytes are spilled at index-time and
      *  never retained), so residency stays O(refs) regardless of image volume. */
-    incomingImageIndex?: Map<string, Array<{ mediaType: string; bytes: number; width?: number; height?: number; path: string }>>;
+    incomingImageIndex?: Map<string, IndexedImage[]>;
     /** #1995 in-memory only: timestamp of the last best-effort
      *  pruneRetrieveImgExports sweep for this session (throttled to once a
      *  minute in the request path). */
