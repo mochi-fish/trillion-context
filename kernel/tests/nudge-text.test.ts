@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderNudgeText } from "../src/nudge-text.js";
+import { formatRanges, renderNudgeText } from "../src/nudge-text.js";
 import type {
   NudgeDecision,
   CompressibleRange,
@@ -29,6 +29,46 @@ function makeDecision(overrides: Partial<NudgeDecision> = {}): NudgeDecision {
     ...overrides,
   };
 }
+
+test("fragmented nudge tables stay bounded without joining across holes (#25)", () => {
+  const ranges = makeRanges(9926).map((range) => ({
+    ...range,
+    tokens: 240,
+    noMergeBefore: true,
+  }));
+  for (const emergencyOverride of [0, 1]) {
+    const { text } = renderNudgeText(makeDecision({
+      compressibleRanges: ranges,
+      breakdown: { emergencyOverride },
+    }));
+    assert.equal(text.match(/^  m\d+–m\d+/gm)?.length, 16);
+    assert.match(text, /9926, oldest first, 16 shown/);
+    assert.ok(text.includes("m00001–m00003"));
+    assert.ok(text.includes("m00046–m00048"));
+    assert.ok(!text.includes("m00049–m00051"));
+  }
+  assert.equal(ranges.length, 9926);
+  // Adjacent fragments still merge before applying the display budget.
+  assert.match(formatRanges(makeRanges(17), []), /^Compressible ranges \(1, oldest first\):\n  m00001–m00051 /);
+});
+
+test("protected rows cannot hide an eligible span or overflow a single row (#25)", () => {
+  const protectedRanges = makeRanges(20).map((range) => ({
+    ...range,
+    tools: ["read_file"],
+    noMergeBefore: true,
+  }));
+  const eligible = { ...makeRanges(21)[20]!, noMergeBefore: true };
+  const table = formatRanges([eligible], protectedRanges);
+  assert.ok(table.includes("m00061–m00063"));
+  assert.ok(table.split("\n").length <= 17);
+  const protectedOnly = formatRanges([], protectedRanges);
+  assert.equal(protectedOnly.match(/not compressible/g)?.length, 16);
+  assert.ok(protectedOnly.includes("PROTECTED: read_file"));
+  const wide = formatRanges([], [{ ...protectedRanges[0]!, tools: ["x".repeat(8000)] }]);
+  assert.ok(wide.length < 512);
+  assert.ok(wide.includes("not compressible"));
+});
 
 test("gentle mode: voice and header text", () => {
   const result = renderNudgeText(makeDecision({ contextUsage: 0.5 }));
