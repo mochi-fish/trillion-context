@@ -431,6 +431,45 @@ test("S7 regressions: reasoning stripped even when searchV2.includeReasoning=tru
     assert.deepEqual(aggAllNoGroup.timeline.map((t) => t.ref), ["m00001", "m00002"]);
 });
 
+test("Telegram history distinguishes paired replies from room headers even without a send", async () => {
+    const dir = path.join(root, "telegram-readers");
+    mkdirSync(dir);
+    writeFileSync(path.join(dir, "readers.jsonl"), ["m00001", "m00005"].map(ref => JSON.stringify({ ref, readers: ["fish", "owner"] }) + "\n").join(""));
+    const metadata = { fishRuntime: { readersLedgerDir: dir } };
+    for (const [i, lane] of ["telegram:-10003", "telegram:-10003:8", "telegram:owner"].entries()) {
+        const id = "telegram-unverified-" + i;
+        seedSession(store, {
+            id,
+            msgs: [
+                { ref: 1, role: "user", text: `（Telegram · 这条编号 52 · ${lane}）\n茶花展`, at: T0 },
+                { ref: 2, role: "assistant", text: "明天去看。", at: T0 + 1 },
+            ],
+            blocks: [],
+        });
+        const data = await source().open(id)!.load();
+        assert.equal(data.isBridged, true);
+        assert.deepEqual([...data.refs.values()].map(r => r.ownerVerified), [false, false]);
+    }
+    const dm = "（Telegram 私聊 · 主人 · 这条编号 9 · telegram:owner）\n几点出门？";
+    const group = "（测试茶花小组 · telegram:-10003:8）\n怎么看？";
+    for (const [i, text] of [dm, group, dm + "\n" + group].entries()) {
+        const id = "telegram-verified-" + i;
+        seedSession(store, {
+            id, metadata,
+            msgs: [
+                { ref: 1, role: "user", text, at: T0 },
+                { ref: 2, role: "assistant", kind: "tool-call", toolName: "im_send", text: JSON.stringify({ chat: "telegram:owner", text: "天亮以后" }), at: T0 + 1 },
+                { ref: 3, role: "tool", kind: "tool-result", toolName: "im_send", text: "已发到 telegram:owner。", at: T0 + 2 },
+                { ref: 4, role: "assistant", kind: "tool-call", toolName: "im_send", text: JSON.stringify({ chat: "telegram:-10003:8", text: "留在群里" }), at: T0 + 3 },
+                { ref: 5, role: "assistant", text: "好。", at: T0 + 4 },
+            ],
+            blocks: [],
+        });
+        const data = await source().open(id)!.load();
+        assert.deepEqual([...data.refs.values()].map(r => r.ownerVerified), [i === 0, i === 0, i === 0, false, i === 0]);
+    }
+});
+
 test("T1 fail-closed excludeGroup: wrap-up wake, qq_history, header-less user, deep group tool chain across loadTailAfter, expandHistory, multi-row ref taint, and immediate readers.jsonl invalidation", async () => {
     const badEx = parseExpandRequest({ audience: "owner", conversationId: "conv-a", blockId: "b1", excludeGroup: "yes" });
     assert.ok(!badEx.ok && badEx.fail.status === 400);

@@ -19,6 +19,7 @@ import nodeFs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders } from "../src/fish/audience-filter.ts";
 import {
     _resetFishLedgerForTest, _tickFishLedgerForTest, baseSid, egressHash, fishLedgerHealth, hmacHex, isoOf, localMonth, maskPath,
     noteEgress, noteUsage, openWriter, providerOf, proxyLedgerRoot, pseudoId, sessionRef, startFishLedger, stopFishLedger,
@@ -42,6 +43,37 @@ function makeRoot(parent: string, opts: { enabled?: boolean; meta?: unknown; sal
     }
     return root;
 }
+
+test("Telegram pairs the exact routed text across host and wire IDs only in its own active ledger", () => {
+    const parent = tmp("telegram");
+    const root = makeRoot(parent);
+    const dir = path.join(root, "readers");
+    mkdirSync(dir);
+    const text = "（Telegram 私聊 · 主人 · 这条编号 701 · telegram:owner）\n花开了";
+    const event = { msgId: "local-id", rpcId: "sys-im-telegram-1700000000001-1-a", readers: ["fish", "owner"],
+        telegramText: "hmac:" + hmacHex(KEY, "telegram-readers-v1\n" + text) };
+    const filename = path.join(dir, "readers.jsonl");
+    const line = JSON.stringify(event) + "\n";
+    writeFileSync(filename, line);
+    const isOwner = (body: string, file = dir) => resolveCurrentTurnAudience(undefined, [
+        { role: "user", id: "h_wire", contentType: "text", text: body },
+    ], { ledger: loadReadersLedger(file) }).isOwnerTurn;
+    try {
+        assert.equal(isOwner(text), false);
+        startFishLedger({ version: "1.0.0", commit: "fixture", env: { FISH_LEDGER_DIR: root } });
+        assert.equal(isOwner(text), true);
+        assert.deepEqual(resolveRowReaders({ rawId: "h_wire#1", rawText: text }, loadReadersLedger(filename)), event.readers);
+        assert.equal(isOwner(text + "。"), false);
+        const elsewhere = path.join(parent, "readers.jsonl");
+        writeFileSync(elsewhere, line);
+        assert.equal(isOwner(text, elsewhere), false);
+        appendFileSync(filename, JSON.stringify({ ...event, msgId: "other", readers: ["fish"] }) + "\n");
+        assert.equal(isOwner(text), false);
+    } finally {
+        _resetFishLedgerForTest();
+        rmSync(parent, { recursive: true, force: true });
+    }
+});
 
 /** Every file below `dir` with its size — a "nothing changed" fingerprint. */
 function tree(dir: string): string[] {
