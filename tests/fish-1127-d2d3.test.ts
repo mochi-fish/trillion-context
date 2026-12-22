@@ -509,7 +509,9 @@ test("L1 tombstones + outboundCompactOldToolResults + W4 hint preserve m-numbers
 
     // 1) W4 hint added on summary block without touching state
     const firstBlockText = ((out[0]!.content as Array<{ text: string }>)[0]!).text;
-    assert.ok(firstBlockText.includes(`read_image({ path: "~/.dsh/attachments/v1/objects/ab/${sha64}" })`));
+    const hint = `read_image({ file_path: "~/.dsh/attachments/v1/objects/ab/${sha64}" })`;
+    assert.ok(firstBlockText.includes(hint));
+    assert.equal(injectW4ImageHintAnthropic(out, true), out);
 
     // 2) Assistant signature untouched
     const asstBlocks = out[1]!.content as Array<{ type: string; signature?: string }>;
@@ -537,12 +539,14 @@ test("L1 tombstones + outboundCompactOldToolResults + W4 hint preserve m-numbers
     const gHinted = injectW4ImageHintGoogle(gMasked.contents, true);
     const gFinal = applyGoogleOutboundL1(gContents, { tombstonesDir: tsDir, foldHostFileImageHint: true, state });
     assert.equal(JSON.stringify(gFinal), JSON.stringify(gHinted));
+    assert.ok(gFinal[0]!.parts[1]!.text.includes(hint));
     assert.equal(gFinal[1]!.parts[0]!.thoughtSignature, "gsig_1");
 
     // Direct call coverage for individual helpers
     assert.equal(maskAnthropicWireTombstones([], null, state).masked, 0);
     assert.equal(compactOldToolResultsAnthropic([], false).compactedCount, 0);
-    assert.equal(injectW4ImageHintAnthropic([], false).length, 0);
+    assert.equal(injectW4ImageHintAnthropic(msgs, false), msgs);
+    assert.equal(injectW4ImageHintGoogle(gContents, false), gContents);
 });
 
 // ---------- 7. Decompress T2/T3 Hierarchy, Pagination, Audience & Fish Pack 0.4.0 ----------
