@@ -6,7 +6,7 @@ import { VERSION } from "./version.js";
 import { maxSessions as knobMaxSessions, sessionWarmMax, sessionWarmMaxBytes, sessionResidentMaxBytes } from "./knobs.js";
 import { configFileEpoch, loadConfigFile } from "./config.js";
 import { applyCompressSettings, applySessionCompressOverride, hasCompressSettings, resolveContextLimitValue, resolveSessionCompressOverride } from "./compress-settings.js";
-import { durableMessageToolPaths, withDurableProtection } from "./durable-message-guards.js";
+import { durableClassifierFor, withDurableProtection } from "./durable-message-guards.js";
 import type { AnonymousProvenance } from "./anon-provenance.js";
 import type { WireProtocol } from "./util.js";
 import type { InboundSlot, SeamSlot } from "./cache-ledger.js";
@@ -843,7 +843,7 @@ export function effectiveConfig(session: Session | undefined, fallback: Config):
     if (staleEffectiveStamp(session)) {
         const live = liveFileOverlayConfig(fallback, session?.id);
         const lane = typeof session?.metadata["pluginAgent"] === "string" ? session.metadata["pluginAgent"] : undefined;
-        const classifier = lane ? durableMessageToolPaths[lane] : undefined;
+        const classifier = durableClassifierFor(lane, session?.metadata["promptLedger"]);
         return classifier && !live.messagePathOf ? withDurableProtection(live, classifier) : live;
     }
     const base = stored && typeof stored === "object" ? { ...fallback, ...(stored as Partial<Config>) } : fallback;
@@ -855,7 +855,7 @@ export function effectiveConfig(session: Session | undefined, fallback: Config):
     // read time; every consumer (plugin tool, nudge panel) then sees the same
     // protection the wire path used this turn.
     const lane = typeof session?.metadata["pluginAgent"] === "string" ? session.metadata["pluginAgent"] : undefined;
-    const classifier = lane ? durableMessageToolPaths[lane] : undefined;
+    const classifier = durableClassifierFor(lane, session?.metadata["promptLedger"]);
     return classifier && !base.messagePathOf ? withDurableProtection(base, classifier) : base;
 }
 

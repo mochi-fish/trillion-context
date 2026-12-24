@@ -20,7 +20,8 @@ import { codexAlignedWindow } from "../codex-models.js";
 import { DecodedRequestAdmission, DecodedRequestBusyError } from "../request-body-budget.js";
 import { hostIdForLog, maskHeadersForLog, maskUrlForLog, maskUrlsInText } from "../log-mask.js";
 import { bodyMightCarryImages, buildIncomingImageIndex, pruneRetrieveImgExports, refreshIncomingImageIndex, type IndexedImage } from "../image-restore.js";
-import { durableMessageToolPaths, withDurableProtection } from "../durable-message-guards.js";
+import { durableClassifierFor, withDurableProtection } from "../durable-message-guards.js";
+import { parsePromptLedger, PROMPT_LEDGER_HEADER } from "../prompt-ledger.js";
 import { trillionToolsDeclaredOnWire, countTrillionToolUses, declaresMcpTrillionToolsOnWire, evaluateSelfHealRound, pluginLaneDegraded, pluginLaneRestore } from "../session-self-heal.js";
 import { acquireInFlight, getSessionAsync, hasProcessedState, markDirty, peekSession, releaseInFlight, storeEffectiveConfig, tickPostRebuildAnchor, withSessionLock, type Session } from "../session.js";
 import { buildCompressSystemPrompt } from "../compress-tool.js";
@@ -2800,7 +2801,10 @@ async function handleRequest(
         // effectiveConfig() re-resolves both from the lane id at read time, so
         // /__bili/plugin/tool sees them too.
         storeEffectiveConfig(session, reqConfig);
-        const durableClassifier = pluginAgent ? durableMessageToolPaths[pluginAgent] : undefined;
+        // dsh prompt ledger: absent or malformed keeps the last one learned.
+        const promptLedger = req.headers[PROMPT_LEDGER_HEADER];
+        if (parsePromptLedger(promptLedger) !== undefined) session.metadata.promptLedger = promptLedger;
+        const durableClassifier = durableClassifierFor(pluginAgent, session.metadata.promptLedger);
         if (durableClassifier !== undefined) reqConfig = withDurableProtection(reqConfig, durableClassifier);
         // acquireInFlight must precede the lock so evictOldest() cannot flush
         // this session between getSession and lock acquisition (inFlight===0

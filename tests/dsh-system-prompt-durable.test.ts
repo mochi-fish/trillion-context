@@ -10,6 +10,10 @@
 // src/durable-message-guards.ts now projects it to durable/system-prompt
 // (dshSystemPromptPath): latest-per-identity, superseded copies stay foldable.
 //
+// Since DSH 0.2.3-alpha.1 an update carries only the CHANGED sections, so "the
+// newest message" is not the prompt in force: src/prompt-ledger.ts has the
+// plugin say which updates are superseded, and every other one is pinned.
+//
 // Pinned at three levels: classifier rows in both directions (#3617), fold
 // geometry through the real wire codecs + applyCompression, and a real fold
 // through /__bili/plugin/tool on the Messages wire with the forwarded body as
@@ -44,10 +48,12 @@ import { _resetPluginStateForTest } from "../src/plugin.ts";
 import { resetSessionOrderForTest } from "../src/session-resolve.ts";
 import {
     dshSystemPromptPath,
+    durableClassifierFor,
     durableMessageToolPaths,
     oneShotCarrierPaths,
     withDurableProtection,
 } from "../src/durable-message-guards.ts";
+import { parsePromptLedger, promptDigest, promptLedgerHeaderOf } from "../src/prompt-ledger.ts";
 
 const PAD = "lorem ipsum dolor sit amet consectetur adipiscing elit ".repeat(60);
 const PROMPT_V1 = "You are the harness agent. PROMPT-REV-1 answer in English.";
@@ -404,7 +410,11 @@ async function runFoldScenario(wire: Wire, agent: string, conv: string): Promise
     const rig = await startRig();
     try {
         const headers: Record<string, string> = { "content-type": "application/json", "x-bili-plugin": agent, "x-bili-plugin-conversation": conv };
+        // Whole-prompt host (before 0.2.3): no source.sections on any message.
+        const whole = (text: string) => ({ role: "system", content: [{ type: "text", text }], source: { kind: "system-prompt" } });
         const post = async (history: WireMsg[]) => {
+            const updates = history.filter((m) => m.role === "system").map((m) => (typeof m.content === "string" ? m.content : (m.content as Array<{ text: string }>)[0]!.text));
+            headers["x-bili-plugin-prompt-ledger"] = promptLedgerHeaderOf([PROMPT_V1, ...updates].map(whole))!;
             const body = wire === "messages"
                 ? { model: MODEL, max_tokens: 8192, stream: true, system: PROMPT_V1, messages: history }
                 : { model: MODEL, max_tokens: 8192, messages: [{ role: "system", content: PROMPT_V1 }, ...history] };
@@ -480,4 +490,154 @@ describe("real fold through /__bili/plugin/tool", () => {
             assert.ok(raw.includes("PROMPT-REV-1"), "the head prompt is not part of the fold space on any lane");
         });
     }
+});
+
+// ---------------------------------------------------------------------------
+// Section updates (DSH 0.2.3-alpha.1 and later)
+// ---------------------------------------------------------------------------
+
+type HostMsg = { role: string; content: Array<{ type: "text"; text: string }>; source: Record<string, unknown> };
+/** The shape packages/core/system-prompt/src/admission.ts writes. */
+function sections(parts: Record<string, string>, extra: Record<string, unknown> = {}): HostMsg {
+    return {
+        role: "system",
+        content: Object.values(parts).map((text) => ({ type: "text", text })),
+        source: { kind: "system-prompt", sections: Object.keys(parts).map((name, contentIndex) => ({ name, state: "active", contentIndex })), ...extra },
+    };
+}
+const joined = (m: HostMsg) => m.content.map((b) => b.text).join("\n\n");
+const verdicts = (messages: HostMsg[]) => {
+    const ledger = parsePromptLedger(promptLedgerHeaderOf(messages))!;
+    return messages.map((m) => (ledger.live.has(promptDigest(joined(m))) ? "live" : ledger.superseded.has(promptDigest(joined(m))) ? "superseded" : "unlisted"));
+};
+
+describe("prompt ledger", () => {
+    test("an update dies only when every section it carries was sent again", () => {
+        assert.deepEqual(verdicts([sections({ id: "ID1", a: "A1", b: "B1" }), sections({ a: "A2" }), sections({ b: "B2" })]), ["live", "live", "live"]);
+        assert.deepEqual(verdicts([sections({ id: "ID1", a: "A1" }), sections({ a: "A2" }), sections({ a: "A3" })]), ["live", "superseded", "live"]);
+        assert.deepEqual(verdicts([sections({ id: "ID1", a: "A1" }), sections({ a: "A2", fresh: "N1" }), sections({ a: "A3" })]), ["live", "live", "live"], "a section added next to a changed one keeps the message");
+        assert.deepEqual(verdicts([sections({ a: "A1" }), sections({ a: "A2" }), sections({ b: "B1" }, { reset: true }), sections({ a: "A3" })]), ["superseded", "superseded", "live", "live"], "a reset replaces everything before it");
+    });
+
+    test("a text sent again after being superseded is in force; whole-prompt hosts keep the newest only", () => {
+        assert.deepEqual(verdicts([sections({ id: "ID1" }), sections({ a: "A2" }), sections({ a: "A3" }), sections({ a: "A2" })]), ["live", "live", "superseded", "live"]);
+        const whole = (text: string): HostMsg => ({ role: "system", content: [{ type: "text", text }], source: { kind: "system-prompt" } });
+        assert.deepEqual(verdicts([whole("V1"), whole("V2"), whole("V3")]), ["superseded", "superseded", "live"]);
+    });
+
+    test("no system prompt gives no header; a malformed header is not a ledger; a long history stays bounded", () => {
+        assert.equal(promptLedgerHeaderOf([{ role: "user", content: "hi", source: { kind: "human" } }]), undefined);
+        assert.equal(promptLedgerHeaderOf(undefined), undefined);
+        for (const bad of [undefined, ["1.."], "", "2..", "1.abc.", "1.abcdef", "1.abcd f."]) assert.equal(parsePromptLedger(bad), undefined, String(bad));
+        const long = Array.from({ length: 3000 }, (_, i) => sections({ a: `A${i}` }));
+        const header = promptLedgerHeaderOf(long)!;
+        assert.ok(header.length < 7000, `${header.length}`);
+        const ledger = parsePromptLedger(header)!;
+        assert.ok(ledger.superseded.has(promptDigest("A2998")) && !ledger.superseded.has(promptDigest("A0")), "the newest superseded updates are the ones listed");
+    });
+
+    test("classifier: unlisted system updates stay pinned, only listed ones are released", () => {
+        const [a, b] = [sections({ a: "A2" }), sections({ a: "A3" })];
+        const header = promptLedgerHeaderOf([sections({ id: "ID1" }), a, b]);
+        const path = durableClassifierFor("dsh", header)!;
+        assert.equal(path(mk("1", "system", "A2")), "oneshot/system-prompt-superseded");
+        assert.equal(path(mk("2", "system", "A3")), `durable/system-prompt/${promptDigest("A3")}`);
+        assert.equal(path(mk("3", "system", "rewritten by another plugin")), `durable/system-prompt/${promptDigest("rewritten by another plugin")}`);
+        assert.equal(durableClassifierFor("dsh", undefined)!(mk("4", "system", "A2")), `durable/system-prompt/${promptDigest("A2")}`, "no ledger: nothing is released");
+        // user channel: exact ledger match only
+        const wrap = (t: string) => `\x3csystem-reminder\x3e\n${t}\n\x3c/system-reminder\x3e`;
+        assert.equal(path(mk("5", "user", wrap("A3"))), `durable/system-prompt/${promptDigest("A3")}`);
+        assert.equal(path(mk("6", "user", wrap("typed by a human"))), undefined);
+        assert.equal(path(mk("7", "user", "A3")), undefined, "unwrapped text is the human's");
+        assert.equal(path(mk("8", "assistant", wrap("A3"))), undefined, "#2766");
+        assert.equal(durableClassifierFor("pi", header), undefined);
+        assert.equal(durableClassifierFor(undefined, header), undefined);
+    });
+
+    test("user patterns naming the identity cover per-update paths", () => {
+        const header = promptLedgerHeaderOf([sections({ id: "ID1" }), sections({ a: "A2" }), sections({ b: "B2" }), sections({ a: "A3" })]);
+        const base = defaultConfig(200_000, { preserveRecentMessages: 1, preserveRecentTokens: 0 });
+        const msgs = [mk("u0", "user", PAD), mk("p1", "system", "A2"), mk("u1", "user", PAD), mk("p2", "system", "B2"), mk("p3", "system", "A3"), mk("a1", "assistant", PAD), mk("live", "user", LIVE)];
+        const foldedPrompts = (patch: Partial<Config>) => {
+            const { res, folded } = fold(msgs, withDurableProtection({ ...base, ...patch }, durableClassifierFor("dsh", header)!), "m00001", "m00006");
+            assert.ok(res.result.blocksCreated >= 1, JSON.stringify(res.result.errors));
+            return ["p1", "p2", "p3"].filter((id) => folded.has(id));
+        };
+        assert.deepEqual(foldedPrompts({}), ["p1"]);
+        assert.deepEqual(foldedPrompts({ protectedLatestTools: ["durable/system-prompt"] }), ["p1"]);
+        assert.deepEqual(foldedPrompts({ protectedTools: [...base.protectedTools, "durable/system-prompt"] }), [], "every update, superseded included");
+        assert.deepEqual(foldedPrompts({ protectedTools: [...base.protectedTools, "durable/agents-md"] }), ["p1", "p2", "p3"], "a policy that leaves the prompt out still does");
+    });
+});
+
+/** Three section updates (rules, beliefs, rules again), one fold over all of
+ *  them, two more turns. `shape` is how the adapter ships an update. */
+async function runSectionScenario(shape: "messages" | "chat" | "reminder", withLedger: boolean): Promise<string> {
+    const wire: Wire = shape === "messages" ? "messages" : "chat";
+    const conv = `sections-${shape}-${withLedger}`;
+    const rig = await startRig();
+    try {
+        const q = "q".repeat(300);
+        const host: HostMsg[] = [sections({ id: `IDENT_V1 ${q}`, rules: `RULES_V1 ${q}`, beliefs: `BELIEFS_V1 ${q}` })];
+        const head = joined(host[0]!);
+        const changes: Record<number, HostMsg> = {
+            2: sections({ rules: `RULES_V2 ${q}` }),
+            3: sections({ beliefs: `BELIEFS_V2 ${q}`, added: `ADDED_V1 ${q}` }),
+            4: sections({ rules: `RULES_V3 ${q}` }),
+        };
+        const history: WireMsg[] = [];
+        const post = async () => {
+            const headers: Record<string, string> = { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": conv };
+            if (withLedger) headers["x-bili-plugin-prompt-ledger"] = promptLedgerHeaderOf(host)!;
+            const body = wire === "messages"
+                ? { model: MODEL, max_tokens: 8192, stream: true, system: head, messages: history }
+                : { model: MODEL, max_tokens: 8192, messages: [{ role: "system", content: head }, ...history] };
+            const r = await fetch(rig.url(wire), { method: "POST", headers, body: JSON.stringify(body) });
+            assert.equal(r.status, 200);
+            await r.text();
+        };
+        const turn = async (i: number) => {
+            const change = changes[i];
+            if (change !== undefined) host.push(change);
+            if (change !== undefined && shape === "chat") history.push({ role: "system", content: joined(change) });
+            if (change !== undefined && shape === "reminder") history.push({ role: "user", content: `\x3csystem-reminder\x3e\n${joined(change)}\n\x3c/system-reminder\x3e` });
+            history.push({ role: "user", content: filler(`F${i}`) });
+            if (change !== undefined && shape === "messages") history.push(sys(joined(change)));
+            await post();
+            history.push({ role: "assistant", content: filler(`A${i}`) });
+        };
+        for (let i = 1; i <= 8; i++) await turn(i);
+        const refs = Object.keys(getSession(conv).state.messageRefs.byRef).sort();
+        const toolRes = await fetch(rig.toolUrl, {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ conversationId: conv, tool: "compress", args: { topic: "t", content: [{ startId: refs[0]!, endId: refs[refs.length - 4]!, topic: "t", summary: "section fold summary: filler turns were discussed and consumed; nothing else survived this range." }] } }),
+        });
+        const toolJson = (await toolRes.json()) as Record<string, unknown>;
+        assert.ok(toolJson.ok === true, JSON.stringify(toolJson));
+        await turn(9);
+        await turn(10);
+        const raw = rig.bodies.at(-1)!;
+        assert.ok(raw.includes("[Compressed conversation section]") && !raw.includes("A1-") && !raw.includes("A5-"), "the fold happened");
+        return raw;
+    } finally {
+        await rig.close();
+    }
+}
+
+describe("section updates survive a real fold", () => {
+    for (const shape of ["messages", "chat", "reminder"] as const) {
+        test(`${shape}: every section keeps its newest text, the superseded update folds`, async () => {
+            const raw = await runSectionScenario(shape, true);
+            const at = ["IDENT_V1", "BELIEFS_V2", "ADDED_V1", "RULES_V3"].map((t) => raw.indexOf(t));
+            assert.ok(at.every((i) => i >= 0), `all in force, got ${at}`);
+            assert.deepEqual(at, [...at].sort((a, b) => a - b), "in the host's order");
+            assert.ok(!raw.includes("RULES_V2"), "RULES_V2 was replaced by RULES_V3");
+        });
+    }
+
+    test("no ledger (older plugin): nothing in force is lost, superseded updates stay too", async () => {
+        const raw = await runSectionScenario("messages", false);
+        for (const t of ["RULES_V2", "BELIEFS_V2", "ADDED_V1", "RULES_V3"]) assert.ok(raw.includes(t), t);
+    });
 });
