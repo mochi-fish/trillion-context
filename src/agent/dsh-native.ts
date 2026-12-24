@@ -68,6 +68,7 @@ import { bodyOverWindowDetail as sharedBodyOverWindowDetail, boundedToolsReady, 
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
 import { asciiHeaderValue, fetchHealthAnswer, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
 import { bumpFishClientStat, FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER, fishRequestIdForRequest } from "../fish-request.js";
+import { PROMPT_LEDGER_CAPABILITY, PROMPT_LEDGER_HEADER, promptLedgerHeaderOf } from "../prompt-ledger.js";
 import { createForkAdopter, sideShapedBody } from "./fork-adopt.js";
 import { clearIncrementalProbe, createPrepareDirectSend, INCREMENTAL_TURN_MARKER_HEADER, INCREMENTAL_TURN_ID_HEADER, newIncrementalTurnId, noteIncrementalRejection, noteIncrementalAck, planIncrementalTurn, probeIncrementalTurns, rememberOriginalBody, sweepStale, wireMessagesLookAnthropic, type IncrementalWireMessage } from "./incremental-client.js";
 import { declareDshCompactionActive, detectCompactionOverlayGap, dshCompactionGateTelemetry } from "./dsh-compaction-disable.js";
@@ -256,7 +257,7 @@ type RegisterState = {
 // for the next one — even when a different build later answers at the same
 // origin. Accessors catch all the write sites without touching them.
 let fishCapGen = 0;
-let fishCap: { base: string; gen: number } | undefined;
+let fishCap: { base: string; gen: number; features: ReadonlySet<string> } | undefined;
 let fishCapProbedGen = -1;
 let registerBase: string | undefined;
 let registerToolsReady = false;
@@ -269,16 +270,17 @@ const register: RegisterState = {
     dead: false, retryAt: 0, pending: undefined, failStreak: 0, lastRegistrationError: undefined, giveUpSeq: 0,
 };
 
-/** True only while the CURRENT base declared the request-id capability in a
+/** True only while the CURRENT base declared the capability in a
  *  manifest fetched within this register generation. */
-function fishCapValid(): boolean {
-    return fishCap !== undefined && fishCap.gen === fishCapGen && fishCap.base === register.base && register.toolsReady;
+function fishCapValid(feature: string = FISH_REQUEST_CAPABILITY): boolean {
+    return fishCap !== undefined && fishCap.features.has(feature) && fishCap.gen === fishCapGen && fishCap.base === register.base && register.toolsReady;
 }
 
 /** Land a fetched declaration only if the world did not move meanwhile. */
 function adoptFishCap(base: string, gen: number): void {
-    if (gen === fishCapGen && register.base === base && register.toolsReady && manifestCapabilitiesFor(base)?.has(FISH_REQUEST_CAPABILITY) === true) {
-        fishCap = { base, gen };
+    const features = manifestCapabilitiesFor(base);
+    if (gen === fishCapGen && register.base === base && register.toolsReady && features !== undefined) {
+        fishCap = { base, gen, features };
     }
 }
 
@@ -1257,6 +1259,8 @@ interface LlmDispatchScope {
     msgIds: string[] | undefined;
     /** fish-ledger P0: the host-side ledger's request id for this dispatch. */
     fishReq?: string;
+    /** Which system-prompt updates are still in force (src/prompt-ledger.ts). */
+    promptLedger?: string;
 }
 const dispatchScope = new AsyncLocalStorage<LlmDispatchScope>();
 
@@ -2145,6 +2149,8 @@ export async function apply(ctx: PluginContext): Promise<void> {
                 } else if (fishReq === null) {
                     bumpFishClientStat("bad");
                 }
+                const promptLedger = promptLedgerHeaderOf(options?.messages);
+                if (promptLedger !== undefined) scope.promptLedger = promptLedger;
                 // #5403/#5418 v3: feed the per-slot id sequence into the
                 // watermark channel (the fetch chokepoint emits count +
                 // tail-ids; core = pf-channel.ts) — "?" slots ride id-less
@@ -2666,6 +2672,13 @@ export async function apply(ctx: PluginContext): Promise<void> {
                 bumpFishClientStat("noCapability");
                 refreshFishCap();
             }
+        }
+        // Same gate for the prompt ledger; without it the proxy pins every
+        // system-prompt update instead of releasing the superseded ones.
+        const promptLedger = dispatchScope.getStore()?.promptLedger;
+        if (promptLedger !== undefined) {
+            if (fishCapValid(PROMPT_LEDGER_CAPABILITY)) headers[PROMPT_LEDGER_HEADER] = promptLedger;
+            else refreshFishCap();
         }
         return headers;
     };

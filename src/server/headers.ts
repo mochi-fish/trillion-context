@@ -49,6 +49,8 @@ export const UPSTREAM_HOP_HEADERS = new Set([
     // #5658 turn id above; it must never reach a model endpoint, so strip at
     // every egress site that consults this table.
     "x-bili-plugin-fish-request",
+    // dsh prompt ledger (src/prompt-ledger.ts): host↔bili bookkeeping, same rule.
+    "x-bili-plugin-prompt-ledger",
     "te",
     "trailer",
     "upgrade",

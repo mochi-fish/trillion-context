@@ -9,6 +9,8 @@
 // Names and formats follow the ledger interface spec (INTERFACES.md §3.1,
 // §5): keep them byte-identical with ledger-core.mjs.
 
+import { PROMPT_LEDGER_HEADER } from "./prompt-ledger.js";
+
 export const FISH_REQUEST_HEADER = "x-bili-plugin-fish-request";
 export const FISH_REQUEST_CAPABILITY = "fish-request-header";
 const FISH_RID_RE = /^fq-[0-9a-z]{1,16}-[0-9a-z]{1,16}-[1-9][0-9]{0,11}$/;
@@ -75,18 +77,23 @@ export function fishRequestIdForRequest(options: unknown): string | null | undef
     }
 }
 
-/** Remove the request-id header from a header bag that was computed for a
+/** Remove the capability-gated loopback headers (request id, prompt ledger) from a header bag that was computed for a
  *  different origin (a recovered proxy that may not strip it). Returns the bag
- *  unchanged when it carries no such header. */
+ *  unchanged when it carries neither; `stripped` counts the request id only. */
 export function withoutFishRequestHeader(extra: Record<string, string>): { extra: Record<string, string>; stripped: boolean } {
     let found = false;
+    let changed = false;
     const out: Record<string, string> = {};
     for (const [k, v] of Object.entries(extra)) {
         if (k.toLowerCase() === FISH_REQUEST_HEADER) {
             found = true;
             continue;
         }
+        if (k.toLowerCase() === PROMPT_LEDGER_HEADER) {
+            changed = true;
+            continue;
+        }
         out[k] = v;
     }
-    return found ? { extra: out, stripped: true } : { extra, stripped: false };
+    return found || changed ? { extra: out, stripped: found } : { extra, stripped: false };
 }

@@ -75,6 +75,7 @@
 
 import { SUMMARY_HEADER, hasUnrecoverableMediaPayload } from "acp-kernel";
 import type { Config, CoreMessage } from "acp-kernel";
+import { parsePromptLedger, promptDigest, type PromptLedger } from "./prompt-ledger.js";
 
 /** Projects a plain-text message to a canonical `durable/<name>` virtual tool
  *  path (or undefined when the message is no durable carrier). */
@@ -171,15 +172,17 @@ export function dshRuntimeContextPath(msg: CoreMessage): string | undefined {
  *  llm-deepseek's Messages route, and llm-pi-ai for catalog models declaring
  *  supportsMidConvoSystemMessages; #6193 reports the chat-completions shape
  *  from production), the dsh agent loop does not rewrite node 0 when the
- *  rendered prompt changes: it APPENDS a complete system message after the
- *  cached history (source: deepseek-harness MIT packages/core/agent-loop/src/
- *  runtime-context.ts SystemPromptProjection.project; wire shape packages/llm/
+ *  rendered prompt changes: it APPENDS a system message after the cached
+ *  history — the whole prompt before 0.2.3-alpha.1, since then normally only
+ *  the changed sections (source: deepseek-harness MIT packages/core/
+ *  system-prompt/src/admission.ts; wire shape packages/llm/
  *  llm-deepseek/src/serialize.ts — { role: "system", content: [{ type:
  *  "text", text }] } after the user turn, only a LEADING system reaches the
- *  top-level field). The newest instance IS the prompt in force and the host
- *  sends nothing new until the text changes again, so one fold of it leaves
- *  the model on the stale head prompt for the rest of that stretch; superseded
- *  copies are dead weight and fold under the latest-per-identity default.
+ *  top-level field). The host never resends a committed section until its text
+ *  changes again, so one fold of an update still in force leaves the model on
+ *  that section's stale text from then on. This function only RECOGNIZES an
+ *  update; which ones are still in force needs the host's ledger — see
+ *  durableClassifierFor, which gives each its own identity.
  *  The evidence is the ROLE, not a marker: the wire role is stamped by the
  *  host serializer, human input always rides the user channel and model
  *  output the assistant channel, so neither can produce this shape (#2766
@@ -406,6 +409,58 @@ export const durableMessageToolPaths: Record<string, DurableMessageClassifier> =
     dsh: dshDurableToolPath,
 };
 
+/** Identity of an update whose every section was sent again later. Outside
+ *  `durable/`, so the default policy leaves it foldable. */
+const SUPERSEDED_PROMPT_PATH = "oneshot/system-prompt-superseded";
+
+/** llm-pi-ai's form of an in-history update for models without mid-conversation
+ *  system messages (packages/llm/llm-pi-ai/src/context.ts): a user message that
+ *  is one \x3csystem-reminder\x3e and nothing else. */
+const REMINDER_RE = /^\s*\x3csystem-reminder\x3e\n([\s\S]*)\n\x3c\/system-reminder\x3e\s*$/;
+
+const digests = new WeakMap<CoreMessage, { text: string; digest: string }>();
+function digestOf(msg: CoreMessage, text: string): string {
+    const hit = digests.get(msg);
+    if (hit?.text === text) return hit.digest;
+    const digest = promptDigest(text);
+    digests.set(msg, { text, digest });
+    return digest;
+}
+
+/** Per-update identity. System role: the role is the evidence, so everything
+ *  the ledger does not declare superseded stays pinned — no ledger at all
+ *  (an older plugin) included. User role: only an exact ledger match counts,
+ *  a human can type a reminder tag. */
+function dshPromptUpdatePath(msg: CoreMessage, ledger: PromptLedger | undefined): string | undefined {
+    if (dshSystemPromptPath(msg) !== undefined) {
+        const digest = digestOf(msg, msg.text!);
+        return ledger?.superseded.has(digest) ? SUPERSEDED_PROMPT_PATH : `durable/system-prompt/${digest}`;
+    }
+    if (ledger === undefined || msg.role !== "user" || msg.contentType !== "text" || typeof msg.text !== "string") return undefined;
+    const inner = REMINDER_RE.exec(msg.text)?.[1];
+    if (inner === undefined) return undefined;
+    const digest = digestOf(msg, inner.replaceAll("\x3c\\/system-reminder\x3e", "\x3c/system-reminder\x3e"));
+    if (ledger.live.has(digest)) return `durable/system-prompt/${digest}`;
+    return ledger.superseded.has(digest) ? SUPERSEDED_PROMPT_PATH : undefined;
+}
+
+/** The classifier of one session: the lane's static identities, with dsh
+ *  system-prompt updates told apart by the session's prompt ledger
+ *  (metadata.promptLedger, the raw header value — clone- and disk-safe). */
+export function durableClassifierFor(lane: string | undefined, promptLedger: unknown): DurableMessageClassifier | undefined {
+    const base = lane === undefined ? undefined : durableMessageToolPaths[lane];
+    if (base === undefined || lane !== "dsh") return base;
+    const ledger = parsePromptLedger(promptLedger);
+    return (msg) => dshPromptUpdatePath(msg, ledger) ?? base(msg);
+}
+
+/** A user pattern naming `durable/system-prompt` predates per-update paths:
+ *  in protectedLatestTools it means every update in force, in protectedTools
+ *  every update there is. */
+function expandPromptPattern(patterns: string[] | undefined, naming: string[], extra: string[]): string[] | undefined {
+    return patterns?.some((p) => naming.includes(p.toLowerCase())) ? [...patterns, ...extra] : patterns;
+}
+
 /** True when a pattern list already classifies the durable identity space —
  *  i.e. the user has taken over the durable policy themselves (any pattern
  *  whose first path segment is `durable`, in either protection list). */
@@ -428,7 +483,9 @@ export function withDurableProtection(config: Config, classifier: DurableMessage
     const classified =
         classifiesDurable(config.protectedTools) || classifiesDurable(config.protectedLatestTools);
     if (classified) {
-        return { ...config, messagePathOf: classifier };
+        const protectedTools = expandPromptPattern(config.protectedTools, ["durable", "durable/*", "durable/system-prompt"], ["durable/system-prompt/*", SUPERSEDED_PROMPT_PATH]) ?? [];
+        const protectedLatestTools = expandPromptPattern(config.protectedLatestTools, ["durable/system-prompt"], ["durable/system-prompt/*"]);
+        return { ...config, protectedTools, ...(protectedLatestTools !== undefined ? { protectedLatestTools } : {}), messagePathOf: classifier };
     }
     return { ...config, protectedLatestTools: [...(config.protectedLatestTools ?? []), "durable/*"], messagePathOf: classifier };
 }
