@@ -449,7 +449,8 @@
     },
     "fishLedger": {
       "features": [
-        "fish-request-header"
+        "fish-request-header",
+        "prompt-ledger-header"
       ],
       "header": "x-bili-plugin-fish-request"
     }
