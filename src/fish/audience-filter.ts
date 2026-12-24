@@ -102,7 +102,8 @@ function telegramHeader(lane: string, readers?: readonly string[]): { audience: 
         return { audience: { kind: "owner", isOwnerTurn: true, turnReaders: ["owner"], chatKey: lane }, rowReaders: readers };
     }
     const group = lane.startsWith("telegram:-");
-    const room = group ? readers?.find(r => r.startsWith("telegram:group:h")) : undefined;
+    const room = group ? readers?.find(r => r.startsWith("telegram:group:h"))
+        : /^telegram:private:[1-9]\d*$/.test(lane) ? readers?.find(r => r.startsWith("telegram:private:h")) : undefined;
     const audience: TurnAudience = { kind: group ? "group" : "guest", isOwnerTurn: false, turnReaders: [room ?? lane], chatKey: lane };
     // A conflicting record must not expose room text to an owner-only search.
     return { audience, rowReaders: readers ? [room ?? "fish"] : [lane] };

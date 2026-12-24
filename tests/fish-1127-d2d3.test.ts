@@ -712,6 +712,16 @@ test("Telegram audience keeps room topics apart and verifies the paired chat aga
     const group = message("group#0", room);
     const dm = message("dm", "telegram:owner");
     const ledger = { byRefNum: new Map(), byRawId: new Map([["group", ["fish", peer]], ["dm", ["fish", "owner"]]]) };
+    const visitor = message("visitor", "telegram:private:10004");
+    const dmReader = "telegram:private:h1111111111111111";
+    ledger.byRawId.set("visitor", ["fish", dmReader]);
+    const visit = resolveCurrentTurnAudience(undefined, [visitor], { ledger });
+    assert.equal(visit.kind, "guest");
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ rawId: "visitor", rawText: visitor.text }, ledger), visit), true);
+    assert.equal(isRowAllowedForAudience(["fish", "telegram:private:h2222222222222222"], visit), false);
+    assert.equal(isRowAllowedForAudience(["fish", "owner"], visit), false);
+    assert.equal(isRowAllowedForAudience(["fish", peer], visit), false);
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ rawId: "dm", rawText: visitor.text }, ledger), visit), false);
     const turn = resolveCurrentTurnAudience(undefined, [group]);
     assert.equal(turn.kind, "group");
     assert.equal(isRowAllowedForAudience(["owner"], turn), false);
