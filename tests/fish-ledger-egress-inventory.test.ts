@@ -38,6 +38,7 @@ const KNOWN_GAP: Record<string, { calls: number; why: string }> = {
 const NOT_MODEL: Record<string, { calls: number; why: string }> = {
     "fetch-util.ts": { calls: 3, why: "the fetch helpers themselves (callers are classified)" },
     "advisory.ts": { calls: 2, why: "advisory feed" },
+    "agent/dsh-archive.ts": { calls: 1, why: "host-side client → local proxy (archive plan)" },
     "agent/dsh-native-client.ts": { calls: 4, why: "host-side client → local proxy" },
     "agent/dsh-native.ts": { calls: 2, why: "host-side client → local proxy" },
     "agent/opencode-acp-command.ts": { calls: 1, why: "host-side client → local proxy" },
