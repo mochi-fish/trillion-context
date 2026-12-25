@@ -537,8 +537,24 @@ function armed(): boolean {
   return invariantJudgeEnabled();
 }
 
+// The verdict is advisory and the caller runs it just before the send, so on a
+// large body its full reconciliation (~0.3s at 2 MB out / 30K messages in) is
+// pure added latency. Past this size it waits until the bytes are on their way
+// and the upstream is busy with the prompt; both arrays it reads are settled by
+// the time the caller hands them over.
+const JUDGE_DEFER_BODY_CHARS = 1024 * 1024;
+const JUDGE_DEFER_MS = 1_000;
+
 export function maybeRunInvariantJudge(input: InvariantJudgeInput): void {
   if (!armed()) return;
+  if ((input.body?.length ?? 0) >= JUDGE_DEFER_BODY_CHARS) {
+    setTimeout(() => runInvariantJudge(input), JUDGE_DEFER_MS).unref();
+    return;
+  }
+  runInvariantJudge(input);
+}
+
+function runInvariantJudge(input: InvariantJudgeInput): void {
   try {
     const entry = input.originalMessages ?? [];
     const exitCores0 = parseExitCores(input.body, input.protocol, input.parsed, input.openaiReasoningAliases);

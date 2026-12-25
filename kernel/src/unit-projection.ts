@@ -143,6 +143,7 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
     messages: input.messages,
     state: input.state,
     indexByMessageId: byId,
+    earliestIndexByBlockId: shared?.earliestIndexByBlockId,
   });
 
   // Host checkpoint carriers (#335): a host that renders its own compression
@@ -201,7 +202,13 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
     for (const block of activeBlocks(input.state)) {
       if (nestedSeen.has(block.blockId)) continue;
       if (
-        blockVisibleInRange(block, indexByMessageId, adjustedStart, adjustedEnd)
+        blockVisibleInRange(
+          block,
+          indexByMessageId,
+          adjustedStart,
+          adjustedEnd,
+          shared?.earliestIndexByBlockId,
+        )
       ) {
         nestedSeen.add(block.blockId);
         resolved.nestedBlockIds.push(block.blockId);
@@ -638,6 +645,10 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
 export interface ProjectionShared {
   /** Raw-id -> index over `messages` (last occurrence wins, map semantics). */
   byId: Map<string, number>;
+  /** blockId -> earliest position of its covered ids in `byId`, filled on
+   *  first use. Every unit asks this of every active block, and a block's
+   *  covered ids together span most of a long history. */
+  earliestIndexByBlockId: Map<string, number | null>;
   /** Host checkpoint carriers (#335/#2663) — the plain-range scan result. */
   liveCarrierIds: Set<string>;
   /** Failed-compress exchange toolCallIds (#4289). */
@@ -690,6 +701,7 @@ export function buildProjectionShared(
   }
   return {
     byId: buildIndexByMessageId(messages),
+    earliestIndexByBlockId: new Map(),
     liveCarrierIds,
     failedCompressCallIds,
     latestProtected,
