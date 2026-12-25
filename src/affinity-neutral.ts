@@ -191,7 +191,15 @@ function toolResultText(content: unknown): string {
 /** Project a protocol message list onto wire-neutral turns. Pure: the same
  *  list always yields the same turn list (same-wire stability), and the
  *  same logical conversation yields the same list across wires. */
-export function neutralTurns(messages: unknown[]): NeutralTurn[] {
+export function neutralTurns(messages: unknown[], opts: { tailFragsOnly?: boolean } = {}): NeutralTurn[] {
+    // tailFragsOnly: a caller that reads only the last turn's `frags` skips the
+    // per-message hashing of the rest of the history. Which turn is last is not
+    // known until the end, so record the inputs and hash the tail's then.
+    const tailFragsOnly = opts.tailFragsOnly === true;
+    const pending: Parameters<typeof fragmentHash>[] = [];
+    const frag: typeof fragmentHash = tailFragsOnly
+        ? (...args) => String(pending.push(args) - 1)
+        : fragmentHash;
     const list = stripLeadingSystemRun(messages);
     const turns: NeutralTurn[] = [];
     let asst: NeutralTurn | null = null;
@@ -217,7 +225,7 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
 
     for (const message of list) {
         if (!message || typeof message !== "object") {
-            turns.push({ kind: "raw", text: canon(message), frags: [fragmentHash("raw", canon(message), [])] });
+            turns.push({ kind: "raw", text: canon(message), frags: [frag("raw", canon(message), [])] });
             continue;
         }
         const m = message as {
@@ -269,13 +277,13 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
                 const joined = texts.join("");
                 asst.text = (asst.text ?? "") + joined;
                 asst.calls = [...(asst.calls ?? []), ...calls];
-                asstFrags.push(fragmentHash("assistant", joined, calls));
+                asstFrags.push(frag("assistant", joined, calls));
                 continue;
             }
             flushAssistant();
-            if (toolBody !== undefined) turns.push({ kind: "tool", text: toolBody, frags: [fragmentHash("tool", toolBody, [])] });
-            if (calls.length > 0 && toolBody === undefined) turns.push({ kind: "assistant", calls, frags: [fragmentHash("assistant", "", calls)] });
-            else if (texts.length > 0) pushTextTurn(role, texts.join(""), [fragmentHash(role, texts.join(""), [])]);
+            if (toolBody !== undefined) turns.push({ kind: "tool", text: toolBody, frags: [frag("tool", toolBody, [])] });
+            if (calls.length > 0 && toolBody === undefined) turns.push({ kind: "assistant", calls, frags: [frag("assistant", "", calls)] });
+            else if (texts.length > 0) pushTextTurn(role, texts.join(""), [frag(role, texts.join(""), [])]);
             continue;
         }
 
@@ -287,17 +295,17 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
             // merge into the pending run so it reduces like the openai render.
             if (asst !== null) {
                 asst.calls = [...(asst.calls ?? []), call];
-                asstFrags.push(fragmentHash("assistant", "", [call]));
+                asstFrags.push(frag("assistant", "", [call]));
                 continue;
             }
             flushAssistant();
-            turns.push({ kind: "assistant", calls: [call], frags: [fragmentHash("assistant", "", [call])] });
+            turns.push({ kind: "assistant", calls: [call], frags: [frag("assistant", "", [call])] });
             continue;
         }
         if (typeof m.type === "string" && (m.type === "function_call_output" || m.type === "local_shell_call_output")) {
             flushAssistant();
             const body = typeof m.output === "string" ? m.output : canon(m.output ?? "");
-            turns.push({ kind: "tool", text: body, frags: [fragmentHash("tool", body, [])] });
+            turns.push({ kind: "tool", text: body, frags: [frag("tool", body, [])] });
             continue;
         }
 
@@ -309,7 +317,7 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
             const body = typeof m.content === "string" ? m.content : Array.isArray(m.content)
                 ? m.content.map((b) => { const t = blockText(b); return t !== null ? t : canon(b); }).join("")
                 : m.content === undefined || m.content === null ? "" : canon(m.content);
-            turns.push({ kind: "tool", text: body, frags: [fragmentHash("tool", body, [])] });
+            turns.push({ kind: "tool", text: body, frags: [frag("tool", body, [])] });
             continue;
         }
 
@@ -325,11 +333,11 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
                 asst = asst ?? { kind: "assistant", text: "", calls: [] };
                 const own = text + (typeof m.reasoning_content === "string" ? m.reasoning_content : "");
                 asst.text = (asst.text ?? "") + own;
-                asstFrags.push(fragmentHash("assistant", own, []));
+                asstFrags.push(frag("assistant", own, []));
                 continue;
             }
             flushAssistant();
-            pushTextTurn(role, text, [fragmentHash(role, text, [])]);
+            pushTextTurn(role, text, [frag(role, text, [])]);
             continue;
         }
 
@@ -358,14 +366,14 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
                 const ownText = texts.join("") + (foreign ? "\u0000foreign:" + canon(m.content) : "");
                 asst.text = (asst.text ?? "") + ownText;
                 asst.calls = [...(asst.calls ?? []), ...calls];
-                asstFrags.push(fragmentHash("assistant", ownText, calls));
+                asstFrags.push(frag("assistant", ownText, calls));
                 continue;
             }
             flushAssistant();
-            for (const r of results) turns.push({ kind: "tool", text: r, frags: [fragmentHash("tool", r, [])] }); // split multi-result messages
-            if (results.length > 0 && texts.length > 0 && role === "user") pushTextTurn("user", texts.join(""), [fragmentHash("user", texts.join(""), [])]);
-            else if (results.length === 0 && texts.length > 0) pushTextTurn(role, texts.join(""), [fragmentHash(role, texts.join(""), [])]);
-            else if (results.length === 0 && texts.length === 0 && role === "user" && foreign) pushTextTurn("user", canon(m.content), [fragmentHash("user", canon(m.content), [])]);
+            for (const r of results) turns.push({ kind: "tool", text: r, frags: [frag("tool", r, [])] }); // split multi-result messages
+            if (results.length > 0 && texts.length > 0 && role === "user") pushTextTurn("user", texts.join(""), [frag("user", texts.join(""), [])]);
+            else if (results.length === 0 && texts.length > 0) pushTextTurn(role, texts.join(""), [frag(role, texts.join(""), [])]);
+            else if (results.length === 0 && texts.length === 0 && role === "user" && foreign) pushTextTurn("user", canon(m.content), [frag("user", canon(m.content), [])]);
             continue;
         }
 
@@ -377,16 +385,23 @@ export function neutralTurns(messages: unknown[]): NeutralTurn[] {
                     .filter((tc): tc is { function?: { name?: unknown; arguments?: unknown } } => !!tc && typeof tc === "object")
                     .map((tc) => `${String(tc.function?.name ?? "")}\u0000${canonicalCallArgs(tc.function?.arguments)}`);
                 asst.calls = [...(asst.calls ?? []), ...calls];
-                asstFrags.push(fragmentHash("assistant", "", calls));
+                asstFrags.push(frag("assistant", "", calls));
                 continue;
             }
         }
 
         // unrecognized shape — canonical JSON keeps same-wire replays stable
         flushAssistant();
-        turns.push({ kind: role, text: canon(m), frags: [fragmentHash(role, canon(m), [])] });
+        turns.push({ kind: role, text: canon(m), frags: [frag(role, canon(m), [])] });
     }
     flushAssistant();
+    if (tailFragsOnly) {
+        const tail = turns.length - 1;
+        turns.forEach((turn, i) => {
+            if (i !== tail) delete turn.frags;
+            else if (turn.frags) turn.frags = turn.frags.map((slot) => fragmentHash(...pending[Number(slot)]!));
+        });
+    }
     return turns;
 }
 

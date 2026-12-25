@@ -83,6 +83,9 @@ export interface ResolveBoundariesInput {
    *  (screening screens many units against one array — build once per pass).
    *  Omitted callers build one here as before. */
   indexByMessageId?: Map<string, number>;
+  /** Per-pass memo for {@link blockVisibleInRange}; only valid together with
+   *  the same `indexByMessageId` and unchanged blocks. */
+  earliestIndexByBlockId?: Map<string, number | null>;
 }
 
 export interface ResolvedRange {
@@ -157,7 +160,15 @@ export function resolveBoundaries(
   const nestedBlockIds: string[] = [];
   const nestedSeen = new Set<string>();
   for (const block of activeBlocks(input.state)) {
-    if (blockVisibleInRange(block, indexByMessageId, startIndex, endIndex)) {
+    if (
+      blockVisibleInRange(
+        block,
+        indexByMessageId,
+        startIndex,
+        endIndex,
+        input.earliestIndexByBlockId,
+      )
+    ) {
       if (!nestedSeen.has(block.blockId)) {
         nestedSeen.add(block.blockId);
         nestedBlockIds.push(block.blockId);
@@ -463,6 +474,7 @@ export function blockVisibleInRange(
   indexByMessageId: Map<string, number>,
   startIndex: number,
   endIndex: number,
+  earliestIndexByBlockId?: Map<string, number | null>,
 ): boolean {
   const summaryIndex = indexByMessageId.get(summaryMessageId(block.blockId));
   if (
@@ -472,10 +484,11 @@ export function blockVisibleInRange(
   ) {
     return true;
   }
-  const rawIndex = earliestIndexOfIds(
-    block.effectiveMessageIds,
-    indexByMessageId,
-  );
+  let rawIndex = earliestIndexByBlockId?.get(block.blockId);
+  if (rawIndex === undefined) {
+    rawIndex = earliestIndexOfIds(block.effectiveMessageIds, indexByMessageId);
+    earliestIndexByBlockId?.set(block.blockId, rawIndex);
+  }
   return rawIndex !== null && rawIndex >= startIndex && rawIndex <= endIndex;
 }
 

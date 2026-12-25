@@ -377,22 +377,24 @@ export function rawChainFingerprint(messages: unknown[]): { depth: number; tailH
  *  scans longer than itself. Only the anonymous adoption rung needs them, and
  *  only within SKETCH_MAX_DEPTH positions (alignment can never read beyond
  *  the stored side's cap). */
-function neutralFingerprints(turns: NeutralTurn[], sketchCap = 0): { hashes: string[]; itemHashes: string[]; sketches: string[]; userFlags: boolean[] } {
+function neutralFingerprints(turns: NeutralTurn[], sketchCap = 0, itemCap = Infinity): { hashes: string[]; itemHashes: string[]; sketches: string[]; userFlags: boolean[] } {
     const hashes: string[] = [];
     const itemHashes: string[] = [];
     const sketches: string[] = [];
     const userFlags: boolean[] = [];
     let prev = "v2";
     let bytes = 0;
-    for (const turn of turns) {
+    const firstItem = turns.length - itemCap;
+    for (const [i, turn] of turns.entries()) {
         const canonical = neutralTurnCanonical(turn);
         bytes += canonical.length;
-        const h = sha256(`v2i\u0000${canonical}`);
         prev = sha256(`${prev}\u0000${canonical}`);
         hashes.push(prev);
-        itemHashes.push(h);
-        if (sketches.length < sketchCap) sketches.push(sketchForCanonical(canonical, h));
         userFlags.push(turn.kind === "user");
+        if (i < firstItem && sketches.length >= sketchCap) continue;
+        const h = sha256(`v2i\u0000${canonical}`);
+        if (i >= firstItem) itemHashes.push(h);
+        if (sketches.length < sketchCap) sketches.push(sketchForCanonical(canonical, h));
     }
     return { hashes: bytes >= MIN_CANONICAL_BYTES ? hashes : [], itemHashes, sketches, userFlags };
 }
@@ -973,13 +975,13 @@ export class PrefixAffinityResolver {
         //  #2824: sketchCap 0 — identified entries never carry sketches
         //  (note() below stores none), so computing them was pure waste on
         //  every request of a long session.
-        const turns = neutralTurns(messages);
-        const fingerprints = neutralFingerprints(turns, 0);
+        const turns = neutralTurns(messages, { tailFragsOnly: true });
+        const fingerprints = neutralFingerprints(turns, 0, MAX_STORED_ITEMS);
         if (fingerprints.hashes.length === 0) return null;
         return {
             depth: turns.length,
             tailHash: fingerprints.hashes[fingerprints.hashes.length - 1]!,
-            itemHashes: fingerprints.itemHashes.slice(-MAX_STORED_ITEMS),
+            itemHashes: fingerprints.itemHashes,
             normTailHash: neutralTailHashOf(turns),
             ...(turns[turns.length - 1]?.frags ? { tailFrags: turns[turns.length - 1]!.frags } : {}),
         };
