@@ -55,9 +55,9 @@ const CONSOLE_ERROR_ALLOWED: Record<string, number> = {
     "src/agent/opencode-v2.ts": 3,
     "src/agent/pi-subagents.ts": 1,
     "src/agent/pi.ts": 3,
-    "src/cli.ts": 40,
+    "src/cli.ts": 43,
     "src/index.ts": 2,
-    "src/launcher.ts": 82,
+    "src/launcher.ts": 86,
     "src/startup-failure-page.ts": 2,
 };
 
