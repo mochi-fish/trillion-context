@@ -239,6 +239,29 @@ test("(D) a design dsh persona fork (auto-review) does NOT trip the split canary
     }
 });
 
+test("(D2) a bannered, history-replaying dsh auto-review leaves the main session untouched (#6104)", async () => {
+    const h = await harness();
+    try {
+        const conv = "review-replay";
+        await h.dshSend(conv, [mainMsg(0)], "main", "MAIN OPERATING SYSTEM", 256);
+        const main = resolveConversation(conv).session!;
+        const refs = JSON.stringify(main.state.messageRefs);
+        const requests = main.stats.requests;
+        // dsh 0.2.2+ shape: banner line above the pinned sentence, several user
+        // blobs, full output budget, no tools, the main turn's conversation id.
+        await h.dshSend(conv, [
+            { role: "user", content: "ENVIRONMENT\ncwd: /w" },
+            { role: "user", content: "FILTERED_HISTORY\nuser: main turn 0" },
+            { role: "user", content: "PENDING_ACTION\nbash ls" },
+        ], undefined, "REVIEW_POLICY\nYou are the final authorization reviewer for exactly one pending tool call. Your decision replaces human approval for this call.", 4096);
+        assert.equal(JSON.stringify(main.state.messageRefs), refs, "the review must not mint or retire refs");
+        assert.equal(main.stats.requests, requests, "the review counts nowhere");
+        assert.equal(listSessions().filter((s) => s.id.startsWith(conv + "|")).length, 0, "the review mints no persona fork");
+    } finally {
+        await h.close();
+    }
+});
+
 test("(E) side requests never claim the persona anchor on the responses wire (#2203 parity)", async () => {
     const h = await harness();
     try {

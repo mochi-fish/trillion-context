@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { demoteGate, DSH_TITLE_SYSTEM_PREFIX, isDshTitleRequest, isSideRequest, resolveSideLane, SIDE_REQUEST_MAX_TOKENS } from "../src/server/side-request.ts";
+import { demoteGate, DSH_AUTO_REVIEW_SYSTEM_PREFIX, DSH_TITLE_SYSTEM_PREFIX, isDshAutoReviewRequest, isDshTitleRequest, isSideRequest, resolveSideLane, SIDE_REQUEST_MAX_TOKENS } from "../src/server/side-request.ts";
 
 // #2170 measure 1: exhaustive truth-table pin for the two extracted lane
 // decision functions. These tables ARE the regression net: any future edit to
@@ -173,3 +173,28 @@ test("isDshTitleRequest: non-object bodies stay closed", () => {
     assert.equal(isDshTitleRequest("nope"), false);
 });
 
+// #6104: dsh 0.2.2+ opens REVIEW_POLICY with a banner line and replays the
+// filtered history as several user blobs. Both shapes must stay a lane input on
+// every wire, and neither relaxation may let a main turn in.
+const REVIEW_SENTENCE = `${DSH_AUTO_REVIEW_SYSTEM_PREFIX}. Your decision replaces human approval for this call.`;
+const REVIEW_BANNERED = `REVIEW_POLICY\n${REVIEW_SENTENCE}`;
+const REVIEW_BLOBS = ["ENVIRONMENT\ncwd: /w", "FILTERED_HISTORY\nuser: hi", "PENDING_ACTION\nbash ls"];
+const users = REVIEW_BLOBS.map((content) => ({ role: "user", content }));
+const AUTO_REVIEW_ROWS: [string, string, Record<string, unknown>, boolean][] = [
+    ["anthropic: pre-0.2.2 single blob, no banner", "anthropic", { system: REVIEW_SENTENCE, messages: users.slice(0, 1) }, true],
+    ["anthropic: banner + several user blobs", "anthropic", { system: REVIEW_BANNERED, messages: users }, true],
+    ["openai: banner + several user blobs", "openai", { messages: [{ role: "system", content: REVIEW_BANNERED }, ...users] }, true],
+    ["responses: banner + several user blobs", "responses", { instructions: REVIEW_BANNERED, input: users }, true],
+    ["google: banner + several user blobs", "google", { systemInstruction: { parts: [{ text: REVIEW_BANNERED }] }, contents: REVIEW_BLOBS.map((text) => ({ role: "user", parts: [{ text }] })) }, true],
+    ["an assistant turn is a real history resend", "anthropic", { system: REVIEW_BANNERED, messages: [users[0], { role: "assistant", content: "ok" }, users[1]] }, false],
+    ["a tools surface is a main turn", "anthropic", { system: REVIEW_BANNERED, messages: users, tools: [{ name: "bash" }] }, false],
+    ["the policy quoted deep in another prompt", "anthropic", { system: `${"line\n".repeat(20)}${REVIEW_SENTENCE}`, messages: users }, false],
+    ["the banner alone, without the pinned sentence", "anthropic", { system: "REVIEW_POLICY\nSomething else.", messages: users }, false],
+    ["no user content", "anthropic", { system: REVIEW_BANNERED, messages: [] }, false],
+];
+
+test("isDshAutoReviewRequest: bannered and history-replaying reviews match on every wire, main turns never do (#6104)", () => {
+    for (const [name, protocol, body, want] of AUTO_REVIEW_ROWS) {
+        assert.equal(isDshAutoReviewRequest(protocol, body), want, name);
+    }
+});
