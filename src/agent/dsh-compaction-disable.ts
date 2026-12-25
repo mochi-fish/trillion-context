@@ -212,8 +212,10 @@ const PRESET_REGISTER_WRAP_MARK = Symbol.for("bili.dshPresetRegisterWrapped");
 
 type PresetRegistry = { register?: (definition: unknown) => Promise<unknown> } & Record<string, unknown>;
 
+// ctx.get only: cordis THROWS on a plain `ctx.agentPresets` read ("cannot get
+// property without inject") when the plugin did not declare the service, and
+// declaring it would keep the gate from loading on profiles without presets.
 function presetRegistryOf(ctx: CompactionDisableHost): PresetRegistry | undefined {
-    if (ctx.agentPresets !== undefined) return ctx.agentPresets;
     if (typeof ctx.get !== "function") return undefined;
     const candidate = ctx.get("agentPresets");
     return candidate === null || typeof candidate !== "object" ? undefined : candidate as PresetRegistry;
@@ -257,11 +259,9 @@ export function installRuntimePresetCoverage(ctx: CompactionDisableHost): void {
 export type CompactionDisableHost = {
     on?: (event: string, listener: (raw: unknown, next: () => unknown) => unknown, options?: { global?: boolean }) => void;
     reflect?: { provide?: (name: string, value: unknown) => void } | undefined;
-    // #7190: dsh's preset registry (service 'agentPresets') — present only on
-    // profiles that ship it; optional like every other host surface here.
-    agentPresets?: PresetRegistry | undefined;
     // #7190: cordis' generic service accessor (returns undefined for a
-    // non-provided service, per dsh's own tool-subagent usage).
+    // non-provided service, per dsh's own tool-subagent usage). The preset
+    // registry ('agentPresets') is reached through it, never as a property.
     get?: (name: string) => unknown;
 };
 type MiddlewareSelf = { entry?: { options?: { name?: unknown } } | undefined };

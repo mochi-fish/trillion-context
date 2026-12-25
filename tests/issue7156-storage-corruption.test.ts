@@ -35,7 +35,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closeSync, mkdtempSync, openSync, rmSync, writeSync } from "node:fs";
+import { closeSync, mkdtempSync, openSync, writeSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -45,6 +45,7 @@ import { resetIntegrityCheckStateForTests, setIntegritySyncThresholdForTests } f
 import { probeBuiltinSqlite, probeHostBetterSqlite3 } from "../src/storage/driver.js";
 import { setLogCapture } from "../src/logger.js";
 import { SessionStore } from "../src/persist.js";
+import { rmrf } from "./tmp-rm.ts";
 import { _resetStorageRuntimeStatusForTest } from "../src/storage/runtime-status.js";
 
 const HAS_ENGINE = probeBuiltinSqlite() || probeHostBetterSqlite3();
@@ -109,7 +110,7 @@ test("#7156 FIX 1: an empty payload_json degrades to NULL instead of killing web
             s.close();
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -128,7 +129,7 @@ test("#7156 FIX 1 control: a VALID payload_json still yields its aggregates", { 
             s.close();
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -162,7 +163,7 @@ test("#7156 FIX 2: unifiedWebSummaries logs a warn when webSummaryRows throws (f
         else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
         _resetStorageRuntimeStatusForTest();
         store?.closeQuietly();
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -191,6 +192,7 @@ test("#7156 FIX 4 (2026-11-21 per-session rework): open no longer writes — a p
         zeroPage(p, 2);
         setIntegritySyncThresholdForTests(1); // force async mode for any size
         const errors: string[] = [];
+        let sh: UnifiedShadow | null = null;
         setLogCapture((level, msg) => { if (level === "error") errors.push(String(msg)); });
         try {
             const legacy = {
@@ -200,7 +202,7 @@ test("#7156 FIX 4 (2026-11-21 per-session rework): open no longer writes — a p
                 blockContents: new Map(),
                 lastMessages: [{ role: "user", content: "hello" }],
             };
-            const sh = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => legacy as never);
+            sh = UnifiedShadow.maybeOpen(dir, { TRILLION_STORAGE_UNIFIED: "full" }, () => legacy as never);
             assert.ok(sh, "open performs NO write anymore — a pre-verdict corrupt store BOOTS (2026-11-21 per-session watermark fix)");
             assert.equal(hadIntegrityQuickCheckFailure(), false, "no integrity latch before the first write");
             sh.record({});
@@ -210,6 +212,7 @@ test("#7156 FIX 4 (2026-11-21 per-session rework): open no longer writes — a p
                 `the error names the first-ingest-write corruption; got ${JSON.stringify(errors)}`,
             );
         } finally {
+            sh?.close();
             setLogCapture(null);
         }
     } finally {
@@ -218,6 +221,6 @@ test("#7156 FIX 4 (2026-11-21 per-session rework): open no longer writes — a p
         if (prevUnified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
         else process.env.TRILLION_STORAGE_UNIFIED = prevUnified;
         _resetStorageRuntimeStatusForTest();
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });

@@ -28,7 +28,8 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
+import { rmrf } from "./tmp-rm.ts";
+import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, statSync, truncateSync, utimesSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -139,7 +140,7 @@ test("quickCheckVerdict: healthy db passes, truncation is a corrupt FAIL verdict
         assert.equal(g.ok, false);
         assert.equal(g.corrupt, true, `garbage header must classify as corruption: ${g.detail}`);
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -158,7 +159,7 @@ test("liveWriterPid: live pid detected, dead/stale/absent/malformed all clear", 
         writeFileSync(lockPath, "not json at all");
         assert.equal(liveWriterPid(dbPath), null, "malformed lock = unreadable, treated as absent");
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -187,9 +188,9 @@ test("backup: verified snapshot + retention keeps the newest N", { skip: SKIP_NO
         const missing = await runStorageBackupCommand({ dir: noDb });
         assert.equal(missing.code, 1);
         assert.match(missing.text, /nothing to back up/);
-        rmSync(noDb, { recursive: true, force: true });
+        rmrf(noDb);
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -233,7 +234,7 @@ test("backup: a failed snapshot cannot displace an earlier verified backup", { s
             }
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -267,7 +268,7 @@ test("repair --from: verifies the backup, quarantines in place, copies (never mo
         assert.ok(existsSync(backupPath), "the backup itself stays untouched");
         assert.equal(statSync(backupPath).size, backupSize, "copy, never move");
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -323,8 +324,8 @@ test("repair --from: source with uncheckpointed WAL rows restores ALL rows via s
         const debris = readdirSync(dir).filter((f) => /-staging$|\.pending$/.test(f));
         assert.deepEqual(debris, [], "staging and pending artifacts are cleaned up");
     } finally {
-        rmSync(dir, { recursive: true, force: true });
-        rmSync(srcDir, { recursive: true, force: true });
+        rmrf(dir);
+        rmrf(srcDir);
     }
 });
 
@@ -354,7 +355,7 @@ test("repair --from gate: a sidecar-less source takes the plain byte-copy path (
             roDb.close();
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -373,7 +374,7 @@ test("repair refuses to swap a HEALTHY index for a backup (rollback-by-typo guar
         assert.equal(r2.code, 1);
         assert.match(r2.text, /PASSES quick_check/);
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -424,10 +425,10 @@ test("repair (no --from): salvage extracts what survived into a fresh schema", {
             assert.match(g.text, /salvage|open/i);
             assert.ok(!existsSync(`${bad}.corrupt-`), "nothing was quarantined for the unreadable file");
         } finally {
-            rmSync(dir2, { recursive: true, force: true });
+            rmrf(dir2);
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -466,7 +467,7 @@ test("repair (no --from): a corrupt WITHOUT ROWID table is reported as loss, not
         assert.ok(sessions && sessions.salvaged === 3, "rowid tables unaffected");
         assert.equal(quickCheckVerdict(dbPath).ok, true, "the salvaged db self-verifies before it counts");
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -509,7 +510,7 @@ test("repair (no --from): a duplicate cell pointer in a rowid table de-dups inst
             ro.db.close();
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -551,7 +552,7 @@ test("repair (no --from): a duplicate primary key in a WITHOUT ROWID table keeps
             ro.db.close();
         }
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });
 
@@ -569,6 +570,6 @@ test("repair refuses while another live process holds index.db.lock", { skip: SK
         const b = await runStorageBackupCommand({ dir });
         assert.equal(b.code, 0, `backup must not refuse a live writer (online VACUUM INTO): ${b.text}`);
     } finally {
-        rmSync(dir, { recursive: true, force: true });
+        rmrf(dir);
     }
 });

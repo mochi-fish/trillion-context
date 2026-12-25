@@ -25,6 +25,18 @@ const BASIC = "@deepseek-ai/dsh-compaction-basic";
 const COMPACT = "@deepseek-ai/dsh-command-compact";
 const OTHER = "@deepseek-ai/dsh-llm-deepseek";
 
+/** A cordis-like host: services come from get(), and reading an undeclared
+ *  service as a property throws exactly as DSH 0.3.0-rc.4+ does. */
+function cordisHost<T extends object>(services: Record<string, unknown>, rest?: T): T & { get: (name: string) => unknown } {
+    const known: Record<PropertyKey, unknown> = { get: (name: string) => services[name], ...rest };
+    return new Proxy(known, {
+        get(target, key) {
+            if (typeof key === "symbol" || key in target) return target[key];
+            throw new Error(`cannot get property "${key}" without inject`);
+        },
+    }) as T & { get: (name: string) => unknown };
+}
+
 function presetDefinition(plugins: unknown[]): { id: string; name?: string; description?: string; order?: number; plugins: unknown[] } {
     return { id: "preset-runtime-x", name: "runtime x", description: "desc", order: 7, plugins };
 }
@@ -117,8 +129,8 @@ test("#7190: install wraps register() and is idempotent — no double-wrap on re
                 return async () => {};
             },
         };
-        installRuntimePresetCoverage({ agentPresets: registry });
-        installRuntimePresetCoverage({ agentPresets: registry });
+        installRuntimePresetCoverage(cordisHost({ agentPresets: registry }));
+        installRuntimePresetCoverage(cordisHost({ agentPresets: registry }));
         assert.equal(registry.register.length, 1, "register was replaced exactly once");
 
         const withCompaction = presetDefinition([{ name: BASIC }]);
@@ -148,7 +160,7 @@ test("#7190: the wrap forwards to the original register with the registry as `th
                 return Promise.resolve(async () => {});
             },
         };
-        installRuntimePresetCoverage({ agentPresets: registry });
+        installRuntimePresetCoverage(cordisHost({ agentPresets: registry }));
         const promise = registry.register?.(def);
         assert.ok(promise instanceof Promise);
         assert.equal(originalThis, registry, "the original sees the registry as its this");
@@ -166,7 +178,8 @@ test("#7190: no registry / no register — install is a silent no-op (a host wit
         _resetDshCompactionGateTelemetryForTest();
         declareDshCompactionActive();
         installRuntimePresetCoverage({});
-        installRuntimePresetCoverage({ agentPresets: { list: () => [] } });
+        installRuntimePresetCoverage(cordisHost({}));
+        installRuntimePresetCoverage(cordisHost({ agentPresets: { list: () => [] } }));
         assert.equal(dshCompactionGateTelemetry()?.runtimeWrapped, undefined);
     } finally {
         _resetDshCompactionVerdictForTest();
@@ -203,11 +216,10 @@ test("#7190: registerCompactionDisable installs the wrap alongside the load-time
         declareDshCompactionActive();
         const registry = { register: async (d: unknown) => d };
         let middlewareSeen = false;
-        registerCompactionDisable({
-            on: (event, _listener, _options) => { if (event === "internal/config") middlewareSeen = true; },
+        registerCompactionDisable(cordisHost({ agentPresets: registry }, {
+            on: (event: string) => { if (event === "internal/config") middlewareSeen = true; },
             reflect: { provide: () => {} },
-            agentPresets: registry,
-        });
+        }));
         assert.equal(middlewareSeen, true);
         assert.equal(dshCompactionGateTelemetry()?.runtimeWrapped, true);
     } finally {
