@@ -82,8 +82,12 @@ interface Harness {
     session: () => Session;
 }
 
+let harnesses = 0;
+
 async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promise<void> {
     const dir = mkdtempSync(path.join(tmpdir(), "dsh-archive-"));
+    // One id per harness: a late save of the previous store looks its session up by id.
+    const conversationId = `conv-archive-${++harnesses}`;
     let last = "";
     const upstream = http.createServer((req, res) => {
         const chunks: Buffer[] = [];
@@ -97,7 +101,11 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     upstream.listen(0, "127.0.0.1");
     await once(upstream, "listening");
     const up = `http://127.0.0.1:${(upstream.address() as { port: number }).port}`;
-    _setStoreForTest(new SessionStore({ dir, debounceMs: 0 }));
+    // The suite baseline (tests/preload-storage-baseline.mjs) pins "legacy"; the history API needs the store.
+    const unified = process.env.TRILLION_STORAGE_UNIFIED;
+    process.env.TRILLION_STORAGE_UNIFIED = "full";
+    const store = new SessionStore({ dir, debounceMs: 0 });
+    _setStoreForTest(store);
     _resetSessionsForTest();
     setRegistryForTest({});
     const proxy = await startServer({
@@ -115,7 +123,7 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
             send: async (steps) => {
                 const r = await fetch(`${base}/bili/${up}${PATHS[wire]}`, {
                     method: "POST",
-                    headers: { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": "conv-archive" },
+                    headers: { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": conversationId },
                     body: JSON.stringify(render(wire, steps)),
                 });
                 const text = await r.text();
@@ -123,10 +131,10 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
                 return last;
             },
             post: async (route, body) => {
-                const r = await fetch(`${base}/__bili/plugin/${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId: "conv-archive", ...body }) });
+                const r = await fetch(`${base}/__bili/plugin/${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId, ...body }) });
                 return { status: r.status, json: (await r.json()) as Record<string, unknown> };
             },
-            session: () => listSessions().find((s) => s.id.includes("conv-archive"))!,
+            session: () => listSessions().find((s) => s.id.includes(conversationId))!,
         });
     } finally {
         proxy.close();
@@ -135,7 +143,10 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
         upstream.close();
         upstream.closeAllConnections?.();
         await once(upstream, "close");
+        store.closeQuietly();
         delete process.env.TRILLION_DSH_AUTHORED_COMPACTION;
+        if (unified === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = unified;
         rmrf(dir);
     }
 }
