@@ -191,16 +191,22 @@ function seedWal(dir: string): { seed: DatabaseSync; dbPath: string; walSize: nu
     return { seed, dbPath, walSize };
 }
 
-// #7156 fix 2 (owner 2026-11-20): the corruption vector is not merely "two
-// writers" — it is a TRUNCATE checkpoint reclaiming the WAL + its -shm index
-// state out from under a peer that still holds a STALE view of it. The
+// #7156 fix 2 (owner 2026-11-20) said: while a live foreign writer is proven
+// present (the #4175 lockfile), the open-time and close-time TRUNCATE
+// checkpoints must SKIP — a TRUNCATE reclaims the WAL file and its -shm
+// index state out from under a peer holding a STALE view of it (the
 // incident's old sidecar ran exactly this: its shutdown checkpoint while its
-// replacement was already writing. So while a live foreign writer is proven
-// present (the #4175 lockfile), NEITHER the open-time nor the close-time
-// TRUNCATE checkpoint runs — the WAL simply stays until the peer exits and
-// the next clean pass converges it. Nothing is lost by the skip: WAL frames
-// are durable and are replayed/checkpointed by whoever closes cleanly later.
-test("a live foreign writer suppresses the WAL checkpoint (TRUNCATE) on open and close (#7156 fix 2)", { timeout: 30_000 }, async (t) => {
+// replacement was already writing).
+//
+// #7674 (owner 2026-11-24) supersedes the skip with a stronger guarantee:
+// the open/close checkpoints are now PASSIVE, which by definition never
+// touches the WAL file — the reclaim vector is gone for every peer, alive
+// or not, so there is nothing left to suppress. This suite pins the new
+// contract in both directions: under a live foreign writer the file must
+// NEVER shrink (frames may backfill, the floor must not move), and the data
+// must stay intact; the pre-fix tree truncates the file here (size → 0
+// plus bootstrap residue), so the no-shrink assertion is the discriminator.
+test("a live foreign writer: open/close checkpoints never shrink the WAL file (#7156 → #7674)", { timeout: 30_000 }, async (t) => {
     resetIntegrityCheckStateForTests();
     setIntegritySyncThresholdForTests(null);
     const dir = tmpDir();
@@ -217,44 +223,49 @@ test("a live foreign writer suppresses the WAL checkpoint (TRUNCATE) on open and
     });
     let seed: DatabaseSync | null = null;
     try {
-        // ---- foreign writer present: both checkpoints must SKIP ----
+        // ---- foreign writer present: the checkpoints run, but NEVER shrink the file ----
         const seeded = seedWal(dir);
         seed = seeded.seed;
         const dbPath = join(dir, "index.db");
         writeFileSync(dbPath + ".lock", JSON.stringify({ pid: holder.pid, boot: Date.now() }));
-        let skipOpen = "", skipClose = "";
-        setLogCapture((level, m) => {
-            const msg = String(m);
-            if (level === "info" && msg.includes("live foreign writer pid")) {
-                if (msg.includes("on open")) skipOpen = msg;
-                if (msg.includes("on close")) skipClose = msg;
-            }
-        });
         try {
             const store = UnifiedStore.open(dbPath);
-            assert.ok(walSizeOf(dbPath) >= seeded.walSize, `open() did NOT truncate the WAL out from under the live peer (now ${walSizeOf(dbPath)}, seeded ${seeded.walSize})`);
-            assert.ok(skipOpen.length > 0, `open reported the checkpoint skip: ${skipOpen}`);
-            store.setKv("test", "key", { x: 1 });
+            // The seeded frames must still be in the file: a TRUNCATE would
+            // have reclaimed them (wal → 0, then small bootstrap residue). A
+            // PASSIVE may backfill frames into the main db (safe) but the
+            // FILE can only stay put or grow.
+            assert.ok(walSizeOf(dbPath) >= seeded.walSize, `open() did NOT reclaim the WAL out from under the live peer (now ${walSizeOf(dbPath)}, seeded ${seeded.walSize})`);
+            store.setKv("test", "key", { x: 1 }); // a committed frame stays in the WAL
             store.close();
-            assert.ok(statSync(dbPath + "-wal").size > 0, "close() did NOT run the final checkpoint under a live peer — the WAL stays for the peer's next clean pass");
-            assert.ok(skipClose.length > 0, `close reported the checkpoint skip: ${skipClose}`);
-            assert.ok(skipOpen.includes(String(holder.pid)), "the skip log names the peer pid");
+            assert.ok(statSync(dbPath + "-wal").size >= seeded.walSize, "close() did NOT shrink the WAL file under a live peer — the floor is not reclaimed from under the successor");
         } finally {
             setLogCapture(null);
         }
+        // The data the peer wrote on top of the seeded frames must survive the
+        // whole dance.
+        const verify = new DatabaseSync(dbPath);
+        const kvRow = verify.prepare("SELECT value_json FROM kv_store WHERE namespace = ? AND key = ?").get("test", "key") as { value_json: string };
+        assert.ok(kvRow.value_json.length > 0, "the kv row must survive open+close over the live peer");
+        verify.close();
         seed?.close();
 
-        // ---- control: no foreign writer → both checkpoints run ----
+        // ---- control: no foreign writer → PASSIVE converges the tail, file stays ----
         const dir2 = tmpDir();
         t.after(() => rmSync(dir2, { recursive: true, force: true }));
-        seed = seedWal(dir2).seed;
+        const seeded2 = seedWal(dir2);
+        seed = seeded2.seed;
         const db2 = join(dir2, "index.db");
         const store2 = UnifiedStore.open(db2);
-        assert.equal(walSizeOf(db2), 0, "open() ran the TRUNCATE checkpoint (fast path preserved without a peer)");
+        assert.ok(walSizeOf(db2) >= seeded2.walSize, "open() must NOT truncate the WAL file even without a peer (#7674: PASSIVE never shrinks)");
         store2.setKv("test", "key", { x: 1 });
         assert.ok(walSizeOf(db2) > 0, "the committed frame is in the WAL before close");
         store2.close();
-        assert.equal(walSizeOf(db2), 0, "close() converged the WAL (single-writer behavior unchanged)");
+        assert.ok(walSizeOf(db2) >= seeded2.walSize, "close() leaves the WAL file at its high-water mark (single-writer behavior under #7674)");
+        const verify2 = new DatabaseSync(db2);
+        const rows = verify2.prepare("SELECT count(*) AS n FROM t").get() as { n: number };
+        assert.equal(rows.n, 50, "seeded rows must survive the open/close checkpoints");
+        verify2.close();
+        // seed is closed by the outer finally.
     } finally {
         seed?.close();
         setIntegritySyncThresholdForTests(null);
@@ -265,3 +276,80 @@ test("a live foreign writer suppresses the WAL checkpoint (TRUNCATE) on open and
 function walSizeOf(dbPath: string): number {
     try { return statSync(dbPath + "-wal").size; } catch { return 0; }
 }
+// #7156: the close-time cache refresh used to be unconditional on
+// lastIntegrityOk — a process that booted healthy (cache hit or sync ok) but
+// whose file was then corrupted by a CONCURRENT second writer (the incident:
+// a wedged predecessor still holding index.db when its replacement opened it)
+// stamped a FRESH "ok" verdict onto the corrupted stats at close, so every
+// later boot hit the poisoned cache, skipped the rescan, and died on the
+// first write. The refresh is now gated on there being no live foreign
+// writer: with one present, close() leaves the verdict untouched so the next
+// boot re-scans fresh.
+test("close skips the integrity-cache refresh while a live foreign writer holds the lock (#7156)", { timeout: 30_000 }, async (t) => {
+    resetIntegrityCheckStateForTests();
+    setIntegritySyncThresholdForTests(null);
+    const dir = tmpDir();
+    // A live foreign process whose pid we plant in <db>.lock BEFORE open —
+    // the #7156 shape (a predecessor still holding index.db when the
+    // replacement boots). open() captures it as the foreign lock holder,
+    // then overwrites the file with its own pid.
+    const holder = spawn(process.execPath, ["--input-type=module", "-e", "setTimeout(() => {}, 30000);"], { stdio: "ignore" });
+    t.after(() => { try { holder.kill("SIGKILL"); } catch { /* gone */ } });
+    await new Promise<void>((resolve, reject) => {
+        const deadline = Date.now() + 5000;
+        const tick = () => {
+            if (holder.pid !== undefined) return resolve();
+            if (Date.now() > deadline) return reject(new Error("holder pid never assigned"));
+            setTimeout(tick, 10);
+        };
+        tick();
+    });
+    try {
+        const dbPath = join(dir, "index.db");
+        writeFileSync(dbPath + ".lock", JSON.stringify({ pid: holder.pid, boot: Date.now() }));
+        let skipping = "";
+        let bootCache: { at: number; ok: boolean } | null = null;
+        setLogCapture((level, m) => { if (level === "info" && m.includes("skipping the close-time integrity-cache refresh")) skipping = m; });
+        try {
+            const store = UnifiedStore.open(dbPath);
+            bootCache = readIntegrityCache(dbPath);
+            assert.ok(bootCache !== null && bootCache.ok === true, "boot cached an ok verdict");
+            store.setKv("test", "key", { x: 1 }); // a write — lands in the -wal
+            await new Promise((r) => setTimeout(r, 30)); // separate the boot/close timestamps
+            store.close();
+        } finally {
+            setLogCapture(null);
+        }
+        assert.ok(skipping.length > 0, "close() reported skipping the cache refresh for the live foreign writer");
+        const afterClose = readIntegrityCache(dbPath);
+        assert.ok(afterClose !== null, "the boot-time verdict is still present (not clobbered)");
+        assert.equal(afterClose.at, bootCache!.at, "the verdict still carries the BOOT timestamp — close() did not refresh it onto post-checkpoint stats");
+    } finally {
+        setIntegritySyncThresholdForTests(null);
+        rmSync(dir, { recursive: true, force: true });
+    }
+});
+
+// Control: with NO foreign writer, close() still refreshes the cache onto the
+// post-checkpoint stats (the #4609 fast path is preserved — the gate must not
+// regress the normal single-writer case).
+test("close still refreshes the integrity cache when no foreign writer is present (#7156 control)", { timeout: 30_000 }, async () => {
+    resetIntegrityCheckStateForTests();
+    setIntegritySyncThresholdForTests(null);
+    const dir = tmpDir();
+    try {
+        const dbPath = join(dir, "index.db");
+        const store = UnifiedStore.open(dbPath);
+        const bootCache = readIntegrityCache(dbPath);
+        assert.ok(bootCache !== null && bootCache.ok === true, "boot cached an ok verdict");
+        store.setKv("test", "key", { x: 1 });
+        await new Promise((r) => setTimeout(r, 30));
+        store.close();
+        const afterClose = readIntegrityCache(dbPath);
+        assert.ok(afterClose !== null, "the verdict is present after close");
+        assert.ok(afterClose.at > bootCache!.at, "close() refreshed the verdict onto the post-checkpoint stats (fast path preserved)");
+    } finally {
+        setIntegritySyncThresholdForTests(null);
+        rmSync(dir, { recursive: true, force: true });
+    }
+});

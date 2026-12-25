@@ -94,6 +94,14 @@ export interface UnitProjectionInput {
 export interface UnitProjectionFatal {
   kind: "zone" | "split";
   error: Error;
+  /** #7596: set only by the fresh-fold path where the integrity withdrawal
+   *  left the range with NOTHING foldable (not a merge). applySingleRange
+   *  treats this as a no-op success with a warning instead of throwing —
+   *  killing the whole batch over one doomed range made the model re-pay
+   *  full-context reads on every retry until the breaker fired. The merge
+   *  split fatals (excluded-merge / actionable split) do NOT set it and stay
+   *  hard errors. */
+  degradable?: boolean;
 }
 
 export interface UnitProjection {
@@ -104,6 +112,9 @@ export interface UnitProjection {
   skippedCarrierIds: string[];
   nestedBlockIds: string[];
   consumedBlockIds: string[];
+  /** #7770: nested active blocks at a HIGHER tier than the fold target that
+   *  the auto-split kept active and uncovered (see the strip above). */
+  boundaryKeptBlockIds: string[];
   effectiveMessageIds: Set<string>;
   directMessageIds: string[];
   filteredIds: string[];
@@ -236,7 +247,7 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
         input.excludeNestedBlockIds!.has(id),
       )
     : [];
-  const consumedBlockIds = resolved.nestedBlockIds.filter((id) => {
+  let consumedBlockIds = resolved.nestedBlockIds.filter((id) => {
     if (input.excludeNestedBlockIds?.has(id)) return false;
     const block = blockById(input.state, id);
     return block?.active && block.tier === targetTier;
@@ -249,6 +260,42 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
       for (const id of consumed.effectiveMessageIds)
         effectiveMessageIds.add(id);
     }
+  }
+
+  // #7770: mixed-tier ranges auto-split at tier boundaries. Nested blocks
+  // HIGHER than targetTier are not consumed (distillation needs same-tier
+  // siblings) and must not be RE-COVERED either: their raw span is still in
+  // the host's message array (full-log hosts re-send it), so the raw range
+  // union above re-registered every one of their ids into the new block.
+  // Result on master: two active blocks owning the same ids, two adjacent
+  // summaries for one stretch of history, the no-overlapping-active-siblings
+  // invariant broken with no self-heal. Strip their coverage instead — the
+  // kept block stays active and its summary stays resident (its ids are in
+  // preExistingCoverage, so nothing is lost), and the new block covers only
+  // the target-tier portion of the range. The soft-withdrawal style (warn,
+  // never error) matches the integrity gate's "Withdrew ..." receipts; hard
+  // refusals stay reserved for protected-zone splits.
+  const boundaryKeptBlockIds = resolved.nestedBlockIds.filter((id) => {
+    if (input.excludeNestedBlockIds?.has(id)) return false;
+    const block = blockById(input.state, id);
+    return block?.active === true && block.tier > targetTier;
+  });
+  if (boundaryKeptBlockIds.length > 0) {
+    for (const keptId of boundaryKeptBlockIds) {
+      const kept = blockById(input.state, keptId);
+      if (!kept) continue;
+      for (const id of kept.effectiveMessageIds)
+        effectiveMessageIds.delete(id);
+    }
+    const keptDesc = boundaryKeptBlockIds
+      .map(
+        (id) => `${id} (tier ${blockById(input.state, id)?.tier ?? "?"})`,
+      )
+      .join(", ");
+    const singular = boundaryKeptBlockIds.length === 1;
+    warnings.push(
+      `Auto-split at tier boundary: ${keptDesc} ${singular ? "sits" : "sit"} inside ${input.startRef}..${input.endRef} at a higher tier than the fold target (tier ${targetTier}) — ${singular ? "it stays" : "they stay"} active and ${singular ? "is" : "are"} NOT re-covered; the new block covers only the range's tier-${targetTier} content. To distill ${singular ? "it" : "them"} further, merge ${singular ? "it" : "each"} with same-tier block(s).`,
+    );
   }
 
   const directMessageIds = [...effectiveMessageIds].filter(
@@ -480,6 +527,7 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
           return finish({
             fatal: {
               kind: "split",
+              degradable: true,
               error: new Error(
                 `Range would split ${splitDesc} at the protected-zone boundary: a visible tool-call must keep its reasoning run and its results (strict providers reject a rebuilt request that lost either). Shrink the range to end before the turn starts, or wait until the whole turn ages out of the protected zone.`,
               ),
@@ -548,6 +596,171 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
               `Inherited a pre-existing turn-integrity conflict this merge does not touch (${[...current].slice(0, 6).map((id) => input.state.messageRefs.byRaw[id] ?? id).join(", ")}): the partner(s) are already covered by other blocks or still visible. Left as-is — fold the visible partner(s) into coverage to clear it.`,
             );
           } else {
+            // #5919: classify the stranded set BEFORE the exclusion dance.
+            // A merge can only end one of two ways: by closing the turn
+            // (every partner of every folded reasoning/call gets coverage)
+            // or by keeping the poison block active AROUND a turn that is
+            // already closed outside the span. A stranded partner that can
+            // NEVER fold (BLOCKED / recent-zone / protected tool /
+            // unrecoverable media) makes both impossible — pre-#5919 that
+            // surfaced as a retryable "cannot satisfy turn integrity" fatal
+            // promising the partner(s) would "age into coverage", which never
+            // happens: every retry re-failed the same way and the advertised
+            // merge dead-ended (billion-context#5919, session-ad47cd30).
+            // Such a merge is now an idempotent no-op with exact guidance.
+            const refOf5919 = (id: string): string =>
+              input.state.messageRefs.byRaw[id] ?? id;
+            const isNeverFoldable5919 = (id: string): boolean => {
+              const ref = refOf5919(id);
+              const msg = msgById(id);
+              if (ref === "BLOCKED" || !msg) return true;
+              if (input.protectedMessageIds?.has(ref)) return true;
+              if (
+                filterProtectedToolMessages(
+                  [id],
+                  input.messages,
+                  input.config,
+                  shared,
+                ).length === 0
+              )
+                return true;
+              return hasUnrecoverableMediaPayload(msg);
+            };
+            // #6709: `isNeverFoldable5919` lumps two very different cases under
+            // ref === "BLOCKED". One is CONTENT-FREE — the body was removed by
+            // native compression, so there is no live wire content to protect
+            // and the message can never age into foldability. Letting THAT one
+            // doom the merge turns the #5919 no-op into a permanent deadlock:
+            // every merge covering its turn re-hits the same skip and the
+            // session stays stuck at its context ceiling (billion-context#6709,
+            // session-ad47cd30, 6,115 BLOCKED). Such a partner carries nothing
+            // the turn-integrity gate is protecting, so it may flow to rung 2
+            // (folded into the merged block, closing the turn) exactly like a
+            // foldable partner.
+            // The OTHER case is LIVE — a protected tool / unrecoverable media
+            // whose FULL body sits in the wire (assignRefs pins those to ref
+            // "BLOCKED" too). That partner MUST still doom the merge: folding
+            // it in drops protected content from the wire, and leaving it split
+            // emits an orphaned tool_call / tool_result the provider rejects.
+            // So only a BLOCKED ref that is NOT live-protected/media is
+            // content-free; everything else never-foldable keeps dooming.
+            // COUPLING INVARIANT (do not relax one side independently of the
+            // other): the un-doom decision below delegates to
+            // filterProtectedToolMessages with the identical `shared` context
+            // the fresh-fold path uses (unit-projection.ts:250). A partner is
+            // therefore un-doomed ONLY if the fold path itself would fold it —
+            // it can never be un-doomed into a live-body drop or an orphaned
+            // tool_call/tool_result. Pinned by tests/issue5919-shredded-merge.
+            // test.ts ("6709-lockstep"). (Review B risk #1 / review A risk r1.)
+            const isContentFreeBlocked5919 = (id: string): boolean => {
+              const ref = refOf5919(id);
+              if (ref !== "BLOCKED") return false;
+              if (input.protectedMessageIds?.has(ref)) return false;
+              if (
+                filterProtectedToolMessages(
+                  [id],
+                  input.messages,
+                  input.config,
+                  shared,
+                ).length === 0
+              )
+                return false;
+              const msg = msgById(id);
+              if (msg !== undefined && hasUnrecoverableMediaPayload(msg))
+                return false;
+              return true;
+            };
+            const visibleStranded = [...current].filter(
+              (id) => !survivingCoverage.has(id) && !consumedCoverage.has(id),
+            );
+            const doomedStranded = visibleStranded.filter(
+              (id) => isNeverFoldable5919(id) && !isContentFreeBlocked5919(id),
+            );
+            if (doomedStranded.length > 0) {
+              const foldablePartners = visibleStranded.filter(
+                (id) => !isNeverFoldable5919(id),
+              );
+              warnings.push(
+                `Merge of ${consumedBlockIds.join(", ")} skipped — its turn cannot be closed now: ${doomedStranded.map(refOf5919).join(", ")} ${doomedStranded.length === 1 ? "is" : "are"} protected (never foldable) while the rest of their turn is covered by block(s). Do not retry this merge.${foldablePartners.length > 0 ? ` The foldable partner(s) ${foldablePartners.map(refOf5919).join(", ")} can only close their turn together with the protected member(s) — they stay visible until the protection lifts.` : ""}`,
+              );
+              // Consume nothing so the no-op below leaves every block active
+              // (coverage intact — the #4484 invariant).
+              consumedBlockIds = [];
+              filteredIds = [];
+              return finish({ fatal: null });
+            }
+            // #5919 rung 2 (fallback): rung 1 (the exclusion ladder) could
+            // not complete the merge — it re-failed, or it "succeeded" by
+            // folding nothing while the conflict stays live (the silent
+            // variant of the same deadlock). Before surfacing the fatal, try
+            // closing the turn by extending THIS fold to the stranded visible
+            // partner(s): the exact manual unblock the old error text
+            // instructed ("fold the stranded visible partner(s) first with a
+            // plain message-range compress"), done automatically so the
+            // advertised merge stops dead-ending (billion-context#5919).
+            let extended5919 = false;
+            const tryExtend5919 = (): boolean => {
+              // >16 stranded partners: bail to the actionable fatal below.
+              // Post-#6709 a content-free BLOCKED partner among them no longer
+              // no-ops the merge, so a shape that pre-fix silently no-opped now
+              // surfaces as the actionable fatal (fold the partners via a plain
+              // range compress) — the #5919 ladder's intent: an actionable
+              // error beats a silent no-op deadlock (review A risk r2).
+              if (
+                extended5919 ||
+                visibleStranded.length === 0 ||
+                visibleStranded.length > 16
+              )
+                return false;
+              // Every stranded member is foldable (the doomed check above
+              // already no-ops the protected/BLOCKED ones). Commit the
+              // extension only if a fixed-point re-judge shows NO fold-side
+              // withdrawal (the same judge the merge path below runs).
+              const extended = new Set(effectiveMessageIds);
+              for (const id of unfolded) extended.delete(id);
+              for (const id of visibleStranded) extended.add(id);
+              const checkBase = new Set(extended);
+              for (const id of survivingCoverage) checkBase.add(id);
+              let clean = false;
+              let check = new Set(checkBase);
+              for (let guard = 0; guard < 8; guard++) {
+                const w = computeIntegrityWithdrawals(
+                  input.messages,
+                  check,
+                  shared?.integrityPre,
+                ).withdrawn;
+                if (w.size === 0) {
+                  clean = true;
+                  break;
+                }
+                let touchesFold = false;
+                for (const id of w) {
+                  if (extended.has(id)) {
+                    touchesFold = true;
+                    break;
+                  }
+                }
+                if (touchesFold) break;
+                const next = new Set(check);
+                for (const id of w) next.delete(id);
+                if (next.size === check.size) break;
+                check = next;
+              }
+              if (!clean) return false;
+              for (const id of visibleStranded) {
+                if (skippedCarrierIds.includes(id)) continue;
+                effectiveMessageIds.add(id);
+                if (!directMessageIds.includes(id))
+                  directMessageIds.push(id);
+                if (!filteredIds.includes(id)) filteredIds.push(id);
+              }
+              warnings.push(
+                `Extended this merge to fold stranded partner(s) ${visibleStranded.map(refOf5919).join(", ")} so the turn closes (billion-context#5919) — the new block's coverage includes them.`,
+              );
+              extended5919 = true;
+              return true;
+            };
+            let retried: UnitProjection | null = null;
             if ((input.excludeNestedBlockIds?.size ?? 0) < 64) {
               const ownerByMessageId = new Map<string, string>();
               for (const bid of consumedBlockIds) {
@@ -565,29 +778,55 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
                 ),
               ].sort();
               if (offending.length > 0) {
-                const retried = projectUnit({
+                retried = projectUnit({
                   ...input,
                   excludeNestedBlockIds: new Set([
                     ...(input.excludeNestedBlockIds ?? []),
                     ...offending,
                   ]),
                 });
-                if (retried.fatal === null) {
+                const retriedFoldedNothing =
+                  retried.fatal === null &&
+                  retried.filteredIds.length === 0 &&
+                  retried.consumedBlockIds.length === 0;
+                if (retried.fatal === null && !retriedFoldedNothing) {
                   warnings.push(
-                    `Excluded ${offending.join(", ")} from this merge — their coverage cuts through a turn group whose partner(s) are still visible outside the span, and unfolding them would drop their only coverage. They stay ACTIVE (coverage intact) and can be distilled once the stranded partner(s) age into coverage; the merge proceeded around them.`,
+                    `Excluded ${offending.join(", ")} from this merge — their coverage cuts through a turn group whose partner(s) are still visible outside the span, and unfolding them would drop their only coverage. They stay ACTIVE (coverage intact); the merge proceeded around them.`,
                   );
                   return retried;
                 }
+                // Rung 1 could not complete the merge (re-failed, or folded
+                // nothing while the conflict stays live) — rung 2.
+                tryExtend5919();
+              } else {
+                // No consumed block owns the unresolved ids: nothing to
+                // exclude — rung 2 directly.
+                tryExtend5919();
               }
+            } else {
+              // Ladder exhausted (64 exclusions) — rung 2.
+              tryExtend5919();
             }
-            return finish({
-              fatal: {
-                kind: "split",
-                error: new Error(
-                  actionableSplitError(consumedBlockIds, current, input),
-                ),
-              },
-            });
+            if (!extended5919) {
+              if (retried !== null && retried.fatal === null) {
+                // Rung 1 "succeeded" by folding nothing and rung 2 had no
+                // foldable partner to extend to (the #5789 self-range no-op
+                // shape): keep the pinned idempotent no-op — a retry here
+                // must not arm the breaker.
+                return retried;
+              }
+              return finish({
+                fatal: {
+                  kind: "split",
+                  error: new Error(
+                    actionableSplitError(consumedBlockIds, current, input),
+                  ),
+                },
+              });
+            }
+            // #5919 rung 2 committed the extension: the fold now closes the
+            // turn, so fall through to the common withdrawal handling below
+            // (the same path merge-neutral inheritance takes).
           }
         }
         withdrawnIds = unfolded;
@@ -614,6 +853,7 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
       skippedCarrierIds,
       nestedBlockIds: [...resolved.nestedBlockIds],
       consumedBlockIds,
+      boundaryKeptBlockIds,
       effectiveMessageIds,
       directMessageIds,
       filteredIds,
@@ -929,9 +1169,24 @@ function actionableSplitError(
         .filter((bid): bid is string => bid !== undefined),
     ),
   ];
+  const visibleRefs = [...unresolved]
+    .filter((id) => !consumedOwners.has(id) && !survivingOwners.has(id))
+    .map(refOf)
+    .sort((a, b) => refNum5919(a) - refNum5919(b) || a.localeCompare(b))
+    .slice(0, 6);
+  const unblockHint =
+    visibleRefs.length > 0
+      ? ` The exact unblock: one plain message-range compress over ${visibleRefs[0]}..${visibleRefs[visibleRefs.length - 1]!} (it may cover extra messages — that is fine), then retry this merge — the conflict clears once those partner(s) are covered.`
+      : ` The exact unblock: fold the stranded partner(s) listed above into coverage with a plain message-range compress, then retry this merge.`;
   const tail =
     survivingOffenders.length > 0
-      ? ` Block(s) ${survivingOffenders.join(", ")} survive this merge unchanged and keep the conflict alive — they can only distill once their partner(s) age into coverage.`
+      ? ` Block(s) ${survivingOffenders.join(", ")} stay active with their current coverage; this merge will not touch them.`
       : ` Merge a sub-span that stops before or resumes after the offending block instead.`;
-  return `Merging ${consumedBlockIds.join(", ")} cannot satisfy turn integrity without dropping existing coverage: folding would strand ${detail}. Do not retry the same span — fold the stranded visible partner(s) first with a plain message-range compress so the turn closes.${tail}`;
+  return `Merging ${consumedBlockIds.join(", ")} cannot satisfy turn integrity without dropping existing coverage: folding would strand ${detail}. Do not retry the same span — fold the stranded visible partner(s) first with a plain message-range compress so the turn closes.${unblockHint}${tail}`;
+
+/** #5919: numeric order for the unblock hint (BLOCKED sorts last). */
+function refNum5919(ref: string): number {
+  const m = /^m(\d+)$/.exec(ref);
+  return m ? Number(m[1]!) : Number.MAX_SAFE_INTEGER;
+}
 }

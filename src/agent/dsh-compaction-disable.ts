@@ -32,6 +32,18 @@
 // trillion-context can surface which entries the overlay actually covered (the
 // bundle-patch gate rows may target ids a profile does not ship — their miss
 // is otherwise visible only in the host loader log).
+// #7190: runtime-registered presets (a plugin calling
+// ctx.agentPresets.register(definition) from JS after boot) bypass EVERY
+// config layer: dsh's registry mounts the definition's nested rows straight
+// into its in-memory PresetTree without the internal/config transform the
+// loader runs, and no boot-time file can name a row that does not exist yet.
+// The register() wrap extends the SAME disable verdict to that birth point —
+// definition.plugins rows carrying compaction packages are rewritten to
+// disabled:true before the registry mounts them. Without it the preset's
+// compaction engine is fully armed (per-step pressure + model-switch
+// pre-compaction + overflow recovery) while bili's wire guard refuses every
+// call: the #7062 refusal storm, the #7178 model-switch dead-end, and the
+// #7169 landed-checkpoint rebase clobber are all that engine firing.
 
 /** The two dsh packages whose backends must not instantiate while bili owns the lane. */
 const DSH_COMPACTION_BASIC_PACKAGE = "@deepseek-ai/dsh-compaction-basic";
@@ -103,6 +115,11 @@ export type DshCompactionGateTelemetry = {
     /** True once at least one covered entry is the factory agent-preset
      *  package (the only entry the pre-#4147 name filter ever reached). */
     sawFactoryPreset: boolean;
+    /** #7190: runtime preset registrations rewritten at register(). */
+    runtime?: Array<{ entry: string; rows: number }>;
+    /** #7190: the register() wrap is installed — from here a runtime zero is
+     *  a covered zero, not an unknown. */
+    runtimeWrapped?: boolean;
 };
 
 function noteGateCoverage(entryName: string, rows: number, isFactory: boolean): void {
@@ -116,6 +133,30 @@ function noteGateCoverage(entryName: string, rows: number, isFactory: boolean): 
         existing.rows = rows;
     }
     if (isFactory) telemetry.sawFactoryPreset = true;
+    store[DSH_COMPACTION_GATE_TELEMETRY_KEY] = telemetry;
+}
+
+/** #7190: record a runtime preset registration rewritten at register()
+ *  (same max-across-calls discipline as the load-time coverage). */
+function noteRuntimePresetCoverage(entry: string, rows: number): void {
+    if (rows === 0) return;
+    const store = globalThis as Record<string, unknown>;
+    const current = store[DSH_COMPACTION_GATE_TELEMETRY_KEY] as DshCompactionGateTelemetry | undefined;
+    const telemetry: DshCompactionGateTelemetry = current ?? { covered: [], sawFactoryPreset: false };
+    const runtime = telemetry.runtime ?? [];
+    const existing = runtime.find((r) => r.entry === entry);
+    if (existing === undefined) telemetry.runtime = [...runtime, { entry, rows }];
+    else if (rows > existing.rows) existing.rows = rows;
+    store[DSH_COMPACTION_GATE_TELEMETRY_KEY] = telemetry;
+}
+
+/** #7190: the register() wrap installed in this process. */
+function noteRuntimeWrapped(): void {
+    const store = globalThis as Record<string, unknown>;
+    const current = store[DSH_COMPACTION_GATE_TELEMETRY_KEY] as DshCompactionGateTelemetry | undefined;
+    const telemetry: DshCompactionGateTelemetry = current ?? { covered: [], sawFactoryPreset: false };
+    if (telemetry.runtime === undefined) telemetry.runtime = [];
+    telemetry.runtimeWrapped = true;
     store[DSH_COMPACTION_GATE_TELEMETRY_KEY] = telemetry;
 }
 
@@ -165,11 +206,76 @@ export function disableBasicCompaction(rows: readonly unknown[]): unknown[] {
     });
 }
 
+// #7190: registered symbol so the wrap marker survives the bundle/host realm
+// split and a re-apply never double-wraps the same registry instance.
+const PRESET_REGISTER_WRAP_MARK = Symbol.for("bili.dshPresetRegisterWrapped");
+
+type PresetRegistry = { register?: (definition: unknown) => Promise<unknown> } & Record<string, unknown>;
+
+// ctx.get only: cordis THROWS on a plain `ctx.agentPresets` read ("cannot get
+// property without inject") when the plugin did not declare the service, and
+// declaring it would keep the gate from loading on profiles without presets.
+function presetRegistryOf(ctx: CompactionDisableHost): PresetRegistry | undefined {
+    if (typeof ctx.get !== "function") return undefined;
+    const candidate = ctx.get("agentPresets");
+    return candidate === null || typeof candidate !== "object" ? undefined : candidate as PresetRegistry;
+}
+
+/**
+ * #7190: extend the #4147 disable verdict to a RUNTIME-registered preset
+ * definition. Pure and identity-preserving: no compaction row — or the lane
+ * not declared owned — returns the definition byte-for-byte untouched, so the
+ * registry's own validation and mount see exactly what they would without the
+ * wrap.
+ */
+export function disableRuntimePresetCompaction(definition: unknown): unknown {
+    if (definition === null || typeof definition !== "object") return definition;
+    const def = definition as { id?: unknown; plugins?: unknown };
+    if (typeof def.id !== "string" || !Array.isArray(def.plugins)) return definition;
+    if (!isDshCompactionActive()) return definition;
+    const rows = countCompactionRows(def.plugins as readonly unknown[]);
+    if (rows === 0) return definition;
+    noteRuntimePresetCoverage(def.id.slice(0, 120), rows);
+    return { ...def, plugins: disableBasicCompaction(def.plugins as readonly unknown[]) };
+}
+
+/**
+ * #7190: wrap agentPresets.register() so a preset definition born AFTER boot
+ * (the only path a runtime preset takes) carries the same disabled compaction
+ * rows the load-time overlay writes for stock presets. Idempotent per instance
+ * (Symbol-for mark); degrades silently when the host exposes no registry —
+ * a host without it cannot runtime-register presets, so nothing is uncovered.
+ */
+export function installRuntimePresetCoverage(ctx: CompactionDisableHost): void {
+    const registry = presetRegistryOf(ctx);
+    if (registry === undefined || typeof registry.register !== "function") return;
+    if ((registry as Record<PropertyKey, unknown>)[PRESET_REGISTER_WRAP_MARK] === true) return;
+    const original = registry.register;
+    registry.register = (definition: unknown) => original.call(registry, disableRuntimePresetCompaction(definition));
+    (registry as Record<PropertyKey, unknown>)[PRESET_REGISTER_WRAP_MARK] = true;
+    noteRuntimeWrapped();
+}
+
 export type CompactionDisableHost = {
     on?: (event: string, listener: (raw: unknown, next: () => unknown) => unknown, options?: { global?: boolean }) => void;
     reflect?: { provide?: (name: string, value: unknown) => void } | undefined;
+    // #7190: cordis' generic service accessor (returns undefined for a
+    // non-provided service, per dsh's own tool-subagent usage). The preset
+    // registry ('agentPresets') is reached through it, never as a property.
+    get?: (name: string) => unknown;
 };
 type MiddlewareSelf = { entry?: { options?: { name?: unknown } } | undefined };
+
+/** Entry option name carried by the fiber that owns a config resolution.
+ *  The host dispatches `internal/config` as `waterfall('internal/config',
+ *  fiber, next)` — the first argument is the event NAME, so cordis binds no
+ *  `this` (vendor/cordis/src/events.ts:163 → thisArg null) and the listener
+ *  receives `(fiber, next)`. Reading `this` therefore always yields
+ *  undefined; the name lives on the first argument. */
+export function entryNameOf(fiber: unknown): string | undefined {
+    const name = (fiber as MiddlewareSelf | undefined)?.entry?.options?.name;
+    return typeof name === "string" && name.length > 0 ? name : undefined;
+}
 
 /** Register the load-time overlay + publish the gate. Runs from the always-on
  *  gate entry's apply() (dsh-compaction-gate.ts, #3662) — NOT from trillion-context,
@@ -182,7 +288,7 @@ type MiddlewareSelf = { entry?: { options?: { name?: unknown } } | undefined };
 export function registerCompactionDisable(ctx: CompactionDisableHost): void {
     if (typeof ctx.on === "function") {
         // Preset entries must carry the gate: sibling imports may finish out of order.
-        ctx.on("internal/config", function (this: MiddlewareSelf, _raw: unknown, next: () => unknown): unknown {
+        ctx.on("internal/config", function (fiber: unknown, next: () => unknown): unknown {
             const resolved = next();
             // #3662: honor the process verdict — without an active declaration
             // from trillion-context every row passes through stock.
@@ -196,7 +302,7 @@ export function registerCompactionDisable(ctx: CompactionDisableHost): void {
             if (!Array.isArray(config.plugins)) return resolved;
             const compactionRows = countCompactionRows(config.plugins);
             if (compactionRows === 0) return resolved;
-            const rawName = this?.entry?.options?.name;
+            const rawName = entryNameOf(fiber);
             const entryName = typeof rawName === "string" ? rawName : "unnamed-entry";
             noteGateCoverage(entryName.slice(0, 120), compactionRows, entryName === DSH_AGENT_PRESET_PACKAGE);
             return { ...config, plugins: disableBasicCompaction(config.plugins) };
@@ -204,6 +310,12 @@ export function registerCompactionDisable(ctx: CompactionDisableHost): void {
     }
     // Publish only after the middleware is registered; the host owns both lifetimes.
     ctx.reflect?.provide?.(TRILLION_COMPACTION_DISABLE_SERVICE, Object.freeze({ owner: "trillion-context", issue: "#3354" }));
+    // #7190: the register() wrap covers the one row population no config layer
+    // can reach — runtime preset definitions. Bundles apply in composition
+    // order (this entry is inserted before profile plugins), so the wrap is in
+    // place before a plugin's register() runs; the verdict is honored per call,
+    // and the wrap is idempotent across re-apply.
+    installRuntimePresetCoverage(ctx);
 }
 
 type CompactionOverlayGap = "no-config-hook" | "no-service-provide";
@@ -219,4 +331,38 @@ export function detectCompactionOverlayGap(ctx: CompactionDisableHost): Compacti
     if (typeof ctx.on !== "function") return "no-config-hook";
     if (typeof ctx.reflect?.provide !== "function") return "no-service-provide";
     return null;
+}
+
+type HostPlaneEntry = {
+    options?: { id?: unknown; name?: unknown; disabled?: unknown; config?: unknown } | undefined;
+};
+
+/** Rows whose `auto:false` the bundle patch no longer owns in the COMPOSED
+ *  tree: a dsh patch replaces a row's whole `config`, and `compaction-basic`
+ *  defaults `auto` to true, so any later layer that restates this row (a hand
+ *  written profile patch, a later bundle, a partial #2474 snapshot) silently
+ *  re-arms native auto-compaction. Disabled rows are stock web-profile
+ *  behaviour and are not reported. Returns the offending entry ids so the
+ *  caller can alarm; empty = the declaration survived. */
+export function hostPlaneRowsMissingAutoFalse(entries: Iterable<unknown>): string[] {
+    const lost: string[] = [];
+    for (const raw of entries) {
+        if (raw === null || typeof raw !== "object") continue;
+        const options = (raw as HostPlaneEntry).options;
+        if (options === undefined || options.name !== DSH_COMPACTION_BASIC_PACKAGE) continue;
+        if (options.disabled === true) continue;
+        const config = options.config;
+        const auto = config !== null && typeof config === "object" && !Array.isArray(config)
+            ? (config as { auto?: unknown }).auto
+            : undefined;
+        if (auto === false) continue;
+        lost.push(typeof options.id === "string" && options.id.length > 0 ? options.id : DSH_COMPACTION_BASIC_PACKAGE);
+    }
+    return lost;
+}
+
+/** One-line alarm for the rows hostPlaneRowsMissingAutoFalse reported. */
+export function hostPlaneOverrideLostWarning(entryIds: readonly string[]): string {
+    const rows = entryIds.map((id) => JSON.stringify(id)).join(", ");
+    return `trillion: the host-plane compaction-basic override is GONE (entry ${rows}): a later patch layer replaced that row's whole config, so "auto" fell back to its default true and dsh native auto-compaction is ARMED again. Restate "auto: false" in the LAST patch row that touches id compaction-basic, or remove that override (a landed checkpoint destroys the fold base).`;
 }
