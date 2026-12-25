@@ -918,7 +918,9 @@ function syncTailVariant(
                     lw = new IncrementalLaneWindower(TAIL_BLOCK_ID, d);
                     tv.lanes.set(d.lane, lw);
                 }
-                for (const w of lw.pushMessage(d, () => tv.windows.length)) {
+                // one message can complete several windows before any is pushed
+                let nextId = tv.windows.length;
+                for (const w of lw.pushMessage(d, () => nextId++)) {
                     const id = tv.index.add(w.lower);
                     if (id !== w.id) throw new Error("history tail index: window id drift");
                     tv.windows.push(w);

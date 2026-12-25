@@ -1020,3 +1020,19 @@ test("R3 perf & tooBroad: no 10-min TTL eviction, incremental 10k-row tail updat
         assert.ok(!JSON.stringify(expFolded.value).includes("[Compressed conversation section]"));
     }
 });
+
+test("one long unfolded message that fills several windows is indexed, also when it arrives after the first search", async () => {
+    const long = (word: string): string => `${"很长的一段话 ".repeat(200)}${word}`;
+    const msgs = [
+        { ref: 1, role: "user" as const, text: `${long("青花瓷茶杯")}\n${long("红泥小火炉")}`, at: T0 },
+        { ref: 2, role: "assistant" as const, text: "好的", at: T0 + 1000 },
+    ];
+    seedSession(store, { id: "conv-long-tail", msgs, blocks: [] });
+    for (const q of ["青花瓷茶杯", "红泥小火炉"]) {
+        const r = await search({ query: q, conversationIds: ["conv-long-tail"], includeUnfolded: true });
+        assert.deepEqual(r.results.map((x) => x.blockId), [TAIL_BLOCK_ID], q);
+    }
+    seedSession(store, { id: "conv-long-tail", msgs: [...msgs, { ref: 3, role: "user" as const, text: long("竹编灯笼"), at: T0 + 2000 }], blocks: [] });
+    const grown = await search({ query: "竹编灯笼", conversationIds: ["conv-long-tail"], includeUnfolded: true });
+    assert.deepEqual(grown.results.map((x) => x.ref), [{ start: "m00003", end: "m00003" }]);
+});
