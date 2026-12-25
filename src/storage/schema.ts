@@ -85,34 +85,65 @@
 //        older build opening a v11 file ignores the extra indexes.
 export const STORAGE_SCHEMA_VERSION = 11;
 
-/** #3250: cap for `journal_size_limit` (see STORAGE_PRAGMAS). Passive and
- *  auto checkpoints move frames into the main db and reset the write offset
- *  but NEVER shrink the WAL file — without this limit a long-lived process's
- *  index.db-wal stays at its historical high-water mark forever (field:
- *  55 MiB flat). With it, every completed checkpoint truncates the file back
- *  to the cap. 8 MiB sits well above any single-save burst while keeping
- *  disk use and crash-recovery replay bounded. Per-connection setting: each
- *  process that opens the shared index applies its own copy (#2671 topology).
- *  Tunable since #3250 via storage.walJournalSizeLimitBytes /
- *  TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (resolved by src/knobs.ts). */
-export const WAL_JOURNAL_SIZE_LIMIT = 8 * 1024 * 1024;
+/** #3250 → #7674: default for `journal_size_limit` is now UNLIMITED (0).
+ *  The old 8 MiB default made the engine truncate the WAL file internally
+ *  after every completed checkpoint — a reclaim that bypasses every
+ *  JS-side guard and comes back to fetch frames out from under live peer
+ *  connections sharing the directory (#2671 topology: five daemons, kill-9
+ *  handovers). That floor-reclaim is the #7156 damage shape (pages
+ *  double-allocated in the tail, "2nd reference to page", index pages
+ *  corrupting before table pages): three field events on this host
+ *  (2026-11-19, 2026-11-21, 2026-11-23) plus the #7156 incident itself,
+ *  all on a growing multi-GB index with peers. The engine never shrinks a
+ *  WAL it did not truncate, so without the limit the file sits at its
+ *  historical high-water mark (field: 55 MiB flat — bounded, harmless,
+ *  what opencode runs: 13 concurrent writers, 9.55 GB db, 4.7 MB WAL,
+ *  zero corruption). Explicit reclamation stays available: operators set
+ *  a positive cap via storage.walJournalSizeLimitBytes /
+ *  TRILLION_STORAGE_WAL_JOURNAL_SIZE_LIMIT_BYTES (resolved by src/knobs.ts) or
+ *  shrink on demand with ?vacuum=full. */
+export const WAL_JOURNAL_SIZE_LIMIT = 0;
 
 /** Connection pragmas for every index.db opener. The journal cap is
- *  per-opener (see WAL_JOURNAL_SIZE_LIMIT); the default list below is what
- *  short-lived openers (export fast path) and tests apply. */
+ *  per-opener and only issued when positive (0 = unlimited, the SQLite
+ *  default); the default list below is what short-lived openers (export
+ *  fast path) and tests apply. */
 export function storagePragmas(walJournalSizeLimitBytes: number): string[] {
-    return [
+    const pragmas = [
+        // #8215 (owner decision 2026-12-04): index.db files are created with
+        // auto_vacuum=0 — the opencode-aligned layout (same field record the
+        // WAL_JOURNAL_SIZE_LIMIT note above cites: 13 concurrent writers,
+        // 9.55 GB db, zero corruption). The INCREMENTAL layout (#3901/#3463,
+        // bought for online `incremental_vacuum` reclamation) makes SQLite
+        // move pages and rewrite the page map on every reclaim; #8210's
+        // corruption signature (bad page-map entries under hours of
+        // dual-writer load) is the field evidence for retiring it. Trade-off
+        // (accepted): on a 0-layout file `incremental_vacuum` reclaims
+        // nothing — freed pages are reused in place and the file only shrinks
+        // with the offline full VACUUM (#4612 discipline unchanged).
+        // The pragma is issued EXPLICITLY rather than dropped even though 0
+        // is the fresh-file default: on an EXISTING INCREMENTAL-layout file
+        // the pragma only arms the mode for THIS connection — arming does not
+        // cross connections. The conversion works because every current-build
+        // open re-arms 0 and the full VACUUM (gc --vacuum full / ?vacuum=full /
+        // `trillion sessions rm`) runs on that same connection; that rewrite
+        // converts the header to 0 in one atomic pass — the one-time migration
+        // for existing databases (SOP: README "Storage maintenance CLI"). A
+        // full VACUUM run by a PRE-#8215 build (arms INCREMENTAL) converts a
+        // 0-layout file back to 2, so the SOP upgrades every copy first.
+        // Kept FIRST per #6323 (SQLite only honours
+        // auto_vacuum while the file is empty; WAL switch writes page 1) —
+        // harmless at 0, and it keeps the migration arming in one place.
+        "PRAGMA auto_vacuum = 0",
         "PRAGMA journal_mode = WAL",
         "PRAGMA synchronous = NORMAL",
         "PRAGMA busy_timeout = 5000",
         "PRAGMA foreign_keys = ON",
-        `PRAGMA journal_size_limit = ${walJournalSizeLimitBytes}`,
-        // #3901/#3463: freed pages return to the pool incrementally so an
-        // archive/GC sweep actually shrinks the file going forward. Databases
-        // created before this pragma keep their original layout until a
-        // one-time full VACUUM (gc({vacuum:"full"}) / ?vacuum=full).
-        "PRAGMA auto_vacuum = INCREMENTAL",
     ];
+    if (walJournalSizeLimitBytes > 0) {
+        pragmas.push(`PRAGMA journal_size_limit = ${walJournalSizeLimitBytes}`);
+    }
+    return pragmas;
 }
 
 export const STORAGE_PRAGMAS = storagePragmas(WAL_JOURNAL_SIZE_LIMIT);

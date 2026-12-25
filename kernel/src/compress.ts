@@ -1,4 +1,4 @@
-import { assignRefs, BLOCKED_REF, highestUsedIndex, indexToRef } from "./refs.js";
+import { assignRefs, BLOCKED_REF, highestUsedIndex, indexToRef, refForRaw, refToIndex } from "./refs.js";
 import { remintCoveredLiveIds } from "./instance-reid.js";
 import { prune } from "./prune.js";
 import { syncBlocks } from "./sync.js";
@@ -208,10 +208,6 @@ function rangeError(
 function numericBlockId(id: string): number {
   const parsed = /^b(\d+)$/.exec(id);
   return parsed ? Number(parsed[1]) : 0;
-}
-
-function formatK(n: number): string {
-  return n >= 1000 ? `${(n / 1000).toFixed(1)}K` : `${n}`;
 }
 
 function refGateDiagnostics(
@@ -862,9 +858,25 @@ export function createCore(ports: Ports = {}): CompressionCore {
       warnings.push(...resolution.resolved.snappedBoundaries);
       const note = resolution.resolved.reversedNote;
       if (note) notes.push(note);
+      // A clamped endpoint landed on a real message but the REQUESTED ref was
+      // never allocated in this session — it will be minted for an unrelated
+      // later message, so persisting it as the block's recorded span aliases
+      // that future message. Record the effective (anchored) ref instead;
+      // error attribution below keeps the original spec so the model sees its
+      // own range in any failure text.
+      const resolved = resolution.resolved;
+      const effectiveSpec =
+        resolved.effectiveStartRef !== undefined ||
+        resolved.effectiveEndRef !== undefined
+          ? {
+              ...spec,
+              startRef: resolved.effectiveStartRef ?? spec.startRef,
+              endRef: resolved.effectiveEndRef ?? spec.endRef,
+            }
+          : spec;
       try {
         const outcome = applySingleRange({
-          spec,
+          spec: effectiveSpec,
           messages: input.messages,
           state,
           runId: runIdOf(),
@@ -1051,38 +1063,18 @@ export function createCore(ports: Ports = {}): CompressionCore {
     }
     const state = { ...result.state, lastPassIds: inboundIds, deadRefs };
     const ccrEffect = result.effects.ccr as CcrEffect | undefined;
-    // #4521: between banner deliveries a compression round can stay armed for
-    // many requests (backoff, tier cadence, model-decided timing). During that
-    // window the model sees NO current refs and starts guessing beyond the
-    // highest allocated ref — every guess a failed round-trip. Emit a compact
-    // boundary line whenever a nudge plan carries offered ranges but its
-    // banner is not being delivered this turn; hosts append it as an ephemeral
-    // trailing user message (same carrier as the nudge, same cache safety).
-    let statusLine: string | undefined;
-    const nudge = result.effects.nudge;
-    // Two shapes authorize the refresh line: a real tiered arm whose banner
-    // is deferred this turn (tier !== null: pressure crossed a threshold but
-    // cadence/backoff holds it), or any plan after at least one banner was
-    // already shown (lastNudgeShownTokens > 0: the model HAS seen refs and
-    // this line only refreshes them). A fresh session's below-threshold plan
-    // (tier === null, nothing shown yet — e.g. an optimistic local estimate)
-    // must stay fully silent: same regime promise as the nudge itself
-    // (#196 regime scoping, #3910 lane baseline).
-    const bannerShown = (result.state.nudge?.lastNudgeShownTokens ?? 0) > 0 || Object.keys(result.state.nudge?.lastShownByTier ?? {}).length > 0;
-    if (nudge && !nudge.shouldInject && (nudge.tier !== null || bannerShown) && (nudge.compressibleRanges?.length ?? 0) > 0) {
-      const highest = highestUsedIndex(state.messageRefs);
-      const offered = nudge.compressibleRanges!
-        .slice(0, 3)
-        .map((r) => `${r.startRef}–${r.endRef} (${formatK(r.tokens)})`)
-        .join(", ");
-      const extra = nudge.compressibleRanges!.length > 3 ? `, +${nudge.compressibleRanges!.length - 3} more` : "";
-      statusLine = `[ACP status: highest allocated ref ${highest > 0 ? indexToRef(highest) : "none"} — refs above it are not minted yet, never guess them; compressible now: ${offered}${extra}; the newest messages stay protected. Use these refs directly; acp_status only if you need the full list.]`;
-    }
+    // #6928: the #4521 armed-but-silent refresh line ("[ACP status: …]",
+    // emitted on turns where a nudge plan is armed but its banner is not
+    // delivered) is removed. It fired precisely when the banner was withheld,
+    // so its "compressible now" list was always below-gate residue — a
+    // standing fold directive contradicting the same turns' compress receipt
+    // ("named for visibility, not as fold suggestions" / "No compressible
+    // ranges remain"). Ref-guessing backstops remain: the compress receipt and
+    // the unknown-ref refusal both report the session's highest allocated ref.
     return {
       messages: result.messages,
       state,
       nudge: result.effects.nudge,
-      statusLine,
       terminalEscape: result.effects.terminalEscape,
       truncationSkipped: result.effects.truncationSkipped,
       contentStore: ccrEffect?.store ?? contentStore,
@@ -1838,11 +1830,32 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
         noop: true,
       };
     }
+    // #7596: the integrity withdrawal (a visible tool-call must keep its
+    // reasoning run and its results) removed EVERY message of this fresh fold
+    // — the range sits astride the protected-zone boundary and the kernel
+    // keeps the whole turn intact rather than folding a split turn. Before
+    // this the fatal threw and the ATOMIC batch contract rolled back sibling
+    // ranges that would have folded fine; the model re-sent the same batch
+    // (full context re-read every time) until the breaker fired. Like the
+    // zone fatal above it is now a legal no-op: siblings still fold, and the
+    // warning points the model at older ranges instead of a guaranteed
+    // re-failure. Merge split fatals never carry `degradable` and still throw.
+    if (projection.fatal.kind === "split" && projection.fatal.degradable) {
+      const highest = highestUsedIndex(input.state.messageRefs);
+      return {
+        tokens: 0,
+        warnings: [
+          `Range ${input.spec.startRef}..${input.spec.endRef} folded nothing — the integrity gate keeps every visible tool call's reasoning run and its results together, and folding this range would split that turn at the protected-zone boundary, so the range was withdrawn in full instead of split. Nothing failed; do not resend this range as-is — it cannot fold until the whole turn ages out of the protected zone. Session highest allocated ref is ${highest > 0 ? indexToRef(highest) : "none"} — target older ranges only.`,
+        ],
+        noop: true,
+      };
+    }
     throw projection.fatal.error;
   }
   const {
     filteredIds,
     consumedBlockIds,
+    boundaryKeptBlockIds,
     effectiveMessageIds,
     outputTier,
     isBlockBoundary,
@@ -1909,12 +1922,30 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
     // #4521: everything in the range was dropped by content filters
     // (protected tool pairs, media, …) with no zone hit and no consumed
     // blocks — same idempotent no-op class as the two above, so the batch is
-    // not poisoned by it.
+    // not poisoned by it. #5919: the projection may have carried a specific
+    // reason (e.g. a merge skipped because its turn cannot be closed now) —
+    // surface those before the generic explanation.
     const highest = highestUsedIndex(input.state.messageRefs);
+    // Every resolvable message in the range is covered by an active block
+    // that is not fully inside the range — a same-batch sibling that claimed
+    // the seam tool pair, or a pre-existing block straddling the range edge.
+    // Name that class instead of the generic "protected or filtered" one.
+    // The wording must NOT claim same-batch involvement: the pre-existing
+    // straddling case lands here too, with no block created in this batch.
+    const allCovered =
+      (effectiveMessageIds.size > 0 &&
+        [...effectiveMessageIds].every((id) => input.preExistingCoverage.has(id))) ||
+      // #7770: the auto-split may have emptied effectiveMessageIds by stripping
+      // the kept higher-tier block's coverage — that range IS the "already
+      // covered by active block(s)" class, not "protected or filtered".
+      (effectiveMessageIds.size === 0 && boundaryKeptBlockIds.length > 0);
     return {
       tokens: 0,
       warnings: [
-        `Range ${input.spec.startRef}..${input.spec.endRef} folded nothing — all of its content is protected or filtered (protected tool calls/results, media, or the recent-message zone), which always stays visible. Nothing failed; do not resend this range. Session highest allocated ref is ${highest > 0 ? indexToRef(highest) : "none"}.`,
+        ...warnings,
+        allCovered
+          ? `Range ${input.spec.startRef}..${input.spec.endRef} folded nothing — every message in it is already covered by active block(s). Nothing failed; do not resend this range. To rewrite or merge those blocks, reference them by block ID instead.`
+          : `Range ${input.spec.startRef}..${input.spec.endRef} folded nothing — all of its content is protected or filtered (protected tool calls/results, media, or the recent-message zone), which always stays visible. Nothing failed; do not resend this range. Session highest allocated ref is ${highest > 0 ? indexToRef(highest) : "none"}.`,
       ],
       noop: true,
     };
@@ -1951,6 +1982,24 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
     filteredIds.map((id) => input.messages.find((entry) => entry.id === id)),
     consumedBlockIds.map((id) => blockById(input.state, id)),
   );
+  // #8015: an auto-split stripped the kept higher-tier block's ids from the
+  // coverage but the requested refs still span them — persisting them would
+  // claim ownership the block does not have (two active blocks with overlapping
+  // recorded spans, refold "partially covered" on the real coverage). Record
+  // the covered frontier instead; untouched folds keep the requested refs.
+  const coveredRefs =
+    boundaryKeptBlockIds.length > 0
+      ? [...effectiveMessageIds]
+          .map((id) => refForRaw(input.state.messageRefs, id))
+          .filter((ref): ref is string => ref !== null && ref !== BLOCKED_REF)
+          .sort((a, b) => (refToIndex(a) ?? 0) - (refToIndex(b) ?? 0))
+      : [];
+  const ledgerStartRef =
+    coveredRefs.length > 0 ? coveredRefs[0]! : input.spec.startRef;
+  const ledgerEndRef =
+    coveredRefs.length > 0
+      ? coveredRefs[coveredRefs.length - 1]!
+      : input.spec.endRef;
   const block: CompressionBlock = {
     blockId,
     runId: input.runId,
@@ -1966,8 +2015,8 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
     generation: "young",
     active: true,
     compressCallId: input.spec.compressCallId,
-    startRef: input.spec.startRef,
-    endRef: input.spec.endRef,
+    startRef: ledgerStartRef,
+    endRef: ledgerEndRef,
     ...(interval
       ? { startSeq: interval.start, endSeq: interval.end }
       : {}),
