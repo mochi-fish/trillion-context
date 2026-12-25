@@ -514,6 +514,90 @@ test("repair (no --from): a duplicate cell pointer in a rowid table de-dups inst
     }
 });
 
+/** Grow `content` to `total` rowids (three salvage chunks of 2000) and return
+ *  the page size. `bigRowid` gets a blob large enough to need overflow pages. */
+function growContent(dbPath: string, total: number, bigRowid?: number): number {
+    const { db } = openSqliteDatabase(dbPath);
+    const ins = db.prepare("INSERT INTO content (rowid, hash, byte_len, refcount, algo, bytes) VALUES (?, ?, ?, 1, 'sha256', ?)");
+    db.transaction(() => {
+        for (let rid = 22; rid <= total; rid++) {
+            const b = rid === bigRowid ? Buffer.alloc(64 * 1024, 0x42) : Buffer.from(`grown row ${rid};`);
+            ins.run(rid, `hash-${rid}`, b.length, b);
+        }
+    });
+    const ps = db.prepare("PRAGMA page_size").get() as { page_size: number };
+    db.close();
+    return ps.page_size;
+}
+
+type SalvageJson = {
+    rowsDups: number;
+    tables: Array<{ table: string; total: number | null; salvaged: number; lost: number; dups: number }>;
+};
+
+test("repair (no --from): an unreadable last row does not make healthy rows count as duplicates", { skip: SKIP_NO_ENGINE }, async () => {
+    const dir = tmpDir();
+    try {
+        const dbPath = buildSeedDb(dir);
+        const total = 4500;
+        const pageSize = growContent(dbPath, total, total);
+        // An overflow page is a 4-byte next-page pointer plus payload: point
+        // one of the big blob's pages outside the file.
+        const buf = readFileSync(dbPath);
+        const filler = Buffer.alloc(pageSize - 4, 0x42);
+        let hit = false;
+        for (let off = 0; off + pageSize <= buf.length && !hit; off += pageSize) {
+            if (!buf.subarray(off + 4, off + pageSize).equals(filler)) continue;
+            buf.writeUInt32BE(0x7ffffffe, off);
+            hit = true;
+        }
+        assert.ok(hit, "precondition: the big blob has a full overflow page");
+        writeFileSync(dbPath, buf);
+        assert.equal(quickCheckVerdict(dbPath).ok, false, "precondition: the corrupt index must fail quick_check");
+
+        const data = JSON.parse((await runStorageRepairCommand({ dir, json: true })).text) as SalvageJson;
+        const content = data.tables.find((t) => t.table === "content");
+        assert.ok(content, "content in the per-table report");
+        assert.equal(content.salvaged + content.lost, total, JSON.stringify(content));
+        assert.ok(content.lost <= 1, `only the damaged row may be lost: ${JSON.stringify(content)}`);
+        assert.equal(content.dups, 0, "no rowid is listed twice in this file");
+        assert.equal(data.rowsDups, 0);
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test("repair (no --from): rows behind a wholly unreadable chunk are still salvaged", { skip: SKIP_NO_ENGINE }, async () => {
+    const dir = tmpDir();
+    try {
+        const dbPath = buildSeedDb(dir);
+        const total = 4500;
+        const pageSize = growContent(dbPath, total);
+        // Break every table leaf that holds a rowid of the first chunk.
+        const buf = readFileSync(dbPath);
+        let lastBroken = 0;
+        for (let off = pageSize; off + pageSize <= buf.length; off += pageSize) {
+            if (buf[off] !== 13) continue;
+            const page = buf.subarray(off, off + pageSize).toString("latin1");
+            const rids = [...page.matchAll(/grown row (\d+);/g)].map((m) => Number(m[1]));
+            if (!page.includes("small content payload") && !rids.some((rid) => rid <= 2000)) continue;
+            lastBroken = Math.max(lastBroken, ...rids);
+            buf[off] = 0xff;
+        }
+        assert.ok(lastBroken >= 2000 && lastBroken < 3000, `precondition: the damage ends just past the first chunk (${lastBroken})`);
+        writeFileSync(dbPath, buf);
+
+        const data = JSON.parse((await runStorageRepairCommand({ dir, json: true })).text) as SalvageJson;
+        const content = data.tables.find((t) => t.table === "content");
+        assert.ok(content, "content in the per-table report");
+        assert.equal(content.salvaged, total - lastBroken, JSON.stringify(content));
+        assert.equal(content.lost, lastBroken, "every unreadable row is reported as lost");
+        assert.equal(content.dups, 0);
+    } finally {
+        rmrf(dir);
+    }
+});
+
 test("repair (no --from): a duplicate primary key in a WITHOUT ROWID table keeps the surviving rows", { skip: SKIP_NO_ENGINE }, async () => {
     const dir = tmpDir();
     try {

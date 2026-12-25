@@ -731,8 +731,18 @@ function salvageTable(src: RoDb, fresh: ReturnType<typeof openSqliteDatabase>["d
     // A corrupt b-tree can surface the same rowid more than once (duplicate
     // cell pointer); the walk is the de-dup — first occurrence wins.
     const seen = new Set<number>();
-    const stack: Array<[number, number]> = [[0, Math.min(max, SALVAGE_CHUNK)]];
-    while (stack.length > 0) {
+    // `next` is where the untouched rowids begin; the stack only holds the
+    // halves of the chunk being bisected. Taking the next chunk only once the
+    // stack is empty keeps every range disjoint, so a healthy row is read
+    // once and `dups` counts real duplicates only.
+    const stack: Array<[number, number]> = [];
+    let next = 0;
+    while (stack.length > 0 || next < max) {
+        if (stack.length === 0) {
+            const end = Math.min(max, next + SALVAGE_CHUNK);
+            stack.push([next, end]);
+            next = end;
+        }
         const [lo, hi] = stack.pop()!;
         let rows: Array<Record<string, unknown>>;
         try {
@@ -775,8 +785,6 @@ function salvageTable(src: RoDb, fresh: ReturnType<typeof openSqliteDatabase>["d
         const landed = insertRowsRobust(fresh, table, cols, freshRows);
         report.rowsSalvaged += landed;
         report.rowsLost += freshRows.length - landed;
-        if (hi >= max) break;
-        stack.push([hi, Math.min(max, hi + SALVAGE_CHUNK)]);
     }
     return report;
 }
