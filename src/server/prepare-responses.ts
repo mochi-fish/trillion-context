@@ -21,6 +21,7 @@ import { breakerRescueGrant, compressBreakerArmed, withBreakerRescueSuffix } fro
 import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds, foldCoverage, markDirty, markNativeCompactionBoundary, reconcileNativeCompactionBoundary, REWRITE_MIN_INCOMING_TOTAL, snapshotMessages, type Session } from "../session.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
+import { landDshArchive } from "../dsh-archive.js";
 import { recordConflict } from "../conflict-watch.js";
 import { ABSORB_TOOL_NAME, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, READ_ORIGINAL_IMAGE_TOOL_RESPONSES, RULE_TOOL_RESPONSES, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressHybridSystemPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
@@ -45,6 +46,18 @@ import { clampOutgoingOutput, countLoadedToolTokens, countSystemAndToolsTokens, 
 import { FORCE_TEXT_PROTOCOL, injectResponsesTool, injectTool } from "./inject.js";
 import { nudgeOn, resolveLaneDecisions, surfaceOffDetail } from "./lane-decisions.js";
 import { pluginAgentHeader } from "../plugin.js";
+
+/** Swap in the same messages under new ids, in the replay layout too. */
+function renameCores(projection: ResponsesProjection, msgs: ResponsesProjection["msgs"]): void {
+    const renamed = new Map(projection.msgs.map((m, i) => [m.id, msgs[i]!.id]));
+    const to = (id: string): string => renamed.get(id) ?? id;
+    projection.msgs = msgs;
+    if (projection.stringInput) projection.stringInput.coreId = to(projection.stringInput.coreId);
+    for (const slot of projection.layout) {
+        if (slot.coreId !== undefined) slot.coreId = to(slot.coreId);
+        if (slot.coreIds !== undefined) slot.coreIds = slot.coreIds.map(to);
+    }
+}
 
 export async function prepareResponses(
     parsed: ResponsesRequestBody,
@@ -213,6 +226,12 @@ export async function prepareResponses(
             const outcome = reconcileSystemAnchor(session, "responses", fresh, sessionId, log);
             sysNotes = outcome.notes;
             if (outcome.outbound !== fresh) projection.systemParts = outcome.outbound ? [outcome.outbound] : [];
+        }
+        // An archive we planned (src/dsh-archive.ts) keeps the fold ledger; every
+        // other checkpoint goes through the rebase further down.
+        if (!isCompactionTrigger && laneDecisions.profile.compactsClientSide) {
+            const archive = landDshArchive(session, projection.msgs, log);
+            if (archive.msgs !== projection.msgs) renameCores(projection, archive.msgs);
         }
         const { msgs } = projection;
         originalMessages = msgs;

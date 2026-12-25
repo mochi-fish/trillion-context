@@ -22,6 +22,7 @@ import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds,
 import { recordConflict } from "../conflict-watch.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
+import { landDshArchive } from "../dsh-archive.js";
 import { ABSORB_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL_GOOGLE, RULE_TOOL_GOOGLE, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
 import { adoptContentStore, ccrEnabled, ccrLoopConfig, contentStoreOf, imageRescaleToolArmed, retrieveToolName } from "../store.js";
@@ -124,7 +125,9 @@ export async function prepareGoogle(
     logRawStripCounts(markerCounts, log, sessionId);
 
     try {
-        const { msgs, systemText } = googleToCore(parsed);
+        const converted = googleToCore(parsed);
+        const { systemText } = converted;
+        let msgs = converted.msgs;
         googleClientSystem = systemText;
         // Title-gen side-requests carry their own tiny system — reconciling
         // them would pollute the conversation's anchor state.
@@ -134,6 +137,10 @@ export async function prepareGoogle(
             googleClientSystem = outcome.outbound;
         }
         originalMessages = msgs;
+        // An archive we planned (src/dsh-archive.ts) keeps the fold ledger; every
+        // other checkpoint goes through the rebase further down.
+        const archive = !isTitleGen && laneDecisions.profile.compactsClientSide ? landDshArchive(session, msgs, log) : undefined;
+        if (archive) originalMessages = msgs = archive.msgs;
         // #3756 snapshot render: the outbound prefix renders from the unified
         // transcript (server-authoritative, fold-time ids — immune to identity
         // re-mints #3752); only the live tail keeps the client's bytes.
