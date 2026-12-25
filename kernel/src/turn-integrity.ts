@@ -130,6 +130,35 @@ export interface IntegrityPre {
   callIdByMessageId: Map<string, string>;
   resultIdByCallId: Map<string, string>;
   groups: string[][];
+  /** Message id -> positions in `groups` that contain it. */
+  groupIndexesByMemberId: Map<string, number[]>;
+  /** Message id (call or paired result) -> positions in `callMessages` of the
+   *  pairs it belongs to. With `groupIndexesByMemberId`, lets a unit visit only
+   *  the turns and pairs its own ids touch. */
+  callIndexesByMemberId: Map<string, number[]>;
+}
+
+function pushIndex(
+  map: Map<string, number[]>,
+  id: string,
+  index: number,
+): void {
+  const list = map.get(id);
+  if (list === undefined) map.set(id, [index]);
+  else if (list[list.length - 1] !== index) list.push(index);
+}
+
+/** Ascending positions touched by `ids` — ascending because the fixed-point
+ *  loops below must visit candidates in the order a full scan would. */
+function touchedIndexes(
+  ids: ReadonlySet<string>,
+  byMember: ReadonlyMap<string, number[]>,
+): number[] {
+  const touched = new Set<number>();
+  for (const id of ids) {
+    for (const index of byMember.get(id) ?? []) touched.add(index);
+  }
+  return [...touched].sort((a, b) => a - b);
 }
 
 /** One-pass build of {@link IntegrityPre} for a message array. */
@@ -155,13 +184,29 @@ export function buildIntegrityPre(messages: CoreMessage[]): IntegrityPre {
       }
     }
   }
+  const groups = computeTurnGroups(messages);
+  const groupIndexesByMemberId = new Map<string, number[]>();
+  groups.forEach((group, g) => {
+    for (const id of group) pushIndex(groupIndexesByMemberId, id, g);
+  });
+  const callIndexesByMemberId = new Map<string, number[]>();
+  callMessages.forEach((m, c) => {
+    const callId = callIdByMessageId.get(m.id);
+    if (callId === undefined) return;
+    const resultId = resultIdByCallId.get(callId);
+    if (resultId === undefined) return;
+    pushIndex(callIndexesByMemberId, m.id, c);
+    pushIndex(callIndexesByMemberId, resultId, c);
+  });
   return {
     reasoningIds,
     callIds,
     callMessages,
     callIdByMessageId,
     resultIdByCallId,
-    groups: computeTurnGroups(messages),
+    groups,
+    groupIndexesByMemberId,
+    callIndexesByMemberId,
   };
 }
 
@@ -212,11 +257,16 @@ export function computeIntegrityWithdrawals(
   const callIdByMessageId = built.callIdByMessageId;
   const resultIdByCallId = built.resultIdByCallId;
   const groups = built.groups;
+  // A turn is withdrawn only when a folded id is one of its members, and a pair
+  // only when a folded id is one of its halves. `remaining` never grows past
+  // `foldedIds`, so anything untouched here can never become relevant later.
+  const touchedGroups = touchedIndexes(foldedIds, built.groupIndexesByMemberId);
+  const touchedCalls = touchedIndexes(foldedIds, built.callIndexesByMemberId);
   let changed = true;
   while (changed) {
     changed = false;
 
-    for (let g = 0; g < groups.length; g++) {
+    for (const g of touchedGroups) {
       if (handledTurns.has(g)) continue;
       const group = groups[g]!;
       const foldHasReasoning = group.some(
@@ -238,7 +288,8 @@ export function computeIntegrityWithdrawals(
       changed = true;
     }
 
-    for (const m of built.callMessages) {
+    for (const c of touchedCalls) {
+      const m = built.callMessages[c]!;
       const callId = callIdByMessageId.get(m.id);
       if (callId === undefined || handledPairs.has(callId)) continue;
       const resultId = resultIdByCallId.get(callId);

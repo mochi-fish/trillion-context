@@ -101,6 +101,7 @@ function pluginHeaders(sid: string): Record<string, string> {
         "x-bili-plugin-context-window": "100000",
         "x-bili-plugin-max-output": "4096",
         "x-bili-plugin-fish-request": "fq-abc-def-7",
+        "x-bili-plugin-prompt-ledger": "1.abcdef.ghijkl",
         "x-bili-plugin-instructions-mutable": "1",
         "x-bili-custom-probe": "private",
         // canonicalised to x-bili-plugin-agent at ingress (own-route.ts)
@@ -193,6 +194,7 @@ test("#6335: Responses WebSocket egress drops the same family; azure drops every
         "x-bili-plugin-conversation": "ses_ws_19",
         "x-bili-plugin-model": "gpt-5.2",
         "x-bili-plugin-fish-request": "fq-abc-def-7",
+        "x-bili-plugin-prompt-ledger": "1.abcdef.ghijkl",
         "x-bili-turn-id": "t-1",
         "x-bili-custom-probe": "private",
         "x-trillion-plugin-probe": "private",
@@ -202,7 +204,7 @@ test("#6335: Responses WebSocket egress drops the same family; azure drops every
         "x-client-probe": "kept",
     };
     const openai = finalizeResponsesWsUpstreamHeaders("https://api.openai.com/v1/responses", raw);
-    for (const k of ["x-bili-plugin", "x-bili-plugin-conversation", "x-bili-plugin-model", "x-bili-plugin-fish-request", "x-bili-turn-id", "x-bili-custom-probe", "x-trillion-plugin-probe"]) {
+    for (const k of ["x-bili-plugin", "x-bili-plugin-conversation", "x-bili-plugin-model", "x-bili-plugin-fish-request", "x-bili-plugin-prompt-ledger", "x-bili-turn-id", "x-bili-custom-probe", "x-trillion-plugin-probe"]) {
         assert.ok(!(k in openai), `non-azure WS egress must not carry ${k}`);
     }
     assert.equal(openai["x-bili-hop"], raw["x-bili-hop"]);

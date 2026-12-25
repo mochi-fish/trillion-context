@@ -6,14 +6,14 @@ import { VERSION } from "./version.js";
 import { maxSessions as knobMaxSessions, sessionWarmMax, sessionWarmMaxBytes, sessionResidentMaxBytes } from "./knobs.js";
 import { configFileEpoch, loadConfigFile } from "./config.js";
 import { applyCompressSettings, applySessionCompressOverride, hasCompressSettings, resolveContextLimitValue, resolveSessionCompressOverride } from "./compress-settings.js";
-import { durableMessageToolPaths, withDurableProtection } from "./durable-message-guards.js";
+import { durableClassifierFor, withDurableProtection } from "./durable-message-guards.js";
 import type { AnonymousProvenance } from "./anon-provenance.js";
 import type { WireProtocol } from "./util.js";
 import type { InboundSlot, SeamSlot } from "./cache-ledger.js";
 import type { IndexedImage } from "./image-restore.js";
 import { isResponsesTurnSeparatorId } from "./turn-separator.js";
 import type { FoldReconcileResult } from "./fold-reconcile.js";
-import type { UnpromptedGate } from "./unprompted-gate.js";
+import type { UnpromptedGateState } from "./unprompted-gate.js";
 
 export type BlockView = { text: string; count: number };
 
@@ -354,12 +354,14 @@ export type Session = {
          *  In-memory only: the abort→resume causality spans one process
          *  lifetime, and a restart replants nothing. */
         abortReanchor?: { anchor: number; at: number };
-        /** #5683: the conversation's latest model-round compression-prompt facts
-         *  for the unprompted/out-of-bounds gates (src/unprompted-gate.ts).
-         *  Re-stamped on every prepare; in-memory only — a restart reads the
-         *  all-off default until the first round re-stamps, which is safe: no
-         *  tool call can reach applyRanges before its own round's prepare. */
-        unpromptedGate?: UnpromptedGate;
+        /** #5683/#5943: the conversation's live nudge CREDIT plus the policy
+         *  flags, for the unprompted/out-of-bounds gates (src/unprompted-gate.ts).
+         *  Re-stamped on every prepare (injected rounds re-mint the window,
+         *  un-nudged model rounds decay it); in-memory only — a restart lapses
+         *  any live credit to the all-off default until the first round
+         *  re-stamps, which is safe: no tool call can reach applyRanges before
+         *  its own round's prepare. */
+        unpromptedGate?: UnpromptedGateState;
     };
     id: string;
     /** Identity / descriptive metadata. Populated on first request. */
@@ -843,7 +845,7 @@ export function effectiveConfig(session: Session | undefined, fallback: Config):
     if (staleEffectiveStamp(session)) {
         const live = liveFileOverlayConfig(fallback, session?.id);
         const lane = typeof session?.metadata["pluginAgent"] === "string" ? session.metadata["pluginAgent"] : undefined;
-        const classifier = lane ? durableMessageToolPaths[lane] : undefined;
+        const classifier = durableClassifierFor(lane, session?.metadata["promptLedger"]);
         return classifier && !live.messagePathOf ? withDurableProtection(live, classifier) : live;
     }
     const base = stored && typeof stored === "object" ? { ...fallback, ...(stored as Partial<Config>) } : fallback;
@@ -855,7 +857,7 @@ export function effectiveConfig(session: Session | undefined, fallback: Config):
     // read time; every consumer (plugin tool, nudge panel) then sees the same
     // protection the wire path used this turn.
     const lane = typeof session?.metadata["pluginAgent"] === "string" ? session.metadata["pluginAgent"] : undefined;
-    const classifier = lane ? durableMessageToolPaths[lane] : undefined;
+    const classifier = durableClassifierFor(lane, session?.metadata["promptLedger"]);
     return classifier && !base.messagePathOf ? withDurableProtection(base, classifier) : base;
 }
 

@@ -9,17 +9,40 @@
 // WHETHER the transform actually disables rows is decided per process by the
 // verdict trillion-context declares — see dsh-compaction-disable.ts.
 import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
-import { registerCompactionDisable, type CompactionDisableHost } from "./dsh-compaction-disable.js";
+import {
+    hostPlaneOverrideLostWarning,
+    hostPlaneRowsMissingAutoFalse,
+    registerCompactionDisable,
+    type CompactionDisableHost,
+} from "./dsh-compaction-disable.js";
+import { logHostEvent } from "./host-log.js";
 import { COINSTALL_MESSAGE, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule } from "../upstream-coinstall.js";
 import { fileURLToPath } from "node:url";
 import { pushStartupNotice } from "../startup-notices.js";
 
-type PluginContext = CompactionDisableHost;
+/** What the #7113 scan needs from the host loader (never a hard dependency:
+ *  a required `loader` here would restore the #3662 failure mode — this entry
+ *  would pend and the presets would keep waiting on a service it never
+ *  publishes). */
+export type LoaderFace = { loader?: { entries?: () => Iterable<unknown> } };
+
+type GateContext = CompactionDisableHost & {
+    inject?: (deps: string[], callback: (inner: LoaderFace) => void) => unknown;
+};
 
 export const name = "trillion-context-compaction-gate";
 export const inject: string[] = [];
 
-export function apply(ctx: PluginContext): void {
+/** Boot-time alarm text for a profile whose host-plane override is gone
+ *  (null = the declaration survived, or the row is stock-disabled). */
+export function hostPlaneWarningFor(inner: LoaderFace): string | null {
+    const entries = inner.loader?.entries?.();
+    if (entries === undefined) return null;
+    const lost = hostPlaneRowsMissingAutoFalse(entries);
+    return lost.length === 0 ? null : hostPlaneOverrideLostWarning(lost);
+}
+
+export function apply(ctx: GateContext): void {
     // trillion-context: upstream billion-context in the same profile provides the
     // same service — detect it first so a clash reads as what it is.
     const finding = detectUpstreamCoinstall({ profileDir: profileDirFromModule(fileURLToPath(import.meta.url)) });
@@ -32,4 +55,8 @@ export function apply(ctx: PluginContext): void {
     } catch (err) {
         throw explainCoinstallError(err, finding);
     }
+    ctx.inject?.(["loader"], (inner) => {
+        const warning = hostPlaneWarningFor(inner);
+        if (warning !== null) logHostEvent("warn", "trillion-context-compaction-gate", warning);
+    });
 }

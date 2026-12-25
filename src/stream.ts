@@ -24,7 +24,7 @@ import { attachSubagentSessions, subagentSessionNote, subagentSessionsOf, syncSu
 import { METADATA_DRIFT_ESCALATED } from "./fold-reconcile.js";
 import { safePrefix, safeSuffix, scrubLoneSurrogates } from "./text-safe.js";
 import { applyConfiguredCompression } from "./external-summary-compress.js";
-import { unpromptedGateOf } from "./unprompted-gate.js";
+import { NUDGE_CREDIT_ROUNDS, unpromptedGateOf } from "./unprompted-gate.js";
 import { describeUncoveredRuns, shortTokenCount, uncoveredHistoryRuns } from "./uncovered.js";
 import { describeRawIslands, findRawIslands } from "./raw-islands.js";
 import { configFileHint } from "./paths.js";
@@ -228,8 +228,16 @@ function clearCompressFailures(session: Session): void {
 const COMPRESS_LOOP_KEY = "compressFailStreak";
 const COMPRESS_LOOP_THRESHOLD = 3;
 const COMPRESS_LOOP_DECAY_MS = 10 * 60 * 1000;
+// #7300: a success only discharges the breaker when it is a SUBSTANTIAL fold.
+// The incident loop was "fail×N → trivial-success×1 → fail×N": each trivial
+// fold (86–290 tokens saved — a barely-over-minimum range) reset the streak,
+// so the 3-strike breaker never armed and the model burned tokens probing
+// forever. A fold below this threshold is still the model probing, not
+// "compression is working" — it must not reset the strikes. Hardcoded by
+// design (config-surface discipline, same as COMPRESS_LOOP_THRESHOLD above).
+const COMPRESS_LOOP_DISCHARGE_MIN_TOKENS = 500;
 
-type CompressLoopStreak = { n: number; lastAt: number; cause?: string };
+type CompressLoopStreak = { n: number; lastAt: number; cause?: string; rescued?: boolean };
 
 function readCompressLoopStreak(session: Session): CompressLoopStreak | undefined {
     const v = session.metadata[COMPRESS_LOOP_KEY];
@@ -240,6 +248,7 @@ function readCompressLoopStreak(session: Session): CompressLoopStreak | undefine
         n: Math.max(0, Math.floor(o["n"] as number)),
         lastAt: o["lastAt"] as number,
         ...(typeof o["cause"] === "string" && (o["cause"] as string).length > 0 ? { cause: o["cause"] as string } : {}),
+        ...(o["rescued"] === true ? { rescued: true } : {}),
     };
 }
 
@@ -260,12 +269,13 @@ function loopNoisePauseParagraph(n: number): string {
 // #2432: substrate-destruction is NOT loop noise. When the fold substrate was
 // destroyed by an out-of-band history rewrite, blind stopping leaves the model
 // in a room with no exit — the ONLY recovery is one acp_status plus a
-// live-range re-anchor, and one success clears the breaker. The blanket "do
+// live-range re-anchor, and one substantial success clears the breaker
+// (#7300: a trivial fold does not discharge the streak). The blanket "do
 // not poll acp_status" order above is right for noise and wrong for this
 // cause, so the armed receipt branches on compressFailureCause (#2360 §2.4
 // already computes it at the same sites).
 function substrateDestructionPauseParagraph(n: number): string {
-    return ` [COMPRESS CIRCUIT BREAKER: ${n} consecutive compress failures in this session — every attempt has failed because the fold substrate was destroyed by an out-of-band history rewrite. STOP calling compress now: do not try other ranges and do not re-issue any previous ones. There is exactly ONE recovery step: run acp_status once, then compress ONLY a range it currently reports as compressible — one success clears this breaker. If acp_status reports no compressible ranges, continue your task without compressing.]`;
+    return ` [COMPRESS CIRCUIT BREAKER: ${n} consecutive compress failures in this session — every attempt has failed because the fold substrate was destroyed by an out-of-band history rewrite. STOP calling compress now: do not try other ranges and do not re-issue any previous ones. There is exactly ONE recovery step: run acp_status once, then compress ONLY a range it currently reports as compressible — one substantial success clears this breaker (a trivial fold that saves almost nothing does not count). If acp_status reports no compressible ranges, continue your task without compressing.]`;
 }
 
 // #4812: short refusal for parse-failure receipts once the breaker has climbed
@@ -284,16 +294,98 @@ function substrateDestructionPauseParagraph(n: number): string {
 // recovery step — acp_status once, then ONE live range — still goes through
 // and can clear the breaker.
 function armedRefusalReceipt(n: number, decayMinutes: number): string {
-    return `[Compression refused: this call carried no usable ranges and the compress circuit breaker is still armed (${n} consecutive failures) — while it stays armed, repeat parse-failure lectures are withheld. Format reminder: 'content' must be a non-empty array whose elements are {startId, endId, summary} objects with mNNNNN refs from your visible history. The breaker disarms on one successful fold or ${decayMinutes} minutes without a failing call. Continue your task without compressing.]`;
+    return `[Compression refused: this call carried no usable ranges and the compress circuit breaker is still armed (${n} consecutive failures) — while it stays armed, repeat parse-failure lectures are withheld. Format reminder: 'content' must be a non-empty array whose elements are {startId, endId, summary} objects with mNNNNN refs from your visible history. The breaker disarms on one substantial fold (a trivial one that saves almost nothing does not count) or ${decayMinutes} minutes without a failing call. Continue your task without compressing.]`;
+}
+
+// #8193: short refusal for GATE-REJECTED receipts (the ranges parsed, the
+// kernel gate refused them) once the breaker has climbed past its arm moment
+// (n > threshold). The incident (ses_dd2df…, 2026-12-03): 146 consecutive
+// "too small" failures over a protected frontier, each receipt re-broadcast
+// ~300–500 tokens of diagnostics while the model slid the same range +4 refs
+// per round — the full-receipt path #4812 already collapsed for parse
+// failures, but the gate path was never covered. Same invariants: the
+// arm-moment receipt (n == threshold) keeps its verbatim paragraph, and
+// substrate-destruction failures are NEVER collapsed (#2432: the acp_status
+// recovery step must stay visible). Like armedRefusalReceipt it is
+// self-contained and carries no refs (no echo channel, #2146).
+function armedGateRefusalReceipt(n: number, decayMinutes: number): string {
+    return `[Compression refused: the compress circuit breaker is still armed (${n} consecutive failures) and this range folded nothing — while it stays armed, ranges like it keep failing identically and their diagnostics are withheld. Do not re-issue any previously refused range. If an emergency nudge has named a larger compressible range, fold that one instead: one substantial fold clears the breaker (a trivial one that saves almost nothing does not count) or ${decayMinutes} minutes without a failing call disarm it. Otherwise continue your task without compressing.]`;
+}
+
+// #8193: the armed breaker's `!breakerArmed` nudge conjunct welded shut the ONE
+// channel that names foldable mass (the cross-tier emergency nudge) — the
+// incident sat at 70→100% usage with "EMERGENCY T1: max effective pending
+// 88,235" suppressed 132 times while 146 failing compress calls bled the
+// context to overflow. Each armed streak therefore carries a one-shot rescue
+// permission: ONE emergency nudge may punch through the armed gate, and the
+// permission is consumed when the nudge text reaches the wire (no re-issuance
+// while the streak lives). The permission lives on the streak object itself,
+// so it dies with the streak (substantial success / 10 min quiet / cause
+// flip) and restarts with a fresh arm.
+const BREAKER_RESCUE_SUFFIX = ` [BREAKER RESCUE: the compress circuit breaker is still armed from earlier failures. This nudge overrides its STOP order for ONE call: compress one of the ranges it names. One substantial fold clears the breaker (a trivial one that saves almost nothing does not count); if that call fails, stop compressing and continue your task.]`;
+
+/** #8193: the one-shot rescue permission — armed AND not yet rescued this
+ *  streak. */
+export function breakerRescueAvailable(session: Session): boolean {
+    return compressBreakerDetail(session) !== undefined && readCompressLoopStreak(session)?.rescued !== true;
+}
+
+/** #8193: consume the one-shot rescue permission on the live armed streak.
+ *  No-op when the breaker is not armed (or already consumed). */
+export function markBreakerRescued(session: Session): void {
+    const s = readCompressLoopStreak(session);
+    if (!s || s.n < COMPRESS_LOOP_THRESHOLD || s.rescued) return;
+    writeCompressLoopStreak(session, { ...s, rescued: true });
+}
+
+/** #8205: whether the armed breaker grants the one-shot rescue THIS turn.
+ *  The grant follows `modelWantsIt` — a kernel-driven decision
+ *  (`shouldInject`, e.g. the 70–75% escalation-band T2 distill pick or an
+ *  OVER-LIMIT/EMERGENCY max-pending pick) OR a host emergency arm — not only
+ *  the host emergency arm. #8193 wired it to the host arm alone, and
+ *  `emergencyNudge()` refuses to arm over a kernel decision by construction
+ *  (it is the early-advertising path for kernel silence), so a kernel-named
+ *  rescue was still sealed behind an armed breaker: incident 2026-12-03
+ *  armed at usage 68%, the kernel named the 42,042-token T2 pool from 70%
+ *  on, 135 suppressions, zero injections, session died on overflow. The
+ *  kernel re-decides every request against actual pending (cadence +
+ *  minimum-benefit gates intact), so admitting its pick as the one-shot
+ *  rescue is safe; the one-shot consumption (markBreakerRescued) and the
+ *  short refusal receipts are unchanged (#8193). */
+export function breakerRescueGrant(session: Session, modelWantsIt: boolean): boolean {
+    // #2432: a substrate-destruction-armed breaker recovers through the
+    // acp_status + live-range steps carried by its (never-collapsed, see
+    // above) failure receipt — a kernel-named compress prompt would invite
+    // exactly the failing call #2432 sealed (the DSH 0.1.188 shape: host
+    // native compaction destroys the fold substrate, the same range stays
+    // un-anchorable). No rescue in that cause class.
+    if (readCompressLoopStreak(session)?.cause?.startsWith("substrate-destruction")) return false;
+    return modelWantsIt && breakerRescueAvailable(session);
+}
+
+/** #8193/#8205: append the rescue framing to a nudge the breakerRescue
+ *  permission let through (a kernel-named or host-armed emergency nudge
+ *  injected while the breaker is armed) and consume the permission. No-op —
+ *  text untouched — when disarmed OR when the one-shot permission is already
+ *  spent: the one-shot guarantee holds at the wire itself, not only via the
+ *  lane-level nudgeOn admission (a same-request double-injection must not
+ *  double-spend the framing). */
+export function withBreakerRescueSuffix(session: Session, wireText: string): string {
+    if (!breakerRescueAvailable(session)) return wireText;
+    markBreakerRescued(session);
+    return `${wireText}${BREAKER_RESCUE_SUFFIX}`;
 }
 
 /** #2146: record one total compress failure (any spec) and return "" while
  *  healthy, or the pause paragraph to embed in the receipt once the
  *  consecutive-failure threshold is reached. Only failed-call receipts carry
- *  it: successful calls always go through, and one success clears the streak
- *  (clearCompressLoopStreak). The pause paragraph branches on the failure
- *  cause (#2432): substrate-destruction gets the single-recovery-step
- *  wording, everything else keeps the verbatim loop-noise paragraph. */
+ *  it: successful calls always go through, and one SUBSTANTIAL success clears
+ *  the streak (clearCompressLoopStreak — #7300: a trivial fold below
+ *  COMPRESS_LOOP_DISCHARGE_MIN_TOKENS does not, so the "fail×N → trivial
+ *  success×1 → fail×N" loop can still arm the breaker). The pause paragraph
+ *  branches on the failure cause (#2432): substrate-destruction gets the
+ *  single-recovery-step wording, everything else keeps the verbatim loop-noise
+ *  paragraph. */
 function noteCompressLoopFailure(ctx: RewriteCtx, specLabel: string, errs?: string, forcedCause?: string): string {
     const now = Date.now();
     let streak = readCompressLoopStreak(ctx.session);
@@ -308,11 +400,14 @@ function noteCompressLoopFailure(ctx: RewriteCtx, specLabel: string, errs?: stri
     // from kernel error text would misattribute a gate refusal to content.
     const freshCause = forcedCause ?? (errs !== undefined ? compressFailureCause(errs, ctx.session) : "");
     const cause = freshCause !== "" ? freshCause : streak?.cause;
-    writeCompressLoopStreak(ctx.session, { n, lastAt: now, ...(cause !== undefined ? { cause } : {}) });
+    // #8193: the one-shot rescue permission is per armed STREAK — a reset
+    // (decay / cause flip) rebuilt `streak` to undefined above, so the flag
+    // only carries on the same streak that issued it.
+    writeCompressLoopStreak(ctx.session, { n, lastAt: now, ...(cause !== undefined ? { cause } : {}), ...(streak?.rescued ? { rescued: true } : {}) });
     if (n < COMPRESS_LOOP_THRESHOLD) return "";
     const label = specLabel || "unparseable call";
     if (n === COMPRESS_LOOP_THRESHOLD) {
-        ctx.log(`[warn: compress-loop] circuit breaker armed after ${n} consecutive compress failures (last spec: ${label}) — receipts now demand a full stop; disarms on success or ${COMPRESS_LOOP_DECAY_MS / 60000} min quiet`);
+        ctx.log(`[warn: compress-loop] circuit breaker armed after ${n} consecutive compress failures (last spec: ${label}) — receipts now demand a full stop; disarms on a substantial fold (≥${COMPRESS_LOOP_DISCHARGE_MIN_TOKENS} tok) or ${COMPRESS_LOOP_DECAY_MS / 60000} min quiet`);
     } else {
         ctx.log(`[warn: compress-loop] failure ${n} in armed streak (last spec: ${label})`);
     }
@@ -322,7 +417,15 @@ function noteCompressLoopFailure(ctx: RewriteCtx, specLabel: string, errs?: stri
     return loopNoisePauseParagraph(n);
 }
 
-function clearCompressLoopStreak(session: Session): void {
+/** #7300: discharge the breaker streak on a SUBSTANTIAL fold only. A trivial
+ *  success (tokensCompressed < COMPRESS_LOOP_DISCHARGE_MIN_TOKENS) is the
+ *  model still probing (a barely-over-minimum range), not "compression is
+ *  working" — it must not reset the strikes, or the "fail×N → trivial
+ *  success×1 → fail×N" loop never arms the breaker. A substantial fold means
+ *  the model found a range that genuinely shrank the context, so the loop is
+ *  over and the strikes reset. */
+function clearCompressLoopStreak(session: Session, tokensCompressed: number): void {
+    if (tokensCompressed < COMPRESS_LOOP_DISCHARGE_MIN_TOKENS) return;
     if (readCompressLoopStreak(session)) writeCompressLoopStreak(session, undefined);
 }
 
@@ -452,6 +555,44 @@ export function frontierClampNote(
     return ` Range(s) ${list} extend past this session's highest stored ref (${hi}) — refs are minted as messages are stored, so numbers you can already see rendered may not be ingestible yet. Retry with endId ≤ ${hi}, or call acp_status for the live compressible span.`;
 }
 
+/** #6855: the SUCCESS headline must name the range the kernel actually
+ *  folded. #4521 clamps an endId above the session's highest allocated ref
+ *  down to the highest visible message (the "aiming at the newest tail"
+ *  leniency), but the receipt's detail is built from the REQUESTED ranges —
+ *  so a clamped success taught the model a ceiling that was never minted
+ *  ("Compressed m03693–m03799" when only m03693–m03712 was folded), and its
+ *  next call anchored its START at requested-end+1, which #4521 refuses by
+ *  design (observed: session 01a1dd94, 22:13 clamp → 22:15 m03800 refusal ×2).
+ *  Re-state the effective end; the kernel's snapped warning (carried in
+ *  `warnings`) keeps the requested number for correlation.
+ *  Clamp the displayed end of a range only when the kernel's own warnings
+ *  carry the matching `endId="..."` clamped note — a range the kernel
+ *  hard-refused per-range (e.g. START also above the frontier) was NOT
+ *  folded and must stay shown exactly as requested, next to its
+ *  apply-error note. Missing note / unparseable endpoint = unchanged
+ *  (worst case reproduces the pre-fix receipt, never a wrong one). */
+export function effectiveCompressedDetail(
+    ranges: Array<{ startRef: string; endRef: string }>,
+    highest: number,
+    warnings: string[],
+): string {
+    if (ranges.length === 0) return "";
+    const hi = `m${String(highest).padStart(5, "0")}`;
+    return ranges
+        .map((rg) => {
+            const s = M_REF_NUM_RE.exec(rg.startRef.trim());
+            const e = M_REF_NUM_RE.exec(rg.endRef.trim());
+            const clamped =
+                highest > 0 &&
+                !!s && !!e &&
+                Number(s[1]) <= highest &&
+                Number(e[1]) > highest &&
+                warnings.some((w) => w.includes(`endId="${rg.endRef.trim()}"`));
+            return clamped ? `${rg.startRef.trim()}–${hi}` : `${rg.startRef}–${rg.endRef}`;
+        })
+        .join(", ");
+}
+
 /** #2592/F3: after a host-native compaction rebase (resetSessionCompression)
  *  the ref numbering restarted, so pre-rebase refs the model still cites can
  *  never resolve again. Name the rebase as the deterministic cause so the
@@ -469,6 +610,15 @@ export function rebaseNote(session: Session, errs: string, beyond: string): stri
 // session instance whose refs restart at m00001), stale refs from the previous
 // generation fail resolution. The kernel gate points at acp_status; inline the
 // current span here so the model can re-issue immediately without the round-trip.
+// 2026-11-17 (session 01a1e89d, qwen3.8-27b): the receipt that carries this
+// line is PERSISTED in visible history, so a long session accumulates many
+// stale copies with different max refs. The model read them as simultaneously
+// true ("summaries claimed m02129–m02325, but the highest ref is m02255 —
+// something's off"), then aimed compress calls at phantom endpoints
+// (m02383/m02489, all above the real frontier) in a 7-call loop. The label
+// below makes each copy self-describe as a point-in-time snapshot and names
+// the newest copy as the live frontier. Model-facing wording — any future
+// edit keeps this stale-copy disambiguation.
 function currentRefsSnapshot(ctx: RewriteCtx): string {
     // Refs live in state.messageRefs (mNNNNN namespace); message ids are raw
     // client ids and carry no ref numbers.
@@ -485,7 +635,7 @@ function currentRefsSnapshot(ctx: RewriteCtx): string {
     }
     if (!loId || !hiId) return "";
     const activeBlocks = ctx.session.state.blocks.filter((b) => b.active).length;
-    return ` [Current context: ${ctx.messages.length} visible message(s), refs ${loId}–${hiId}, ${activeBlocks} active block(s). Refs restart at m00001 after a session-generation change — request only refs inside this span, or call acp_status for exact compressible ranges.]`;
+    return ` [Context snapshot at the moment of THIS receipt — point-in-time only: refs are minted continuously, so every earlier copy of this line in the transcript is stale, and the newest copy is the current frontier. ${ctx.messages.length} visible message(s), refs ${loId}–${hiId}, ${activeBlocks} active block(s). Refs restart at m00001 after a session-generation change — request only refs inside the newest such snapshot, or call acp_status for exact compressible ranges.]`;
 }
 
 // #1294 P1: one-line integrity fingerprint per created/updated block — exact
@@ -1029,14 +1179,18 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
     // failures have separate reporting (noteSkip) and must not arm the
     // model-facing circuit breaker on attempts the model never made.
     const trackLoop = opts?.loopTracking !== false;
-    // #5683: unprompted-compression policy gate (timing). Model-initiated calls
-    // only — bili's own overflow backstop folds ride loopTracking:false above
-    // and never reach this check, so availability is unaffected even when the
-    // nudge channel itself is suppressed.
+    // #5683/#5943: unprompted-compression policy gate (timing). Model-initiated
+    // calls only — bili's own overflow backstop folds ride loopTracking:false
+    // above and never reach this check, so availability is unaffected even when
+    // the nudge channel itself is suppressed. "armed" here reads as LIVE NUDGE
+    // CREDIT (#5943): a window of NUDGE_CREDIT_ROUNDS model rounds minted by the
+    // last actually-injected nudge, refreshed by each new one and decayed by
+    // every un-nudged model round (see src/unprompted-gate.ts) — NOT this-round
+    // arm, which refused every multi-round cleanup continuation.
     const gate = trackLoop ? unpromptedGateOf(ctx.session) : undefined;
     if (gate?.requireNudge && !gate.armed) {
-        ctx.log("[acp-proxy: refused unprompted compress — no nudge was injected this turn (compress.requireNudge)]");
-        return compressResult("[Compression REFUSED: unprompted compression is disabled on this route (compress.requireNudge) — you may only call compress in a round where a compression nudge was actually injected, and no nudge accompanied this round. Continue the task without folding; when a nudge appears, follow its ranges.]", "refused", 0, "unprompted");
+        ctx.log("[acp-proxy: refused unprompted compress — no live nudge credit (window expired or never minted) (compress.requireNudge)]");
+        return compressResult(`[Compression REFUSED: unprompted compression is disabled on this route (compress.requireNudge) — you may only call compress while a nudge credit is live, i.e. within ${NUDGE_CREDIT_ROUNDS} model rounds of a compression nudge that was actually injected. No live credit right now: the last injected nudge's window has expired, or no nudge was ever injected. Continue the task without folding; when a nudge appears, follow its ranges.]`, "refused", 0, "unprompted");
     }
     let { ranges, diagnostics } = parsed;
     if (ranges.length === 0) {
@@ -1492,6 +1646,24 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
             // above keeps the full kernel text for operators.
             const receiptErrs = loopGuard === "" ? errs : scrubKernelRetryGuidance(errs);
             const cause = compressFailureCause(errs, ctx.session);
+            // #8193: past the arm moment, a gate-rejected range re-broadcasts
+            // its full diagnostics on every sliding retry — the incident's
+            // bleed path (146 × ~300–500 tok → overflow death). Collapse to
+            // the short refusal; the ctx.log line above keeps the full kernel
+            // text for operators. Substrate-destruction stays on the full
+            // receipt (#2432: its acp_status recovery step must remain
+            // visible), and the arm moment (n == threshold) keeps its
+            // verbatim paragraph (#4812 invariant) — the `n > threshold`
+            // condition is what excludes it. The check reads the PERSISTED
+            // (merged) cause, not the fresh one: a stale-ref "too small"
+            // failure under a substrate-destroyed streak must still hand the
+            // model its recovery step (#2432), even when THIS round's kernel
+            // error names no cause.
+            const armedDetail = trackLoop ? compressBreakerDetail(ctx.session) : undefined;
+            if (armedDetail !== undefined && armedDetail.n > COMPRESS_LOOP_THRESHOLD && !armedDetail.cause?.startsWith("substrate-destruction")) {
+                ctx.log(`[acp-proxy: gate-rejected receipt collapsed to short refusal (breaker armed, n=${armedDetail.n}, ${gateReason})`);
+                return compressResult(armedGateRefusalReceipt(armedDetail.n, armedDetail.decayMinutes), "refused", 0, gateReason);
+            }
             let receipt = `[Compression FAILED: ${receiptErrs}${cause ? ` [cause: ${cause}]` : ""}${revNote}${hints}${dropped ? " " + dropped : ""}${applyErrorNote(r)}]`;
             // #2146: when every requested ref is provably stale-generation, the
             // kernel's per-range error text hands those exact phantom numbers
@@ -1513,7 +1685,18 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
             return compressResult(receipt, "refused", 0, gateReason);
         }
         clearCompressFailures(ctx.session);
-        clearCompressLoopStreak(ctx.session);
+        // #7300: only a SUBSTANTIAL fold discharges the breaker. r.tokensCompressed
+        // is the TOTAL folded mass (kernel sums the folded message tokens and
+        // never subtracts the new summary), so a barely-over-minimum range reads
+        // ~1250 even when the NET saving is 86–290 tokens — the incident's
+        // trivial folds. Use the NET saving (folded mass minus the new summary
+        // mass of the block(s) this fold created/updated): a trivial fold is the
+        // model still probing and must not reset the strikes.
+        const newSummaryTokens = res.state.blocks
+            .filter((b) => !beforeIds.has(b.blockId) || beforeSummaries.get(b.blockId) !== b.summary)
+            .reduce((n, b) => n + defaultCountTokens(b.summary), 0);
+        const netSaved = Math.max(0, r.tokensCompressed - newSummaryTokens);
+        clearCompressLoopStreak(ctx.session, netSaved);
 
         // #189 observability: record the rewrite magnitude + fold point so a
         // downstream transient rejection (GLM 3007) can be correlated with it.
@@ -1611,7 +1794,10 @@ export function applyRanges(parsed: ReturnType<typeof parseCompressInput>, ctx: 
         // #1495: apply-layer per-range errors (unknown refs, …) were invisible
         // whenever some other range in the batch succeeded — surface them on
         // the success line too, not only on total failure.
-        let msg = `[Compressed ${detail} → ${r.blocksCreated} block(s), ~${r.tokensCompressed} tokens saved.${warn}${applyErrorNote(r)}]`;
+        // #6855: headline echoes the EFFECTIVE (kernel-clamped) range, not the
+        // requested one — the requested number stays in `warn` for correlation.
+        const effectiveDetail = effectiveCompressedDetail(ranges, highestMappedRef(ctx.session.state), r.warnings);
+        let msg = `[Compressed ${effectiveDetail} → ${r.blocksCreated} block(s), ~${r.tokensCompressed} tokens saved.${warn}${applyErrorNote(r)}]`;
         // #1718: log copy mirrors the receipt but swaps each fingerprint line
         // for its length-only form — summary excerpts must not reach bili.log.
         let logMsg = msg;
