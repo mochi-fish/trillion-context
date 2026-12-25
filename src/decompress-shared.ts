@@ -17,13 +17,14 @@ import {
     type SearchDoc,
     type SearchResult,
 } from "acp-kernel";
+import type { TrillionMessage } from "acp-kernel/wire";
 import { closeSync, existsSync, mkdirSync, openSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { fishDateNotesTz, fishDateNotesWanted, noteDecompress } from "./fish/date-notes.js";
 import { fishOccExt, fishRowSource } from "./fish/store-readers.js";
 import { blockOccSpanOf, openOccLookup } from "./fish/occurrence.js";
 import { effectiveFishRuntime } from "./fish/runtime-state.js";
 import { effectiveSearchV2 } from "./search-v2.js";
-import { isRowAllowedForAudience, loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders, type ReadersLedgerIndex, type TurnAudience } from "./fish/audience-filter.js";
+import { classifyMessageHeaderReaders, isRowAllowedForAudience, loadReadersLedger, resolveCurrentTurnAudience, resolveRowReaders, type ReadersLedgerIndex, type TurnAudience } from "./fish/audience-filter.js";
 import { blockTouchesTombstone, isTombstoneHit, loadTombstones, type TombstoneSet } from "./fish/tombstones.js";
 import { dirname, extname, isAbsolute, join, relative, resolve as resolvePath, sep } from "node:path";
 import { tmpdir } from "node:os";
@@ -36,7 +37,7 @@ import { safePrefix } from "./text-safe.js";
 import { decompressTmpCap as knobDecompressTmpCap } from "./knobs.js";
 import { toolFail, toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
 import { describeRestorable } from "./image-restore.js";
-import { hostImageNoPathMap, hostImagePathEnv, hostImagePathsOfMessage, hostImagePathsOn, hostImageRestoreFailedText, noteHostImagePaths } from "./host-image-paths.js";
+import { parseHostImageHandle, hostImageNoPathMap, hostImagePathEnv, hostImagePathsOfMessage, hostImagePathsOn, hostImageRestoreFailedText, noteHostImagePaths } from "./host-image-paths.js";
 
 /** Bounded retention for large-decompress temp files. Each decompress with
  *  body > 10000 writes one file under tmpdir(); the reaper unlinks oldest past
@@ -432,6 +433,111 @@ function collectDecompressLeafItems(
     return { items, filteredCount, complete: complete && filteredCount === 0 };
 }
 
+type AccessContext = Pick<ProxyToolCtx, "session" | "config" | "messages" | "compressMessages">;
+
+function restoreAccess(ctx: AccessContext, explicitAudience?: unknown) {
+    const rt = effectiveFishRuntime(ctx.session, ctx.config);
+    const v2 = effectiveSearchV2(ctx.session);
+    const ts = loadTombstones(rt.tombstonesDir ?? v2?.tombstonesDir);
+    const audOpts = v2 ? { ownerIds: v2.ownerIds, ownerLabels: v2.ownerLabels, headPatterns: v2.headPatterns } : undefined;
+    const ledger = loadReadersLedger(rt.readersLedgerDir ?? v2?.readersLedgerDir, audOpts);
+    const enforceAud = rt.enforceAudience === true || v2?.enforceAudience === true || ledger !== null || explicitAudience !== undefined;
+    const turnAud = enforceAud
+        ? resolveCurrentTurnAudience(ctx.session, ctx.compressMessages ?? ctx.messages, { ...audOpts, ledger, explicitAudience })
+        : null;
+    return { rt, ts, audOpts, ledger, enforceAud, turnAud };
+}
+
+// A handle or DSH's offload/text-only replacement may stand alone. It can
+// still identify the private attachment or name its local path.
+function isImageDescriptor(m: CoreMessage): boolean {
+    if (m.role !== "user" || m.contentType !== "text" || !m.text) return false;
+    return m.text.startsWith("[image omitted to fit request image limits; ") ||
+        m.text.startsWith("[image omitted because this model accepts text only; attachment sha256:") ||
+        parseHostImageHandle(m.text) !== undefined;
+}
+
+// Image tools run before block restoration. Check the actual turn, never a
+// readership supplied in the image tool's arguments. Don't mutate the shared
+// index: the next turn may have a different audience.
+function imageAccess(ctx: AccessContext) {
+    const { ts, audOpts, ledger, turnAud } = restoreAccess(ctx);
+    if (!ts && !turnAud) return;
+
+    // DeepSeek can coalesce a tool result and several senders' text into
+    // one wire message. Only use headers from that message, and require
+    // every preceding sender to permit a shared read when authorship is mixed.
+    type Header = { message: CoreMessage; chatKey?: string };
+    const sources = new Map<string, { headers: Header[]; handle?: CoreMessage; block?: unknown }>();
+    let headers: Header[] = [];
+    let wire: number | undefined;
+    const original = (ctx.compressMessages ?? ctx.messages) as TrillionMessage[];
+    for (const [i, m] of original.entries()) {
+        if (m.wireIndex === undefined || m.wireIndex !== wire) headers = [];
+        wire = m.wireIndex;
+        if (m.role !== "user" || m.contentType !== "text") continue;
+        if (m.imagePart) {
+            const prev = original[i - 1];
+            const handle = prev?.role === "user" && prev.wireIndex === wire && prev.text && parseHostImageHandle(prev.text) ? prev : undefined;
+            sources.set(m.id, { headers, handle, block: m.rawAnthropicBlock });
+        } else if (isImageDescriptor(m)) {
+            sources.set(m.id, { headers, handle: m });
+        } else if (m.text) {
+            const source = classifyMessageHeaderReaders(m.text, audOpts);
+            if (source) headers = [...headers, { message: m, chatKey: source.audience.chatKey }];
+        }
+    }
+    const { byRaw } = ctx.session.state.messageRefs;
+    const allowed = (rawId: string | undefined, ref: string | undefined) => {
+        const refNum = ref ? Number(ref.slice(1)) : undefined;
+        if (isTombstoneHit(ts, { ref, refNum, msgId: rawId })) return false;
+        const direct = resolveRowReaders({ refNum, rawId }, ledger);
+        const parents = rawId ? sources.get(rawId)?.headers : undefined;
+        if (!parents?.length) return !turnAud || isRowAllowedForAudience(direct, turnAud);
+        if (turnAud && direct && !isRowAllowedForAudience(direct, turnAud)) return false;
+        return parents.every(({ message: header }) => {
+            const headerRef = byRaw[header.id];
+            if (isTombstoneHit(ts, { ref: headerRef, msgId: header.id, text: header.text })) return false;
+            const readers = resolveRowReaders({
+                refNum: headerRef ? Number(headerRef.slice(1)) : undefined, rawId: header.id, rawText: header.text,
+            }, ledger, audOpts);
+            return !turnAud || isRowAllowedForAudience(readers, turnAud);
+        });
+    };
+    return { sources, allowed, turnAud };
+}
+
+export function imageRefFilter(ctx: ProxyToolCtx): ((ref: string) => boolean) | undefined {
+    const access = imageAccess(ctx);
+    if (access) return ref => access.allowed(ctx.session.state.messageRefs.byRef[ref], ref);
+}
+
+// A pinned file image can outlive both its sender and its DSH attachment
+// descriptor in the folded view. Never send the orphan or a private image
+// and its path into another chat. Preserve the unmodified session history.
+export function privateImageView(messages: TrillionMessage[], ctx: AccessContext): TrillionMessage[] {
+    const original = (ctx.compressMessages ?? ctx.messages) as TrillionMessage[];
+    if (!original.some(m => (m.imagePart && m.rawAnthropicBlock) || isImageDescriptor(m))) return messages;
+    const access = imageAccess(ctx);
+    if (!access?.turnAud) return messages;
+    const { chatKey } = access.turnAud;
+    const visible = new Set(messages.map(m => m.id));
+    const omit = new Set<string>();
+    // remintCoveredLiveIds can change an image id after a temporary
+    // offload. The shallow copy still carries this exact wire block.
+    const omittedBlocks = new Set<unknown>();
+    for (const [id, { headers, handle, block }] of access.sources) {
+        if (!handle || !headers.some(h => h.chatKey?.startsWith("qq:private:"))) continue;
+        const ref = ctx.session.state.messageRefs.byRaw[id];
+        if (visible.has(handle.id) && headers.every(h => visible.has(h.message.id) && h.chatKey === chatKey)
+            && access.allowed(id, ref === "BLOCKED" ? undefined : ref)) continue;
+        omit.add(id);
+        omit.add(handle.id);
+        if (block) omittedBlocks.add(block);
+    }
+    return omit.size ? messages.filter(m => !omit.has(m.id) && !omittedBlocks.has(m.rawAnthropicBlock)) : messages;
+}
+
 export function resolveDecompress(
     args: Record<string, unknown>,
     ctx: ProxyToolCtx,
@@ -490,8 +596,6 @@ export function resolveDecompress(
 
     // fork 11-27 (D-02 / D-03): high-tier child-block directory + offset/limit
     // leaf pagination + endogenous `readers <= currentAudience` & tombstones self-filtering.
-    const rt = effectiveFishRuntime(ctx.session, ctx.config);
-    const v2 = effectiveSearchV2(ctx.session);
     const rawOffset = parseIntArg(args.offset);
     const rawLimit = parseIntArg(args.limit);
     const hasPageArgs = args.offset !== undefined || args.limit !== undefined;
@@ -501,14 +605,8 @@ export function resolveDecompress(
     if (args.limit !== undefined && (rawLimit === undefined || rawLimit < 1)) {
         return toolFail("[decompress FAILED: limit must be a positive integer]");
     }
+    const { rt, ts, audOpts, ledger, enforceAud, turnAud } = restoreAccess(ctx, explicitAudience);
     const hierOn = rt.decompressHierarchy === true || hasPageArgs;
-    const ts = loadTombstones(rt.tombstonesDir ?? v2?.tombstonesDir);
-    const audOpts = v2 ? { ownerIds: v2.ownerIds, ownerLabels: v2.ownerLabels, headPatterns: v2.headPatterns } : undefined;
-    const ledger = loadReadersLedger(rt.readersLedgerDir ?? v2?.readersLedgerDir, audOpts);
-    const enforceAud = rt.enforceAudience === true || v2?.enforceAudience === true || ledger !== null || explicitAudience !== undefined;
-    const turnAud = enforceAud
-        ? resolveCurrentTurnAudience(ctx.session, ctx.compressMessages ?? ctx.messages, { ...audOpts, ledger, explicitAudience })
-        : null;
 
     const isHighTier = (block.tier ?? 1) >= 2 || (block.directBlockIds?.length ?? 0) > 0;
     if (hierOn && isHighTier && !full && !hasPageArgs) {
@@ -744,9 +842,11 @@ export function resolveDecompress(
 // across all four wires (no per-protocol inline-image rendering). "list" enumerates
 // what is currently restorable instead of writing anything.
 function resolveImageRestore(args: Record<string, unknown>, ctx: ProxyToolCtx): ProxyToolResult {
-    const index = ctx.session.incomingImageIndex;
+    let index = ctx.session.incomingImageIndex;
+    const canRead = imageRefFilter(ctx);
     const raw = typeof args.imageRef === "string" ? args.imageRef.trim() : "";
     if (raw === "" || raw.toLowerCase() === "list") {
+        if (index && canRead) index = new Map([...index].filter(([ref]) => canRead(ref)));
         if (!index || index.size === 0) {
             return toolOk("[No restorable images right now — this request carries no indexed historical images (the client must resend history bytes for them to be indexed).]");
         }
@@ -756,6 +856,7 @@ function resolveImageRestore(args: Record<string, unknown>, ctx: ProxyToolCtx): 
     if (!index) {
         return toolFail(`[decompress FAILED: no image history is indexed for this request — cannot restore "${raw}".]`);
     }
+    if (canRead && !canRead(raw)) return toolFail("[decompress FAILED: image unavailable in this conversation]");
     const imgs = index.get(raw);
     if (!imgs || imgs.length === 0) {
         // fork: the file-sourced wording only when compress.foldHostFileImages is

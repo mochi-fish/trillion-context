@@ -141,7 +141,7 @@ function cleanToolName(name: unknown): string | undefined {
 // identity 没有名字时是 `sha256:<64>`，有名字时是 `${JSON 引号的名字} (sha256:<64>)`。
 const HANDLE_RE = /^Image (?:"(?:[^"\\]|\\.)*" \(sha256:([0-9a-f]{64})\)|sha256:([0-9a-f]{64})); request preview \d+x\d+px\.(?: Normalized copy \(read-only; may be resized or re-encoded\): ("(?:[^"\\]|\\.)*") \(\d+x\d+px, image\/[a-z]+\)\.)?/;
 
-function parseHandle(text: string): { sha: string; path?: string } | undefined {
+export function parseHostImageHandle(text: string): { sha: string; path?: string } | undefined {
     const m = HANDLE_RE.exec(text);
     if (!m) return undefined;
     const sha = (m[1] ?? m[2])!;
@@ -266,7 +266,7 @@ function scanToolResult(m: CoreMessage, env: HostImagePathEnv): { tool?: string;
         const s = c.source;
         if (!isObj(s) || (s.type !== "file" && s.type !== "base64")) continue;
         const prev = content[i - 1];
-        images.push(isObj(prev) && prev.type === "text" && typeof prev.text === "string" ? parseHandle(prev.text) : undefined);
+        images.push(isObj(prev) && prev.type === "text" && typeof prev.text === "string" ? parseHostImageHandle(prev.text) : undefined);
     }
     if (images.length === 0) return undefined;
     const tool = cleanToolName((m as { toolName?: unknown }).toolName);

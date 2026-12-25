@@ -78,10 +78,8 @@ function ctxOf(f: FoldResult): ProxyToolCtx {
     return { core: f.core, config: f.config, messages: f.msgs, session: f.session, log: () => {} };
 }
 
-// Minimal ctx for the IMAGE-mode assertions: those branches touch nothing but
-// session.incomingImageIndex and log (mirrors tests/image-restore.test.ts).
 function imgCtx(index: Map<string, unknown[]> | undefined): ProxyToolCtx {
-    return { session: { incomingImageIndex: index }, log: () => undefined } as unknown as ProxyToolCtx;
+    return { session: { metadata: {}, incomingImageIndex: index }, log: () => undefined } as unknown as ProxyToolCtx;
 }
 
 test("#2626: valid blockId + EMPTY imageRef restores the text block, not the image receipt", () => {

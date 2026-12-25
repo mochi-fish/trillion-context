@@ -641,6 +641,10 @@ test("T8 decompress({ imageRef })：开着路径时，宿主文件图的编号�
             assert.ok(r.text.startsWith("[decompress FAILED:"), "开头照旧（失败的识别靠它）");
             assert.ok(!r.text.includes(hh.home));
             assert.equal((on.session.metadata?.[HOST_IMAGE_PATHS_METADATA_KEY] as Record<string, number>).decompressPaths, 1);
+            on.session.metadata.searchV2 = { engine: "cjk", enforceAudience: true };
+            const group = { id: "group", role: "user", contentType: "text", text: "（乙群 · qq:group:50001）" };
+            const hidden = await executeProxyToolAsync("decompress", { imageRef: ref }, { ...on, compressMessages: [...on.messages, group] } as never);
+            assert.ok(!hidden.text.includes(tilde(hh.shas.a!)), "切到群聊后，宿主路径也受原图的受众限制");
             const off = make(false);
             const r0 = await executeProxyToolAsync("decompress", { imageRef: ref }, { ...off, compressMessages: off.messages } as never);
             assert.match(r0.text, /file-sourced image's original stays with the host/);

@@ -667,11 +667,13 @@ export async function executeReadOriginalImage(
     args: Record<string, unknown>,
     session: Session,
     log: Logger,
+    canRead?: (ref: string) => boolean,
 ): Promise<ProxyToolResult & { image?: { base64: string; mediaType: string } }> {
     const ref = typeof args.ref === "string" ? args.ref.trim() : "";
     if (!REF_PATTERN.test(ref)) {
         return toolFail(`acp_read_original_image: invalid ref "${ref}" — pass the mNNNNN message ref quoted in the [trillion] note beside the shrunken image.`);
     }
+    if (canRead && !canRead(ref)) return toolFail("acp_read_original_image: image unavailable in this conversation.");
     const entries = session.incomingImageIndex?.get(ref);
     if (!entries || entries.length === 0) {
         return toolFail(`acp_read_original_image: no original image stored for ${ref} (it may no longer ride the conversation history). Work from the downscaled version you already have.`);
