@@ -703,6 +703,39 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
 
 // ---------- 8. search_context: UTC+9 Date Header, Synonyms, Unfolded Tail Fail-Closed & Audience ----------
 
+test("Telegram audience keeps room topics apart and verifies the paired chat against its own ledger row", () => {
+    const room = "telegram:-10003:8";
+    const peer = "telegram:group:h0123456789abcdef";
+    const message = (id: string, lane: string): CoreMessage => ({
+        id, role: "user", contentType: "text", text: `（Telegram · 这条编号 9 · ${lane}）\n桥上的风`,
+    });
+    const group = message("group#0", room);
+    const dm = message("dm", "telegram:owner");
+    const ledger = { byRefNum: new Map(), byRawId: new Map([["group", ["fish", peer]], ["dm", ["fish", "owner"]]]) };
+    const visitor = message("visitor", "telegram:private:10004");
+    const dmReader = "telegram:private:h1111111111111111";
+    ledger.byRawId.set("visitor", ["fish", dmReader]);
+    const visit = resolveCurrentTurnAudience(undefined, [visitor], { ledger });
+    assert.equal(visit.kind, "guest");
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ rawId: "visitor", rawText: visitor.text }, ledger), visit), true);
+    assert.equal(isRowAllowedForAudience(["fish", "telegram:private:h2222222222222222"], visit), false);
+    assert.equal(isRowAllowedForAudience(["fish", "owner"], visit), false);
+    assert.equal(isRowAllowedForAudience(["fish", peer], visit), false);
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ rawId: "dm", rawText: visitor.text }, ledger), visit), false);
+    const turn = resolveCurrentTurnAudience(undefined, [group]);
+    assert.equal(turn.kind, "group");
+    assert.equal(isRowAllowedForAudience(["owner"], turn), false);
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ lane: room }, null), turn), true);
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ lane: "telegram:-10003:9" }, null), turn), false);
+    assert.equal(resolveCurrentTurnAudience(undefined, [dm]).isOwnerTurn, false);
+    assert.equal(resolveCurrentTurnAudience(undefined, [dm], { ledger }).isOwnerTurn, true);
+    const verified = resolveCurrentTurnAudience(undefined, [group], { ledger });
+    assert.equal(isRowAllowedForAudience(["fish", peer], verified), true);
+    assert.equal(isRowAllowedForAudience(["fish", "owner"], verified), false);
+    assert.equal(resolveCurrentTurnAudience(undefined, [group, dm], { ledger }).isOwnerTurn, false);
+    assert.equal(isRowAllowedForAudience(resolveRowReaders({ rawId: "dm", rawText: group.text }, ledger), { kind: "owner", isOwnerTurn: true, turnReaders: ["owner"] }), false);
+});
+
 test("search_context: UTC+9 hit headers, 周易<->易经 synonyms, unfolded tail search, and fail-closed non-owner audience", async (t) => {
     const root = makeScratch("search");
     let storeRef: UnifiedStore | null = null;

@@ -1306,6 +1306,13 @@ function writerOn(L: ProxyLedger | undefined): L is ProxyLedger & { writer: Ledg
     return L !== undefined && L.writer !== null && L.writer.state().state === "on" && L.writer.key !== null;
 }
 
+/** Bind routed text to the active proxy ledger only. A configured readers path never supplies a key. */
+export function telegramReadersTag(dir: string, text: string): string | undefined {
+    if (!writerOn(ledger) || !ledger.root || caseKey(dir) !== caseKey(path.join(ledger.root, "readers"))) return;
+    const hash = hmacHex(ledger.writer.key, "telegram-readers-v1\n" + text);
+    return hash ? "hmac:" + hash : undefined;
+}
+
 const cleanModel = (m: unknown): string | null => (typeof m === "string" && m.length > 0 && m.length <= 200 && /^[\x20-\x7e]+$/.test(m) ? m : null);
 const cleanHost = (h: unknown): string | null => (typeof h === "string" && /^[A-Za-z0-9.\-:[\]]{1,255}$/.test(h) ? h.toLowerCase() : null);
 const cleanReasonWord = (r: unknown): string | null => (typeof r === "string" && /^[a-z0-9-]{1,40}$/.test(r) ? r : null);

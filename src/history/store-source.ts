@@ -29,7 +29,7 @@ import { applyFollow, classifyRow, compileSettings, type CorpusMessage, type Fol
 import { resolveSearchV2Settings, searchV2RawUsable, type SearchV2Settings } from "../search-cjk/settings.js";
 import { SEARCH_V2_META_KEY } from "../search-v2.js";
 import { FISH_RUNTIME_META_KEY } from "../fish/runtime-state.js";
-import { clearAudienceCacheForTest, loadReadersLedger, type ReadersLedgerIndex } from "../fish/audience-filter.js";
+import { clearAudienceCacheForTest, isOwnerOnlyLedgerReaders, loadReadersLedger, type ReadersLedgerIndex } from "../fish/audience-filter.js";
 import { bTierAnchors, readBackfill, readOccShards, type TimelineEntry } from "../fish/occurrence.js";
 import { blockTouchesTombstone, isTombstoneHit, loadTombstones, TOMBSTONE_MASK_TEXT, type TombstoneSet } from "../fish/tombstones.js";
 import type { HistoryRow, HistoryStoreReads } from "../storage/store.js";
@@ -46,7 +46,6 @@ const SLICE_MS = 20;
 const LOOKBACK_CHUNK_REFS = 32;
 const LEDGER_HASH_CAP_BYTES = 2 * 1024 * 1024;
 const DEFAULT_OWNER_LABELS = ["主人", "owner", "桌面", "desk"];
-const OWNER_ONLY_READERS = new Set(["fish", "owner", "cat"]);
 
 interface BridgedMemo {
     checkedUpToSeq: number;
@@ -360,7 +359,7 @@ function stripLeadingAcpRef(text: string): string {
 }
 
 function isGroupToken(tok: string): boolean {
-    return tok === "group" || tok.startsWith("group:") || tok.startsWith("qq:group:") || /:group(?::|$)/.test(tok);
+    return tok.startsWith("telegram:-") || tok === "group" || tok.startsWith("group:") || tok.startsWith("qq:group:") || /:group(?::|$)/.test(tok);
 }
 
 function labelHasGroupToken(label: string): boolean {
@@ -374,6 +373,7 @@ function isDeskToken(tok: string): boolean {
 function isRecognizedBridgeLane(lane: string): boolean {
     return (
         lane.startsWith("qq:") ||
+        lane.startsWith("telegram:") ||
         isGroupToken(lane) ||
         isDeskToken(lane) ||
         lane.startsWith("claude:") ||
@@ -386,16 +386,6 @@ function isRecognizedBridgeLane(lane: string): boolean {
 
 function effectiveOwnerLabels(compiled: ReturnType<typeof compileSettings>): Set<string> {
     return new Set([...DEFAULT_OWNER_LABELS, ...compiled.ownerLabels]);
-}
-
-function isOwnerOnlyLedgerReaders(readers: readonly string[]): boolean {
-    let hasOwner = false;
-    for (const raw of readers) {
-        const r = raw.trim();
-        if (!OWNER_ONLY_READERS.has(r)) return false;
-        if (r === "owner" || r === "cat") hasOwner = true;
-    }
-    return hasOwner;
 }
 
 function lookupLedgerReaders(ledger: ReadersLedgerIndex | null, row: HistoryRow): readonly string[] | null {
@@ -456,6 +446,7 @@ function inspectUserRowAudience(
     settings: SearchV2Settings,
     compiled: ReturnType<typeof compileSettings>,
     ownerLabels: ReadonlySet<string>,
+    hasReaderRecord = false,
 ): UserRowAudienceCheck {
     let hasBridgeSignal = false;
     let hasHeader = false;
@@ -472,6 +463,8 @@ function inspectUserRowAudience(
             allHeadersOwner = false;
             return;
         }
+        // The paired alias alone is plain text. The caller also checks the readers on this exact row.
+        if (lane === "telegram:owner" && hasReaderRecord) return;
         if (!isOwnerBridgeLaneAndLabel(lane, label, compiled, ownerLabels)) {
             allHeadersOwner = false;
         }
@@ -570,7 +563,7 @@ function rowIndicatesBridge(
     return inspectUserRowAudience(text, settings, compiled, ownerLabels).hasBridgeSignal;
 }
 
-function isOwnerVerifiedImSendText(rawArgsText: string, ownerIds: ReadonlySet<string>): boolean {
+function isOwnerVerifiedImSendText(rawArgsText: string, ownerIds: ReadonlySet<string>, ownerTurn: boolean): boolean {
     let chat = "";
     try {
         const args = JSON.parse(rawArgsText) as { chat?: unknown };
@@ -579,6 +572,7 @@ function isOwnerVerifiedImSendText(rawArgsText: string, ownerIds: ReadonlySet<st
         return false;
     }
     if (!chat || isGroupToken(chat)) return false;
+    if (chat === "telegram:owner") return ownerTurn;
     if (isDeskToken(chat)) return true;
     if (chat.startsWith("qq:private:")) {
         const uid = chat.slice("qq:private:".length).trim();
@@ -628,10 +622,11 @@ function stepRowVerification(
         return false;
     }
 
-    const ledgerReaders = lookupLedgerReaders(ledger, row);
+    const ledgerReaders = lookupLedgerReaders(ledger, row)
+        ?? (effRole === "user" ? ledger?.telegramReaders?.(text) : undefined) ?? null;
 
     if (effKind === "tool-call" && toolName === "im_send") {
-        const chatOk = isOwnerVerifiedImSendText(text, compiled.ownerIds);
+        const chatOk = isOwnerVerifiedImSendText(text, compiled.ownerIds, state.inOwnerTurn && state.turnHasUser);
         const ledgerOk = ledgerReaders === null || isOwnerOnlyLedgerReaders(ledgerReaders);
         const ov = chatOk && ledgerOk;
         state.lastImSendOwner = ov;
@@ -651,7 +646,7 @@ function stepRowVerification(
             state.turnTainted = false;
             state.sawAssistantSinceUser = false;
         }
-        const audCheck = inspectUserRowAudience(text, settings, compiled, ownerLabels);
+        const audCheck = inspectUserRowAudience(text, settings, compiled, ownerLabels, ledgerReaders !== null);
         let ov: boolean;
         if (msg && isGroupToken(msg.lane)) {
             ov = false;
@@ -678,7 +673,7 @@ function stepRowVerification(
     }
 
     if (ledgerReaders !== null) {
-        return isOwnerOnlyLedgerReaders(ledgerReaders);
+        return !state.turnTainted && isOwnerOnlyLedgerReaders(ledgerReaders);
     }
 
     return state.inOwnerTurn;
