@@ -154,6 +154,11 @@ export const LIVE_FILES = [
     // mkdtemp-isolated per test, so the zone band is irrelevant; the entry is
     // for the tripwire, like #5046/#4612.
     "tests/storage-backup-repair.test.ts",
+    // #5955/#7156: proxies, ports and kills are all simulated through injected
+    // deps; the only real child is one spawnSync'd node that exits at once, to
+    // get a guaranteed-dead pid. No ports, no servers, scratch XDG state, so
+    // the zone band is irrelevant; the entry is for the tripwire.
+    "tests/issue5955-wedged-same-lane-takeover.test.ts",
 ];
 
 /** Band width per live file: the zone ladder drifts +1 per EADDRINUSE retry;
