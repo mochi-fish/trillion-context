@@ -77,6 +77,7 @@ import { awaitDrain } from "./server/stream-io.js";
 import { incomingCoreMessages } from "./fork-adoption.js";
 import { BUILD_COMMIT } from "./version.js";
 import { FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER } from "./fish-request.js";
+import { PROMPT_LEDGER_CAPABILITY } from "./prompt-ledger.js";
 import { effectiveFishRuntime, wireRequestHasCompletedToolInTurn } from "./fish/runtime-state.js";
 import type { EmptyTurnPolicy } from "./config.js";
 import { withDecompressPaginationParams } from "./compress-tool.js";
@@ -1006,7 +1007,7 @@ export function handlePluginManifest(res: import("node:http").ServerResponse, co
         // (UPSTREAM_HOP_HEADERS) and files it in the local ledger, so clients
         // may stamp it on the loopback hop. Declaration only — the tools above
         // are byte-identical with or without it.
-        capabilities: { ...(externalSummary ? { externalSummary: { enabled: true, summaryOptional: true, submittedSummary: "hint", maxToolDurationMs: externalSummaryMaxToolDurationMs(config) } } : {}), fork: { protocolVersion: 2, acceptsProtocolVersions: [1, 2], endpoint: "/__bili/plugin/fork", snapshotEndpoint: "/__bili/plugin/snapshot" }, fishLedger: { features: [FISH_REQUEST_CAPABILITY], header: FISH_REQUEST_HEADER } },
+        capabilities: { ...(externalSummary ? { externalSummary: { enabled: true, summaryOptional: true, submittedSummary: "hint", maxToolDurationMs: externalSummaryMaxToolDurationMs(config) } } : {}), fork: { protocolVersion: 2, acceptsProtocolVersions: [1, 2], endpoint: "/__bili/plugin/fork", snapshotEndpoint: "/__bili/plugin/snapshot" }, fishLedger: { features: [FISH_REQUEST_CAPABILITY, PROMPT_LEDGER_CAPABILITY], header: FISH_REQUEST_HEADER } },
     }));
 }
 

@@ -27,6 +27,7 @@ import { apply, verifyAttachAndRecover, _resetRegisterForTest, _settleNativeForT
 import { __resetConversationRecallForTests } from "../src/agent/conversation-recall.ts";
 import { installNativeFetchIntercept, _resetForTest as resetIntercept, type NativeInterceptState } from "../src/agent/native-intercept.ts";
 import { fishClientStats } from "../src/fish-request.ts";
+import { promptLedgerHeaderOf } from "../src/prompt-ledger.ts";
 import { VERSION } from "../src/version.ts";
 import { PROJECT_URL_NOTE } from "../src/compress-tool.ts";
 import { closeServers } from "./server-close-guard.ts";
@@ -89,7 +90,7 @@ for (const [name, extra] of Object.entries(VARIANTS)) {
             );
             const now = JSON.parse(text) as Record<string, unknown> & { capabilities: Record<string, unknown> };
             const then = JSON.parse(base) as Record<string, unknown> & { capabilities: Record<string, unknown> };
-            assert.deepEqual(now.capabilities.fishLedger, { features: ["fish-request-header"], header: HEADER });
+            assert.deepEqual(now.capabilities.fishLedger, { features: ["fish-request-header", "prompt-ledger-header"], header: HEADER });
             delete now.capabilities.fishLedger;
             assert.deepEqual({ ...now, commit: null, version: null }, { ...then, commit: null, version: null }, "nothing else in the manifest moved");
         } finally {
@@ -102,10 +103,10 @@ for (const [name, extra] of Object.entries(VARIANTS)) {
 
 // ------------------------------------------------------------------ dsh-native gate
 
-interface MockProxy { origin: string; server: Server; declare: { on: boolean }; manifestFetches: number }
+interface MockProxy { origin: string; server: Server; declare: { on: boolean; prompt?: boolean }; manifestFetches: number }
 
 async function startMockProxy(declareOn: boolean): Promise<MockProxy> {
-    const declare = { on: declareOn };
+    const declare: { on: boolean; prompt?: boolean } = { on: declareOn, prompt: declareOn };
     const mock: MockProxy = { origin: "", server: undefined as unknown as Server, declare, manifestFetches: 0 };
     mock.server = createServer((req, res) => {
         const url = req.url ?? "";
@@ -115,7 +116,7 @@ async function startMockProxy(declareOn: boolean): Promise<MockProxy> {
             res.end(JSON.stringify({
                 version: VERSION,
                 tools: { anthropic: [{ name: "compress", description: "Compress a range of messages", input_schema: { type: "object", properties: { summary: { type: "string" } }, required: ["summary"] } }] },
-                capabilities: { fork: { protocolVersion: 2 }, ...(declare.on ? { fishLedger: { features: ["fish-request-header"], header: HEADER } } : {}) },
+                capabilities: { fork: { protocolVersion: 2 }, ...(declare.on ? { fishLedger: { features: ["fish-request-header", ...(declare.prompt ? ["prompt-ledger-header"] : [])], header: HEADER } } : {}) },
             }));
             return;
         }
@@ -246,6 +247,24 @@ test("declared capability: the rid from the WeakMap rides the loopback header", 
     });
 });
 
+test("prompt ledger: stamped from llm/stream when declared, absent on side calls and for a proxy that does not declare it", async () => {
+    const LEDGER = "x-bili-plugin-prompt-ledger";
+    const prompt = (names: string[], text: string) => ({ role: "system", content: [{ type: "text", text }], source: { kind: "system-prompt", sections: names.map((name) => ({ name })) } });
+    const messages = [prompt(["a", "b"], "head"), { role: "user", content: [{ type: "text", text: "hi" }] }, prompt(["a"], "a2"), prompt(["b"], "b2")];
+    const dispatch = { sessionId: "session-fictional-c", messages };
+    await withNative(true, async ({ mock, events }) => {
+        await stampUntilTagged(events, "fq-c-p-1");
+        assert.equal((await stampOnce(events, dispatch))[LEDGER], promptLedgerHeaderOf(messages));
+        assert.equal((await stampOnce(events, { sessionId: "session-fictional-c", messages: [messages[1]] }))[LEDGER], undefined, "no system prompt in the request");
+        // A build that knows the request id but would forward the ledger upstream.
+        mock.declare.prompt = false;
+        await verifyAttachAndRecover(mock.origin);
+        const h = await stampUntilTagged(events, "fq-c-p-2");
+        assert.equal(h[HEADER], "fq-c-p-2");
+        assert.equal((await stampOnce(events, dispatch))[LEDGER], undefined);
+    });
+});
+
 test("undeclared capability (an older proxy build): no header, counted", async () => {
     await withNative(false, async ({ events }) => {
         const before = { ...fishClientStats() };
@@ -319,7 +338,7 @@ test("recovery retry: headers computed for the dead origin lose the rid unless t
         const state: NativeInterceptState = {
             origin: dead,
             ready: Promise.resolve(dead),
-            headersFor: () => ({ "x-bili-plugin": "dsh", [HEADER]: "fq-c-e-1" }),
+            headersFor: () => ({ "x-bili-plugin": "dsh", [HEADER]: "fq-c-e-1", "x-bili-plugin-prompt-ledger": "1.abcdef." }),
             respawn: async () => fresh,
             // the dead origin was register.base when the first send went out (the gate held there)
             fishHeaderValidFor: (o) => o === dead || (validForFresh && o === fresh),
@@ -343,6 +362,7 @@ test("recovery retry: headers computed for the dead origin lose the rid unless t
             assert.equal(fishClientStats().stripped, before);
         } else {
             assert.equal(retry.headers[HEADER], undefined, "the rid must not ride to an unproven origin");
+            assert.equal(retry.headers["x-bili-plugin-prompt-ledger"], undefined, "nor the prompt ledger");
             assert.equal(fishClientStats().stripped, before + 1);
         }
     }

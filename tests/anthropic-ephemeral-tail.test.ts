@@ -9,6 +9,7 @@ import { loadOptions } from "../src/config.js";
 import { createAnthropicAdapter } from "../src/loop/adapter-anthropic.js";
 import { prepareAnthropic } from "../src/server/prepare-anthropic.js";
 import { createSession } from "../src/session.js";
+import { dropRetrievals, renderRetrievalNotes, snapshotRetrievalNotes } from "../src/store.js";
 
 const trailingSystems: AnthropicWireMessage[] = [
     { role: "system", content: [{ type: "text", text: "Keep the current instructions." }] },
@@ -35,16 +36,18 @@ function assertTail(messages: AnthropicWireMessage[], note: string): void {
     assert.match(JSON.stringify(messages[2].content), /"tool_use_id":"toolu_sample"/);
 }
 
-test("the proxy status note stays before a trailing system run on the main request", async () => {
-    const note = "[ACP status fixture]";
+test("the undelivered-retrieval note stays before a trailing system run on the main request", async () => {
     const core = createCore();
+    const session = createSession("ephemeral-system-tail");
+    session.metadata.ccrUndelivered = [{ ref: "d_fixture", queuedAt: Date.now() }];
+    dropRetrievals(session, ["d_fixture"], "test drop");
+    const note = renderRetrievalNotes(snapshotRetrievalNotes(session));
+    assert.ok(note, "the fixture session carries a pending note");
     const opts = loadOptions({});
     const socket = new Socket();
     try {
-        const prepared = await prepareAnthropic(request(), new IncomingMessage(socket), opts, {
-            ...core, processTurn(input) { return { ...core.processTurn(input), statusLine: note }; },
-        }, opts.kernelConfig, resolveCompressPrompts({}), resolveCompressSurface({}), () => {},
-        createSession("ephemeral-system-tail"), false, "http://127.0.0.1", undefined, false);
+        const prepared = await prepareAnthropic(request(), new IncomingMessage(socket), opts, core, opts.kernelConfig, resolveCompressPrompts({}), resolveCompressSurface({}), () => {},
+        session, false, "http://127.0.0.1", undefined, false);
         assertTail(JSON.parse(prepared.body.toString()).messages, note);
     } finally {
         socket.destroy();

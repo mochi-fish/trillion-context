@@ -58,7 +58,10 @@ test("batch refusal reason distinguishes a split tool turn from a short summary"
     ctx.messages[3] = { ...ctx.messages[3]!, role: "tool", contentType: "tool-result", toolName: "example", toolCallId: "c" };
     const split = request(ctx, "m00002", "m00004");
     assert.match(split.text, /protected-zone boundary/);
-    assert.equal(split.reason, "gate:protected-zone");
+    // Upstream #7596: a range the integrity gate empties is a no-op now, so it
+    // cannot reject its batch siblings; the receipt still names the boundary.
+    assert.equal(split.reason, "noop");
+    assert.equal(split.outcome, "applied");
 
     const short = request(makeCtx(5, 2), "m00001", "m00002", "short");
     assert.match(short.text, /summary-length validation/);

@@ -18,6 +18,8 @@
  *   bili acp-cache diff <dir>     attribute cache breaks from ACP_DUMP_BODY dumps
  *   bili sessions ls|rm|archive|restore [id]   manage persisted sessions
  *   bili storage gc [--days N]    run the storage sweep now (--dry-run plans only)
+ *   trillion storage backup [--keep N]             consistent index.db snapshot (+retention)
+ *   trillion storage repair [--from <backup.db>]   restore from backup / salvage no-backup
  *   bili pack install <spec>      install a custom compress prompt pack from npm (#5319)
  *   bili test pi                  non-polluting pi smoke test
  *   bili --version
@@ -47,6 +49,7 @@ import { PLUGIN_AGENTS, isPluginAgent, pluginInstall, pluginRemove, pluginStatus
 import { runLaunch, runTestPi, isLaunchClient, type ClientName } from "./launcher.js";
 import { exportSession } from "./export.js";
 import { runSessionsCommand, runStorageGcCommand } from "./storage-maintenance.js";
+import { runStorageBackupCommand, runStorageRepairCommand } from "./storage-backup-repair.js";
 import { installPackFromNpm, removePackFile } from "./pack-install.js";
 import { listResolvedPacks } from "./compress-settings.js";
 import { renderJson, renderText, runDiff } from "./acp-cache-diff.js";
@@ -108,6 +111,13 @@ Usage:
                                     release unreferenced content, shrink index.db
                                     (--days N overrides the age; --vacuum full|incremental;
                                     prints the sweep plan first, --dry-run stops there)
+  trillion storage backup          online-consistent index.db snapshot into <sessions>/backups/
+                                    (VACUUM INTO; verified with quick_check; --keep N retention,
+                                    default 3) — safe while the proxy runs
+  trillion storage repair [--from f.db] restore a proven index.db from a backup (verified,
+                                    broken file quarantined in place), or WITHOUT --from
+                                    salvage the corrupt file row-by-row into a fresh schema
+                                    (requires the proxy stopped)
   trillion pack install <npm-spec>  npm-install a custom compress prompt pack
   trillion pack list / remove <name>  list resolvable packs / delete a local pack file
                                    (--project targets ./.trillion-context/packs/ instead;
@@ -235,6 +245,9 @@ type Parsed = {
     storageDays?: number;
     storageVacuum?: "full" | "incremental";
     storageDryRun?: boolean;
+    storageSub?: "gc" | "backup" | "repair";
+    storageKeep?: number;
+    storageFrom?: string;
     jsonOutput?: boolean;
     doctorJson?: boolean;
     doctorFix?: boolean;
@@ -272,6 +285,9 @@ export function parseArgs(argv: string[]): Parsed {
     let storageDays: number | undefined;
     let storageVacuum: Parsed["storageVacuum"];
     let storageDryRun = false;
+    let storageSub: Parsed["storageSub"];
+    let storageKeep: number | undefined;
+    let storageFrom: string | undefined;
     let jsonOutput = false;
     let doctorJson = false;
     let doctorFix = false;
@@ -410,6 +426,29 @@ export function parseArgs(argv: string[]): Parsed {
                     process.exit(2);
                 }
                 storageVacuum = val as "full" | "incremental";
+                break;
+            }
+            case "--keep": {
+                const val = argv[++i];
+                if (val === undefined) {
+                    console.error(`trillion: ${a} requires a value`);
+                    process.exit(2);
+                }
+                const n = Number(val);
+                if (!Number.isInteger(n) || n < 1) {
+                    console.error(`trillion: --keep expects a positive integer (got "${val}")`);
+                    process.exit(2);
+                }
+                storageKeep = n;
+                break;
+            }
+            case "--from": {
+                const val = argv[++i];
+                if (val === undefined) {
+                    console.error(`trillion: ${a} requires a value (<backup.db>)`);
+                    process.exit(2);
+                }
+                storageFrom = val;
                 break;
             }
             case "--no-log":
@@ -565,10 +604,15 @@ export function parseArgs(argv: string[]): Parsed {
             packSpec = arg;
         } else if (cmd === "storage") {
             command = "storage";
-            if (positional[1] !== "gc") {
-                console.error(`trillion storage: unknown action "${positional[1] ?? ""}" (try "trillion storage gc")`);
+            const sub = positional[1];
+            // A bare `bili storage` stays an error (the existing contract,
+            // pinned by cli-parseargs): gc archives real sessions, so no
+            // action may be the silent default.
+            if (sub !== "gc" && sub !== "backup" && sub !== "repair") {
+                console.error(`trillion storage: unknown action "${sub ?? ""}" (try "trillion storage gc|backup|repair")`);
                 process.exit(2);
             }
+            storageSub = sub as Parsed["storageSub"];
         } else {
             console.error(`trillion: unknown command "${cmd}" (try "trillion --help")`);
             process.exit(2);
@@ -601,7 +645,7 @@ export function parseArgs(argv: string[]): Parsed {
         }
     }
 
-    return { command, client, clientArgs, mitmDomains, overrides, exportSelector, exportOutput, exportFull, exportJsonl, registerConversationId, pluginAction, pluginAgent, pluginWithMcp, acpCacheDir, acpCacheLog, acpCacheNoLog, acpCacheSession, sessionsSub, sessionsTarget, sessionsNoVacuum, sessionsApply, sessionsRestoreTarget, storageDays, storageVacuum, storageDryRun, jsonOutput, doctorJson, doctorFix, packAction, packSpec, packProject, packForce };
+    return { command, client, clientArgs, mitmDomains, overrides, exportSelector, exportOutput, exportFull, exportJsonl, registerConversationId, pluginAction, pluginAgent, pluginWithMcp, acpCacheDir, acpCacheLog, acpCacheNoLog, acpCacheSession, sessionsSub, sessionsTarget, sessionsNoVacuum, sessionsApply, sessionsRestoreTarget, storageDays, storageVacuum, storageDryRun, storageSub, storageKeep, storageFrom, jsonOutput, doctorJson, doctorFix, packAction, packSpec, packProject, packForce };
 }
 
 export async function main(): Promise<void> {
@@ -614,7 +658,7 @@ export async function main(): Promise<void> {
         if (r.code !== 0) process.exit(r.code);
         return;
     }
-    const { command, client, clientArgs, mitmDomains, overrides, exportSelector, exportOutput, exportFull, exportJsonl, registerConversationId, pluginAction, pluginAgent, pluginWithMcp, acpCacheDir, acpCacheLog, acpCacheNoLog, acpCacheSession, sessionsSub, sessionsTarget, sessionsNoVacuum, sessionsApply, sessionsRestoreTarget, storageDays, storageVacuum, storageDryRun, jsonOutput, doctorJson, doctorFix, packAction, packSpec, packProject, packForce } = parseArgs(rawArgv);
+    const { command, client, clientArgs, mitmDomains, overrides, exportSelector, exportOutput, exportFull, exportJsonl, registerConversationId, pluginAction, pluginAgent, pluginWithMcp, acpCacheDir, acpCacheLog, acpCacheNoLog, acpCacheSession, sessionsSub, sessionsTarget, sessionsNoVacuum, sessionsApply, sessionsRestoreTarget, storageDays, storageVacuum, storageDryRun, storageSub, storageKeep, storageFrom, jsonOutput, doctorJson, doctorFix, packAction, packSpec, packProject, packForce } = parseArgs(rawArgv);
     if (command === "help") {
         process.stdout.write(HELP);
         return;
@@ -767,7 +811,11 @@ export async function main(): Promise<void> {
         try {
             const r = command === "sessions"
                 ? await runSessionsCommand({ sub: sessionsSub!, target: sessionsTarget, json: jsonOutput, noVacuum: sessionsNoVacuum, apply: sessionsApply, restoreTarget: sessionsRestoreTarget })
-                : await runStorageGcCommand({ days: storageDays, vacuum: storageVacuum, dryRun: storageDryRun, json: jsonOutput });
+                : storageSub === "backup"
+                    ? await runStorageBackupCommand({ keep: storageKeep, json: jsonOutput })
+                    : storageSub === "repair"
+                        ? await runStorageRepairCommand({ from: storageFrom, json: jsonOutput })
+                        : await runStorageGcCommand({ days: storageDays, vacuum: storageVacuum, dryRun: storageDryRun, json: jsonOutput });
             process.stdout.write(r.text);
             if (r.code !== 0) process.exit(r.code);
         } catch (error) {
