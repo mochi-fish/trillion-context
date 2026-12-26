@@ -30,15 +30,19 @@ export function imSendEvidence(
         } catch {
             continue;
         }
-        const text = args?.text_zh_cn ?? args?.text;
-        if (typeof text !== "string" || !text || typeof args.chat !== "string" || !args.chat || args.forward) continue;
+        const input = args?.text_zh_cn ?? args?.text;
+        if (typeof input !== "string" || typeof args.chat !== "string" || !args.chat || args.forward) continue;
         if (args.text && args.text_zh_cn && args.text !== args.text_zh_cn) continue;
-        if (isTombstoneHit(tombstones, { text })) continue;
-        const prefix = `已发到 ${args.chat}。`;
+        // The first bridge accepted only chat/text, trimmed the body and stopped at the address.
+        const delivery = `已发到 ${args.chat}`;
+        const legacy = ack.text === delivery && Object.keys(args).every(key => key === "chat" || key === "text");
+        const text = legacy ? input.trim() : input;
+        if (!text || isTombstoneHit(tombstones, { text })) continue;
+        const prefix = `${delivery}。`;
         let status: ImSendEvidence["status"];
-        if (ack.text.startsWith(prefix)) {
+        if (legacy || ack.text.startsWith(prefix)) {
             // A replier can send different words after this prefix.
-            const suffix = ack.text.slice(prefix.length).replace(/^分成 \d+ 条发的。/u, "");
+            const suffix = legacy ? "" : ack.text.slice(prefix.length).replace(/^分成 \d+ 条发的。/u, "");
             // Older bridge releases appended one of these fixed stop hints.
             if (suffix && suffix !== "想配张表情包就接着发；没别的要发就停，不用再写什么。" && suffix !== "说完了就直接停，不用再写什么。") continue;
             status = "sent";
