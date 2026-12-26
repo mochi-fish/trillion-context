@@ -21,7 +21,7 @@ import { breakerRescueGrant, compressBreakerArmed, withBreakerRescueSuffix } fro
 import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds, detectUnannouncedHistoryRewrite, foldCoverage, markCompactionBoundary, markDirty, markNativeCompactionBoundary, reconcileNativeCompactionBoundary, REWRITE_MIN_INCOMING_TOTAL, snapshotMessages, type PendingRetrieval, type Session } from "../session.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
-import { landDshArchive } from "../dsh-archive.js";
+import { landDshArchive, withoutDshArchived } from "../dsh-archive.js";
 import { ABSORB_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL, RULE_TOOL, absorbToolsFor, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withSummaryBudgetNote } from "../compress-tool.js";
 import { applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
 import { adoptContentStore, ccrEnabled, ccrLoopConfig, contentStoreOf, dropRetrievals, imageRescaleToolArmed, pruneExpiredRetrievals, reconcileReloadedRetrievals, renderRetrievalNotes, retrieveToolName, snapshotPendingRetrievals, snapshotRetrievalNotes } from "../store.js";
@@ -353,7 +353,7 @@ export async function prepareAnthropic(
         const anthropicTitleGen = typeof parsed.max_tokens === "number" && parsed.max_tokens <= 200;
         let dshRebased = archive?.landed === true;
         if (!anthropicTitleGen && laneDecisions.profile.compactsClientSide && session.state.blocks.some((b) => b.active)) {
-            const coveredBeforeDshCompact = coveredRealHistoryIds(session.state.blocks); // #2627: same real-history caliber
+            const coveredBeforeDshCompact = withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs); // #2627: same real-history caliber
             const dshGap = foldCoverage(coveredBeforeDshCompact, msgs.map((m) => m.id));
             if (dshGap && (carriesDshLocalCompactionSummary(msgs) || carriesTrillionSnapshotCheckpoint(msgs))) {
                 const missing = dshGap.expected - dshGap.matched;
@@ -377,7 +377,7 @@ export async function prepareAnthropic(
         // #1195: pre-turn snapshot of the fold's covered ids — syncBlocks inside
         // processTurn may deactivate fully-drifted blocks, erasing them.
         const foldCoveredBefore = session.stats.pendingFoldUsage === true
-            ? coveredRealHistoryIds(session.state.blocks)
+            ? withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs)
             : null;
         // #3222: BEFORE processTurn — its hide-compress-calls node removes
         // inactive call+result pairs inside, which would strip the anchors

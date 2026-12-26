@@ -93,6 +93,16 @@ export function dshArchivedMessages(metadata: Record<string, unknown> | undefine
     return out;
 }
 
+/** Drops from `ids` (what the active folds cover) the messages an archive took
+ *  off the wire. A fold that reaches past the cut stays active with the rest
+ *  of its messages; the archived ones are not missing, they are not expected. */
+export function withoutDshArchived(ids: Set<string>, session: Session, msgs: readonly CoreMessage[]): Set<string> {
+    if (ids.size > 0 && session.metadata?.[DSH_ARCHIVES_KEY] !== undefined && carriesDshArchive(session.id, msgs)) {
+        for (const id of dshArchivedMessages(session.metadata, session.state.blocks).keys()) ids.delete(id);
+    }
+    return ids;
+}
+
 /** Block ids and body of one of OUR checkpoints for this session, or null. */
 function parseCheckpoint(text: string, sessionId: string): { blockIds: string[]; body: string } | null {
     const at = text.indexOf(SNAPSHOT_TAG_PREFIX);
@@ -124,7 +134,7 @@ export function carriesDshArchive(sessionId: string, msgs: readonly CoreMessage[
 
 type DshArchivePlan =
     | { ok: true; anchorCallId: string; text: string; blocks: string[]; tokens: number }
-    /** `at`: the unfolded message that stopped the archive, if one did. */
+    /** `at`: the unfolded message that stopped the archive, if one did, and why. */
     | { ok: false; reason: "no-view" | "nothing-folded" | "no-safe-cut"; at?: string };
 
 /** Plan an archive from the last request this session made.
@@ -133,7 +143,9 @@ type DshArchivePlan =
  *  model no longer sees as an original: folded messages, messages the pipeline
  *  hides, dsh's system prompt and runtime context (dsh sends both again after
  *  a compaction), an earlier checkpoint. Few enough messages left between two
- *  folds are copied word for word. The cut is always right after a tool result
+ *  folds are copied word for word. Folds overlap and nest freely, so one may
+ *  reach past the cut: it is not part of the checkpoint and goes on folding
+ *  the messages that stay. The cut is always right after a tool result
  *  with no open tool call, because the tool call id is the one name both dsh
  *  and this process have for that place. */
 export function planDshArchive(session: Session): DshArchivePlan {
@@ -142,7 +154,6 @@ export function planDshArchive(session: Session): DshArchivePlan {
     const active = session.state.blocks.filter((b) => b.active);
     if (active.length === 0) return { ok: false, reason: "nothing-folded" };
     const original = view.original;
-    // Neighbouring folds can share messages; such blocks are archived together.
     const blocksOf = new Map<string, (typeof active)[number][]>();
     for (const b of active) for (const id of b.effectiveMessageIds) blocksOf.set(id, [...(blocksOf.get(id) ?? []), b]);
     const lastIndex = new Map<string, number>();
@@ -167,26 +178,28 @@ export function planDshArchive(session: Session): DshArchivePlan {
         }
     }
 
-    const pieces: string[] = [];
-    const blocks: string[] = [];
+    /** `last`: where the fold a piece summarises ends; copies have none. */
+    const pieces: { text: string; last?: number }[] = [];
+    const folds = new Map<string, number>();
+    const earlierBlocks: string[] = [];
     let pairedUntil = -1;
     let rawChars = 0;
     let rawPending = false;
     let cutSinceFold = false;
-    let reach = -1;
+    let firstEnd = Infinity;
     let stoppedAt: string | undefined;
-    let best: { index: number; callId: string; pieces: number; blocks: number } | null = null;
+    let best: { index: number; callId: string; pieces: number } | null = null;
     for (let i = 0; i < original.length; i++) {
         const m = original[i]!;
         pairedUntil = Math.max(pairedUntil, answeredAt.get(i) ?? -1);
         const covering = blocksOf.get(m.id);
         if (covering) {
             for (const block of covering) {
-                if (!blocks.includes(block.blockId)) {
-                    blocks.push(block.blockId);
-                    pieces.push(`[${block.blockId}] ${renderForgedSummary(block)}`);
-                }
-                reach = Math.max(reach, lastIndex.get(block.blockId)!);
+                if (folds.has(block.blockId)) continue;
+                const last = lastIndex.get(block.blockId)!;
+                folds.set(block.blockId, last);
+                firstEnd = Math.min(firstEnd, last);
+                pieces.push({ text: `[${block.blockId}] ${renderForgedSummary(block)}`, last });
             }
             rawPending = false;
             cutSinceFold = false;
@@ -194,41 +207,42 @@ export function planDshArchive(session: Session): DshArchivePlan {
             const text = m.text ?? "";
             const earlier = m.role === "user" && m.contentType === "text" ? parseCheckpoint(text, session.id) : null;
             if (earlier) {
-                blocks.push(...earlier.blockIds.filter((id) => !blocks.includes(id)));
-                if (earlier.body !== "") pieces.push(earlier.body);
+                earlierBlocks.push(...earlier.blockIds.filter((id) => !earlierBlocks.includes(id)));
+                if (earlier.body !== "") pieces.push({ text: earlier.body });
             } else {
                 if (text.trim() === "" && m.contentType === "text") continue;
                 rawChars += text.length;
                 const ref = session.state.messageRefs.byRaw[m.id];
-                if (rawChars > RAW_COPY_MAX_CHARS || IMAGE_HINT_RE.test(text)) {
-                    stoppedAt = ref;
+                const image = IMAGE_HINT_RE.test(text);
+                if (image || rawChars > RAW_COPY_MAX_CHARS) {
+                    stoppedAt = `${ref ?? "?"} (${i + 1} of ${original.length}: ${image ? "unfolded image" : "too much unfolded text"})`;
                     break;
                 }
                 const what = m.contentType === "text" ? m.role : `${m.contentType}${m.toolName ? ` ${m.toolName}` : ""}`;
-                pieces.push(`[${ref ? `${ref} ` : ""}${what}]\n${text}`);
+                pieces.push({ text: `[${ref ? `${ref} ` : ""}${what}]\n${text}` });
                 rawPending = true;
             }
         }
         // After a fold, the first possible cut is enough: going on would only copy the live tail.
-        if ((rawPending && cutSinceFold) || pairedUntil > i || reach > i || blocks.length === 0) continue;
+        if ((rawPending && cutSinceFold) || pairedUntil > i || firstEnd > i) continue;
         if (m.contentType !== "tool-result" || !m.toolCallId || callUses.get(m.toolCallId) !== 1) continue;
-        best = { index: i, callId: m.toolCallId, pieces: pieces.length, blocks: blocks.length };
+        best = { index: i, callId: m.toolCallId, pieces: pieces.length };
         cutSinceFold = true;
     }
     if (best === null) return { ok: false, reason: "no-safe-cut", ...(stoppedAt === undefined ? {} : { at: stoppedAt }) };
-    const archived = blocks.slice(0, best.blocks);
-    if (!archived.some((id) => active.some((b) => b.blockId === id))) return { ok: false, reason: "nothing-folded" };
+    const cut = best.index;
+    const archived = [...earlierBlocks, ...[...folds].filter(([id, last]) => last <= cut && !earlierBlocks.includes(id)).map(([id]) => id)];
     const inBlocks = new Set(session.state.blocks.filter((b) => archived.includes(b.blockId)).flatMap((b) => b.effectiveMessageIds));
     const plan: Omit<DshArchive, "at"> & { after: string[] } = {
         blocks: archived,
-        extra: original.slice(0, best.index + 1).map((m) => m.id).filter((id) => !inBlocks.has(id)),
+        extra: original.slice(0, cut + 1).map((m) => m.id).filter((id) => !inBlocks.has(id)),
         after: leadingCheckpoint(session.id, original)?.blockIds ?? [],
     };
     session.metadata[DSH_ARCHIVE_PLAN_KEY] = plan;
     markDirty(session);
     const seq = Object.keys(session.state.messageRefs.byRaw).length;
     const header = `${SNAPSHOT_TAG_PREFIX}conv="${session.id}" seq="${seq}" blocks="${archived.join("+")}" />`;
-    return { ok: true, anchorCallId: best.callId, text: [header, ...pieces.slice(0, best.pieces)].join("\n\n"), blocks: archived, tokens: original.slice(0, best.index + 1).reduce((sum, m) => sum + countMessageTokens(m), 0) };
+    return { ok: true, anchorCallId: best.callId, text: [header, ...pieces.slice(0, best.pieces).filter((p) => (p.last ?? -1) <= cut).map((p) => p.text)].join("\n\n"), blocks: archived, tokens: original.slice(0, cut + 1).reduce((sum, m) => sum + countMessageTokens(m), 0) };
 }
 
 const REPEAT_ID_RE = /^(h_[0-9a-f]{16})(?:_(\d+))?(#.*)?$/;

@@ -21,7 +21,7 @@ import { breakerRescueGrant, compressBreakerArmed, withBreakerRescueSuffix } fro
 import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds, foldCoverage, markDirty, markNativeCompactionBoundary, reconcileNativeCompactionBoundary, REWRITE_MIN_INCOMING_TOTAL, snapshotMessages, type Session } from "../session.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
-import { landDshArchive } from "../dsh-archive.js";
+import { landDshArchive, withoutDshArchived } from "../dsh-archive.js";
 import { recordConflict } from "../conflict-watch.js";
 import { ABSORB_TOOL_NAME, TRILLION_ACP_READONLY_TOOLS_RESPONSES, TRILLION_ACP_READONLY_TOOLS_RESPONSES_NO_RANGE, TRILLION_ACP_TOOLS_RESPONSES, TRILLION_ACP_TOOLS_RESPONSES_NO_RANGE, READ_ORIGINAL_IMAGE_TOOL_RESPONSES, RULE_TOOL_RESPONSES, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressHybridSystemPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
@@ -301,7 +301,7 @@ export async function prepareResponses(
         const codexLane = !isCompactionTrigger && isCodexHost(req.headers);
         const dshLane = !isCompactionTrigger && laneDecisions.profile.compactsClientSide; // #3417 registry property (dsh native compaction, #2432)
         if ((codexLane || dshLane) && session.state.blocks.some((b) => b.active)) {
-            const coveredBeforeLocalCompact = coveredRealHistoryIds(session.state.blocks);
+            const coveredBeforeLocalCompact = withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs);
             const localGap = foldCoverage(coveredBeforeLocalCompact, msgs.map((m) => m.id));
             // #2621: pre-turn ref map for the dsh novelty gate — a freshly-landed
             // checkpoint is a NEW id; historical quotes/replays hit old ids.
@@ -350,7 +350,7 @@ reconcileFoldCoverage(session, msgs, { mode: foldMode, sessionId, log, markerStr
         // #1195: pre-turn snapshot of the fold's covered ids — syncBlocks inside
         // processTurn may deactivate fully-drifted blocks, erasing them.
         const foldCoveredBefore = session.stats.pendingFoldUsage === true
-            ? coveredRealHistoryIds(session.state.blocks)
+            ? withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs)
             : null;
         // #3222: BEFORE processTurn — its hide-compress-calls node removes
         // inactive call+result pairs inside, which would strip the anchors

@@ -339,6 +339,48 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
     });
 }
 
+for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
+    test(`${wire}: a fold that reaches past the cut goes on folding what stays`, async () => {
+        await withHarness(wire, async (h) => {
+            const steps = work(0, 30);
+            steps[42] = { user: `[image 1] ${filler("ask14x")}` };
+            await h.send(steps);
+            await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            await fold(h, steps, "ask5x", "result17x", "SUMMARY-TWO of the later work");
+            await h.send(steps);
+            // the kernel never folds images: this one stays visible in the middle of b2
+            const b2 = h.session().state.blocks[1]!;
+            const image = h.session().transient!.pluginMessages!.original.find((m) => m.text?.startsWith("[image 1]"))!.id;
+            for (const key of ["effectiveMessageIds", "directMessageIds"] as const) b2[key] = b2[key].filter((id) => id !== image);
+            await h.send(steps);
+
+            const { json: plan } = await h.post("archive", {});
+            assert.deepEqual([plan.ok, plan.blocks, plan.anchorCallId], [true, ["b1"], "call_13"], JSON.stringify(plan));
+            assert.ok(!String(plan.text).includes("SUMMARY-TWO"));
+            const after = applyPlan(steps, plan);
+            for (const more of [[], [{ user: filler("later1x") }], [{ user: filler("later2x") }]]) {
+                after.push(...more);
+                const sent = await h.send(after);
+                assert.equal(sent.split("[Compressed conversation section]").length - 1, 1, "only the archived one moved into the checkpoint");
+                assert.ok(sent.includes("SUMMARY-ONE") && sent.includes("SUMMARY-TWO") && sent.includes("[image 1]"));
+                assert.ok(!sent.includes("result8x-detail") && !sent.includes("result15x-detail"));
+                const s = h.session();
+                assert.deepEqual(s.state.blocks.map((b) => b.active), [false, true]);
+                assert.deepEqual([s.metadata.compactionBoundary, s.metadata.conflictEvents], [undefined, undefined]);
+            }
+            const opened = await open(h, "b2");
+            assert.ok(opened.includes("result8x-detail") && opened.includes("result15x-detail"), "b2 still opens as a whole");
+            const found = await h.post("tool", { tool: "search_context", args: { query: "result8x" } });
+            assert.ok(String(found.json.result).includes("result8x"));
+            const reads = getStore().unifiedHistoryReads()!;
+            const ep = parseExpandRequest({ audience: "owner", conversationId: h.session().id, ref: { start: "m00033", end: "m00034" } });
+            assert.ok(ep.ok);
+            assert.match(JSON.stringify(await expandHistory(storeHistorySource(reads, { scope: "test" }), ep.value)), /x-detail/);
+        });
+    });
+}
+
 test("the history API reads tens of thousands of archived messages without scanning them against each other", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "dsh-archive-rows-"));
     const store = UnifiedStore.open(path.join(dir, "index.db"));
@@ -414,7 +456,9 @@ test("no plan: nothing folded, authored compaction off, or too much unfolded tex
         assert.deepEqual((await h.post("archive", {})).json, { ok: false, reason: "nothing-folded" });
         await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
         await h.send(steps);
-        assert.deepEqual((await h.post("archive", {})).json, { ok: false, reason: "no-safe-cut", at: "m00001" });
+        const { json } = await h.post("archive", {});
+        assert.deepEqual([json.ok, json.reason], [false, "no-safe-cut"]);
+        assert.match(String(json.at), /^m00001 \(\d+ of \d+: too much unfolded text\)$/);
         const view = h.session().transient!.pluginMessages!;
         view.original.find((m) => m.text?.includes("BIGx"))!.text = "short";
         assert.equal(planDshArchive(h.session()).ok, true);

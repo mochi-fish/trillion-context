@@ -140,7 +140,7 @@ import { reapDestroyedSubstrate, type Session } from "./session.js";
 import { coveredRealHistoryIds, isResponsesTurnSeparatorId } from "./session.js";
 import { dshNativeCompactionWitness, recordConflict } from "./conflict-watch.js";
 import { dshCarrierRawMarkers, oneShotCarrierPaths } from "./durable-message-guards.js";
-import { carriesDshArchive, dshArchivedBlockIds } from "./dsh-archive.js";
+import { carriesDshArchive, dshArchivedBlockIds, withoutDshArchived } from "./dsh-archive.js";
 import { log as loggerLog } from "./logger.js";
 
 type FoldReconcileMode = "off" | "warn" | "repair";
@@ -1723,7 +1723,7 @@ export function reconcileFoldCoverage(session: Session, msgs: CoreMessage[], opt
     // see recoveryCandidateIds for what is excluded and why. activeCovered keeps
     // the active-only caliber intact (a separate object, never mutated) so the
     // #5715 surviving-majority test below can run on live substrate alone.
-    const activeCovered = coveredIdsOf(blocks);
+    const activeCovered = withoutDshArchived(coveredIdsOf(blocks), session, msgs);
     const covered = new Set(activeCovered);
     for (const id of recoveryCandidateIds(blocks, carriesDshArchive(session.id, msgs) ? dshArchivedBlockIds(session.metadata, session.state?.blocks ?? []) : NOTHING_ARCHIVED)) covered.add(id);
     if (covered.size === 0) {
