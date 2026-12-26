@@ -1726,6 +1726,8 @@ export function reconcileFoldCoverage(session: Session, msgs: CoreMessage[], opt
     const activeCovered = withoutDshArchived(coveredIdsOf(blocks), session, msgs);
     const covered = new Set(activeCovered);
     for (const id of recoveryCandidateIds(blocks, carriesDshArchive(session.id, msgs) ? dshArchivedBlockIds(session.metadata, session.state?.blocks ?? []) : NOTHING_ARCHIVED)) covered.add(id);
+    // Again for the older folds merged into one that reaches past an archive's cut.
+    withoutDshArchived(covered, session, msgs);
     if (covered.size === 0) {
         resetFoldDriftState(session);
         return { kind: "noop", missing: 0, claims: 0, byPos: 0, byTool: 0, byTwin: 0, bySim: 0, byOrder: 0, byNorm: 0, byTurn: 0, byImage: 0, byShape: 0, reaped: 0, unmatched: 0, expectedRetired: 0 };

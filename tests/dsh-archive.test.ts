@@ -16,10 +16,11 @@ import path from "node:path";
 
 process.env.NODE_ENV = "test";
 
-import { defaultConfig } from "acp-kernel";
+import { defaultConfig, type CoreMessage } from "acp-kernel";
 import type { ProxyOptions } from "../src/config.ts";
 import { DSH_ARCHIVES_KEY, planDshArchive } from "../src/dsh-archive.ts";
 import { archiveSpan, createDshArchiver } from "../src/agent/dsh-archive.ts";
+import { reconcileFoldCoverage } from "../src/fold-reconcile.ts";
 import { storeHistorySource } from "../src/history/store-source.ts";
 import { expandHistory, parseExpandRequest, parseSearchRequest, searchHistory } from "../src/history/core.ts";
 import { SessionStore, _setStoreForTest, getStore } from "../src/persist.ts";
@@ -347,14 +348,18 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
             await h.send(steps);
             await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
             await h.send(steps);
-            await fold(h, steps, "ask5x", "result17x", "SUMMARY-TWO of the later work");
+            await fold(h, steps, "ask5x", "result9x", "SUMMARY-SMALL of some later work");
             await h.send(steps);
-            // the kernel never folds images: this one stays visible in the middle of b2
-            const b2 = h.session().state.blocks[1]!;
+            await fold(h, steps, "ask5x", "result17x", "SUMMARY-TWO of the later work"); // merges b2
+            await h.send(steps);
+            assert.deepEqual(h.session().state.blocks.map((b) => [b.blockId, b.active, b.directBlockIds]), [["b1", true, []], ["b2", false, []], ["b3", true, ["b2"]]]);
+            // the kernel never folds images: this one stays visible in the middle of b3
+            const b3 = h.session().state.blocks[2]!;
             const image = h.session().transient!.pluginMessages!.original.find((m) => m.text?.startsWith("[image 1]"))!.id;
-            for (const key of ["effectiveMessageIds", "directMessageIds"] as const) b2[key] = b2[key].filter((id) => id !== image);
+            for (const key of ["effectiveMessageIds", "directMessageIds"] as const) b3[key] = b3[key].filter((id) => id !== image);
             await h.send(steps);
 
+            const opened = [await open(h, "b2"), await open(h, "b3")];
             const { json: plan } = await h.post("archive", {});
             assert.deepEqual([plan.ok, plan.blocks, plan.anchorCallId], [true, ["b1"], "call_13"], JSON.stringify(plan));
             assert.ok(!String(plan.text).includes("SUMMARY-TWO"));
@@ -366,11 +371,13 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
                 assert.ok(sent.includes("SUMMARY-ONE") && sent.includes("SUMMARY-TWO") && sent.includes("[image 1]"));
                 assert.ok(!sent.includes("result8x-detail") && !sent.includes("result15x-detail"));
                 const s = h.session();
-                assert.deepEqual(s.state.blocks.map((b) => b.active), [false, true]);
+                assert.deepEqual(s.state.blocks.map((b) => b.active), [false, false, true]);
+                assert.equal(reconcileFoldCoverage(s, s.transient!.pluginMessages!.original as CoreMessage[]).missing, 0, "nobody looks for archived messages");
                 assert.deepEqual([s.metadata.compactionBoundary, s.metadata.conflictEvents], [undefined, undefined]);
             }
-            const opened = await open(h, "b2");
-            assert.ok(opened.includes("result8x-detail") && opened.includes("result15x-detail"), "b2 still opens as a whole");
+            // b2 went whole, b3 in part: both still open as they did before the archive
+            assert.deepEqual([await open(h, "b2"), await open(h, "b3")], opened);
+            assert.ok(opened[0]!.includes("result8x-detail") && opened[1]!.includes("result15x-detail"));
             const found = await h.post("tool", { tool: "search_context", args: { query: "result8x" } });
             assert.ok(String(found.json.result).includes("result8x"));
             const reads = getStore().unifiedHistoryReads()!;
