@@ -203,6 +203,47 @@ function selfCheckpointDeclares(history: unknown, rawId: string): boolean {
     return false;
 }
 
+/** Lazy content-id evidence for the tag-changed fork exit (DSH lanes). Every
+ *  member is invoked only there, never on the hot path. */
+export interface ContentIdEvidence {
+    /** Content ids of the NEWEST live rows stored under a key, oldest first,
+     *  reasoning and system rows left out. null = store unavailable. */
+    storedTail(key: string): readonly string[] | null;
+    /** The incoming history's content ids under the same exclusions.
+     *  null = the body could not be projected. */
+    incoming(): readonly string[] | null;
+    /** Does the lane this request would otherwise use already own folds? */
+    hasFolds(key: string): boolean;
+}
+
+const contentIdBase = (id: string): string | null => /^(h_[0-9a-f]+)(?:_\d+)?$/.exec(id)?.[1] ?? null;
+
+/** Longest run of consecutive messages the two sequences share, at any offset.
+ *  Exact comparison of content-derived ids; the `_N` duplicate counter is
+ *  dropped because it depends on what precedes the message, not on it, and
+ *  host-minted ids never match. A message that occurs more than once in
+ *  `stored` ("ok", "continue") may sit inside a run but does not count. */
+export function longestSharedIdRun(stored: readonly string[], incoming: readonly string[]): number {
+    const a = stored.map(contentIdBase);
+    const seen = new Map<string | null, number>();
+    for (const id of a) seen.set(id, (seen.get(id) ?? 0) + 1);
+    let best = 0;
+    // prev[i]: distinctive messages in the shared run ending at stored[i-1]
+    // and the previous incoming message.
+    let prev = new Uint32Array(a.length + 1);
+    let cur = new Uint32Array(a.length + 1);
+    for (const raw of incoming) {
+        const id = contentIdBase(raw);
+        const known = id !== null && seen.has(id);
+        for (let i = 0; i < a.length; i++) {
+            cur[i + 1] = known && a[i] === id ? prev[i]! + (seen.get(id) === 1 ? 1 : 0) : 0;
+            if (cur[i + 1]! > best) best = cur[i + 1]!;
+        }
+        [prev, cur] = [cur, prev];
+    }
+    return best;
+}
+
 export type SessionOrderResolution = {
     key: string;
     action: "claim" | "continue" | "reanchor" | "derived-aux" | "derived-task" | "derived-persona";
@@ -300,8 +341,18 @@ function record(rawId: string, turns: NeutralTurn[], tagHash: string, model?: st
  *  once, and only at a fork exit with non-empty inbound ids; never on the
  *  hot path. null = store unavailable (latch-off / legacy epoch) →
  *  byte-evidence only.
+ *
+ *  `contentIds` (optional, DSH lanes): the last rung before a persona fork.
+ *  A DSH upgrade can change the wire format, the prompt and one history
+ *  message together. That breaks the prefix chain, a message added or
+ *  dropped shifts every index the fragment rungs compare, and an answer with
+ *  thinking hashes differently per wire, so every rung above misses although
+ *  it is the same conversation. The per-message content ids in the unified
+ *  store are wire-neutral: when the incoming still contains
+ *  CONTINUATION_MIN_RUN consecutive ones from the raw key's newest rows, the
+ *  raw key is kept. A lane that already owns folds is never abandoned.
  */
-export function resolveSessionOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh"): SessionOrderResolution {
+export function resolveSessionOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh", contentIds?: ContentIdEvidence): SessionOrderResolution {
     const list = Array.isArray(history) ? (history as unknown[]) : [];
     const turns = neutralTurns(list);
     // #5719: normalize the incoming stamped ids ONCE (malformed/absent →
@@ -500,12 +551,12 @@ export function resolveSessionOrder(rawId: string, history: unknown, personaTag?
         // three-segment form so distinct same-type runs never share a
         // compression session; empty degrades to the two-segment key.
         const laneKey = disc !== "" ? `${rawId}|sub:${fp16(tag)}:${fp16(disc)}` : `${rawId}|sub:${fp16(tag)}`;
+        let match: string | undefined;
         // mochi-fish #6: the living DSH history may already own a derived
         // key. Only reuse a unique full conversation prefix, never a partial
         // match or a dispatch lane. Keep the session itself, including refs.
         if (host === "dsh" && disc === "" && mainShaped(kinds) && !skeletons.has(laneKey)) {
             const prefix = rawId + "|sub:";
-            let match: string | undefined;
             for (const [key, prior] of skeletons) {
                 if (!key.startsWith(prefix) || !/^[a-f0-9]{16}$/.test(key.slice(prefix.length)) || !mainShaped(prior.kinds)) continue;
                 const depth = prior.kinds.filter((k) => !HARNESS_ROLES.has(k)).length;
@@ -525,13 +576,26 @@ export function resolveSessionOrder(rawId: string, history: unknown, personaTag?
                     if (!inboundIds.some(id => known.has(id))) match = undefined;
                 }
             }
-            if (match !== undefined) {
-                record(match, turns, tagHash, model ?? skeletons.get(match)?.model);
-                return { key: match, action: "reanchor", reason: "DSH prompt changed on a unique continuing persona history (#6)" };
+        }
+        let contentRun = "";
+        if (host === "dsh" && disc === "" && mainShaped(kinds) && contentIds !== undefined && !contentIds.hasFolds(match ?? laneKey)) {
+            const stored = contentIds.storedTail(rawId);
+            const incoming = stored !== null && stored.length >= CONTINUATION_MIN_RUN ? contentIds.incoming() : null;
+            if (stored !== null && incoming !== null) {
+                const run = longestSharedIdRun(stored, incoming);
+                if (run >= CONTINUATION_MIN_RUN) {
+                    record(rawId, turns, tagHash, effectiveModel);
+                    return { key: rawId, action: "reanchor", reason: `persona text and turn fragments changed, but ${run} consecutive stored messages continue inside the incoming — anchor kept` };
+                }
+                contentRun = `; longest run of stored messages in the incoming: ${run}, need ${CONTINUATION_MIN_RUN}`;
             }
         }
+        if (match !== undefined) {
+            record(match, turns, tagHash, model ?? skeletons.get(match)?.model);
+            return { key: match, action: "reanchor", reason: "DSH prompt changed on a unique continuing persona history (#6)" };
+        }
         record(laneKey, turns, tagHash, model);
-        return { key: laneKey, action: "derived-persona", reason: "persona text changed without continuing history — persona lane" };
+        return { key: laneKey, action: "derived-persona", reason: `persona text changed without continuing history — persona lane${contentRun}` };
     }
     if (!mainShaped(kinds)) {
         // Shallow traffic under the claimed id rides the raw key — with a
@@ -650,8 +714,8 @@ export function applyOrderSnapshot(entries: OrderSkeletonEntry[]): number {
  *  resolution. */
 type SessionResolveObserver = (rawId: string, r: SessionOrderResolution) => void;
 
-export function personaConversationOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, onResolve?: SessionResolveObserver, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh"): string {
-    const res = resolveSessionOrder(rawId, history, personaTag ?? "", declaredModel, laneToken, laneDiscriminator, msgIds, readStoredMsgIds, host);
+export function personaConversationOrder(rawId: string, history: unknown, personaTag?: string, declaredModel?: string, laneToken?: string, laneDiscriminator?: string, onResolve?: SessionResolveObserver, msgIds?: string[], readStoredMsgIds?: (rawKey: string) => readonly string[] | null, host?: "dsh", contentIds?: ContentIdEvidence): string {
+    const res = resolveSessionOrder(rawId, history, personaTag ?? "", declaredModel, laneToken, laneDiscriminator, msgIds, readStoredMsgIds, host, contentIds);
     if (onResolve !== undefined) {
         try {
             onResolve(rawId, res);
