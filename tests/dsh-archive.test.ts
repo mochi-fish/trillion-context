@@ -417,6 +417,24 @@ test("the history API reads tens of thousands of archived messages without scann
     }
 });
 
+test("an archived block without a snapshot still opens, from the index", async () => {
+    await withHarness("anthropic", async (h) => {
+        const steps = work(0, 14);
+        await h.send(steps);
+        await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
+        await h.send(steps);
+        h.session().blockContents.delete("b1"); // what a storage migration leaves of old folds
+        const before = await open(h, "b1");
+        assert.ok(before.includes("result2x-detail"));
+        await h.send(applyPlan(steps, (await h.post("archive", {})).json));
+        assert.equal(h.session().state.blocks[0]!.active, false);
+        const after = await open(h, "b1");
+        for (const i of [0, 1, 2, 3, 4]) assert.ok(after.includes(`ask${i}x-detail`) && after.includes(`result${i}x-detail`) && before.includes(`ask${i}x-detail`));
+        assert.ok(after.indexOf("ask0x") < after.indexOf("result0x") && after.indexOf("result0x") < after.indexOf("ask4x"), "in order");
+        assert.ok(!after.includes("ask9x"));
+    });
+});
+
 test("after a rewind the same fold can be archived again", async () => {
     await withHarness("anthropic", async (h) => {
         const steps = work(0, 14);
