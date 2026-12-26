@@ -239,17 +239,32 @@ export function prune(
   // codex/dsh forged-summary lanes) keep their render. The skip must key on
   // the exact compressCallId — never on range overlap — so a RE-FOLD that
   // covers similar ground still renders its own summary.
+  // "Visible" is decided AFTER coverage: this input still carries the folded
+  // originals, and a call that another block folded does not reach the wire.
+  const seqIntervals = coveredSeqIntervals(state);
+  const isFolded = (message: CoreMessage): boolean =>
+    isCovered(message.id, coveredBases) ||
+    isCoveredBySeq(message.ledgerSeq, seqIntervals);
   const visibleCompressCallIds = new Set<string>();
-  if (inject) {
-    for (const message of messages) {
-      if (
-        message.contentType === "tool-call" &&
-        message.toolCallId &&
-        typeof message.toolName === "string" &&
-        isCompressTool(message.toolName)
-      ) {
-        visibleCompressCallIds.add(message.toolCallId);
-      }
+  // Compress calls whose every later result is folded. The pair leaves
+  // together: a lone call is a 400 on every strict upstream.
+  const halfFoldedCalls = new Set<CoreMessage>();
+  const laterResults = new Map<string, "folded" | "visible">();
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]!;
+    const callId = message.toolCallId;
+    if (!callId) continue;
+    if (message.contentType === "tool-result") {
+      if (!isFolded(message)) laterResults.set(callId, "visible");
+      else if (!laterResults.has(callId)) laterResults.set(callId, "folded");
+    } else if (
+      message.contentType === "tool-call" &&
+      typeof message.toolName === "string" &&
+      isCompressTool(message.toolName) &&
+      !isFolded(message)
+    ) {
+      if (laterResults.get(callId) === "folded") halfFoldedCalls.add(message);
+      else visibleCompressCallIds.add(callId);
     }
   }
   const anchors = inject
@@ -285,13 +300,14 @@ export function prune(
           messages,
           coveredBases,
           // #4316 layer 3: positional claims, built once per prune pass.
-          coveredSeqIntervals(state),
+          seqIntervals,
           firstUserIndex,
           anchors,
           knownSummaryIds,
           options.headSummaryAnchors === true,
         ),
         isCompressTool,
+        halfFoldedCalls,
       ),
     ),
   );
@@ -667,14 +683,15 @@ function stripOrphanedToolResults(messages: CoreMessage[]): CoreMessage[] {
  * different same-id result was still visible (possibly earlier); that shipped
  * an unanswered tool_call and bricked the session. Walking backward and
  * remembering which ids a result has answered keeps precedence-only semantics;
- * compress calls stay exempt (their result is managed by
- * hideConsumedCompressCalls, not this guard) — matched through the host's
- * isCompressTool predicate so MCP-form compress calls are treated like their
- * bare-name twins (#3222).
+ * compress calls that still wait for their result stay exempt — matched through
+ * the host's isCompressTool predicate so MCP-form compress calls are treated
+ * like their bare-name twins (#3222). A compress call whose result a block
+ * folded (`halfFolded`) is not waiting for anything and goes too.
  */
 function stripOrphanedToolCalls(
   messages: CoreMessage[],
   isCompressTool: (toolName: string) => boolean,
+  halfFolded: ReadonlySet<CoreMessage>,
 ): CoreMessage[] {
   const answeredCallIds = new Set<string>();
   const drop = new Set<number>();
@@ -683,6 +700,10 @@ function stripOrphanedToolCalls(
     if (m.contentType === "tool-result") {
       if (m.toolCallId) answeredCallIds.add(m.toolCallId);
     } else if (m.contentType === "tool-call" && m.toolCallId) {
+      if (halfFolded.has(m)) {
+        drop.add(i);
+        continue;
+      }
       if (typeof m.toolName === "string" && isCompressTool(m.toolName)) continue;
       if (!answeredCallIds.has(m.toolCallId)) drop.add(i);
     }

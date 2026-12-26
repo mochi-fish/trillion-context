@@ -1,5 +1,6 @@
 import type { CoreMessage } from "acp-kernel";
 import { coreToGoogle } from "acp-kernel/wire";
+import { signForeignCalls } from "../google-call-signatures.js";
 import type { GooglePart } from "acp-kernel/wire";
 import { buildVisibilityMarker } from "./core.js";
 import { composeStreamFilters, createTrillionArtifactFilter, createMarkerLineFilter, createTagEchoFilter } from "./tag-echo-filter.js";
@@ -277,7 +278,7 @@ export function createGoogleAdapter(
             if (notes && notes.length > 0) {
                 for (const text of notes) contents.push({ role: "user", parts: [{ text }] });
             }
-            const rebuilt: Record<string, unknown> = { ...body, contents };
+            const rebuilt: Record<string, unknown> = { ...body, contents: signForeignCalls(contents, modelVersion) };
             // The model lives in the URL path, `alt=sse` in the query, and the
             // output cap in generationConfig.maxOutputTokens — a body carrying
             // any of these keys is rejected upstream.

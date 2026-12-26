@@ -35,7 +35,7 @@ import { rmrf } from "./tmp-rm.ts";
 
 // ------------------------------------------------------------ proxy harness
 
-type Step = { user: string } | { say: string } | { call: string; args: Record<string, unknown>; result: string; name?: string };
+type Step = { user: string } | { think: string } | { say: string } | { call: string; args: Record<string, unknown>; result: string; name?: string; failed?: true };
 type Wire = "anthropic" | "openai" | "responses" | "google";
 
 const sse = (data: unknown, event?: string): string => `${event ? `event: ${event}\n` : ""}data: ${JSON.stringify(data)}\n\n`;
@@ -51,11 +51,14 @@ const REPLIES: Record<Wire, string> = {
     google: sse({ candidates: [{ content: { role: "model", parts: [{ text: "ok" }] }, finishReason: "STOP" }], usageMetadata: { promptTokenCount: 5, candidatesTokenCount: 1, totalTokenCount: 6 } }),
 };
 
-function render(wire: Wire, steps: Step[]): unknown {
+function render(wire: Wire, all: Step[]): unknown {
+    // dsh does not send one model's thinking to another; only the Anthropic wire plays the model that wrote it
+    const steps = all.filter((s): s is Exclude<Step, { think: string }> => wire === "anthropic" || !("think" in s));
     if (wire === "anthropic") {
-        return { model: "test-model", max_tokens: 1024, stream: true, system: "sys", messages: steps.flatMap((s): unknown[] => "user" in s ? [{ role: "user", content: [{ type: "text", text: s.user }] }]
+        return { model: "test-model", max_tokens: 1024, stream: true, system: "sys", messages: all.flatMap((s): unknown[] => "user" in s ? [{ role: "user", content: [{ type: "text", text: s.user }] }]
+            : "think" in s ? [{ role: "assistant", content: [{ type: "thinking", thinking: s.think }] }]
             : "say" in s ? [{ role: "assistant", content: [{ type: "text", text: s.say }] }]
-            : [{ role: "assistant", content: [{ type: "tool_use", id: s.call, name: s.name ?? "run", input: s.args }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: s.call, content: s.result }] }]) };
+            : [{ role: "assistant", content: [{ type: "tool_use", id: s.call, name: s.name ?? "run", input: s.args }] }, { role: "user", content: [{ type: "tool_result", tool_use_id: s.call, content: s.result, ...(s.failed ? { is_error: true } : {}) }] }]) };
     }
     if (wire === "openai") {
         return { model: "test-model", stream: true, messages: [{ role: "system", content: "sys" }, ...steps.flatMap((s): unknown[] => "user" in s ? [{ role: "user", content: s.user }]
@@ -69,18 +72,18 @@ function render(wire: Wire, steps: Step[]): unknown {
     }
     return { systemInstruction: { parts: [{ text: "sys" }] }, contents: steps.flatMap((s): unknown[] => "user" in s ? [{ role: "user", parts: [{ text: s.user }] }]
         : "say" in s ? [{ role: "model", parts: [{ text: s.say }] }]
-        : [{ role: "model", parts: [{ functionCall: { id: s.call, name: s.name ?? "run", args: s.args } }] }, { role: "user", parts: [{ functionResponse: { id: s.call, name: s.name ?? "run", response: { output: s.result } } }] }]) };
+        : [{ role: "model", parts: [{ functionCall: { id: s.call, name: s.name ?? "run", args: s.args } }] }, { role: "user", parts: [{ functionResponse: { id: s.call, name: s.name ?? "run", response: s.failed ? { error: s.result } : { output: s.result } } }] }]) };
 }
 
 const PATHS: Record<Wire, string> = {
     anthropic: "/v1/messages",
     openai: "/v1/chat/completions",
     responses: "/v1/responses",
-    google: "/v1beta/models/test-model:streamGenerateContent?alt=sse",
+    google: "/v1beta/models/gemini-4-test:streamGenerateContent?alt=sse",
 };
 
 interface Harness {
-    send: (steps: Step[]) => Promise<string>;
+    send: (steps: Step[], as?: Wire) => Promise<string>;
     post: (route: string, body: Record<string, unknown>) => Promise<{ status: number; json: Record<string, unknown> }>;
     session: () => Session;
 }
@@ -92,13 +95,14 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     // One id per harness: a late save of the previous store looks its session up by id.
     const conversationId = `conv-archive-${++harnesses}`;
     let last = "";
+    let speaking = wire;
     const upstream = http.createServer((req, res) => {
         const chunks: Buffer[] = [];
         req.on("data", (c: Buffer) => chunks.push(c));
         req.on("end", () => {
             last = Buffer.concat(chunks).toString("utf8");
             res.writeHead(200, { "content-type": "text/event-stream" });
-            res.end(REPLIES[wire]);
+            res.end(REPLIES[speaking]);
         });
     });
     upstream.listen(0, "127.0.0.1");
@@ -113,7 +117,7 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     setRegistryForTest({});
     const proxy = await startServer({
         port: 0, host: "127.0.0.1", upstream: "http://127.0.0.1",
-        routes: { [up]: { models: { "test-model": { context: 400_000 } } } },
+        routes: { [up]: { models: { "test-model": { context: 400_000 }, "gemini-4-test": { context: 400_000 } } } },
         modelContextLimit: 400_000, kernelConfig: defaultConfig(400_000),
         compress: { injectTool: true, injectNudge: false }, promptCache: { routing: "auto" }, sessionHeader: "x-acp-session",
         log: false, debug: false, passthrough: false, passthroughSource: null, autoUpdate: false, autoRestartOnUpdate: false,
@@ -123,11 +127,12 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     const base = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
     try {
         await fn({
-            send: async (steps) => {
-                const r = await fetch(`${base}/bili/${up}${PATHS[wire]}`, {
+            send: async (steps, as = wire) => {
+                speaking = as;
+                const r = await fetch(`${base}/bili/${up}${PATHS[as]}`, {
                     method: "POST",
                     headers: { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": conversationId },
-                    body: JSON.stringify(render(wire, steps)),
+                    body: JSON.stringify(render(as, steps)),
                 });
                 const text = await r.text();
                 assert.equal(r.status, 200, text);
@@ -320,6 +325,67 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
         });
     });
 }
+
+for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
+    test(`${wire}: an archive lands although most of what it folded is said again later`, async () => {
+        await withHarness(wire, async (h) => {
+            const chat = (): Step[] => Array.from({ length: 10 }, (): Step[] => [{ user: "晚安" }, { say: "好梦" }]).flat();
+            const steps = [...work(0, 2), ...chat(), ...work(2, 4), ...work(4, 14), ...chat(), ...work(14, 16)];
+            await h.send(steps);
+            await fold(h, steps, "ask0x", "result3x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            const plan = (await h.post("archive", {})).json;
+            assert.equal(plan.ok, true, JSON.stringify(plan));
+            const after = applyPlan(steps, plan);
+            for (let i = 0; i < 2; i++) {
+                const sent = await h.send(after);
+                assert.equal((h.session().metadata[DSH_ARCHIVES_KEY] as unknown[] | undefined)?.length, 1, "landed");
+                assert.equal(h.session().state.blocks[0]!.active, false);
+                assert.equal(sent.split("晚安").length - 1, 10, "what was said again is not folded with the first time");
+                after.push({ user: filler("later1x") });
+            }
+        });
+    });
+}
+
+test("switching to Gemini and back keeps folds, call pairs and what is visible", async () => {
+    await withHarness("anthropic", async (h) => {
+        const steps: Step[] = [];
+        for (let i = 0; i < 6; i++) {
+            // each fold starts with the thinking right after a compress receipt
+            steps.push({ user: filler(`ask${i}x`) }, { call: `noop_${i}`, name: "compress", args: { content: [] }, result: "[Compression FAILED: range already covered]", failed: true });
+            steps.push({ think: filler(`thought${i}x`) }, ...work(i + 10, i + 12).slice(1));
+        }
+        steps.push(...work(40, 44));
+        await h.send(steps);
+        for (let i = 0; i < 4; i++) {
+            await fold(h, steps, `thought${i}x`, `result${i + 11}x`, `SUMMARY-${i} of the work`);
+            await h.send(steps);
+        }
+        const covered = (): string => JSON.stringify(h.session().state.blocks.map((b) => [b.blockId, b.active, b.effectiveMessageIds]));
+        const before = covered();
+        const pairs = (body: string): void => {
+            const { messages } = JSON.parse(body) as { messages: { content: { type: string; id?: string; tool_use_id?: string }[] | string }[] };
+            const blocks = messages.flatMap((m) => typeof m.content === "string" ? [] : m.content);
+            assert.deepEqual(blocks.filter((b) => b.type === "tool_use").map((b) => b.id).sort(), blocks.filter((b) => b.type === "tool_result").map((b) => b.tool_use_id).sort());
+            assert.ok(!body.includes("[tool result unavailable]"));
+        };
+        for (let k = 0; k < 3; k++) {
+            steps.push({ user: filler(`switch${k}x`) });
+            const gemini = JSON.parse(await h.send(steps, "google")) as { contents: { role: string; parts: { functionCall?: unknown; thoughtSignature?: string }[] }[] };
+            for (const c of gemini.contents) {
+                const first = c.parts.find((p) => p.functionCall !== undefined);
+                if (c.role === "model" && first) assert.equal(first.thoughtSignature, "skip_thought_signature_validator");
+            }
+            steps.push({ user: filler(`back${k}x`) });
+            const sent = await h.send(steps);
+            pairs(sent);
+            assert.ok(!sent.includes("result11x-detail") && !sent.includes("thought0x-detail"), "what was folded stays folded");
+            assert.equal(covered(), before, "every fold covers what it covered before the switch");
+        }
+        assert.ok((await open(h, "b1")).includes("result11x-detail"));
+    });
+});
 
 for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
     test(`${wire}: an archive landing with a lot of new history is not taken for a client rewrite`, async () => {

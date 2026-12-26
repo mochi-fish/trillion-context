@@ -233,7 +233,8 @@ export function planDshArchive(session: Session): DshArchivePlan {
     const cut = best.index;
     const archived = [...earlierBlocks, ...[...folds].filter(([id, last]) => last <= cut && !earlierBlocks.includes(id)).map(([id]) => id)];
     const inBlocks = new Set(session.state.blocks.filter((b) => archived.includes(b.blockId)).flatMap((b) => b.effectiveMessageIds));
-    const plan: Omit<DshArchive, "at"> & { after: string[] } = {
+    const plan: Omit<DshArchive, "at"> & { after: string[]; anchorCallId: string } = {
+        anchorCallId: best.callId,
         blocks: archived,
         extra: original.slice(0, cut + 1).map((m) => m.id).filter((id) => !inBlocks.has(id)),
         after: leadingCheckpoint(session.id, original)?.blockIds ?? [],
@@ -295,18 +296,26 @@ export function landDshArchive<T extends CoreMessage>(session: Session, msgs: T[
     if (known !== -1 && !found.blockIds.some((id) => byId.get(id)?.active)) {
         return { msgs: continueRepeatCounters(session, archives.slice(0, known + 1), msgs), landed: false };
     }
-    // The odd message that repeats archived text shares its id; a history that
-    // still carries most of a block still carries the originals.
-    const onWire = new Set(msgs.map((m) => m.id));
-    for (const id of found.blockIds) {
-        const covered = byId.get(id)?.effectiveMessageIds;
-        if (!covered || covered.filter((mid) => onWire.has(mid)).length * 2 > covered.length) return unchanged;
+    const plan = session.metadata[DSH_ARCHIVE_PLAN_KEY] as { blocks?: unknown; extra?: unknown; after?: unknown; anchorCallId?: unknown } | undefined;
+    const planned = plan !== undefined && sameBlocks(strings(plan.blocks), found.blockIds);
+    if (planned && typeof plan.anchorCallId === "string") {
+        // The anchor is the last original the archive takes away, and its call id
+        // is never used again. Message ids cannot tell: messages that repeat
+        // archived text (receipts, "ok") get the archived ids until the counters
+        // are continued, and in a small block they are easily the majority.
+        if (found.blockIds.some((id) => !byId.has(id)) || msgs.some((m) => m.toolCallId === plan.anchorCallId)) return unchanged;
+    } else {
+        // The odd message that repeats archived text shares its id; a history that
+        // still carries most of a block still carries the originals.
+        const onWire = new Set(msgs.map((m) => m.id));
+        for (const id of found.blockIds) {
+            const covered = byId.get(id)?.effectiveMessageIds;
+            if (!covered || covered.filter((mid) => onWire.has(mid)).length * 2 > covered.length) return unchanged;
+        }
     }
     if (known !== -1) {
         archives = archives.slice(0, known + 1);
     } else {
-        const plan = session.metadata[DSH_ARCHIVE_PLAN_KEY] as { blocks?: unknown; extra?: unknown; after?: unknown } | undefined;
-        const planned = plan !== undefined && sameBlocks(strings(plan.blocks), found.blockIds);
         // After a rewind, archives later than the one the plan started from are gone.
         if (planned) archives = archives.slice(0, archives.findLastIndex((a) => sameBlocks(a.blocks, strings(plan.after))) + 1);
         archives = [...archives, { at: Date.now(), blocks: found.blockIds, extra: planned ? strings(plan.extra) : [] }];
