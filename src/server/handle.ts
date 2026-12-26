@@ -6,7 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { defaultPrompts, type CompressionCore, type Config, type PackSurface, type Prompts } from "acp-kernel";
-import { conversationSignalAnthropic, conversationSignalGoogle, conversationSignalOpenai, conversationIdentityResponses, conversationSignalResponses, googleSystemText, type AnthropicRequestBody, type GoogleRequestBody, type OpenAIRequestBody, type ResponsesRequestBody } from "acp-kernel/wire";
+import { anthropicToCore, googleToCore, openaiToCore, conversationSignalAnthropic, conversationSignalGoogle, conversationSignalOpenai, conversationIdentityResponses, conversationSignalResponses, googleSystemText, type AnthropicRequestBody, type GoogleRequestBody, type OpenAIRequestBody, type ResponsesRequestBody } from "acp-kernel/wire";
 import { computeInputJudgeBase, resolveModelWindowEntry, stepSwitchTruncateHold, type SwitchHoldState } from "../model-windows.js";
 import { setFishLedgerRecordEstimate } from "../fish-ledger.js";
 import { applySessionCompressOverride, resolveCompress, resolveCompressPrompts, resolveCompressSurfaceDetailed, resolveRequestConfig, resolveSessionCompressOverride, type CompressSettings } from "../compress-settings.js";
@@ -43,8 +43,22 @@ import { emitPreflightError } from "../stream-error.js";
 import { agentProviderRecipes } from "../agent-providers.js";
 import { affinityToken, anthropicFirstUserFrag, claudeAnthropicPersonaOrderApplies, conversationHeaderSource, claudeSubagentAgentId, claudeSubagentSplit, claudeSubagentLaneTokenOf, clientConversationHeader, codexTurnIdentity, dshPersonaFingerprintApplies, instructionsFingerprintApplies, openaiSystemTextForPersona, preferPromptCacheKeyIdentity, zcodeMemoryConversation } from "../session-id.js";
 import { preferKiroConversationIdentity } from "../kiro.js";
-import { personaConversationOrder, type SessionOrderResolution } from "../session-resolve.js";
+import { personaConversationOrder, type ContentIdEvidence, type SessionOrderResolution } from "../session-resolve.js";
+import { responsesToCoreWithToolImages } from "../responses-tool-output.js";
 import { canonicalOwnHeaders, canonicalRouteUrl } from "../own-route.js";
+
+/** How many of a key's newest stored messages the persona-fork check reads. */
+const CONTENT_ID_WINDOW = 256;
+
+/** Content ids of a request's history, reasoning and system messages left out
+ *  (the same exclusions as UnifiedStore.recentMessageIds). */
+function incomingContentIds(protocol: WireProtocol, parsed: unknown): string[] {
+    const { msgs } = protocol === "anthropic" ? anthropicToCore(parsed as AnthropicRequestBody)
+        : protocol === "openai" ? openaiToCore(parsed as OpenAIRequestBody)
+        : protocol === "google" ? googleToCore(parsed as GoogleRequestBody)
+        : responsesToCoreWithToolImages(parsed as ResponsesRequestBody);
+    return msgs.filter((m) => m.contentType !== "reasoning" && m.role !== "system").map((m) => m.id);
+}
 
 /** #5686: fork/migration visibility on the server side. personaConversation
  *  used to throw away every outcome but the key, so a production fork
@@ -1246,6 +1260,22 @@ async function handleRequest(
         // ids; null = store unavailable → byte-evidence-only path.
         const storedMsgIdsOf = (rawKey: string): readonly string[] | null =>
             getStore().unifiedAllMessageIds(rawKey);
+        // A DSH upgrade can change the wire format, the system prompt and part
+        // of the history in one step; the resolver then compares per-message content ids before it
+        // forks. Lazy like the lookup above: a steady conversation never pays.
+        const contentIds: ContentIdEvidence = {
+            storedTail: (key) => getStore().unifiedRecentMessageIds(key, CONTENT_ID_WINDOW),
+            // An unreadable store counts as "owns folds": change nothing.
+            hasFolds: (key) => getStore().unifiedHasBlocks(key) ?? true,
+            incoming: () => {
+                if (protocol === null) return null;
+                try {
+                    return incomingContentIds(protocol, parsed);
+                } catch {
+                    return null; // unprojectable body: prepare* reports it, the resolver just gets no evidence
+                }
+            },
+        };
         const zcodeMemory = zcodeParentIdentity?.clientProvided
             ? zcodeMemoryConversation(zcodeParentIdentity.value, req.headers)
             : undefined;
@@ -1274,6 +1304,7 @@ async function handleRequest(
                           inboundMsgIds,
                           storedMsgIdsOf,
                           "dsh",
+                          contentIds,
                       ))
                   : (googleIdentity?.value ?? googleSignal))
             : protocol === "anthropic"
@@ -1309,6 +1340,7 @@ async function handleRequest(
                                inboundMsgIds,
                                storedMsgIdsOf,
                                "dsh",
+                               contentIds,
                            ))
                      : claudeAnthropicPersonaOrderApplies(req.headers) && opts.subagentSplit !== false
                        && !sideRequestLike && personaSystemText !== ""
@@ -1357,6 +1389,7 @@ async function handleRequest(
                           inboundMsgIds,
                           storedMsgIdsOf,
                           "dsh",
+                          contentIds,
                       )
                     : openaiIdentity?.value ?? openaiSignal)
               : codexTurn
@@ -1385,6 +1418,7 @@ async function handleRequest(
                           inboundMsgIds,
                           storedMsgIdsOf,
                           "dsh",
+                          contentIds,
                       )
                  : opts.stableSystemAnchor && pluginAgentHeader(req.headers) === undefined
                    // #1085: with anchoring on (plain-proxy mode only — see the

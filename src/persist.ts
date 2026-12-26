@@ -2315,6 +2315,28 @@ export class SessionStore {
         }
     }
 
+    /** Newest live message ids of a session (UnifiedStore.recentMessageIds).
+     *  Null when the unified store is unavailable. */
+    unifiedRecentMessageIds(sessionId: string, limit: number): string[] | null {
+        if (!this.shadow || this.shadow.stats.disabled) return null;
+        try {
+            return this.shadow.recentMessageIds(sessionId, limit);
+        } catch {
+            return null; // sidecar degraded mid-call: treat as unavailable
+        }
+    }
+
+    /** Whether a session owns any fold block. Null when the store is
+     *  unavailable. */
+    unifiedHasBlocks(sessionId: string): boolean | null {
+        if (!this.shadow || this.shadow.stats.disabled) return null;
+        try {
+            return this.shadow.hasBlocks(sessionId);
+        } catch {
+            return null; // sidecar degraded mid-call: treat as unavailable
+        }
+    }
+
     unifiedGetBlocks(sessionId: string): ReturnType<import("./storage/store.js").UnifiedStore["getBlocks"]> | null {
         if (!this.shadow || this.shadow.stats.disabled) return null;
         try {

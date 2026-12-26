@@ -968,6 +968,16 @@ export class UnifiedShadow {
         return this.sync.allMessageIds(sessionId);
     }
 
+    recentMessageIds(sessionId: string, limit: number): string[] {
+        if (this.sync === null) return [];
+        return this.sync.recentMessageIds(sessionId, limit);
+    }
+
+    hasBlocks(sessionId: string): boolean {
+        if (this.sync === null) return false;
+        return this.sync.hasBlocks(sessionId);
+    }
+
     getBlocks(sessionId: string): ReturnType<import("./store.ts").UnifiedStore["getBlocks"]> {
         if (this.sync === null) return [];
         return this.sync.getBlocks(sessionId);

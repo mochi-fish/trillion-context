@@ -2271,6 +2271,20 @@ export class UnifiedStore {
         return rows.map((r) => r.msg_id as string);
     }
 
+    /** The newest live message ids of a session, oldest first, without
+     *  reasoning and system rows: hosts drop or rewrite those when they change
+     *  wire format, so they carry no evidence that a conversation continues. */
+    recentMessageIds(sessionId: string, limit: number): string[] {
+        const rows = this.db.prepare(
+            "SELECT msg_id FROM messages WHERE session_id = ? AND retired_at IS NULL AND kind <> 'reasoning' AND role <> 'system' ORDER BY seq DESC LIMIT ?",
+        ).all(sessionId, limit) as Record<string, unknown>[];
+        return rows.map((r) => r.msg_id as string).reverse();
+    }
+
+    hasBlocks(sessionId: string): boolean {
+        return this.db.prepare("SELECT 1 FROM blocks WHERE session_id = ? LIMIT 1").get(sessionId) !== undefined;
+    }
+
     /** #5312: reversibly archive ONE fold block out of a session's live set.
      *  Block-granularity mirror of archiveSession: capture the row verbatim
      *  plus its CAS bodies into `<archiveDir>/block-archive.jsonl` BEFORE
