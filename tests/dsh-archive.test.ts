@@ -27,6 +27,8 @@ import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { startServer } from "../src/server.ts";
 import { SNAPSHOT_TAG_PREFIX } from "../src/server/dsh-authored-compaction.ts";
 import { DSH_CHECKPOINT_OPEN_TAG } from "../src/server/dsh-compaction-guard.ts";
+import { openSqliteDatabase } from "../src/storage/driver.ts";
+import { UnifiedStore } from "../src/storage/store.ts";
 import { _resetSessionsForTest, listSessions, type Session } from "../src/session.ts";
 import { rmrf } from "./tmp-rm.ts";
 
@@ -317,6 +319,54 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
         });
     });
 }
+
+for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
+    test(`${wire}: an archive landing with a lot of new history is not taken for a client rewrite`, async () => {
+        await withHarness(wire, async (h) => {
+            const steps = work(0, 24);
+            await h.send(steps);
+            await fold(h, steps, "ask0x", "result15x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            const refs = structuredClone(h.session().state.messageRefs.byRaw);
+            const after = applyPlan(steps, (await h.post("archive", {})).json);
+            await h.send([...after, ...work(30, 60)]);
+            const s = h.session();
+            assert.deepEqual((s.metadata[DSH_ARCHIVES_KEY] as { blocks: string[] }[]).map((a) => a.blocks), [["b1"]]);
+            assert.deepEqual([s.metadata.compactionBoundary, s.metadata.conflictEvents], [undefined, undefined]);
+            for (const [id, ref] of Object.entries(refs)) assert.equal(s.state.messageRefs.byRaw[id], ref, "every number is kept");
+            assert.ok((await open(h, "b1")).includes("result2x-detail"));
+        });
+    });
+}
+
+test("the history API reads tens of thousands of archived messages without scanning them against each other", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "dsh-archive-rows-"));
+    const store = UnifiedStore.open(path.join(dir, "index.db"));
+    const raw = openSqliteDatabase(path.join(dir, "index.db")).db as unknown as { exec(sql: string): void; close(): void };
+    try {
+        // m1 was withdrawn long before the archive, m2..m30000 left with it, the rest is live; m2 has an older version.
+        raw.exec(`
+            INSERT INTO sessions (session_id, created_at, updated_at) VALUES ('s', 1, 1);
+            INSERT INTO content (hash, byte_len, refcount, bytes) VALUES ('h', 2, 40000, x'7b7d'), ('old', 2, 1, x'7b7d');
+            INSERT INTO messages (session_id, seq, msg_id, ref_num, role, content_hash, retired_at) VALUES ('s', 0, 'm2', 2, 'user', 'old', 1);
+            WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 31000)
+            INSERT INTO messages (session_id, seq, msg_id, ref_num, role, content_hash, retired_at)
+            SELECT 's', i, 'm' || i, i, 'user', 'h', CASE WHEN i = 1 THEN 5 WHEN i <= 30000 THEN 200 END FROM n;`);
+        const since = new Map(Array.from({ length: 30_001 }, (_, i) => [`m${i + 1}`, 100] as const));
+        const began = performance.now();
+        const archived = store.historyRetiredSince("s", since);
+        assert.equal(archived.length, 29_999);
+        assert.deepEqual(store.historyRefBounds("s", archived), { min: 2, max: 31_000 });
+        assert.deepEqual(store.historyRows("s", -1, 3, archived).map((r) => r.seq), [2, 3, 4], "the last version of m2, and never m1");
+        assert.deepEqual(store.historyRowsByRefRange("s", 29_999, 30_002, archived).map((r) => r.msgId), ["m29999", "m30000", "m30001", "m30002"]);
+        assert.deepEqual(store.historyRefBounds("s"), { min: 30_001, max: 31_000 });
+        assert.ok(performance.now() - began < 5000, `took ${Math.round(performance.now() - began)} ms`);
+    } finally {
+        raw.close();
+        store.close();
+        rmrf(dir);
+    }
+});
 
 test("after a rewind the same fold can be archived again", async () => {
     await withHarness("anthropic", async (h) => {
