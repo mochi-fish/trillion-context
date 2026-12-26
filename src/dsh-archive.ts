@@ -152,10 +152,24 @@ export function planDshArchive(session: Session): DshArchivePlan {
         if (m.contentType === "tool-result" && m.toolCallId) callUses.set(m.toolCallId, (callUses.get(m.toolCallId) ?? 0) + 1);
     });
     const visible = new Set(view.processed.map((m) => m.id));
+    // Index of the result each call waits for. A call nobody answered (a turn
+    // that was cut off) has none and holds nothing back.
+    const answeredAt = new Map<number, number>();
+    const nextResult = new Map<string, number>();
+    for (let i = original.length - 1; i >= 0; i--) {
+        const m = original[i]!;
+        if (!m.toolCallId) continue;
+        if (m.contentType === "tool-result") nextResult.set(m.toolCallId, i);
+        else if (m.contentType === "tool-call") {
+            const at = nextResult.get(m.toolCallId);
+            if (at !== undefined) answeredAt.set(i, at);
+            nextResult.delete(m.toolCallId);
+        }
+    }
 
     const pieces: string[] = [];
     const blocks: string[] = [];
-    const openCalls = new Set<string>();
+    let pairedUntil = -1;
     let rawChars = 0;
     let rawPending = false;
     let cutSinceFold = false;
@@ -164,8 +178,7 @@ export function planDshArchive(session: Session): DshArchivePlan {
     let best: { index: number; callId: string; pieces: number; blocks: number } | null = null;
     for (let i = 0; i < original.length; i++) {
         const m = original[i]!;
-        if (m.contentType === "tool-call" && m.toolCallId) openCalls.add(m.toolCallId);
-        if (m.contentType === "tool-result" && m.toolCallId) openCalls.delete(m.toolCallId);
+        pairedUntil = Math.max(pairedUntil, answeredAt.get(i) ?? -1);
         const covering = blocksOf.get(m.id);
         if (covering) {
             for (const block of covering) {
@@ -197,7 +210,7 @@ export function planDshArchive(session: Session): DshArchivePlan {
             }
         }
         // After a fold, the first possible cut is enough: going on would only copy the live tail.
-        if ((rawPending && cutSinceFold) || openCalls.size > 0 || reach > i || blocks.length === 0) continue;
+        if ((rawPending && cutSinceFold) || pairedUntil > i || reach > i || blocks.length === 0) continue;
         if (m.contentType !== "tool-result" || !m.toolCallId || callUses.get(m.toolCallId) !== 1) continue;
         best = { index: i, callId: m.toolCallId, pieces: pieces.length, blocks: blocks.length };
         cutSinceFold = true;

@@ -60,29 +60,34 @@ function messageOf(event: SessionEvent | undefined): { content?: unknown; toolCa
     return message !== null && typeof message === "object" ? (message as { content?: unknown; toolCallId?: unknown }) : undefined;
 }
 
-function toolCallCount(event: SessionEvent): number {
+function toolCallIds(event: SessionEvent): unknown[] {
     const content = messageOf(event)?.content;
-    return Array.isArray(content) ? content.filter((b) => b !== null && typeof b === "object" && (b as { type?: unknown }).type === "tool-call").length : 0;
+    return Array.isArray(content) ? content.filter((b) => b !== null && typeof b === "object" && (b as { type?: unknown }).type === "tool-call").map((b) => (b as { id?: unknown }).id) : [];
 }
 
 /** The surface span from the first message after the system prompt through the
  *  result of `anchorCallId`; null when that result is missing or not unique,
- *  or a tool call would be cut from its result. */
+ *  or a tool call would be cut from its result. A call without any result (a
+ *  turn that was cut off) can go with the rest. */
 export function archiveSpan(session: ArchivableSession, anchorCallId: string): number[] | null {
     const nodes = session.surface?.nodes;
     if (!nodes || nodes.length === 0 || typeof session.eventAt !== "function") return null;
     const first = session.eventAt(nodes[0]!)?.type === "system/message" ? 1 : 0;
-    let open = 0;
+    // From the end: which results have been seen, and who asked for them.
     let end = -1;
-    for (let i = first; i < nodes.length; i++) {
+    const later = new Set<unknown>();
+    for (let i = nodes.length - 1; i >= first; i--) {
         const event = session.eventAt(nodes[i]!);
         if (event === undefined) return null;
-        if (event.type === "assistant/message") open += toolCallCount(event);
-        if (event.type !== "tool/result") continue;
-        open -= 1;
-        if (messageOf(event)?.toolCallId !== anchorCallId) continue;
-        if (end !== -1 || open !== 0) return null;
-        end = i;
+        if (event.type === "tool/result") {
+            const callId = messageOf(event)?.toolCallId;
+            if (callId === anchorCallId) {
+                if (end !== -1) return null;
+                end = i;
+            } else if (end === -1) later.add(callId);
+        } else if (event.type === "assistant/message") {
+            for (const callId of toolCallIds(event)) if (later.delete(callId) && end !== -1) return null;
+        }
     }
     return end === -1 ? null : nodes.slice(first, end + 1);
 }

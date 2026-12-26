@@ -450,6 +450,17 @@ test("folds that share messages are archived together or not at all", () => {
     assert.deepEqual([overlap.anchorCallId, overlap.blocks], ["t4", ["b1", "b2"]], "no cut between r2 and c3");
 });
 
+test("a tool call nobody answered does not keep an archive from happening", () => {
+    const ids = ["c1", "lost", "c2", "r2", "r1", "c3", "r3"];
+    const original = ids.map((id) => id === "lost" || id.startsWith("c")
+        ? { id, role: "assistant", contentType: "tool-call", toolCallId: id.replace("c", "t"), text: "{}" }
+        : { id, role: "tool", contentType: "tool-result", toolCallId: id.replace("r", "t"), text: "out" });
+    const session = { id: "s", metadata: {}, state: { blocks: [{ blockId: "b1", active: true, summary: "sum", effectiveMessageIds: ids.slice(0, 4), directBlockIds: [] }], messageRefs: { byRaw: {} } }, transient: { pluginMessages: { original, processed: original.slice(4) } } };
+    const plan = planDshArchive(session as unknown as Session);
+    assert.ok(plan.ok, JSON.stringify(plan));
+    assert.equal(plan.anchorCallId, "t1", "still not before the result of c1");
+});
+
 // -------------------------------------------------------------- plugin half
 
 type Event = { seq: number; type: string; data: Record<string, unknown>; options?: { surfaceOp?: { startSeq: number; endSeq: number } } };
@@ -579,6 +590,10 @@ test("plugin: a cut never separates a tool call from its result", () => {
     session.append("tool/result", { message: { toolCallId: "y", content: [] } });
     assert.equal(archiveSpan(session, "x"), null);
     assert.equal(archiveSpan(session, "y")?.length, 7);
+    session.append("assistant/message", { message: { content: [{ type: "tool-call", id: "lost" }] } });
+    session.append("assistant/message", { message: { content: [{ type: "tool-call", id: "z" }] } });
+    session.append("tool/result", { message: { toolCallId: "z", content: [] } });
+    assert.equal(archiveSpan(session, "z")?.length, 10, "a call without any result goes with the rest");
 });
 
 test("plugin: a failed write still closes the compaction it opened", async () => {
