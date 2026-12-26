@@ -4,6 +4,10 @@
 // for a plan and replace the folded prefix with the planned checkpoint. The
 // events are the ones dsh's own compaction writes, in the same order, inside
 // the same idle-only maintenance window (input that arrives meanwhile waits).
+// The plan is fetched before that window opens: right after the first turn of
+// a restart the proxy can be busy with a very long session for a good while,
+// and a message sent meanwhile must not wait for it. If one was, the plan is
+// dropped and the next idle asks again.
 // The originals stay in the session log; only the surface gets shorter.
 //
 // Everything on the host side is duck-typed: a dsh build that lacks a piece of
@@ -18,7 +22,8 @@ import { logHostEvent } from "./host-log.js";
 const MIN_ARCHIVED_NODES = 2000;
 /** After an attempt found nothing to archive, wait for this many more. */
 const RETRY_GROWTH_NODES = 200;
-const PLAN_TIMEOUT_MS = 20_000;
+/** Nobody waits for the plan, so this only bounds a proxy that never answers. */
+const PLAN_TIMEOUT_MS = 280_000;
 
 /** dsh's own checkpoint framing (dsh-compaction-basic), so the model and every
  *  plugin that recognises a compaction see what they already know. */
@@ -45,6 +50,7 @@ interface ArchiveDeps {
     /** Overrides for tests. */
     minNodes?: number;
     retryGrowth?: number;
+    planTimeoutMs?: number;
 }
 
 function messageOf(event: SessionEvent | undefined): { content?: unknown; toolCallId?: unknown } | undefined {
@@ -82,12 +88,12 @@ export function archiveSpan(session: ArchivableSession, anchorCallId: string): n
 }
 
 /** The proxy's plan, or why there is none. */
-async function requestPlan(base: string, conversationId: string, signal: AbortSignal): Promise<{ anchorCallId: string; text: string; tokens: number } | string> {
+async function requestPlan(base: string, conversationId: string, timeoutMs: number): Promise<{ anchorCallId: string; text: string; tokens: number } | string> {
     const res = await fetch(`${base}/__bili/plugin/archive`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ conversationId }),
-        signal: AbortSignal.any([signal, AbortSignal.timeout(PLAN_TIMEOUT_MS)]),
+        signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok) return `HTTP ${res.status}`;
     const plan = (await res.json()) as { ok?: unknown; reason?: unknown; at?: unknown; anchorCallId?: unknown; text?: unknown; tokens?: unknown } | null;
@@ -134,36 +140,52 @@ function commitArchive(session: ArchivableSession, append: NonNullable<Archivabl
 export function createDshArchiver(deps: ArchiveDeps): (event: { agent?: unknown; status?: unknown }) => Promise<void> {
     const minNodes = deps.minNodes ?? MIN_ARCHIVED_NODES;
     const retryGrowth = deps.retryGrowth ?? RETRY_GROWTH_NODES;
+    const planTimeoutMs = deps.planTimeoutMs ?? PLAN_TIMEOUT_MS;
     const triedAt = new WeakMap<object, number>();
+    const asking = new WeakSet<object>();
     return async (event) => {
         if (event?.status !== "idle") return;
         const agent = event.agent as ArchivableAgent | undefined;
         const session = agent?.session;
         const id = session?.id;
         const size = session?.surface?.nodes?.length ?? 0;
-        if (!session || typeof id !== "string" || typeof session.append !== "function" || typeof agent?.runMaintenance !== "function" || size < minNodes) return;
+        if (!session || typeof id !== "string" || typeof session.append !== "function" || typeof agent?.runMaintenance !== "function" || size < minNodes || asking.has(session)) return;
         const last = triedAt.get(session);
         if (last !== undefined && size >= last && size - last < retryGrowth) return;
         const base = deps.base();
         if (base === undefined) return;
-        triedAt.set(session, size);
         const append = session.append;
+        const tail = session.surface?.nodes?.at(-1);
+        const nothing = (why: string): void => {
+            triedAt.set(session, size);
+            logHostEvent("info", "[native-client]", `dsh archive: nothing to do for ${id} (${size} messages; ${why})`);
+        };
+        const askedAt = Date.now();
+        asking.add(session);
+        // Every way out that is not `nothing` leaves the next idle free to try again.
         try {
+            const plan = await requestPlan(base, id, planTimeoutMs);
+            const waited = Date.now() - askedAt;
+            if (typeof plan === "string") return nothing(plan);
             await agent.runMaintenance(async (signal) => {
-                const plan = await requestPlan(base, id, signal);
                 if (signal.aborted) return;
-                const span = typeof plan === "string" ? null : archiveSpan(session, plan.anchorCallId);
-                if (typeof plan === "string" || !span || span.length < minNodes) {
-                    logHostEvent("info", "[native-client]", `dsh archive: nothing to do for ${id} (${size} messages; ${typeof plan === "string" ? plan : `could take ${span?.length ?? 0}, waiting for ${minNodes}`})`);
+                const nodes = session.surface?.nodes;
+                if (nodes?.length !== size || nodes.at(-1) !== tail) {
+                    logHostEvent("info", "[native-client]", `dsh archive: ${id} moved on during the ${waited} ms the plan took; the next idle asks again`);
                     return;
                 }
+                const span = archiveSpan(session, plan.anchorCallId);
+                if (!span || span.length < minNodes) return nothing(`could take ${span?.length ?? 0}, waiting for ${minNodes}`);
+                triedAt.set(session, size);
                 commitArchive(session, append, span, plan);
                 await deps.flush(session);
-                logHostEvent("info", "[native-client]", `dsh archive: ${span.length} folded message(s) of ${id} left the session surface (${size} before, ${session.surface?.nodes?.length ?? 0} after)`);
+                logHostEvent("info", "[native-client]", `dsh archive: ${span.length} folded message(s) of ${id} left the session surface (${size} before, ${session.surface?.nodes?.length ?? 0} after; plan took ${waited} ms)`);
             });
         } catch (err) {
-            // Also the ordinary case of a turn that started first: the next idle tries again.
-            logHostEvent("warn", "[native-client]", `dsh archive skipped for ${id}: ${String(err)}`);
+            // Also the ordinary case of a turn that started first.
+            logHostEvent("warn", "[native-client]", `dsh archive skipped for ${id} after ${Date.now() - askedAt} ms: ${String(err)}`);
+        } finally {
+            asking.delete(session);
         }
     };
 }

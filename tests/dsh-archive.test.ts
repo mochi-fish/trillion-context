@@ -428,13 +428,14 @@ function fakeAgent(rounds: number) {
     return { session, events, runMaintenance: (job: (signal: AbortSignal) => Promise<void>) => job(new AbortController().signal) };
 }
 
-async function withPlanner(reply: () => unknown, fn: (base: string, asked: () => number) => Promise<void>): Promise<void> {
+async function withPlanner(reply: () => unknown | Promise<unknown>, fn: (base: string, asked: () => number) => Promise<void>): Promise<void> {
     let asked = 0;
-    const server = http.createServer((req, res) => {
+    const server = http.createServer(async (req, res) => {
         req.resume();
         asked++;
+        const body = JSON.stringify(await reply());
         res.writeHead(200, { "content-type": "application/json" });
-        res.end(JSON.stringify(reply()));
+        res.end(body);
     });
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
@@ -493,6 +494,32 @@ test("plugin: leaves the session alone when it cannot archive, and does not ask 
             assert.equal(agent.events.length, raw);
         });
     }
+});
+
+test("plugin: a slow plan holds up nobody, and a missed one is asked for again at the next idle", async () => {
+    let release = (): void => undefined;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    await withPlanner(async () => { await gate; return { ok: true, anchorCallId: "c14", text: "TEXT", tokens: 1 }; }, async (base, asked) => {
+        const agent = fakeAgent(20);
+        let windows = 0;
+        const runMaintenance = agent.runMaintenance;
+        agent.runMaintenance = (job) => { windows++; return runMaintenance(job); };
+        const onStatus = createDshArchiver({ base: () => base, flush: () => undefined, minNodes: 20, retryGrowth: 10, planTimeoutMs: 300 });
+        const raw = agent.events.length;
+        await onStatus({ agent, status: "idle" });
+        assert.deepEqual([asked(), windows, agent.events.length], [1, 0, raw], "timed out without ever holding the agent");
+
+        const pending = onStatus({ agent, status: "idle" });
+        await onStatus({ agent, status: "idle" });
+        agent.session.append("user/message", {});
+        release();
+        await pending;
+        assert.deepEqual([asked(), agent.events.length], [2, raw + 1], "one plan at a time; a session that moved on is left alone");
+
+        await onStatus({ agent, status: "idle" });
+        assert.equal(asked(), 3);
+        assert.equal(agent.events.at(-1)!.type, "compaction/end");
+    });
 });
 
 test("plugin: a cut never separates a tool call from its result", () => {
