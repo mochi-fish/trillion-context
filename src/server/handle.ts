@@ -74,7 +74,7 @@ function onSessionResolveEvent(rawId: string, r: SessionOrderResolution): void {
 import { prefixAffinity, describeResumeMiss, type AnonymousAffinity } from "../prefix-affinity.js";
 import { buildAnonymousProvenance, type AnonymousProvenance } from "../anon-provenance.js";
 import { maybeAdoptForkBlocks, maybeAdoptResume, maybeAdoptDerivedFork } from "../fork-adoption.js";
-import { executeThreadsReforge } from "./threads-lane.js";
+import { executeThreadsReforge, isThreadsBody } from "./threads-lane.js";
 import { resetThreadTailTracking } from "./thread-tracking.js";
 import { resolveClaudeTranscriptLineage } from "../claude-transcript-lineage.js";
 import { consumePluginRegisterFor, pluginAgentHeader, pluginCompressionProxyHeader, pluginConversationHeader, pluginHeadersMatchModel, pluginReportedContextWindow, pluginReportedMaxOutput, pluginReportedModel, pluginRequestAgentHeader, pluginRuntimeInfoFor, pluginRuntimeInfoForConversation, publicForkInputCheck, recordChainVerdict, recordPluginSession, rememberPluginMessages, resolveConversation, runtimeConversationId, takePendingPluginRegister } from "../plugin.js";
@@ -992,6 +992,20 @@ async function handleRequest(
     // passthrough path below forwards it verbatim. #1421: `chainSkip` is the
     // content-level twin of the same decision (verifiable checkpoint present).
     if (!opts.passthrough && !routePassthrough && !chainSkip && hopMarker === undefined && protocol && parsed && typeof parsed === "object") {
+        // dsh (pi-ai) turns on Anthropic message threads for the official
+        // endpoint: after the first reply it sends only the new messages and no
+        // system prompt. A plugin session folds the full history on every
+        // request and adds its own system text, so a `continue` would look like
+        // a history that vanished, and upstream refuses the added system. Answer
+        // as an endpoint without threads: pi-ai resends the same turn in full
+        // and leaves threads off for the session. Before any session lookup, so
+        // a partial history never reaches the ledger.
+        if (protocol === "anthropic" && pluginAgentHeader(req.headers) === "dsh" && isThreadsBody(parsed)) {
+            log("info", "[threads] dsh asked for a message thread; declined, it resends the full history");
+            res.writeHead(400, { "content-type": "application/json" });
+            res.end(JSON.stringify({ type: "error", error: { type: "invalid_request_error", message: "thread: message threads are not supported here, send the full conversation without `thread`", details: { error_code: "thread_unsupported_request" } } }));
+            return;
+        }
         const sessionHeader = headerValue(req, opts.sessionHeader);
         // Plugin mode (issue #1, "内外呼应"): a cooperative agent-side plugin
         // announces itself with x-bili-plugin. The proxy then treats the
