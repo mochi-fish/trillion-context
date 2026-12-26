@@ -322,6 +322,28 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
 }
 
 for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
+    test(`${wire}: an archive lands although most of what it folded is said again later`, async () => {
+        await withHarness(wire, async (h) => {
+            const chat = (): Step[] => Array.from({ length: 10 }, (): Step[] => [{ user: "晚安" }, { say: "好梦" }]).flat();
+            const steps = [...work(0, 2), ...chat(), ...work(2, 4), ...work(4, 14), ...chat(), ...work(14, 16)];
+            await h.send(steps);
+            await fold(h, steps, "ask0x", "result3x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            const plan = (await h.post("archive", {})).json;
+            assert.equal(plan.ok, true, JSON.stringify(plan));
+            const after = applyPlan(steps, plan);
+            for (let i = 0; i < 2; i++) {
+                const sent = await h.send(after);
+                assert.equal((h.session().metadata[DSH_ARCHIVES_KEY] as unknown[] | undefined)?.length, 1, "landed");
+                assert.equal(h.session().state.blocks[0]!.active, false);
+                assert.equal(sent.split("晚安").length - 1, 10, "what was said again is not folded with the first time");
+                after.push({ user: filler("later1x") });
+            }
+        });
+    });
+}
+
+for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
     test(`${wire}: an archive landing with a lot of new history is not taken for a client rewrite`, async () => {
         await withHarness(wire, async (h) => {
             const steps = work(0, 24);

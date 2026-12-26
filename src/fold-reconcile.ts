@@ -980,6 +980,30 @@ export function planReconciliation(
     }
     const claimedCandidates = new Set<string>();
 
+    // A tool message belongs to one call. Position, look-alike text and a
+    // matching count can all point at the neighbour of a covered message that
+    // changed shape, e.g. at the compress receipt right before the first
+    // reasoning cell of a fold; claiming it folds a visible result under a
+    // block it was never in and leaves its call alone on the wire. `strict`
+    // (the tiers without content equality): never between a tool message and
+    // something else. Always: not onto another call while the anchor's own
+    // call is still on the wire, or when that other call is a covered one that
+    // will be looked for itself.
+    let toolCells: { onWire: Set<string>; covered: Set<string> } | undefined;
+    const belongsToOtherCall = (oldId: string, message: CoreMessage | undefined, strict: boolean): boolean => {
+        const anchor = anchors[oldId];
+        if (anchor === undefined || message === undefined) return false;
+        const own = anchor.t ?? "";
+        const other = message.toolCallId ?? "";
+        if (own === other) return false;
+        if (own === "" || other === "") return strict;
+        toolCells ??= {
+            onWire: new Set(msgs.filter((m) => m.toolCallId).map((m) => `${m.role}\u0000${m.toolCallId}`)),
+            covered: new Set(missing.flatMap((id) => anchors[id]?.t !== undefined ? [`${anchors[id].r ?? ""}\u0000${anchors[id].t}`] : [])),
+        };
+        return toolCells.onWire.has(`${anchor.r ?? message.role}\u0000${own}`) || toolCells.covered.has(`${message.role}\u0000${other}`);
+    };
+
     // Missing covered ids inside the churn region, in previous-pass order.
     const missingMiddle: string[] = [];
     for (let i = prefix; i < oldOrder.length - suffix; i++) {
@@ -1036,7 +1060,7 @@ export function planReconciliation(
             }
             const oldId = oldOrder[i];
             const newId = newOrder[i];
-            if (oldId === newId || !missingSet.has(oldId) || covered.has(newId) || claimedCandidates.has(newId)) { i++; continue; }
+            if (oldId === newId || !missingSet.has(oldId) || covered.has(newId) || claimedCandidates.has(newId) || belongsToOtherCall(oldId, byId.get(newId), false)) { i++; continue; }
             plan.claims.set(oldId, [newId]);
             claimedCandidates.add(newId);
             plan.byPos++;
@@ -1066,7 +1090,7 @@ export function planReconciliation(
             }
             const oldId = oldOrder[iOld];
             const newId = newOrder[iNew];
-            if (oldId === newId || !missingSet.has(oldId) || covered.has(newId) || claimedCandidates.has(newId) || plan.claims.has(oldId)) { j++; continue; }
+            if (oldId === newId || !missingSet.has(oldId) || covered.has(newId) || claimedCandidates.has(newId) || plan.claims.has(oldId) || belongsToOtherCall(oldId, byId.get(newId), false)) { j++; continue; }
             plan.claims.set(oldId, [newId]);
             claimedCandidates.add(newId);
             plan.byPos++;
@@ -1401,6 +1425,7 @@ export function planReconciliation(
             const message = byId.get(gap.newId);
             if (anchor === undefined || message === undefined) continue;
             if (anchor.r !== undefined && anchor.r !== message.role) continue;
+            if (belongsToOtherCall(gap.oldId, message, true)) continue;
             const len = message.text?.length ?? 0;
             if (Math.abs(len - anchor.b) > Math.max(256, anchor.b >> 2)) continue;
             // (a) simhash corroboration
@@ -1471,7 +1496,7 @@ export function planReconciliation(
         for (const oldId of residualMiddle) {
             const anchor = anchors[oldId];
             if (anchor === undefined || anchor.sh === undefined || anchor.wh === undefined) continue;
-            const cand = candidates.find((c) => !claimedCandidates.has(c.id) && looseProse(anchor, c.message));
+            const cand = candidates.find((c) => !claimedCandidates.has(c.id) && looseProse(anchor, c.message) && !belongsToOtherCall(oldId, c.message, true));
             if (cand === undefined) continue;
             plan.claims.set(oldId, [cand.id]);
             claimedCandidates.add(cand.id);
@@ -1550,6 +1575,12 @@ export function planReconciliation(
                     familyCands.push(c);
                 }
                 if (familyCands.length !== run.length) continue; // off-by-one → no guessing
+                // A count that fits is no evidence when the cells are of another kind.
+                if (run.some((cell, k) => {
+                    const role = anchors[cell.id]!.r;
+                    const message = familyCands[k]!.message;
+                    return (role !== undefined && role !== message.role) || belongsToOtherCall(cell.id, message, true);
+                })) continue;
                 for (let k = 0; k < run.length; k++) {
                     plan.claims.set(run[k]!.id, [familyCands[k]!.id]);
                     claimedCandidates.add(familyCands[k]!.id);

@@ -14,6 +14,8 @@ interface ToolPairRepair<T> {
     moved: number;
     /** Calls without any result, answered with a short placeholder. */
     filled: number;
+    /** Those calls as `name id`, for the log. */
+    filledCalls: string[];
     /** Results without a call before them, kept as plain text. */
     unpaired: number;
 }
@@ -46,6 +48,11 @@ function callIdsOf(messages: readonly WireMessage[], turn: Turn | undefined): st
     return turn.members.flatMap((i) => blocksOf(messages[i]!)).filter((b) => b.type === "tool_use" && typeof b.id === "string").map((b) => b.id as string);
 }
 
+function nameOfCall(messages: readonly WireMessage[], turn: Turn, id: string): string {
+    const call = turn.members.flatMap((i) => blocksOf(messages[i]!)).find((b) => b.type === "tool_use" && b.id === id);
+    return typeof call?.name === "string" ? call.name : "?";
+}
+
 function textOfResult(b: Block): Block[] {
     const kept = blocksOf({ content: b.content }).filter((c) => c.type !== "text" || c.text !== "");
     return kept.length > 0 ? kept : [{ type: "text", text: MISSING_RESULT_TEXT }];
@@ -69,7 +76,7 @@ export function repairAnthropicToolPairs<T>(input: readonly T[]): ToolPairRepair
         const open = new Set(callIdsOf(messages, turns[t - 1]));
         return turn.members.every((i) => blocksOf(messages[i]!).every((b) => !isResult(b) || open.has(b.tool_use_id as string)));
     });
-    if (sound) return { messages: input as T[], moved: 0, filled: 0, unpaired: 0 };
+    if (sound) return { messages: input as T[], moved: 0, filled: 0, filledCalls: [], unpaired: 0 };
 
     // Every result by call id, in order, with the turn it sits in.
     const results = new Map<string, { turn: number; block: Block }[]>();
@@ -88,7 +95,7 @@ export function repairAnthropicToolPairs<T>(input: readonly T[]): ToolPairRepair
     /** Blocks that must open the turn after assistant turn t. */
     const answers = new Map<number, Block[]>();
     let moved = 0;
-    let filled = 0;
+    const filledCalls: string[] = [];
     // Results already in the right turn are claimed first, so that a reused
     // call id cannot take the result of another pair.
     turns.forEach((turn, t) => {
@@ -112,7 +119,7 @@ export function repairAnthropicToolPairs<T>(input: readonly T[]): ToolPairRepair
                 moved += 1;
             } else {
                 list.push({ type: "tool_result", tool_use_id: id, content: MISSING_RESULT_TEXT, is_error: true });
-                filled += 1;
+                filledCalls.push(`${nameOfCall(messages, turn, id)} ${id}`);
             }
         }
     });
@@ -149,13 +156,13 @@ export function repairAnthropicToolPairs<T>(input: readonly T[]): ToolPairRepair
         const extra = insertAfter.get(i);
         if (extra) out.push({ role: "user", content: extra });
     });
-    return { messages: out as T[], moved, filled, unpaired };
+    return { messages: out as T[], moved, filled: filledCalls.length, filledCalls, unpaired };
 }
 
 export function repairAnthropicToolPairsLogged<T>(messages: T[], log: (level: string, msg: string) => void, sessionId: string): T[] {
     const r = repairAnthropicToolPairs(messages);
     if (r.messages !== messages) {
-        log("warn", `[${sessionId}] [tool-pairs] outbound tool calls were not directly followed by their results: moved ${r.moved}, filled ${r.filled}, unpaired results kept as text ${r.unpaired}`);
+        log("warn", `[${sessionId}] [tool-pairs] outbound tool calls were not directly followed by their results: moved ${r.moved}, filled ${r.filled}, unpaired results kept as text ${r.unpaired}${r.filled > 0 ? `; no result: ${r.filledCalls.slice(0, 4).join(", ")}` : ""}`);
     }
     return r.messages;
 }
