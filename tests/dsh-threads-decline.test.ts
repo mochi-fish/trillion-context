@@ -11,7 +11,7 @@ import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest } from "../src/registry.ts";
 import { startServer } from "../src/server.ts";
 import { peekSession } from "../src/session.ts";
-import type { ProxyOptions } from "../src/types.ts";
+import type { ProxyOptions } from "../src/config.ts";
 
 // dsh's pi-ai uses Anthropic message threads on api.anthropic.com. A `continue`
 // request carries only the new messages; the plugin lane folds full histories
