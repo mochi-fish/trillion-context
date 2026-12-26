@@ -140,6 +140,7 @@ import { reapDestroyedSubstrate, type Session } from "./session.js";
 import { coveredRealHistoryIds, isResponsesTurnSeparatorId } from "./session.js";
 import { dshNativeCompactionWitness, recordConflict } from "./conflict-watch.js";
 import { dshCarrierRawMarkers, oneShotCarrierPaths } from "./durable-message-guards.js";
+import { carriesDshArchive, dshArchivedBlockIds, withoutDshArchived } from "./dsh-archive.js";
 import { log as loggerLog } from "./logger.js";
 
 type FoldReconcileMode = "off" | "warn" | "repair";
@@ -866,9 +867,14 @@ function coveredIdsOf(blocks: BlockLike[]): Set<string> {
  *  re-serializes. Consumed (merged-away) blocks need no exclusion: their ids
  *  duplicate the surviving parent's ids, which the Set dedupes, and they stay
  *  inactive regardless via the consumed guard in kernel/src/sync.ts. */
-function recoveryCandidateIds(blocks: ReadonlyArray<BlockLike>): Set<string> {
+const NOTHING_ARCHIVED: ReadonlySet<string> = new Set();
+
+function recoveryCandidateIds(blocks: ReadonlyArray<BlockLike>, archived: ReadonlySet<string>): Set<string> {
     const ids = new Set<string>();
     for (const block of blocks) {
+        // An archive took these originals off the wire on purpose; looking for
+        // them again on every request costs as much as resending them.
+        if (block.blockId !== undefined && archived.has(block.blockId)) continue;
         if (block.active || block.expanded === true) continue;
         for (const id of block.effectiveMessageIds ?? []) {
             if (!isResponsesTurnSeparatorId(id)) ids.add(id);
@@ -1717,9 +1723,11 @@ export function reconcileFoldCoverage(session: Session, msgs: CoreMessage[], opt
     // see recoveryCandidateIds for what is excluded and why. activeCovered keeps
     // the active-only caliber intact (a separate object, never mutated) so the
     // #5715 surviving-majority test below can run on live substrate alone.
-    const activeCovered = coveredIdsOf(blocks);
+    const activeCovered = withoutDshArchived(coveredIdsOf(blocks), session, msgs);
     const covered = new Set(activeCovered);
-    for (const id of recoveryCandidateIds(blocks)) covered.add(id);
+    for (const id of recoveryCandidateIds(blocks, carriesDshArchive(session.id, msgs) ? dshArchivedBlockIds(session.metadata, session.state?.blocks ?? []) : NOTHING_ARCHIVED)) covered.add(id);
+    // Again for the older folds merged into one that reaches past an archive's cut.
+    withoutDshArchived(covered, session, msgs);
     if (covered.size === 0) {
         resetFoldDriftState(session);
         return { kind: "noop", missing: 0, claims: 0, byPos: 0, byTool: 0, byTwin: 0, bySim: 0, byOrder: 0, byNorm: 0, byTurn: 0, byImage: 0, byShape: 0, reaped: 0, unmatched: 0, expectedRetired: 0 };

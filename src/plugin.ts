@@ -1,5 +1,6 @@
 import { BLOCKED_REF, COMPRESS_TOOL_NAME, type CompressionCore, type Config, type CoreMessage, type NudgeDecision, type RetrievalExport, type ToolPrompts, applyAcpToolOverrides, applyRetrieve, countMessageTokens, parseStoredPlaceholder, prune } from "acp-kernel";
-import { imageRescaleEnabled, publicSnapshotCapBytes } from "./knobs.js";
+import { dshAuthoredCompactionEnabled, imageRescaleEnabled, publicSnapshotCapBytes } from "./knobs.js";
+import { planDshArchive } from "./dsh-archive.js";
 import { buildStatusPanel } from "acp-kernel/panel";
 import { fileURLToPath } from "node:url";
 import type { ServerResponse } from "node:http";
@@ -867,6 +868,28 @@ export function handlePluginCompact(payload: string, res: import("node:http").Se
     markCompactionBoundary(session);
     if (entry) entry.lastSeen = Date.now();
     res.end(JSON.stringify({ ok: true, conversationId }));
+}
+
+/** Plan an archive of the folded prefix (src/dsh-archive.ts). Read-only here:
+ *  the dsh plugin writes the checkpoint into its own session, and the next
+ *  request that carries it lands the archive. */
+export async function handlePluginArchive(payload: string, res: import("node:http").ServerResponse): Promise<void> {
+    const reply = (status: number, body: unknown): void => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(body));
+    };
+    let parsed: { conversationId?: unknown } | null;
+    try {
+        parsed = JSON.parse(payload) as { conversationId?: unknown } | null;
+    } catch {
+        return reply(400, { ok: false, error: "invalid JSON body" });
+    }
+    const conversationId = typeof parsed?.conversationId === "string" ? parsed.conversationId.trim() : "";
+    if (!conversationId) return reply(400, { ok: false, error: "conversationId is required" });
+    if (!dshAuthoredCompactionEnabled()) return reply(200, { ok: false, reason: "disabled" });
+    const { session } = resolveConversation(conversationId);
+    if (!session) return reply(404, { ok: false, error: `unknown plugin conversation id "${conversationId}"` });
+    reply(200, await withSessionLock(session, () => planDshArchive(session)));
 }
 
 // #2322: the host named the conversation (pi /name) — remember it as the

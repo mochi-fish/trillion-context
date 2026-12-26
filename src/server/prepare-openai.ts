@@ -25,6 +25,7 @@ import { breakerRescueGrant, compressBreakerArmed, withBreakerRescueSuffix } fro
 import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds, detectUnannouncedHistoryRewrite, foldCoverage, markCompactionBoundary, markDirty, markNativeCompactionBoundary, reconcileNativeCompactionBoundary, REWRITE_MIN_INCOMING_TOTAL, snapshotMessages, type PendingRetrieval, type Session } from "../session.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
+import { landDshArchive, withoutDshArchived } from "../dsh-archive.js";
 import { carriesCodexLocalCompactionSummary, CODEX_LOCAL_COMPACTION_MIN_MISSING, isCodexHost } from "../codex-compact.js";
 import { ABSORB_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL_OPENAI, RULE_TOOL_OPENAI, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
@@ -203,6 +204,10 @@ export async function prepareOpenai(
                 log("info", `[${sessionId}] [msgid] openai-wire biliMsgIds present but pluginLaneServerHistory rollout is off for this install — field stripped, ids not pinned (#5825)`);
             }
         }
+        // An archive we planned (src/dsh-archive.ts) keeps the fold ledger; every
+        // other checkpoint goes through the rebase further down.
+        const archive = !isTitleGen && laneDecisions.profile.compactsClientSide ? landDshArchive(session, msgs, log) : undefined;
+        if (archive) originalMessages = msgs = archive.msgs;
         // #3756 snapshot render: the outbound prefix renders from the unified
         // transcript (server-authoritative, fold-time ids — immune to identity
         // re-mints #3752); only the live tail keeps the client's bytes.
@@ -252,9 +257,9 @@ export async function prepareOpenai(
         // lane does (#2373 commit note). Either signal alone stays on the
         // existing paths: framing paste with intact history has no gap; a gap
         // without framing falls through to detectUnannouncedHistoryRewrite.
-        let dshRebased = false;
+        let dshRebased = archive?.landed === true;
         if (!isTitleGen && laneDecisions.profile.compactsClientSide && session.state.blocks.some((b) => b.active)) {
-            const coveredBeforeDshCompact = coveredRealHistoryIds(session.state.blocks);
+            const coveredBeforeDshCompact = withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs);
             const dshGap = foldCoverage(coveredBeforeDshCompact, msgs.map((m) => m.id));
             // #2621: pass the pre-turn ref map so the framing match also demands
             // NOVELTY — a freshly-landed checkpoint is a NEW id, while every
@@ -291,7 +296,7 @@ export async function prepareOpenai(
         // keeps the dsh precedence the responses lane has (dshHit wins there).
         let codexRebased = false;
         if (!dshRebased && !isTitleGen && isCodexHost(req.headers) && session.state.blocks.some((b) => b.active)) {
-            const coveredBeforeCodexCompact = coveredRealHistoryIds(session.state.blocks);
+            const coveredBeforeCodexCompact = withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs);
             const codexGap = foldCoverage(coveredBeforeCodexCompact, msgs.map((m) => m.id));
             if (codexGap && carriesCodexLocalCompactionSummary(msgs)) {
                 const missing = codexGap.expected - codexGap.matched;
@@ -315,7 +320,7 @@ export async function prepareOpenai(
         // #1195: pre-turn snapshot of the fold's covered ids — syncBlocks inside
         // processTurn may deactivate fully-drifted blocks, erasing them.
         const foldCoveredBefore = session.stats.pendingFoldUsage === true
-            ? coveredRealHistoryIds(session.state.blocks)
+            ? withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs)
             : null;
         // #3222: BEFORE processTurn — its hide-compress-calls node removes
         // inactive call+result pairs inside, which would strip the anchors

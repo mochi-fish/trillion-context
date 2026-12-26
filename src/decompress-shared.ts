@@ -20,6 +20,7 @@ import {
 import type { TrillionMessage } from "acp-kernel/wire";
 import { closeSync, existsSync, mkdirSync, openSync, realpathSync, unlinkSync, writeFileSync } from "node:fs";
 import { fishDateNotesTz, fishDateNotesWanted, noteDecompress } from "./fish/date-notes.js";
+import { DSH_ARCHIVES_KEY, dshArchivedMessages } from "./dsh-archive.js";
 import { fishOccExt, fishRowSource } from "./fish/store-readers.js";
 import { blockOccSpanOf, openOccLookup } from "./fish/occurrence.js";
 import { effectiveFishRuntime } from "./fish/runtime-state.js";
@@ -304,6 +305,27 @@ function parseIntArg(v: unknown): number | undefined {
     if (typeof v === "number" && Number.isFinite(v)) return Math.floor(v);
     if (typeof v === "string" && /^\d+$/.test(v.trim())) return Number(v.trim());
     return undefined;
+}
+
+/** The messages to read a block's originals from: this request's, preceded by
+ *  the ones a dsh archive took off the wire. A block without a snapshot (folded
+ *  before a storage migration) has no other copy of those than the index. */
+function messagesOfBlock(ctx: ProxyToolCtx, block: CompressionBlock): CoreMessage[] {
+    const live = ctx.compressMessages ?? ctx.messages;
+    if (ctx.session.metadata?.[DSH_ARCHIVES_KEY] === undefined) return live;
+    const onWire = new Set(live.map((m) => m.id));
+    const archived = dshArchivedMessages(ctx.session.metadata, ctx.session.state.blocks);
+    const gone = block.effectiveMessageIds.filter((id) => archived.has(id) && !onWire.has(id));
+    if (gone.length === 0) return live;
+    const stored = new Map<string, CoreMessage>();
+    for (const row of getStore().unifiedMessageRows(ctx.session.id, gone) ?? []) {
+        try {
+            stored.set(row.msgId, { ...(JSON.parse(row.content) as CoreMessage), id: row.msgId });
+        } catch {
+            /* an unreadable row is a missing one */
+        }
+    }
+    return [...gone.flatMap((id) => stored.get(id) ?? []), ...live];
 }
 
 function collectDecompressLeafItems(
@@ -769,7 +791,7 @@ export function resolveDecompress(
         body = view.text;
         count = view.count;
     } else {
-        const collected = collectBlockContent(ctx.session.state, block, ctx.compressMessages ?? ctx.messages, { full });
+        const collected = collectBlockContent(ctx.session.state, block, messagesOfBlock(ctx, block), { full });
         body = collected.text || block.summary;
         count = collected.count;
     }
@@ -1001,7 +1023,7 @@ function resolveDecompressRange(args: Record<string, unknown>, ctx: ProxyToolCtx
     // deterministic across both sources.
     const store = contentStoreOf(ctx.session);
     const viewById = new Map<string, CoreMessage>();
-    for (const m of ctx.compressMessages ?? ctx.messages) {
+    for (const m of messagesOfBlock(ctx, block)) {
         if (pickedSet.has(m.id)) viewById.set(m.id, m);
     }
     for (const { raw, num } of cov.raws) {

@@ -27,6 +27,9 @@ import path from "node:path";
 import type { CompressionState } from "acp-kernel";
 import { applyFollow, classifyRow, compileSettings, type CorpusMessage, type FollowLane } from "../search-cjk/corpus.js";
 import { resolveSearchV2Settings, searchV2RawUsable, type SearchV2Settings } from "../search-cjk/settings.js";
+import { DSH_ARCHIVES_KEY, dshArchivedMessages } from "../dsh-archive.js";
+import { DSH_CHECKPOINT_OPEN_TAG } from "../server/dsh-compaction-guard.js";
+import { SNAPSHOT_TAG_PREFIX } from "../server/dsh-authored-compaction.js";
 import { SEARCH_V2_META_KEY } from "../search-v2.js";
 import { FISH_RUNTIME_META_KEY } from "../fish/runtime-state.js";
 import { clearAudienceCacheForTest, isOwnerOnlyLedgerReaders, loadReadersLedger, type ReadersLedgerIndex } from "../fish/audience-filter.js";
@@ -250,6 +253,20 @@ function readBlocks(reads: HistoryStoreReads, sessionId: string, ts: TombstoneSe
         });
     }
     return out;
+}
+
+const archivedCache = new Map<string, readonly number[]>();
+
+/** Row numbers of the messages a dsh archive took off the wire
+ *  (src/dsh-archive.ts), without the ones that had been withdrawn before it. */
+function readArchivedSeqs(reads: HistoryStoreReads, sessionId: string, meta: Record<string, unknown>): readonly number[] {
+    if (meta[DSH_ARCHIVES_KEY] === undefined) return [];
+    const strings = (x: unknown): string[] => (Array.isArray(x) ? x.filter((v): v is string => typeof v === "string") : []);
+    const blocks = guard(() => reads.historyBlocks(sessionId)).map((row) => {
+        const b = parseObject(row.payloadJson);
+        return { blockId: row.blockId, active: row.active, effectiveMessageIds: strings(b.effectiveMessageIds), directBlockIds: strings(b.directBlockIds) };
+    });
+    return guard(() => reads.historyRetiredSince(sessionId, dshArchivedMessages(meta, blocks)));
 }
 
 // ---------------------------------------------------------------- occurrence
@@ -638,7 +655,8 @@ function stepRowVerification(
     }
 
     if (effRole === "user") {
-        if (stripLeadingAcpRef(text).trimStart().startsWith("[Compressed conversation section]")) {
+        // A dsh checkpoint is a compilation of summaries, not something the user said.
+        if (stripLeadingAcpRef(text).trimStart().startsWith("[Compressed conversation section]") || (text.includes(DSH_CHECKPOINT_OPEN_TAG) && text.includes(SNAPSHOT_TAG_PREFIX))) {
             return false;
         }
         if (!state.turnHasUser || state.sawAssistantSinceUser) {
@@ -735,6 +753,12 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
             blocks = readBlocks(reads, sessionId, ts);
             lruSet(blockCache, blockKey, blocks, BLOCK_CACHE_MAX);
         }
+        const archivedKey = [scope, sessionId, blockSig, row.updatedAt].join("\u0000");
+        let archivedSeqs = lruGet(archivedCache, archivedKey);
+        if (!archivedSeqs) {
+            archivedSeqs = readArchivedSeqs(reads, sessionId, meta);
+            lruSet(archivedCache, archivedKey, archivedSeqs, BLOCK_CACHE_MAX);
+        }
         const occKey = [scope, sessionId, row.updatedAt, bfGen].join("\u0000");
         const occ = (): OccTable => {
             let t = lruGet(occCache, occKey);
@@ -753,7 +777,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
                 bridgedMemo = true;
                 return true;
             }
-            const bounds = guard(() => reads.historyRefBounds(sessionId));
+            const bounds = guard(() => reads.historyRefBounds(sessionId, archivedSeqs));
             if (!bounds) {
                 bridgedCache.delete(bridgedKey);
                 bridgedMemo = false;
@@ -768,7 +792,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
             const ownerLabels = effectiveOwnerLabels(compiled);
             let after = cached && bounds.max >= cached.maxRef ? cached.checkedUpToSeq : -1;
             for (;;) {
-                const page = guard(() => reads.historyRows(sessionId, after, ROW_PAGE));
+                const page = guard(() => reads.historyRows(sessionId, after, ROW_PAGE, archivedSeqs));
                 if (page.length === 0) break;
                 for (const r of page) {
                     after = Math.max(after, r.seq);
@@ -791,7 +815,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
             let earliestUserRef = 1;
             while (cursorHi >= 1) {
                 const cursorLo = Math.max(1, cursorHi - LOOKBACK_CHUNK_REFS + 1);
-                const chunk = guard(() => reads.historyRowsByRefRange(sessionId, cursorLo, cursorHi));
+                const chunk = guard(() => reads.historyRowsByRefRange(sessionId, cursorLo, cursorHi, archivedSeqs));
                 for (let i = chunk.length - 1; i >= 0; i--) {
                     const r = chunk[i]!;
                     if (r.refNum === null) continue;
@@ -832,7 +856,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
                 let maxRefSeen = 0;
                 let sliceStart = Date.now();
                 for (;;) {
-                    const page = guard(() => reads.historyRows(sessionId, after, ROW_PAGE));
+                    const page = guard(() => reads.historyRows(sessionId, after, ROW_PAGE, archivedSeqs));
                     if (page.length === 0) break;
                     for (const row of page) {
                         after = Math.max(after, row.seq);
@@ -898,7 +922,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
                 const info = new Map<number, { roles: Set<string>; ts: number | null; ownerVerified: boolean }>();
                 const state: RowVerifyState = { inOwnerTurn: !isBridged, turnHasUser: false, turnTainted: false, sawAssistantSinceUser: false, lastToolCallName: "", lastImSendOwner: false };
                 const warmLo = afterRef >= 1 ? findTurnAnchorLo(afterRef) : 1;
-                const rows = guard(() => reads.historyRowsByRefRange(sessionId, warmLo, hiRef));
+                const rows = guard(() => reads.historyRowsByRefRange(sessionId, warmLo, hiRef, archivedSeqs));
                 for (const row of rows) {
                     if (row.refNum === null) continue;
                     const parsed = parseRow(row);
@@ -935,7 +959,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
             },
             readRange(lo: number, hi: number, rangeOpts?: { excludeGroup?: boolean }): HistoryRangeRow[] {
                 if (!rangeOpts?.excludeGroup) {
-                    const rows = guard(() => reads.historyRowsByRefRange(sessionId, lo, hi));
+                    const rows = guard(() => reads.historyRowsByRefRange(sessionId, lo, hi, archivedSeqs));
                     if (rows.length === 0) return [];
                     const t = occ();
                     const out: HistoryRangeRow[] = [];
@@ -955,7 +979,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
                 }
                 const isBridged = detectIsBridged();
                 const warmLo = findTurnAnchorLo(lo);
-                const rows = guard(() => reads.historyRowsByRefRange(sessionId, warmLo, hi));
+                const rows = guard(() => reads.historyRowsByRefRange(sessionId, warmLo, hi, archivedSeqs));
                 if (rows.length === 0) return [];
                 const compiled = compileSettings(settings);
                 const ownerLabels = effectiveOwnerLabels(compiled);
@@ -990,7 +1014,7 @@ export function storeHistorySource(reads: HistoryStoreReads | null, opts: StoreS
                 return out;
             },
             refBounds() {
-                return guard(() => reads.historyRefBounds(sessionId));
+                return guard(() => reads.historyRefBounds(sessionId, archivedSeqs));
             },
         };
     };

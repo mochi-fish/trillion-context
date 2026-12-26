@@ -214,7 +214,17 @@ export interface HistoryRow {
 }
 
 /** The read-only slice of the unified store the history API uses. */
-export type HistoryStoreReads = Pick<UnifiedStore, "historySession" | "historyKstate" | "historyBlockSig" | "historyBlocks" | "historyRows" | "historyRowsByRefRange" | "historyRefBounds" | "getRefs" | "listSessionExt" | "searchRowsPage">;
+export type HistoryStoreReads = Pick<UnifiedStore, "historySession" | "historyKstate" | "historyBlockSig" | "historyBlocks" | "historyRows" | "historyRowsByRefRange" | "historyRefBounds" | "historyRetiredSince" | "getRefs" | "listSessionExt" | "searchRowsPage">;
+
+/** WHERE clause of the history API: live rows, plus the archived ones. */
+function historyRowFilter(archivedSeqs: readonly number[] | undefined): string {
+    if (archivedSeqs === undefined || archivedSeqs.length === 0) return "m.retired_at IS NULL";
+    return "(m.retired_at IS NULL OR m.seq IN (SELECT value FROM json_each(?)))";
+}
+
+function historyRowFilterArgs(archivedSeqs: readonly number[] | undefined): string[] {
+    return archivedSeqs === undefined || archivedSeqs.length === 0 ? [] : [JSON.stringify(archivedSeqs)];
+}
 
 function historyRowOf(r: Record<string, unknown>): HistoryRow {
     return {
@@ -3318,6 +3328,9 @@ export class UnifiedStore {
 
     // ---- history API v1 (mochi-fish/trillion-context#2): plain SELECTs only.
     // Live rows (retired_at IS NULL); reasoning rows come back without bytes.
+    // `archivedSeqs` adds the message ids a dsh archive took off the wire
+    // (src/dsh-archive.ts): their rows are retired because dsh stopped sending
+    // them, not because anyone withdrew them. The last row of each id counts.
 
     /** The few sessions-row fields the history API needs. */
     historySession(sessionId: string): { status: string; parentSessionId: string | null; updatedAt: number; metadataJson: string } | null {
@@ -3365,27 +3378,37 @@ export class UnifiedStore {
         }));
     }
 
-    /** One page of live rows after `afterSeq`, by seq. */
-    historyRows(sessionId: string, afterSeq: number, limit: number): HistoryRow[] {
+    /** Of these message ids, the last row of each one that was retired at or
+     *  after the given time and has no live copy. */
+    historyRetiredSince(sessionId: string, since: ReadonlyMap<string, number>): number[] {
+        if (since.size === 0) return [];
         const rows = this.db
-            .prepare("SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.seq > ? AND m.retired_at IS NULL ORDER BY m.seq LIMIT ?")
-            .all(sessionId, afterSeq, Math.max(1, Math.floor(limit))) as Record<string, unknown>[];
+            .prepare("SELECT MAX(m.seq) AS seq FROM json_each(?) a CROSS JOIN messages m WHERE m.session_id = ? AND m.msg_id = a.key GROUP BY a.key HAVING COUNT(m.retired_at) = COUNT(*) AND MAX(m.retired_at) >= a.value")
+            .all(JSON.stringify(Object.fromEntries(since)), sessionId) as { seq: number }[];
+        return rows.map((r) => r.seq);
+    }
+
+    /** One page of live rows after `afterSeq`, by seq. */
+    historyRows(sessionId: string, afterSeq: number, limit: number, archivedSeqs?: readonly number[]): HistoryRow[] {
+        const rows = this.db
+            .prepare(`SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.seq > ? AND ${historyRowFilter(archivedSeqs)} ORDER BY m.seq LIMIT ?`)
+            .all(sessionId, afterSeq, ...historyRowFilterArgs(archivedSeqs), Math.max(1, Math.floor(limit))) as Record<string, unknown>[];
         return rows.map(historyRowOf);
     }
 
     /** Live rows whose ref number lies in [lo, hi], by ref then seq. */
-    historyRowsByRefRange(sessionId: string, lo: number, hi: number): HistoryRow[] {
+    historyRowsByRefRange(sessionId: string, lo: number, hi: number, archivedSeqs?: readonly number[]): HistoryRow[] {
         const rows = this.db
-            .prepare("SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND m.retired_at IS NULL AND COALESCE(r.ref_num, m.ref_num) BETWEEN ? AND ? ORDER BY ref_num, m.seq")
-            .all(sessionId, lo, hi) as Record<string, unknown>[];
+            .prepare(`SELECT m.seq, COALESCE(r.ref_num, m.ref_num) AS ref_num, m.msg_id, m.role, m.kind, m.ts, CASE WHEN m.kind = 'reasoning' THEN NULL ELSE c.bytes END AS bytes FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id LEFT JOIN content c ON c.hash = m.content_hash WHERE m.session_id = ? AND ${historyRowFilter(archivedSeqs)} AND COALESCE(r.ref_num, m.ref_num) BETWEEN ? AND ? ORDER BY ref_num, m.seq`)
+            .all(sessionId, ...historyRowFilterArgs(archivedSeqs), lo, hi) as Record<string, unknown>[];
         return rows.map(historyRowOf);
     }
 
     /** Lowest and highest ref number with a live row; null = none. */
-    historyRefBounds(sessionId: string): { min: number; max: number } | null {
+    historyRefBounds(sessionId: string, archivedSeqs?: readonly number[]): { min: number; max: number } | null {
         const r = this.db
-            .prepare("SELECT MIN(COALESCE(r.ref_num, m.ref_num)) AS lo, MAX(COALESCE(r.ref_num, m.ref_num)) AS hi FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id WHERE m.session_id = ? AND m.retired_at IS NULL")
-            .get(sessionId) as { lo: number | null; hi: number | null } | undefined;
+            .prepare(`SELECT MIN(COALESCE(r.ref_num, m.ref_num)) AS lo, MAX(COALESCE(r.ref_num, m.ref_num)) AS hi FROM messages m LEFT JOIN refs r ON r.session_id = m.session_id AND r.raw_id = m.msg_id WHERE m.session_id = ? AND ${historyRowFilter(archivedSeqs)}`)
+            .get(sessionId, ...historyRowFilterArgs(archivedSeqs)) as { lo: number | null; hi: number | null } | undefined;
         if (!r || r.lo === null || r.hi === null || r.lo === undefined || r.hi === undefined) return null;
         return { min: r.lo, max: r.hi };
     }

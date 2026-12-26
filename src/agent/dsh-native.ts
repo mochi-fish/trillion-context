@@ -52,6 +52,7 @@ import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { createDshArchiver } from "./dsh-archive.js";
 import { logHostEvent } from "./host-log.js";
 import * as pfChannel from "./pf-channel.js";
 import { DSH_BUILD_CHECK, emitNewerClientBuildNote, walkUpNodeModuleVersion } from "./client-build-note.js";
@@ -172,7 +173,7 @@ export type PluginContext = {
     // cordis ctx.on covers both shapes — webserver/index-inject gathers
     // per-startup rows for the web index (__TRILLION__ global for the settings
     // entry), while session/created and session/event feed the title channel.
-    on?: (event: string, listener: ((table: Array<{ kind: string; name?: string; value?: unknown }>) => void) | ((session: { id?: unknown }, event: { type?: unknown; data?: { title?: unknown } }) => void) | ((raw: unknown, next: () => unknown) => unknown) | ((options: { sessionId?: unknown }, next: () => AsyncIterable<unknown>) => AsyncIterable<unknown>), options?: { global?: boolean }) => void;
+    on?: (event: string, listener: ((table: Array<{ kind: string; name?: string; value?: unknown }>) => void) | ((session: { id?: unknown }, event: { type?: unknown; data?: { title?: unknown } }) => void) | ((raw: unknown, next: () => unknown) => unknown) | ((options: { sessionId?: unknown }, next: () => AsyncIterable<unknown>) => AsyncIterable<unknown>) | ((event: { agent?: unknown; status?: unknown }) => void | Promise<void>), options?: { global?: boolean }) => void;
     // #3354: cordis service registry — the load-time compaction-disable overlay
     // publishes its gate service here so the preset inject entries latch on it.
     // Optional: hosts without a registry skip the gate without breaking boot.
@@ -182,7 +183,7 @@ export type PluginContext = {
     // snapshot seeds labels for sessions whose `session/title` events all
     // predate this process (resumes); the store lookup re-labels sids with
     // live traffic after a proxy respawn (fresh dedup key, nothing armed).
-    sessions?: { get?: (id: string) => { id?: unknown } | undefined; list?: () => Array<{ id?: unknown }> };
+    sessions?: { get?: (id: string) => { id?: unknown } | undefined; list?: () => Array<{ id?: unknown }>; flush?: (session: object) => unknown };
     sessionTitle?: { get?: (session: unknown) => { title?: unknown } | undefined };
     // #1809: browser HTTP carrier (web/desktop profiles only) — hosts the live
     // /bili/origin route the settings entry polls. Optional like llm/
@@ -2086,6 +2087,20 @@ export async function apply(ctx: PluginContext): Promise<void> {
             if (typeof title !== "string" || title.length === 0) return;
             reportDshSessionName(register.base, typeof session.id === "string" ? session.id : undefined, title);
         });
+    }
+
+    // Long sessions: when an agent goes idle, move the folded prefix out of the
+    // history dsh resends (dsh-archive.ts). Needs the session store's flush.
+    if (typeof ctx.inject === "function") {
+        try {
+            ctx.inject(["sessions"], (sub) => {
+                const store = sub.sessions;
+                if (typeof sub.on !== "function" || typeof store?.flush !== "function") return;
+                sub.on("agent/status", createDshArchiver({ base: () => register.base, flush: (session) => store.flush?.(session) }));
+            });
+        } catch {
+            // older builds without the service: nothing is archived
+        }
     }
 
     // #1809: the row above is a snapshot taken at index render — spawn mode

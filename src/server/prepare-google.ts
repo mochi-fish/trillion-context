@@ -22,6 +22,7 @@ import { absorbAbortedTurnGrowth, applyCompactionArchive, coveredRealHistoryIds,
 import { recordConflict } from "../conflict-watch.js";
 import { carriesDshLocalCompactionSummary, DSH_LOCAL_COMPACTION_MIN_MISSING } from "./dsh-compaction-guard.js";
 import { carriesTrillionSnapshotCheckpoint } from "./dsh-authored-compaction.js";
+import { landDshArchive, withoutDshArchived } from "../dsh-archive.js";
 import { ABSORB_TOOL_NAME, READ_ORIGINAL_IMAGE_TOOL_GOOGLE, RULE_TOOL_GOOGLE, absorbToolsFor, buildAbsorbSystemPrompt, buildAcpTagsOnlyPrompt, buildCompressSystemPrompt, retrieveToolsFor, withFirstSightDrain, withMarkerIntegrityNote, withMcpDialectNote, withSummaryBudgetNote, withProjectAttribution } from "../compress-tool.js";
 import { absorbToolName, applyAbsorbView, storeEffectiveAbsorb } from "../absorb.js";
 import { adoptContentStore, ccrEnabled, ccrLoopConfig, contentStoreOf, imageRescaleToolArmed, retrieveToolName } from "../store.js";
@@ -124,7 +125,9 @@ export async function prepareGoogle(
     logRawStripCounts(markerCounts, log, sessionId);
 
     try {
-        const { msgs, systemText } = googleToCore(parsed);
+        const converted = googleToCore(parsed);
+        const { systemText } = converted;
+        let msgs = converted.msgs;
         googleClientSystem = systemText;
         // Title-gen side-requests carry their own tiny system — reconciling
         // them would pollute the conversation's anchor state.
@@ -134,6 +137,10 @@ export async function prepareGoogle(
             googleClientSystem = outcome.outbound;
         }
         originalMessages = msgs;
+        // An archive we planned (src/dsh-archive.ts) keeps the fold ledger; every
+        // other checkpoint goes through the rebase further down.
+        const archive = !isTitleGen && laneDecisions.profile.compactsClientSide ? landDshArchive(session, msgs, log) : undefined;
+        if (archive) originalMessages = msgs = archive.msgs;
         // #3756 snapshot render: the outbound prefix renders from the unified
         // transcript (server-authoritative, fold-time ids — immune to identity
         // re-mints #3752); only the live tail keeps the client's bytes.
@@ -175,7 +182,7 @@ export async function prepareGoogle(
         // detection runs BEFORE reconcileFoldCoverage/processTurn. No known
         // dsh+google traffic yet — this closes the same hole on the fourth wire.
         if (!isTitleGen && laneDecisions.profile.compactsClientSide && session.state.blocks.some((b) => b.active)) {
-            const coveredBeforeDshCompact = coveredRealHistoryIds(session.state.blocks); // #2627: same real-history caliber
+            const coveredBeforeDshCompact = withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs); // #2627: same real-history caliber
             const dshGap = foldCoverage(coveredBeforeDshCompact, msgs.map((m) => m.id));
             if (dshGap && (carriesDshLocalCompactionSummary(msgs) || carriesTrillionSnapshotCheckpoint(msgs))) {
                 const missing = dshGap.expected - dshGap.matched;
@@ -199,7 +206,7 @@ export async function prepareGoogle(
         // #1195: pre-turn snapshot of the fold's covered ids — syncBlocks inside
         // processTurn may deactivate fully-drifted blocks, erasing them.
         const foldCoveredBefore = session.stats.pendingFoldUsage === true
-            ? coveredRealHistoryIds(session.state.blocks)
+            ? withoutDshArchived(coveredRealHistoryIds(session.state.blocks), session, msgs)
             : null;
         // #4528: processTurn is the largest single synchronous pass over the
         // resent history; yield before it so UI/API requests that queued during
@@ -293,8 +300,9 @@ export async function prepareGoogle(
         processedMessages = stripKernelSummaries(turn.messages, turn.state);
         // #1001: a silent client history rewrite takes the same archive+prune path
         // as an announced /compact boundary — syncBlocks above has already
-        // deactivated the blocks whose sources left the context.
-        {
+        // deactivated the blocks whose sources left the context. An archive that
+        // lands here is that rewrite, and its ledger stays.
+        if (archive?.landed !== true) {
             const rewrite = detectUnannouncedHistoryRewrite(session, knownRefsBefore, msgs.map((m) => m.id), reconcileOutcome);
             if (rewrite.churnExplained) {
                 // #4131: cross-build id re-mint (#3642) — fold-reconcile found every
