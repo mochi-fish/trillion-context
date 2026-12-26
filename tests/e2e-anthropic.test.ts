@@ -695,3 +695,25 @@ test("e2e anthropic: client-sent cache_control breakpoints ride their logical bl
         await h.close();
     }
 });
+
+test("e2e anthropic: a system message between a call and its result does not split the pair on the wire", async () => {
+    const h = await startHarness([textScript()]);
+    try {
+        await callAnthropic(h, [
+            { role: "user", content: "read it" },
+            { role: "assistant", content: [{ type: "tool_use", id: "call_00_split", name: "read", input: {} }] },
+            { role: "system", content: "the prompt changed" },
+            { role: "user", content: [{ type: "tool_result", tool_use_id: "call_00_split", content: "file text" }] },
+            { role: "assistant", content: [{ type: "text", text: "done" }] },
+            { role: "user", content: "next" },
+        ], undefined, "e2e-anthropic-split-pair");
+        const sent = JSON.parse(h.captured[0]!.body) as { messages: AnthropicUserMessage[] };
+        const at = sent.messages.findIndex((m) => JSON.stringify(m.content).includes('"tool_use"'));
+        const first = sent.messages[at + 1]!.content[0] as Record<string, unknown>;
+        assert.equal(first.type, "tool_result", JSON.stringify(sent.messages));
+        assert.equal(first.tool_use_id, "call_00_split");
+        assert.match(JSON.stringify(sent.messages), /the prompt changed/);
+    } finally {
+        await h.close();
+    }
+});

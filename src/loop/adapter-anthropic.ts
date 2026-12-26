@@ -1,6 +1,7 @@
 import type { CoreMessage } from "acp-kernel";
 import { coreToAnthropic, insertBeforeTrailingSystemRun, type AnthropicRequestBody } from "acp-kernel/wire";
 import { dedupeAdjacentOutputConfig } from "../dedupe-adjacent-output-config.js";
+import { repairAnthropicToolPairsLogged } from "../anthropic-tool-pairs.js";
 import { appendSystemText, declaredInclusiveFromUsage } from "../util.js";
 import { stampAnthropicSystemCacheControl } from "./cache-control.js";
 import { buildVisibilityMarker } from "./core.js";
@@ -319,7 +320,7 @@ export function createAnthropicAdapter(requestBody: Record<string, unknown>, ori
             const withNotes = notes && notes.length > 0
                 ? insertBeforeTrailingSystemRun(messages, notes.map((content) => ({ role: "user", content })))
                 : messages;
-            return { ...body, system: stamped, messages: withNotes };
+            return { ...body, system: stamped, messages: repairAnthropicToolPairsLogged(withNotes, loggerLog, "compress-loop") };
         },
 
         async *parseStream(upstream, round) {
