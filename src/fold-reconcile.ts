@@ -131,7 +131,7 @@
 //   "warn"   — compute + log only, no rewrite.
 //   "repair" — rewrite block ids (default).
 import { createHash } from "node:crypto";
-import { defaultCountTokens, type CoreMessage } from "acp-kernel";
+import { blockCoverageTimes, defaultCountTokens, type CoreMessage } from "acp-kernel";
 // Deep kernel import (same convention as src/storage/ingest.ts): the thinking
 // forms live in ONE place — kernel/src/wire/demoted-thinking.ts FORMS.
 import { FORMS as THINKING_MERGE_FORMS } from "../kernel/src/wire/demoted-thinking.js";
@@ -1631,16 +1631,22 @@ export function planReconciliation(
     return plan;
 }
 
-function rewriteBlocks(blocks: BlockLike[], claims: Map<string, string[]>): boolean {
+function rewriteBlocks(state: Session["state"], claims: Map<string, string[]>): boolean {
     if (claims.size === 0) return false;
     let touched = false;
-    for (const block of blocks) {
+    for (const block of state.blocks) {
         const lists = [block.effectiveMessageIds, block.directMessageIds] as (string[] | undefined)[];
         for (const list of lists) {
             if (list === undefined) continue;
             for (let i = 0; i < list.length; i++) {
                 const replacement = claims.get(list[i]);
                 if (replacement === undefined || replacement.length === 0) continue;
+                // #4313: re-rendering a tool result (line breaks, image offload)
+                // can change its id days later. Keep the receipt's original span
+                // without backdating the new raw id or guessing a missing time.
+                if (state.tsStamps && block.originalSpan === undefined) {
+                    block.originalSpan = blockCoverageTimes(block, state);
+                }
                 // Claims map 1→N (a merged core stands in for a reasoning+text
                 // pair) and N→1 (both pair members claim one merged witness).
                 // Splice the targets in and drop any already present — a
@@ -2345,7 +2351,7 @@ export function reconcileFoldCoverage(session: Session, msgs: CoreMessage[], opt
     session.metadata[METADATA_FOLD_COVERAGE] = nextCov;
 
     if (plan.claims.size > 0 && mode === "repair") {
-        rewriteBlocks(blocks, plan.claims);
+        rewriteBlocks(session.state, plan.claims);
         // The kernel pipeline runs reconcileLiveIdsNode (remintCoveredLiveIds)
         // BEFORE syncBlocks/prune: a live message whose id exactly matches a
         // covered id but was absent from the previous pass gets its id

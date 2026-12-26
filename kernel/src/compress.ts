@@ -1,6 +1,6 @@
 import { assignRefs, BLOCKED_REF, highestUsedIndex, indexToRef, refForRaw, refToIndex } from "./refs.js";
 import { remintCoveredLiveIds } from "./instance-reid.js";
-import { prune } from "./prune.js";
+import { blockCoverageTimes, prune } from "./prune.js";
 import { syncBlocks } from "./sync.js";
 import { advanceSurvival, activeBlocks, blockById } from "./state.js";
 import { allocateBlockId, allocateRunId, createInitialState } from "./state.js";
@@ -1969,9 +1969,10 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
   // the stored summary — appended mechanically (never model discretion; on
   // the wire a URL part is often invisible to the summarizer), and carried
   // forward from consumed blocks so merges/distillations drop none.
+  const children = consumedBlockIds.map((id) => blockById(input.state, id));
   const foldMediaRefs = collectFoldMediaRefs(
     filteredIds.map((id) => input.messages.find((entry) => entry.id === id)),
-    consumedBlockIds.map((id) => blockById(input.state, id)),
+    children,
   ).map(scrubLoneSurrogates);
 
   const blockId = allocateBlockId(input.state);
@@ -1980,7 +1981,7 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
   // resolveCoverageInterval.
   const interval = resolveCoverageInterval(
     filteredIds.map((id) => input.messages.find((entry) => entry.id === id)),
-    consumedBlockIds.map((id) => blockById(input.state, id)),
+    children,
   );
   // #8015: an auto-split stripped the kept higher-tier block's ids from the
   // coverage but the requested refs still span them — persisting them would
@@ -2021,6 +2022,23 @@ function applySingleRange(input: SingleRangeInput): SingleRangeOutcome {
       ? { startSeq: interval.start, endSeq: interval.end }
       : {}),
   };
+  if (children.length && input.state.tsStamps) {
+    // Validate each child against its own creation time. A later merge
+    // cannot make an already inconsistent timestamp trustworthy.
+    if (
+      children.some(
+        (child) => !child || !blockCoverageTimes(child, input.state),
+      )
+    ) {
+      block.originalSpan = null;
+    } else {
+      const inherited = children.filter(
+        (b): b is CompressionBlock => b?.originalSpan !== undefined,
+      );
+      if (inherited.length)
+        block.originalSpan = blockCoverageTimes(block, input.state, inherited);
+    }
+  }
   input.state.blocks.push(block);
 
   for (const consumedId of consumedBlockIds) {
