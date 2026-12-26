@@ -106,7 +106,8 @@ const SUMMARY_MAX_CHARS = 400;
 const AROUND_SPAN = 64;
 const AROUND_EACH = 10;
 const AROUND_MAX_CHARS = 1500;
-/** Leftover excerpt budget given to the reply right after a hit, per hit. */
+const EXCERPT_MAX = 400;
+/** Maximum length of a short matched line or a following reply. */
 const REPLY_MAX = 240;
 
 interface Group extends QueryGroup {
@@ -1188,29 +1189,50 @@ export function renderSearch(
     const prepared = picked.map((c) => {
         const w = docs[c.doc]!;
         const hits = findHits(w.lower, [...spanGroups, ...promiseBonus]);
-        const nat = naturalSpan(w.text, hits, 400);
+        const nat = naturalSpan(w.text, hits, EXCERPT_MAX);
         const line = lineAt(w, nat.start);
         const spk = line && nat.start > line.start && line.speaker ? line.speaker.length + 3 : 0;
         return { c, w, hits, nat, natural: nat.end - nat.start + spk };
     });
     const lens = allocateExcerptBudget(prepared.map((x) => x.natural), s.budget);
-    const cuts: Array<{ x: (typeof prepared)[number]; cut: Cut }> = [];
+    const cuts: Array<{ x: (typeof prepared)[number]; cut: Cut; len: number; literal: string }> = [];
     prepared.forEach((x, i) => {
         const len = lens[i]!;
         if (len <= 0) return;
         const literal = opts.aroundOn && cuts.length === 0 ? foldSameLength(q.trim()) : "";
-        cuts.push({ x, cut: cutExcerpt(x.w, x.hits, len, x.nat, p, x.c.tf, dates, literal) });
+        cuts.push({ x, len, literal, cut: cutExcerpt(x.w, x.hits, len, x.nat, p, x.c.tf, dates, literal) });
     });
-    // what the budget leaves goes to the reply right after a hit (the next
-    // line of the same chat, said by someone else): a question shows its answer
     let left = s.budget;
     for (const k of cuts) left -= k.cut.rawLen;
-    for (const k of cuts) {
-        if (left < 30) break;
-        const nx = followingLine(k.x.w, k.cut.lastRef, docs);
-        if (!nx || !nx.speaker || nx.speaker === k.cut.lastSpeaker) continue;
+    // Reserve replies first. Spare space can then finish the matched line
+    // without displacing the answer, another hit, or the around target.
+    const replies = cuts.map(({ x, cut }) => {
+        if (left < 30) return;
+        const nx = followingLine(x.w, cut.lastRef, docs);
+        if (!nx || !nx.speaker || nx.speaker === cut.lastSpeaker) return;
         const piece = clipLine(nx.text, Math.min(left, REPLY_MAX));
-        if (!piece) continue;
+        if (!piece) return;
+        left -= piece.length + 1;
+        return { nx, piece };
+    });
+    for (const [i, k] of cuts.entries()) {
+        const reply = replies[i];
+        const { w, hits, nat, c } = k.x;
+        const line = left > 0 && k.x.natural <= k.len ? lineAt(w, nat.end - 1) : undefined;
+        if (line && line.end > nat.end &&
+            line.end - line.start <= REPLY_MAX && line.end - nat.start <= EXCERPT_MAX &&
+            hits.some(h => h.pos >= line.start && h.pos < nat.end)) {
+            const span = { start: nat.start, end: line.end };
+            const full = cutExcerpt(w, hits, span.end - span.start, span, p, c.tf, dates, k.literal);
+            const extra = full.rawLen - k.cut.rawLen;
+            if (extra <= left && full.mark === k.cut.mark && full.aroundRef === k.cut.aroundRef &&
+                (!reply || full.noteHits === k.cut.noteHits)) {
+                k.cut = full;
+                left -= extra;
+            }
+        }
+        if (!reply) continue;
+        const { nx, piece } = reply;
         if (dates && k.cut.noteHits < dates.maxPerSnippet) {
             // fork（日期）：回话那一行用它自己的锚点；clipLine 只会在末尾加「……」
             const core = nx.text.startsWith(piece) ? piece.length : piece.length - 2;
@@ -1220,7 +1242,6 @@ export function renderSearch(
         } else k.cut.text += `\n${piece}`;
         k.cut.lines.push({ ref: nx.ref, speaker: nx.speaker });
         k.cut.refHi = Math.max(k.cut.refHi, nx.ref);
-        left -= piece.length + 1;
     }
     const parents = parentMap(state);
     const items: string[] = [];
