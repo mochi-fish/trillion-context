@@ -25,6 +25,11 @@ async function runCoveredRange(protectLatest = false, pairBoundary = false, unkn
         { id: "large-call", role: "assistant", contentType: "tool-call", toolName: "large_result", toolCallId: "large", text: "{}" },
         { id: "large-result", role: "tool", contentType: "tool-result", toolName: "large_result", toolCallId: "large", text: "LATEST_LARGE ".repeat(unknownBaseline ? 40000 : 90000) },
     ];
+    if (unknownBaseline) {
+        // The calibrated overflow must be able to relax the time window too.
+        config.preserveRecentWindow = { hours: 6, maxTokens: 24_000 };
+        messages.at(-1)!.ts = Date.now();
+    }
     const turn = core.processTurn({ messages, state: createInitialState(), config: { ...config, modelContextLimit: 27200000 }, tokenCount: 300000, renderTags: "text-only" });
     const coveredRef = turn.state.messageRefs.byRaw.covered;
     const compressed = core.applyCompression({ messages, state: turn.state, config: { ...config, preserveRecentMessages: 0, preserveRecentTokens: 0 }, ranges: [{ startRef: coveredRef, endRef: coveredRef, summary: SUMMARY }] });
