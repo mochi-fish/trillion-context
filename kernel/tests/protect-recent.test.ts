@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createCore } from "../src/compress.js";
 import { createInitialState } from "../src/state.js";
 import { assignRefs } from "../src/refs.js";
+import { computeProtectedRefs } from "../src/recommend.js";
 import { isNeverPreserveRecent, matchToolPattern } from "../src/protected.js";
 import { defaultConfig, validateConfig } from "../src/config.js";
 import type { Config, CoreMessage } from "../src/types.js";
@@ -63,6 +64,31 @@ const EIGHT = [
   msg("g", "seventh detailed message body content eta"),
   msg("h", "eighth detailed message body content theta"),
 ];
+
+test("recent hours extend the tail across stale stamps, up to the token target", (t) => {
+  const now = Date.UTC(2026, 0, 2);
+  t.mock.method(Date, "now", () => now);
+  const cutoff = now - 6 * 3_600_000;
+  const messages = [
+    { ...msg("future", "aa"), ts: now + 1 },
+    msg("unknown", "bb"),
+    msg("boundary", "cc"),
+    { ...msg("stale", "dd"), ts: cutoff - 1 },
+    { ...msg("latest", "ee"), ts: now },
+  ];
+  const state = seededState(messages);
+  state.tsStamps = { boundary: cutoff };
+  const refs = (maxTokens: number, floor = 2) =>
+    [...computeProtectedRefs(messages, state, config({
+      preserveRecentTokens: floor,
+      preserveRecentWindow: { hours: 6, maxTokens },
+    }), (text) => text.length)].sort();
+  assert.deepEqual(refs(100), ["m00003", "m00004", "m00005"]);
+  assert.deepEqual(refs(3), ["m00004", "m00005"], "keep whole messages");
+  assert.deepEqual(refs(1, 4), ["m00004", "m00005"], "never shrink the token floor");
+  delete state.tsStamps.boundary;
+  assert.deepEqual(refs(100), ["m00005"], "unknown and future stamps do not start a window");
+});
 
 test("applyCompression no-ops when the range is ENTIRELY within the recent zone", () => {
   const core = createCore();

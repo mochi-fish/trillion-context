@@ -73,7 +73,7 @@ function isSyntheticOrPruned(
  *
  * Combines three rules:
  *   1. Last N messages (`config.preserveRecentMessages`)
- *   2. Last N tokens expanding backward (`config.preserveRecentTokens`)
+ *   2. Last N tokens, optionally extended by `config.preserveRecentWindow`
  *   3. Last visible user message (couples to Rule 1)
  *
  * Then closes the tool-pair gap (#2886): if either half of a (tool-call,
@@ -92,7 +92,9 @@ export function computeProtectedRefs(
   countTokens: (text: string) => number = estimateTextTokens,
 ): Set<string> {
   const preserveN = config.preserveRecentMessages;
-  const preserveTokens = config.preserveRecentTokens;
+  const window = config.preserveRecentWindow;
+  const now = window ? Date.now() : 0;
+  let recentTokens = 0;
   const covered = coveredMessageIds(state);
 
   const result = new Set<string>();
@@ -116,7 +118,16 @@ export function computeProtectedRefs(
       continue;
     const ref = state.messageRefs.byRaw[msg.id];
     if (!ref || ref === "BLOCKED") continue;
-    visible.push({ ref, tokens: countMessageTokens(msg, countTokens) });
+    const tokens = countMessageTokens(msg, countTokens);
+    visible.push({ ref, tokens });
+    if (window) {
+      // First-sight stamps need not be ordered. From the first recent content
+      // onward charge the entire eligible tail, including gaps in the stamps.
+      const ts = state.tsStamps?.[msg.id] ?? msg.ts;
+      if (recentTokens > 0 || (ts !== undefined && ts <= now && ts >= now - window.hours * 3_600_000)) {
+        recentTokens += tokens;
+      }
+    }
   }
 
   // Rule 1: last N messages
@@ -127,6 +138,10 @@ export function computeProtectedRefs(
   }
 
   // Rule 2: last N tokens (expand backward from tail)
+  const preserveTokens = Math.max(
+    config.preserveRecentTokens,
+    Math.min(recentTokens, window?.maxTokens ?? 0),
+  );
   if (preserveTokens > 0) {
     let tokenAccum = 0;
     for (

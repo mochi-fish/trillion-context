@@ -134,6 +134,17 @@ test("#4331 P1b: the audit itself finds the post-fold hole on the real applied s
     assert.ok(hole.tokens > 10000, "hole carries substantial raw mass");
 });
 
+test("a tail protected only by recent hours is not uncovered history", () => {
+    const messages = turnMsgs(0, 8000, "write");
+    messages[0]!.ts = Date.now();
+    const ctx = withRefs(makeCtx(messages, {
+        preserveRecentMessages: 0, preserveRecentTokens: 0,
+        preserveRecentWindow: { hours: 6, maxTokens: 24000 },
+    }));
+    const runs = uncoveredHistoryRuns({ core: ctx.core, messages, state: ctx.session.state, config: ctx.config });
+    assert.deepEqual(runs, []);
+});
+
 test("#4331 N1: genuinely-drained session keeps the verbatim #1387 minimum claim", () => {
     // 12 turns, fold turns 0..10; the untouched final turn sits EXACTLY inside
     // the protected zone (preserveRecentMessages: 9 over all-visible turns).

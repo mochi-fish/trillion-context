@@ -110,6 +110,15 @@ test("parseCompressSettings: 设置页往返收得下 sessions，写坏了整块
     assert.equal(parseCompressSettings({ nudgeGrowthTokens: 1 })?.sessions, undefined, "没写 sessions 时解析结果里也没有");
 });
 
+test("preserveRecentWindow 时间和预算必须同时有效", () => {
+    const window = { hours: 6, maxTokens: 24_000 };
+    const settings = parseCompressSettings({ sessions: { [HER]: { preserveRecentWindow: window } } });
+    assert.deepEqual(settings?.sessions?.[HER]?.preserveRecentWindow, window);
+    for (const bad of [null, { hours: 6 }, { ...window, hours: 0 }, { ...window, maxTokens: 1.5 }, { ...window, typo: true }]) {
+        assert.equal(parseCompressSettings({ sessions: { [HER]: { preserveRecentWindow: bad } } }), undefined);
+    }
+});
+
 // ---------- 真起一份代理 ----------
 
 function anthropicSse(event: string, data: unknown): string {
@@ -199,7 +208,8 @@ function windowOf(conversationId: string): { effective: unknown; config: unknown
 }
 
 test("真起代理：同一个模型，只有点了名的会话变成 256000，另一条（帮手）还是模型窗口", async () => {
-    const h = await startHarness({ sessions: { [HER]: { modelContextLimit: 256_000 } } });
+    const preserveRecentWindow = { hours: 6, maxTokens: 24_000 };
+    const h = await startHarness({ sessions: { [HER]: { modelContextLimit: 256_000, preserveRecentWindow } } });
     try {
         await sendTurn(h, HER);
         await sendTurn(h, HELPER);
@@ -209,6 +219,9 @@ test("真起代理：同一个模型，只有点了名的会话变成 256000，�
         // 存下来的 effectiveConfig（插件工具、面板读它）是扣过输出预留的判定窗口：256000 − max_tokens 1024
         assert.equal(her.config, 256_000 - 1024, "effectiveConfig 跟着按会话的上限走");
         assert.equal(helper.effective, 1_048_576, "帮手：模型窗口，没跟着变");
+        const base = defaultConfig(1_048_576);
+        assert.deepEqual(effectiveConfig(peekSession(HER)!, base).preserveRecentWindow, preserveRecentWindow);
+        assert.equal(effectiveConfig(peekSession(HELPER)!, base).preserveRecentWindow, undefined);
     } finally {
         await h.close();
     }

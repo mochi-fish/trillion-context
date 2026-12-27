@@ -222,7 +222,7 @@ export function applySessionCompressOverride<T extends Config>(config: T, overri
         if (v !== undefined && (out as Record<string, unknown>)[key] !== v) out = { ...out, [key]: v };
     }
     // fork（多模型）：M7 / M8 的按会话开关落到这一份请求的 Config 上（只在写了时才多这个键）。
-    for (const key of ["anthropicThinkingBinding", "openaiReasoningAliases", "emptyTurnPolicy", "outboundSanitizePriorThinking", "outboundCompactOldToolResults", "tombstonesDir", "readersLedgerDir"] as const) {
+    for (const key of ["preserveRecentWindow", "anthropicThinkingBinding", "openaiReasoningAliases", "emptyTurnPolicy", "outboundSanitizePriorThinking", "outboundCompactOldToolResults", "tombstonesDir", "readersLedgerDir"] as const) {
         const v = override[key];
         if (v !== undefined && (out as Record<string, unknown>)[key] !== v) out = { ...out, [key]: v };
     }
