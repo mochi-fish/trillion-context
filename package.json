@@ -74,7 +74,7 @@
     "url": "https://github.com/mochi-fish/trillion-context/issues"
   },
   "dependencies": {
-    "mysql2": "^3.24.7",
+    "mysql2": "~3.25.0",
     "zod": "4.6.7"
   },
   "optionalDependencies": {
