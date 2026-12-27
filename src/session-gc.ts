@@ -1,9 +1,10 @@
 import { readdir, rm, rmdir, stat } from "node:fs/promises";
-import type { Stats } from "node:fs";
+import { existsSync, type Stats } from "node:fs";
 import path from "node:path";
 import { log as loggerLog } from "./logger.js";
 import { defaultCountTokens } from "acp-kernel";
 import { getStore, type SessionStore } from "./persist.js";
+import { MEDIA_COMPANION_SUFFIX, mediaCompanionFor } from "./media-companion.js";
 import { sessionsDir } from "./paths.js";
 import { dropSessionForGc, peekSession } from "./session.js";
 import { stateDir } from "./paths.js";
@@ -158,13 +159,39 @@ export function isGcEligible(view: FileView, now: number, cfg: Pick<GcConfig, "m
 }
 
 async function walkSessionFiles(dir: string): Promise<string[]> {
+    return walkFiles(dir, (name) => name.endsWith(".json"));
+}
+
+async function walkMediaCompanions(dir: string): Promise<string[]> {
+    return walkFiles(dir, (name) => name.endsWith(MEDIA_COMPANION_SUFFIX));
+}
+
+function hasSessionFile(media: string): boolean {
+    const base = media.slice(0, -MEDIA_COMPANION_SUFFIX.length);
+    return existsSync(`${base}.json`) || existsSync(`${base}.fb.json`);
+}
+
+async function removeMediaCompanion(dir: string, media: string, result: GcResult): Promise<void> {
+    const st = await stat(media).catch(() => null);
+    if (!st) return;
+    try {
+        await rm(media, { force: true });
+    } catch {
+        return; // the orphan pass retries next sweep
+    }
+    loggerLog("info", `[gc] removed session images ${path.relative(dir, media)} (${st.size} B)`);
+    result.companionsRemoved++;
+    result.bytesFreed += st.size;
+}
+
+async function walkFiles(dir: string, match: (name: string) => boolean): Promise<string[]> {
     const entries = await readdir(dir, { withFileTypes: true });
     const out: string[] = [];
     for (const e of entries) {
         const full = path.join(dir, e.name);
         if (e.isDirectory()) {
-            out.push(...(await walkSessionFiles(full)));
-        } else if (e.isFile() && e.name.endsWith(".json") && !e.name.startsWith(".") && !e.name.includes(".tmp-")) {
+            out.push(...(await walkFiles(full, match)));
+        } else if (e.isFile() && match(e.name) && !e.name.startsWith(".") && !e.name.includes(".tmp-")) {
             out.push(full);
         }
     }
@@ -176,7 +203,7 @@ interface GcResult {
     kept: number;
     unreadable: number;
     bytesFreed: number;
-    /** #1180: content-store companion files removed (co-deletions + orphan sweeps) */
+    /** #1180: content-store and image companion files removed (co-deletions + orphan sweeps) */
     companionsRemoved: number;
     /** #1995: image-spill directories removed (co-deletions + stale-mtime sweep) */
     imgDirsRemoved: number;
@@ -275,6 +302,10 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         result.removed++;
         result.bytesFreed += st.size;
         deletedSessions.add(file);
+        // Images go with the session file, unless its canonical/spill sibling
+        // (they share one companion) is still there.
+        const media = mediaCompanionFor(file);
+        if (!hasSessionFile(media)) await removeMediaCompanion(dir, media, result);
         // #1995 review ②: the image-restore spill tree
         // (<state>/retrieve/img/<sessionId>/) shares this session's lifecycle —
         // refs are per-session, so once the file is gone the spills are
@@ -385,6 +416,14 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         const parent = path.dirname(companion);
         if (parent !== dir) await rmdir(parent).catch(() => {});
     }
+    // Image companions whose session file is gone (an older build deleted the
+    // session without knowing about them). Same age gate.
+    for (const media of await walkMediaCompanions(dir).catch(() => [])) {
+        if (hasSessionFile(media)) continue;
+        const st = await stat(media).catch(() => null);
+        if (!st || now - st.mtimeMs < cfg.maxAgeMs) continue;
+        await removeMediaCompanion(dir, media, result);
+    }
     // #1995 review ②+③: image-spill directories orphaned by anything but the
     // co-delete above (crash between file rm and dir rm, unreadable ids, dir
     // names from before the collision-salt). mtime = last spill write; spills
@@ -414,7 +453,7 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
     } catch { /* no spill tree yet — nothing to sweep */ }
     if (result.removed > 0 || result.unreadable > 0 || result.companionsRemoved > 0 || result.imgDirsRemoved > 0) {
         loggerLog(result.unreadable > 0 ? "warn" : "info",
-            `[gc] removed ${result.removed} stale session file(s)${result.companionsRemoved > 0 ? ` + ${result.companionsRemoved} content store file(s)` : ""}${result.imgDirsRemoved > 0 ? ` + ${result.imgDirsRemoved} image spill dir(s)` : ""} (age>${Math.round(cfg.maxAgeMs / DAY_MS)}d, ≤${cfg.maxTokens}tok), freed ${(result.bytesFreed / 1024).toFixed(1)} KB${result.unreadable > 0 ? `; left ${result.unreadable} unreadable file(s) in place` : ""}`);
+            `[gc] removed ${result.removed} stale session file(s)${result.companionsRemoved > 0 ? ` + ${result.companionsRemoved} companion file(s)` : ""}${result.imgDirsRemoved > 0 ? ` + ${result.imgDirsRemoved} image spill dir(s)` : ""} (age>${Math.round(cfg.maxAgeMs / DAY_MS)}d, ≤${cfg.maxTokens}tok), freed ${(result.bytesFreed / 1024).toFixed(1)} KB${result.unreadable > 0 ? `; left ${result.unreadable} unreadable file(s) in place` : ""}`);
     }
     return result;
 }

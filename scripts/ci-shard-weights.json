@@ -573,6 +573,7 @@
     "tests/nudge-model-decided.test.ts": 12675,
     "tests/persist-stats-roundtrip.test.ts": 265,
     "tests/persist-tail.test.ts": 448,
+    "tests/persist-media-companion.test.ts": 900,
     "tests/persist-zstd.test.ts": 417,
     "tests/pins-storage-refactor.test.ts": 222,
     "tests/passthrough-visibility.test.ts": 3586,
