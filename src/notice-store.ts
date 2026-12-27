@@ -25,7 +25,10 @@ export const PCK_NOTICE_ID = "pck-default-off";
 // own id so dismissal stays independent of pck's.
 export const WM_FASTPATH_INTRO_ID = "wm-fastpath-intro";
 
-const UPGRADE_NOTICE_IDS: ReadonlySet<string> = new Set([PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID]);
+/** fork (#41): no-ghostwrite is on but the host hides the compress tool. */
+export const NOGW_NO_COMPRESS_ID = "nogw-no-compress-tool";
+
+const UPGRADE_NOTICE_IDS: ReadonlySet<string> = new Set([PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID, NOGW_NO_COMPRESS_ID]);
 // #5548 P2: local announcements dismiss as `<id>@<content-hash16>` so edited
 // content re-nags exactly once; the hash shape is the only dynamic form the
 // store accepts (raw local ids never enter it — those use instance/always).

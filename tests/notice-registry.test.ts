@@ -16,13 +16,13 @@ process.env.XDG_STATE_HOME = stateDir;
 process.env.TRILLION_CONFIG_FILE = cfgPath;
 
 const { NOTICES, visibleNotices } = await import("../src/notices.ts");
-const { PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID, dismissUpgradeNotice } = await import("../src/pck-notice.ts");
+const { NOGW_NO_COMPRESS_ID, PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID, dismissUpgradeNotice } = await import("../src/pck-notice.ts");
 const { MESSAGES, LOCALES } = await import("../src/web/i18n.ts");
 
 test("registry: unique ids, valid tones, every key resolves in both locales", () => {
     const ids = NOTICES.map((n) => n.id);
     assert.equal(new Set(ids).size, ids.length, "ids must be unique");
-    assert.deepEqual([...ids].sort(), [PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID].sort());
+    assert.deepEqual([...ids].sort(), [NOGW_NO_COMPRESS_ID, PCK_NOTICE_ID, WM_FASTPATH_INTRO_ID].sort());
     for (const n of NOTICES) {
         assert.ok(n.tone === "ok" || n.tone === "warn", `${n.id} tone`);
         for (const locale of LOCALES) {
@@ -44,4 +44,19 @@ test("visibleNotices: dismissing one hides only that one", () => {
     assert.equal(dismissUpgradeNotice(WM_FASTPATH_INTRO_ID, process.env), true);
     const v = visibleNotices();
     assert.deepEqual(v.map((n) => n.id), [PCK_NOTICE_ID]);
+});
+
+test("no-ghostwrite without a compress tool: shown only after such a request, until dismissed (#41)", async () => {
+    const { compressUnreachableNote, noteCompressReachable, _resetNoGhostwriteDeadlockForTest } = await import("../src/no-ghostwrite.ts");
+    const shown = () => visibleNotices().some((n) => n.id === NOGW_NO_COMPRESS_ID);
+    const session: { transient?: { compressUnreachable?: boolean } } = {};
+    noteCompressReachable(session, true);
+    assert.equal(compressUnreachableNote(session), "");
+    assert.equal(shown(), false);
+    noteCompressReachable(session, false);
+    assert.match(compressUnreachableNote(session), /tools\.allow/);
+    assert.equal(shown(), true);
+    assert.equal(dismissUpgradeNotice(NOGW_NO_COMPRESS_ID, process.env), true);
+    assert.equal(shown(), false);
+    _resetNoGhostwriteDeadlockForTest();
 });

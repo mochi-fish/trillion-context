@@ -6,7 +6,8 @@
 // server-side judgment never scatters back into route handlers.
 import { effectivePromptCacheRouting, loadConfigFile } from "./config.js";
 import { featureOverrideAbsent } from "./rollout.js";
-import { PCK_NOTICE_ID, dismissedUpgradeNotices, pckNoticeActive, WM_FASTPATH_INTRO_ID } from "./pck-notice.js";
+import { noGhostwriteDeadlockSeen } from "./no-ghostwrite.js";
+import { NOGW_NO_COMPRESS_ID, PCK_NOTICE_ID, dismissedUpgradeNotices, pckNoticeActive, WM_FASTPATH_INTRO_ID } from "./pck-notice.js";
 
 interface NoticeEntry {
     readonly id: string;
@@ -35,6 +36,15 @@ export const NOTICES: readonly NoticeEntry[] = [
         active: () =>
             !dismissedUpgradeNotices(process.env).has(WM_FASTPATH_INTRO_ID) &&
             featureOverrideAbsent("pluginFullResendWatermark", loadConfigFile().rollout),
+    },
+    // fork (#41): a session is over its window, no-ghostwrite forbids folding
+    // for the model, and the host hides compress from it. Lit by the live
+    // request path, so it only shows after such a request in this process.
+    {
+        id: NOGW_NO_COMPRESS_ID,
+        tone: "warn",
+        keys: { on: "nogwtool.on", desc: "nogwtool.desc", hint: "nogwtool.hint", dismiss: "nogwtool.dismiss_btn" },
+        active: () => noGhostwriteDeadlockSeen() && !dismissedUpgradeNotices(process.env).has(NOGW_NO_COMPRESS_ID),
     },
 ];
 

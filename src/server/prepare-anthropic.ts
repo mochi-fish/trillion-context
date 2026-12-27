@@ -45,6 +45,7 @@ import { countSystemAndToolsTokens, emergencyNudge, emergencyNudgeArmed, project
 import { effectiveAbsorbBlock } from "./prepare-responses.js";
 import { injectSystem, injectTool } from "./inject.js";
 import { nudgeOn, resolveLaneDecisions, surfaceOffDetail } from "./lane-decisions.js";
+import { noteCompressReachable } from "../no-ghostwrite.js";
 import { featureEnabled } from "../rollout.js";
 import { MSG_IDS_BODY_FIELD, MSG_SEQS_BODY_FIELD, applyMsgIdPin, applyMsgSeqStamps, validateMsgIds, validateMsgSeqs } from "../msgid-pin.js";
 import { collectRequestIds, probeRequestMembership } from "../request-membership.js";
@@ -103,6 +104,7 @@ export async function prepareAnthropic(
         shouldInject: opts.compress.injectTool,
         pluginHeaderPresent: pluginAgentHeader(req.headers) !== undefined,
     });
+    noteCompressReachable(session, laneDecisions.toolsReachable.compress);
     // #3222: #651's reasoning-drop plan, computed on the INBOUND history before
     // core.processTurn — see planReasoningDrop for why the post-turn view is too late.
     let reasoningPlan = new Set<string>();

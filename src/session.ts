@@ -362,6 +362,10 @@ export type Session = {
          *  re-stamps, which is safe: no tool call can reach applyRanges before
          *  its own round's prepare. */
         unpromptedGate?: UnpromptedGateState;
+        /** fork (#41): the last prepared request declared no compress tool on a
+         *  host-scoped plugin lane, so no nudge can reach the model. Read only
+         *  when no-ghostwrite stops the proxy from folding on its behalf. */
+        compressUnreachable?: boolean;
     };
     id: string;
     /** Identity / descriptive metadata. Populated on first request. */
