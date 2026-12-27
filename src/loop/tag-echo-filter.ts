@@ -255,6 +255,20 @@ const TAG_TIME = "\\d{4}-\\d{2}-\\d{2}[ T]\\d{2}:\\d{2}(?::\\d{2})?";
 const TIME_UNIT = TAG_TIME + "[ \\t]{0,4}\\x3c\\/(?:m\\d{4,12}|[A-Za-z]{1,8})\\s{0,4}\\x3e";
 /** The unit as the whole body right after an opening (streaming swallow). */
 const TIME_BODY_CLOSE = new RegExp("^\\s{0,16}" + TIME_UNIT);
+// ─── String-flag residue (1.1.11 field report, DeepSeek via dsh plugin mode) ─
+// DeepSeek's own tool-call markup writes a typed argument as
+// <parameter name="…" string="false">true</parameter>. Echoing a render tag, the
+// model sometimes slides into it: an acp open carrying string="false", with the
+// literal as its body. That body is a parameter value, not prose wearing a tag,
+// yet the #1720 rule released it and "true" opened the visible reply. The pair
+// dies whole ONLY when the open carries the string flag AND the body is exactly
+// one bare literal; a literal in any other pair, and any other body here, stays.
+// The body is bounded so it always fits under SWALLOW_CAP (chunk-split determinism).
+const STRING_FLAG = "\\sstring=\"(?:true|false)\"";
+const FLAG_BODY = "\\s{0,16}(?:true|false|null)\\s{0,16}";
+const FLAG_OPEN = new RegExp("^\x3c" + NAME + "(?=\\s)[^<>]*" + STRING_FLAG);
+const FLAG_BODY_ONLY = new RegExp("^" + FLAG_BODY + "$");
+const FLAG_PAIR = new RegExp("\x3c" + NAME + "(?=\\s)[^<>]*" + STRING_FLAG + "[^<>]*(?<!\\/)>" + FLAG_BODY + "\x3c\\/" + NAME + ">", "g");
 /** Whole-text TIME_PAIR. `(?<!\/)` leaves self-closing opens to SELF_CLOSE,
  *  which wins that shape in streaming too. */
 const TIME_PAIR = new RegExp("\x3c" + NAME + "(?:\\s[^<>]*)?(?<!\\/)>\\s{0,16}" + TIME_UNIT, "g");
@@ -519,7 +533,7 @@ function stripPass(text: string, dropToolCallEmission: boolean, requestText: str
         if (wrapped === null) break;
         out = out.slice(0, wrapped.start) + out.slice(wrapped.end);
     }
-    out = out.replace(new RegExp(PAIRED.source, "g"), "");
+    out = out.replace(new RegExp(PAIRED.source, "g"), "").replace(FLAG_PAIR, "");
     // Time-echo pairs (see TAG_TIME) go before the orphan pass: the pair is one
     // unit, so its close must not count toward the depth of later closes —
     // streaming drops it whole before it reaches them. A wrapped (odd-quote)
@@ -1139,6 +1153,9 @@ export function createTagEchoFilter(onDrop?: (snippet: string, completePair: boo
      *  attribute list). Only bare opens may be prose wearing a tag (#1881);
      *  an attrs-bearing open's tail is tag content even when never closed. */
     let swallowBareOpen = false;
+    /** Whether the opening carried string="…" (see FLAG_PAIR): a body that is
+     *  exactly one bare literal then dies with the pair. */
+    let swallowFlagged = false;
     let droppedAny = false;
     let notified = false;
     let inputChars = 0;
@@ -1285,7 +1302,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string, completePair: boo
                     // An attested imitation (swallowReleases=false) discards
                     // whatever the body is.
                     const inner = combined.slice(0, span.start);
-                    if (REFS_ONLY.test(inner) || !swallowReleases) {
+                    if (REFS_ONLY.test(inner) || !swallowReleases || (swallowFlagged && FLAG_BODY_ONLY.test(inner))) {
                         dropSwallowSpan(combined.slice(0, span.end));
                         buf = combined.slice(span.end);
                     } else {
@@ -1587,6 +1604,7 @@ export function createTagEchoFilter(onDrop?: (snippet: string, completePair: boo
                 swallowLimit = wrapped ? IMITATION_SWALLOW_CAP : SWALLOW_CAP;
                 swallowReleases = !wrapped;
                 swallowBareOpen = bare;
+                swallowFlagged = FLAG_OPEN.test(m[0]);
                 swallowed = "";
             } else {
                 drop(m[0], m === p);
