@@ -3,6 +3,7 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, rea
 import { readdir, readFile, rm } from "node:fs/promises";
 import * as path from "node:path";
 const { join } = path;
+import { MediaCompanion, joinRecordMedia, mediaCompanionFor, recordMediaRefs, splitRecordMedia } from "./media-companion.js";
 import { StateStore, flatFileNameFor, type PersistedEnvelope, type StateStoreCodec } from "acp-kernel/persist";
 import type { TrillionMessage } from "acp-kernel/wire";
 import { sessionsDir } from "./paths.js";
@@ -91,6 +92,10 @@ import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBR
  * proxy versions (flat record, no envelope) are adopted on load via the
  * kernel's `legacy` hook and re-persisted in envelope form on the next dirty
  * write — old files keep loading, files migrate organically.
+ *
+ * IMAGES: payloads of 2 KB and up live once in `<name>.media.jsonl` beside the
+ * envelope, which refers to them by hash (src/media-companion.ts, issue 26).
+ * Copy or move the two together. Envelopes with inline images keep loading.
  *
  * KNOWN LIMITATIONS:
  *  - No fsync of temp file or directory entry — a power loss can lose the
@@ -257,6 +262,10 @@ interface PersistedSession {
      *  history and must still be pruned at export time. */
     messagesFolded?: boolean;
     pluginSnapshot?: CoreMessage[];
+    /** Disk only: hashes of the images `messages` / `pluginSnapshot` refer to,
+     *  stored in the `.media.jsonl` companion (src/media-companion.ts). Absent
+     *  when every image is inline. Removed again on read. */
+    mediaRefs?: string[];
     /** #3301: external-converter import payload (see Session.decompositionLog) —
      *  accepted on read; buildRecord deliberately does not emit it. */
     decompositionLog?: CoreMessage[];
@@ -479,6 +488,7 @@ export class SessionStore {
     }
     private readonly codec?: StateStoreCodec;
     private readonly readCodec: StateStoreCodec;
+    private readonly mediaCompanion: MediaCompanion;
     private boundedReads = false;
     private diskFiles: string[] = [];
     /** #3931 step 3: loadEnvelope lazily seeds the disk index on first use
@@ -610,6 +620,7 @@ export class SessionStore {
         this.codec = createStorageCodec({ key, compress: persistZstdEnabled() });
         // Read historical compression without changing the opt-in write policy.
         this.readCodec = this.codec ?? createStorageCodec({ compress: true })!;
+        this.mediaCompanion = new MediaCompanion(this.codec, this.readCodec);
         if (key) {
             baseLog("info", "[persist] session-file encryption enabled (AES-256-GCM)");
         } else if (this.codec) {
@@ -711,7 +722,13 @@ export class SessionStore {
             // Adopt the pre-envelope flat format this store itself wrote
             // before the kernel extraction (and every v1/v2 file before it).
             legacy: (parsed) => (isValidRecord(parsed) ? { id: parsed.id, payload: parsed, version: parsed.version, savedAt: parsed.savedAt } : null),
-            validate: (envelope) => isValidRecord(envelope.payload),
+            // The kernel hands every record it reads to validate first, so this
+            // is also where its images come back from the companion file.
+            validate: (envelope) => {
+                if (!isValidRecord(envelope.payload)) return false;
+                this.joinMedia(envelope.payload);
+                return true;
+            },
             // #2298: CCR content-store envelopes (#1097) co-reside in the SAME
             // namespace by design (<proto>/<host>_<hash>.content-store.json) but
             // are not session records — declaring them foreign keeps the boot
@@ -720,6 +737,46 @@ export class SessionStore {
             // suffix predicate the GC (#1180) and web walkers already use.
             foreignFile: (file) => path.basename(file).endsWith(".content-store.json"),
         });
+    }
+
+    private mediaFileOf(record: PersistedSession): string {
+        return mediaCompanionFor(path.join(this.sessionsDir, relPathFor(record.id, record.meta?.protocol ?? record.protocol, record.meta?.upstreamOrigin ?? record.upstreamOrigin)));
+    }
+
+    /** Wrap a record builder for the kernel store: images go to the companion
+     *  file once, the envelope keeps references. If the companion cannot be
+     *  written the images stay inline, so the envelope is always complete. */
+    private forDisk(build: () => PersistedSession): () => PersistedSession {
+        return () => {
+            const record = build();
+            const { record: slim, media } = splitRecordMedia(record);
+            if (media.size === 0) return record;
+            try {
+                this.mediaCompanion.store(this.mediaFileOf(record), media);
+                return slim;
+            } catch (err) {
+                this.log("warn", `[persist] image file for ${record.id} not written, keeping the images inside the session file: ${errText(err)}`);
+                return record;
+            }
+        };
+    }
+
+    /** Undo forDisk on a record just parsed from `file` (default: the record's
+     *  own canonical path). No-op for records without references. Returns the
+     *  length of the text put back, for the decoded-size budgets (#2803). */
+    private joinMedia(record: PersistedSession, file?: string): number {
+        const refs = recordMediaRefs(record);
+        if (refs.length === 0) return 0;
+        const media = new Map<string, string>();
+        // A copy moved without its companion (e.g. into the cold tree) can
+        // still use the one at the canonical path.
+        for (const companion of new Set([...(file ? [mediaCompanionFor(file)] : []), this.mediaFileOf(record)])) {
+            if (refs.every((h) => media.has(h))) break;
+            for (const [hash, bytes] of this.mediaCompanion.read(companion)) media.set(hash, bytes);
+        }
+        const missing = joinRecordMedia(record, media);
+        if (missing.length > 0) this.log("warn", `[persist] ${record.id}: ${missing.length} of ${refs.length} saved image(s) not found next to the session file; those messages keep their text only`);
+        return refs.reduce((n, h) => n + (media.get(h)?.length ?? 0), 0);
     }
 
     /** #1097: load the session's kernel content-store envelope (namespaced
@@ -878,7 +935,7 @@ export class SessionStore {
                 // negative value is gone from disk.
                 const warmProof = session.revisionEpoch; // #4788 D2
                 const warmRec: { v: PersistedSession | null } = { v: null };
-                await this.withPreoomSnapshot(id, session.meta, () => this.store.writeNow(id, () => { const r = this.buildRecordForSave(session); warmRec.v = r; return r; }));
+                await this.withPreoomSnapshot(id, session.meta, () => this.store.writeNow(id, this.forDisk(() => { const r = this.buildRecordForSave(session); warmRec.v = r; return r; })));
                 if (warmRec.v) this.noteMetaFp(id, warmRec.v.metadata ?? {}); // #5506: clamp rewrite landed
                 this.noteDurable(id, warmProof); // clamp rewrite landed
                 clamped++;
@@ -1250,6 +1307,7 @@ export class SessionStore {
         }
         if (raw && typeof raw === "object" && "payload" in raw && "id" in raw && raw.id !== id) return null;
         if (payload.id !== id) return null;
+        this.joinMedia(payload, file);
         this.preoomPending.delete(file);
         return { id, payload, version: payload.version, savedAt: payload.savedAt };
     }
@@ -1453,7 +1511,7 @@ export class SessionStore {
             session.id = label;
             const rekeyProof = session.revisionEpoch; // #4788 D2
             const rekeyRec: { v: PersistedSession | null } = { v: null };
-            await this.withPreoomSnapshot(label, session.meta, () => this.store.writeNow(label, () => { const r = this.buildRecordForSave(session); rekeyRec.v = r; return r; }));
+            await this.withPreoomSnapshot(label, session.meta, () => this.store.writeNow(label, this.forDisk(() => { const r = this.buildRecordForSave(session); rekeyRec.v = r; return r; })));
             if (rekeyRec.v) this.noteMetaFp(label, rekeyRec.v.metadata ?? {}); // #5506: rekey rewrite landed
             this.noteDurable(label, rekeyProof); // rekey rewrite landed
             // #3049: direct write bypassing guardedBuild — the boot rekey
@@ -1533,6 +1591,10 @@ export class SessionStore {
             if (rel.endsWith(".json") && !rel.endsWith(".fb.json")) {
                 await rm(path.join(this.sessionsDir, `${rel.slice(0, -".json".length)}.content-store.json`), { force: true }).catch(() => {});
             }
+            // Shared by the canonical file and its .fb spill; both go here.
+            const media = mediaCompanionFor(path.join(this.sessionsDir, rel));
+            this.mediaCompanion.forget(media);
+            await rm(media, { force: true }).catch(() => {});
         }
     }
 
@@ -2738,7 +2800,7 @@ export class SessionStore {
         record.id = newId;
         record.savedAt = Date.now();
         record.meta = { ...record.meta, restoredFrom: cp.session_id, restoredCheckpoint: cp.cp_id } as PersistedSession["meta"];
-        await this.withPreoomSnapshot(newId, record.meta, () => this.store.writeNow(newId, () => record));
+        await this.withPreoomSnapshot(newId, record.meta, () => this.store.writeNow(newId, this.forDisk(() => record)));
         this.noteMetaFp(newId, record.metadata ?? {}); // #5506: replica restore landed
         shadow.record(record);
         // #3049: the replica record was ingested from the checkpoint payload
@@ -2803,12 +2865,17 @@ export class SessionStore {
             // drift this method exists to avoid — every new on-disk frame would
             // silently no-op the sweep. Framed files fail the utf8 parse on
             // the magic prefix, so the fallback order is exact.
+            let parsed: { value: unknown; bytes: number };
             try {
-                return { value: JSON.parse(raw.toString("utf8")), bytes: raw.byteLength };
+                parsed = { value: JSON.parse(raw.toString("utf8")), bytes: raw.byteLength };
             } catch {
                 const text = this.readCodec.decode(raw);
-                return { value: JSON.parse(text), bytes: Buffer.byteLength(text, "utf8") };
+                parsed = { value: JSON.parse(text), bytes: Buffer.byteLength(text, "utf8") };
             }
+            const v = parsed.value;
+            const record = v !== null && typeof v === "object" && "payload" in v ? v.payload : v;
+            if (isValidRecord(record)) parsed.bytes += this.joinMedia(record, file);
+            return parsed;
         } catch {
             return null;
         }
@@ -3083,6 +3150,7 @@ export class SessionStore {
     private stampOwnWrite(id: string): void {
         const token = this.ownCommit.get(id);
         if (!token) return;
+        this.mediaCompanion.compact(mediaCompanionFor(path.join(this.sessionsDir, relPathFor(id, token.meta?.protocol, token.meta?.upstreamOrigin))));
         const stat = this.statEnvelope(id, token.meta);
         if (!stat) return;
         token.written = stat;
@@ -3238,7 +3306,7 @@ export class SessionStore {
             // Errors are logged inside the kernel write chain; swallowing here
             // keeps a failed timer write from becoming an unhandledRejection.
             this.saveWritesInFlight.add(id);
-            void this.withPreoomSnapshot(id, peekSession(id)?.meta, () => this.store.writeNow(id, armed.build)).then(() => {
+            void this.withPreoomSnapshot(id, peekSession(id)?.meta, () => this.store.writeNow(id, this.forDisk(armed.build))).then(() => {
                 this.stampOwnWrite(id); // #3406: the write LANDED — prove our bytes are on disk
                 if (armed.rec) this.noteMetaFp(id, armed.rec.metadata ?? {}); // #5506: debounced save landed
                 this.noteDurable(id, proofRevision);
@@ -3427,7 +3495,7 @@ export class SessionStore {
         this.saveWritesInFlight.add(session.id);
         const rec: { v: PersistedSession | null } = { v: null };
         try {
-            await this.withPreoomSnapshot(session.id, session.meta, () => this.store.writeNow(session.id, () => { const r = this.guardedBuild(session)(); rec.v = r; return r; }));
+            await this.withPreoomSnapshot(session.id, session.meta, () => this.store.writeNow(session.id, this.forDisk(() => { const r = this.guardedBuild(session)(); rec.v = r; return r; })));
         } catch (err) {
             this.saveWritesInFlight.delete(session.id);
             throw err;
@@ -3747,7 +3815,7 @@ export class SessionStore {
         }
         const proofRevision = session.revisionEpoch; // #4788 D2: capture BEFORE the sync commit
         const syncRec: { v: PersistedSession | null } = { v: null };
-        const ok = this.withPreoomSnapshot<boolean>(session.id, session.meta, () => this.store.flushSync(session.id, () => { const r = this.guardedBuild(session)(); syncRec.v = r; return r; }));
+        const ok = this.withPreoomSnapshot<boolean>(session.id, session.meta, () => this.store.flushSync(session.id, this.forDisk(() => { const r = this.guardedBuild(session)(); syncRec.v = r; return r; })));
         if (ok) {
             this.stampOwnWrite(session.id); // #3406: the write LANDED — prove our bytes are on disk
             if (syncRec.v) this.noteMetaFp(session.id, syncRec.v.metadata ?? {}); // #5506: sync commit landed
@@ -3777,7 +3845,7 @@ export class SessionStore {
         if (!this.saveContentStore(session)) throw new Error("fork content persistence failed; retry the same request");
         this.noteOwnCommit(session.id, record);
         if (!this.writerOffActive()) {
-            if (!this.withPreoomSnapshot<boolean>(session.id, session.meta, () => this.store.flushSync(session.id, () => record))) throw new Error("fork envelope persistence failed; retry the same request");
+            if (!this.withPreoomSnapshot<boolean>(session.id, session.meta, () => this.store.flushSync(session.id, this.forDisk(() => record)))) throw new Error("fork envelope persistence failed; retry the same request");
             this.stampOwnWrite(session.id);
         }
         // #5506: the fork record is durable here (envelope or unified row) — prove its metadata
@@ -3800,7 +3868,7 @@ export class SessionStore {
         if (!this.saveContentStore(session)) throw new Error("fork content recovery failed");
         this.noteOwnCommit(id, record);
         if (!this.writerOffActive()) {
-            if (!this.withPreoomSnapshot<boolean>(id, session.meta, () => this.store.flushSync(id, () => record))) throw new Error("fork envelope recovery failed");
+            if (!this.withPreoomSnapshot<boolean>(id, session.meta, () => this.store.flushSync(id, this.forDisk(() => record)))) throw new Error("fork envelope recovery failed");
             this.stampOwnWrite(id);
         }
         // #5506: recovered record now durable (envelope written or unified row already held it)
@@ -3838,7 +3906,7 @@ export class SessionStore {
             this.saveBuilders.delete(id);
         }
         await Promise.all([...armed.entries()].map(([id, slot]) =>
-            this.withPreoomSnapshot(id, peekSession(id)?.meta, () => this.store.writeNow(id, slot.build)).then(() => {
+            this.withPreoomSnapshot(id, peekSession(id)?.meta, () => this.store.writeNow(id, this.forDisk(slot.build))).then(() => {
                 this.stampOwnWrite(id);
                 if (slot.rec) this.noteMetaFp(id, slot.rec.metadata ?? {}); // #5506: shutdown flush landed
             }).catch((e) => {
