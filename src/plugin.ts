@@ -2574,6 +2574,14 @@ export function mergeUsageSample(acc: UsageSample, sample: UsageSample): void {
     if (sample.declaredInclusive !== undefined) acc.declaredInclusive = sample.declaredInclusive;
 }
 
+/** Is the text that outlived a dropped render tag still markup? An unclosed tag
+ *  can wrap a tool call written as prose, which the host cannot act on. But a
+ *  model also wraps its actual reply in the tag: the filter keeps that reply
+ *  (#1720), the client has it, and asking again would print it twice. */
+function isDroppedTagResidue(text: string): boolean {
+    return /<[/|\uFF5C]?[\p{L}_\uFF5C]/u.test(text) || isOrphanMarkupText(text) || containsEchoResidue(text) || containsToolCallXmlFragment(text);
+}
+
 /** Terminal reasons after which the model genuinely finished its turn. A
  *  refusal or a safety block must never be re-prompted, and a token-capped turn
  *  would only truncate again — so the degenerate-turn retry (#732/#821 for the
@@ -3278,15 +3286,16 @@ export async function pipePluginChatWithStrip(
                     keptText = true;
                     if (field === "content") {
                         noteVisibleText(clean);
-                        // What a dropped tag leaves behind is its own interior: the
+                        // Markup a dropped tag leaves behind is its own interior: the
                         // host finds no tool call in it and stalls the turn. Decide
                         // by branch, not by subtracting from the string end: the flag
                         // can be set by a SIBLING stream of the same frame, and a
                         // folded tail appended after the released prefix made the old
                         // slice chop real tail prose while keeping the markup (#2769).
-                        if (droppedTagInFrame) {
+                        const taggedResidue = droppedTagInFrame && isDroppedTagResidue(released);
+                        droppedTagInFrame = false;
+                        if (taggedResidue) {
                             releasedMarkupChars += released.length;
-                            droppedTagInFrame = false;
                         } else {
                             // The released prefix is ordinary prose; the answer gate
                             // (#2756) counts it, so a turn that delivered real text is
@@ -3444,11 +3453,11 @@ export async function pipePluginChatWithStrip(
         }
         if (field === "text" && clean.length > 0) {
             noteVisibleText(clean);
-            if (droppedTagInFrame) {
-                // The whole clean slice is the dropped tag's own interior (#2756:
-                // markup, not an answer).
+            const taggedResidue = droppedTagInFrame && isDroppedTagResidue(clean);
+            droppedTagInFrame = false;
+            if (taggedResidue) {
+                // The dropped tag's own interior (#2756: markup, not an answer).
                 releasedMarkupChars += clean.length;
-                droppedTagInFrame = false;
             } else {
                 answerProse += clean;
             }
@@ -3568,13 +3577,13 @@ export async function pipePluginChatWithStrip(
                     keptText = true;
                     if (field === "text") {
                         noteVisibleText(clean);
-                        // Parity with the openai/anthropic lanes (#2769): what a
-                        // dropped tag leaves behind is its own interior — markup,
-                        // not an answer — so it must not feed the answer gate once
-                        // the gate reaches this wire.
-                        if (droppedTagInFrame) {
+                        // Parity with the openai/anthropic lanes (#2769): markup a
+                        // dropped tag leaves behind is its own interior, not an
+                        // answer, so it must not feed the answer gate.
+                        const taggedResidue = droppedTagInFrame && isDroppedTagResidue(released);
+                        droppedTagInFrame = false;
+                        if (taggedResidue) {
                             releasedMarkupChars += released.length;
-                            droppedTagInFrame = false;
                         } else {
                             // The released prefix is ordinary prose; the answer gate
                             // (#2756) counts it, so a turn that delivered real text is

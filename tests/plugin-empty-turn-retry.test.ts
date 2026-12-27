@@ -659,3 +659,33 @@ test("plugin chat (anthropic): a retry that cannot be issued books the first att
     assert.equal(session.stats.inputTokens, 1002);
     assert.equal(session.stats.outputTokens, 5);
 });
+
+// Seen live after a switch to gemini and to claude: the model wrapped its whole
+// reply in a render tag. The tag is stripped and the reply reaches the client,
+// so the turn is answered.
+const TAG_TIMELESS = "\x3cacp tokens=\"3\" type=\"text\"\x3e";
+for (const [shape, pieces] of [
+    ["closed, one frame", [`${TAG_TIMELESS}received${TAG_CLOSE}`]],
+    ["closed, split frames", [TAG_TIMELESS, "received", TAG_CLOSE]],
+    ["never closed, longer than the swallow budget", [`${TAG_TIMELESS}received. ${"All is well here. ".repeat(8)}`]],
+] as const) {
+    test(`a reply wrapped in a render tag is an answer on every wire (${shape})`, async () => {
+        const anthropic = [
+            sse("message_start", { type: "message_start", message: { id: "msg_1", role: "assistant", usage: { input_tokens: 40 } } }),
+            sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }),
+            ...pieces.map((text) => sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } })),
+            sse("content_block_stop", { type: "content_block_stop", index: 0 }),
+            sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 3 } }),
+            sse("message_stop", { type: "message_stop" }),
+        ];
+        const openai = [chatChunk({ role: "assistant" }), ...pieces.map((content) => chatChunk({ content })), chatStop(), DONE];
+        const google = pieces.map((text, i) => `data: ${JSON.stringify({ candidates: [{ index: 0, content: { role: "model", parts: [{ text }] }, ...(i === pieces.length - 1 ? { finishReason: "STOP" } : {}) }] })}\n\n`);
+        for (const [wire, events] of [["anthropic", anthropic], ["openai", openai], ["google", google]] as const) {
+            const out: string[] = [];
+            let calls = 0;
+            await pipePluginChatWithStrip(streamOf(events), makeRes(out), wire, makeSession(), undefined, async () => { calls += 1; return null; });
+            assert.ok(out.join("").includes("received"), `${wire}: the reply reaches the client`);
+            assert.equal(calls, 0, `${wire}: a delivered reply is not asked for again`);
+        }
+    });
+}
