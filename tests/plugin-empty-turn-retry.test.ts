@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { pipePluginChatWithStrip, pipePluginResponsesWithStrip } from "../src/plugin.ts";
 import { setLogCapture } from "../src/logger.ts";
 import { DEGENERATE_RETRY_NUDGE, injectContinuationNudge } from "../src/degenerate-retry.ts";
-import type { Session } from "../src/session.ts";
+import { createSession, type Session } from "../src/session.ts";
 
 // The plugin pipe is what serves plugin-mode agents (this machine's omp
 // sessions among them). A turn whose ONLY text is an echoed render tag is
@@ -605,3 +605,87 @@ test("plugin chat (anthropic) #870: the in-band error block is well-formed at th
     const priorIndices = new Set(events.slice(0, ownStartPos).filter((e) => e.event === "content_block_start").map((e) => e.data["index"]));
     assert.equal(idx, priorIndices.size, `error block opened at the next free index (got ${idx}, expected ${priorIndices.size})`);
 });
+
+// Real Anthropic framing: every usage field on both frames, a zero where the
+// segment is unused. The first attempt writes the prefix to the cache and the
+// retry reads it back, so the two reports describe the same context.
+function anthropicThinkingOnlyTurn(usage: Record<string, number>): string[] {
+    return [
+        sse("message_start", { type: "message_start", message: { id: "msg_1", role: "assistant", usage: { ...usage, output_tokens: 1 } } }),
+        sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "thinking", thinking: "", signature: "" } }),
+        sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "thinking_delta", thinking: "a thought" } }),
+        sse("content_block_stop", { type: "content_block_stop", index: 0 }),
+        sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { ...usage, output_tokens: 5 } }),
+        sse("message_stop", { type: "message_stop" }),
+    ];
+}
+
+function anthropicTurnWithUsage(text: string, usage: Record<string, number>): string[] {
+    return [
+        sse("message_start", { type: "message_start", message: { id: "msg_2", role: "assistant", usage: { ...usage, output_tokens: 1 } } }),
+        sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }),
+        sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } }),
+        sse("content_block_stop", { type: "content_block_stop", index: 0 }),
+        sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { ...usage, output_tokens: 9 } }),
+        sse("message_stop", { type: "message_stop" }),
+    ];
+}
+
+test("plugin chat (anthropic): the retry's cache read is not added to the first attempt's cache write", async () => {
+    const first = { input_tokens: 2, cache_creation_input_tokens: 490_000, cache_read_input_tokens: 0 };
+    const second = { input_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 490_000 };
+    const session = createSession("retry-usage-cache");
+    await pipePluginChatWithStrip(streamOf(anthropicThinkingOnlyTurn(first)), makeRes([]), "anthropic", session, undefined,
+        async () => streamOf(anthropicTurnWithUsage("received", second)));
+    assert.equal(session.stats.lastInputTokens, 490_040, "the context is the retry's own prompt, not both prompts");
+    assert.equal(session.stats.inputTokens, 490_002 + 490_040, "both requests were billed");
+    assert.equal(session.stats.outputTokens, 5 + 9, "both outputs were billed");
+});
+
+test("plugin chat (anthropic): the retry's input usage counts when only its message_start carries it", async () => {
+    const session = createSession("retry-usage-start-only");
+    const retry = anthropicTurnWithUsage("received", { input_tokens: 40, cache_creation_input_tokens: 0, cache_read_input_tokens: 1000 });
+    retry[4] = sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 9 } });
+    await pipePluginChatWithStrip(streamOf(anthropicThinkingOnlyTurn({ input_tokens: 2, cache_creation_input_tokens: 1000, cache_read_input_tokens: 0 })),
+        makeRes([]), "anthropic", session, undefined, async () => streamOf(retry));
+    assert.equal(session.stats.lastInputTokens, 1040);
+});
+
+test("plugin chat (anthropic): a retry that cannot be issued books the first attempt once", async () => {
+    const session = createSession("retry-usage-refused");
+    await pipePluginChatWithStrip(streamOf(anthropicThinkingOnlyTurn({ input_tokens: 2, cache_creation_input_tokens: 1000, cache_read_input_tokens: 0 })),
+        makeRes([]), "anthropic", session, undefined, async () => null);
+    assert.equal(session.stats.lastInputTokens, 1002);
+    assert.equal(session.stats.inputTokens, 1002);
+    assert.equal(session.stats.outputTokens, 5);
+});
+
+// Seen live after a switch to gemini and to claude: the model wrapped its whole
+// reply in a render tag. The tag is stripped and the reply reaches the client,
+// so the turn is answered.
+const TAG_TIMELESS = "\x3cacp tokens=\"3\" type=\"text\"\x3e";
+for (const [shape, pieces] of [
+    ["closed, one frame", [`${TAG_TIMELESS}received${TAG_CLOSE}`]],
+    ["closed, split frames", [TAG_TIMELESS, "received", TAG_CLOSE]],
+    ["never closed, longer than the swallow budget", [`${TAG_TIMELESS}received. ${"All is well here. ".repeat(8)}`]],
+] as const) {
+    test(`a reply wrapped in a render tag is an answer on every wire (${shape})`, async () => {
+        const anthropic = [
+            sse("message_start", { type: "message_start", message: { id: "msg_1", role: "assistant", usage: { input_tokens: 40 } } }),
+            sse("content_block_start", { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } }),
+            ...pieces.map((text) => sse("content_block_delta", { type: "content_block_delta", index: 0, delta: { type: "text_delta", text } })),
+            sse("content_block_stop", { type: "content_block_stop", index: 0 }),
+            sse("message_delta", { type: "message_delta", delta: { stop_reason: "end_turn", stop_sequence: null }, usage: { output_tokens: 3 } }),
+            sse("message_stop", { type: "message_stop" }),
+        ];
+        const openai = [chatChunk({ role: "assistant" }), ...pieces.map((content) => chatChunk({ content })), chatStop(), DONE];
+        const google = pieces.map((text, i) => `data: ${JSON.stringify({ candidates: [{ index: 0, content: { role: "model", parts: [{ text }] }, ...(i === pieces.length - 1 ? { finishReason: "STOP" } : {}) }] })}\n\n`);
+        for (const [wire, events] of [["anthropic", anthropic], ["openai", openai], ["google", google]] as const) {
+            const out: string[] = [];
+            let calls = 0;
+            await pipePluginChatWithStrip(streamOf(events), makeRes(out), wire, makeSession(), undefined, async () => { calls += 1; return null; });
+            assert.ok(out.join("").includes("received"), `${wire}: the reply reaches the client`);
+            assert.equal(calls, 0, `${wire}: a delivered reply is not asked for again`);
+        }
+    });
+}

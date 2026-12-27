@@ -347,13 +347,13 @@ test("chat pipe: tag-interior accounting must not chop a folded tail (#2769 item
             DONE,
         ]));
     };
-    // One terminal frame: "pre" + a bare render-tag open whose swallowed
-    // remainder is whitespace. The released "pre" is the tag's own interior
-    // (markup, excluded from the answer); the folded tail "    " is whitespace
+    // One terminal frame: a tool-call fragment + a bare render-tag open whose
+    // swallowed remainder is whitespace. The released fragment is markup
+    // (excluded from the answer); the folded tail "    " is whitespace
     // (counts zero) — so the turn delivered NO answer. The old slice-subtraction
     // kept the markup prefix and read the turn as answered, stalling it.
     await pipePluginChatWithStrip(streamOf([
-        `data: ${JSON.stringify({ id: "chatcmpl-1", object: "chat.completion.chunk", created: 1, model: "qwen", choices: [{ index: 0, delta: { role: "assistant", content: `pre\x3cacp\x3e    ` }, finish_reason: "stop" }] })}\n\n`,
+        `data: ${JSON.stringify({ id: "chatcmpl-1", object: "chat.completion.chunk", created: 1, model: "qwen", choices: [{ index: 0, delta: { role: "assistant", content: `\x3cparameter name="i"\x3e\x3cacp\x3e    ` }, finish_reason: "stop" }] })}\n\n`,
         DONE,
     ]), makeRes(out), "openai", makeSession(), (m) => logs.push(m), refetch, "http://up");
     const body = out.join("");
