@@ -43,6 +43,7 @@ import { injectGoogleTool, injectTool } from "./inject.js";
 import { applyGoogleOutboundL1, stampSummaryAnchorBlockIdsCore } from "../fish/outbound-l1.js";
 import type { ResolvedKernelConfig } from "../compress-settings.js";
 import { nudgeOn, resolveLaneDecisions, surfaceOffDetail } from "./lane-decisions.js";
+import { noteCompressReachable } from "../no-ghostwrite.js";
 
 function appendGoogleNudge(contents: GoogleContent[], text: string): GoogleContent[] {
     const last = contents[contents.length - 1];
@@ -115,6 +116,7 @@ export async function prepareGoogle(
     // #3417: surface gating lives in lane-decisions (observed reachability
     // overrides the dsh default, #3401); alias kept for the remaining reads.
     const laneDecisions = resolveLaneDecisions({ protocol: "google", pluginMode, pluginAgent: typeof session.metadata["pluginAgent"] === "string" ? session.metadata["pluginAgent"] as string : undefined, parsed, shouldInject, pluginHeaderPresent: pluginAgentHeader(req.headers) !== undefined });
+    noteCompressReachable(session, laneDecisions.toolsReachable.compress);
     // #2483: this lane used to ignore renderNone entirely (hardcoded "text-only"
     // in processTurn, Prepared and countTokens) — the knob was dead config on /v1beta.
     const renderStrategy = knobRenderNone() ? "none" : "text-only";

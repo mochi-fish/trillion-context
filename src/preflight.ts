@@ -25,7 +25,7 @@ import { proxyDispatcher } from "./upstream-proxy.js";
 import { isTlsTrustCode, tlsTrustRemediation, TLS_TRUST_CODES } from "./upstream-fail.js";
 import { lastCompressSuffix, markDirty, type Session } from "./session.js";
 import { epochConfirmPending } from "./fold-reconcile.js";
-import { noGhostwriteOn, noteGhostwriteBlocked } from "./no-ghostwrite.js";
+import { compressUnreachableNote, noGhostwriteOn, noteGhostwriteBlocked } from "./no-ghostwrite.js";
 import { deadSkipKeys, filterDeadRanges, parseStructuralEmptyVerdict, recordDeadRange } from "./dead-ranges.js";
 import { peekRegistryOutputLimit } from "./registry.js";
 import { safePrefix } from "./text-safe.js";
@@ -2281,7 +2281,7 @@ export async function preflightCompress(deps: PreflightDeps, messages: CoreMessa
         if (noGhostwriteOn(deps.config)) {
             const counts = noteGhostwriteBlocked(deps.session, "preflight");
             markDirty(deps.session);
-            deps.log("warn", `[preflight] [no-ghostwrite] ${deps.session.id}: payload ~${Math.round(result.payloadEstimate)} tok over the target ${textTarget + imageReserve} (window ${limit}) — the proxy will NOT summarize on the model's behalf (blocked so far: preflight ${counts.preflight}, externalSummary ${counts.externalSummary}, autoFold ${counts.autoFold})`);
+            deps.log("warn", `[preflight] [no-ghostwrite] ${deps.session.id}: payload ~${Math.round(result.payloadEstimate)} tok over the target ${textTarget + imageReserve} (window ${limit}) — the proxy will NOT summarize on the model's behalf (blocked so far: preflight ${counts.preflight}, externalSummary ${counts.externalSummary}, autoFold ${counts.autoFold})${compressUnreachableNote(deps.session)}`);
             return { ...result, compressedRanges: 0, savedTokens: 0, rangesRemaining: (turn.nudge?.compressibleRanges ?? []).length, fitsWindow: false, hadFoldableCandidates: (turn.nudge?.compressibleRanges ?? []).length > 0, ghostwriteBlocked: true };
         }
         // #847: drop sub-minimum ranges at list level too — every chunk of a

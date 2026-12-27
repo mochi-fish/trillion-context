@@ -83,7 +83,7 @@ import { buildIncomingImageIndex, pruneRetrieveImgExports } from "./image-restor
 import { rulesEnabled, storeEffectiveRules } from "./rules-feature.js";
 import { storeEffectiveSearchPlanAware } from "./decompress-shared.js";
 import { armAutoFoldBackoff, autoFoldFloor, autoFoldWanted, AUTO_FOLD_BACKOFF_MS, externalQueueDroppedAll, withExternalSummaryTools } from "./external-summary-surface.js";
-import { NO_GHOSTWRITE_MIN_OUTPUT, noGhostwriteOn, noteGhostwriteBlocked, noteGhostwriteOutputClamped } from "./no-ghostwrite.js";
+import { compressUnreachableNote, NO_GHOSTWRITE_MIN_OUTPUT, noGhostwriteOn, noteGhostwriteBlocked, noteGhostwriteOutputClamped } from "./no-ghostwrite.js";
 import { AUTO_FOLD_TARGET_MIN, AUTO_FOLD_MIN_BENEFIT_TOKENS } from "./external-summary-settings.js";
 import { auditStartupSummaryCredentials } from "./external-summary-credentials.js";
 import { applyRanges, summaryFingerprintLine } from "./stream.js";
@@ -4587,7 +4587,7 @@ export async function preflightCompressIfNeeded(
         const ngWhy = mayForward
             ? `the payload (~${Math.round(planningInput)} tok) leaves less than ${NO_GHOSTWRITE_MIN_OUTPUT} tokens of output room in the model's real wall ${realWall} (requested output budget ${ngBudget})`
             : `this origin/model was already refused locally (413) at an equal or wider window and the payload (~${Math.round(planningInput)} tok) does not fit the judging window by its own estimate either (#3846)`;
-        return failFast(413, `no-ghostwrite is on for this session, so the proxy will not summarize on the model's behalf, and ${ngWhy}`, false);
+        return failFast(413, `no-ghostwrite is on for this session, so the proxy will not summarize on the model's behalf, and ${ngWhy}${compressUnreachableNote(session)}`, false);
     }
     if (fits) {
         if (result.compressedRanges === 0) {

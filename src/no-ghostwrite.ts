@@ -14,6 +14,33 @@
 //
 // 这个模块不 import session.ts（结构类型），免得成环。
 
+/** fork (#41): stamped on every prepare. A host allowlist can hide `compress`
+ *  from the model; the nudge is then suppressed too, and with no-ghostwrite on
+ *  nobody is left to fold. */
+export function noteCompressReachable(session: { transient?: { compressUnreachable?: boolean } }, reachable: boolean): void {
+    (session.transient ??= {}).compressUnreachable = !reachable;
+}
+
+let deadlockSeen = false;
+
+/** Text for the log line and the 413 when no-ghostwrite blocked a fold and the
+ *  model has no compress tool either; "" while the model can still fold.
+ *  Names both ways out, and lights the web notice for this process. */
+export function compressUnreachableNote(session: { transient?: { compressUnreachable?: boolean } }): string {
+    if (session.transient?.compressUnreachable !== true) return "";
+    deadlockSeen = true;
+    return "; the model has no compress tool in this session, so it cannot fold by itself and gets no reminder — add compress to the host's tool allowlist (dsh-fish: tools.allow), or turn compress.noGhostwrite off";
+}
+
+/** Whether this process has seen such a session (drives the web notice). */
+export function noGhostwriteDeadlockSeen(): boolean {
+    return deadlockSeen;
+}
+
+export function _resetNoGhostwriteDeadlockForTest(): void {
+    deadlockSeen = false;
+}
+
 type GhostwritePath = "preflight" | "externalSummary" | "autoFold";
 
 interface NoGhostwriteCounts {

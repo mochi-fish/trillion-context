@@ -419,13 +419,21 @@ test("真起代理（审查 M1）：只开不代写、不设上限，载荷放�
 
 test("真起代理（审查 M1，对照）：同一份历史，真实窗口小到连 4096 的输出都放不下时照旧 413，上游一次都不打", async () => {
     const ZB2 = "session-nogw-zero-band-tight";
-    const h = await startHarness({ sessions: { [ZB2]: { noGhostwrite: true } } }, 39_500);
+    const HIDDEN = "session-nogw-tool-hidden";
+    const h = await startHarness({ sessions: { [ZB2]: { noGhostwrite: true }, [HIDDEN]: { noGhostwrite: true } } }, 39_500);
     try {
         const { status, text } = await h.sendBody(ZB2, { model: "deepseek-flash", max_tokens: 12_500, stream: true, tools: BIG_TOOLS, messages: bigHistory() });
         assert.ok(status === 413 || status === 200, String(status));
         assert.match(text, /no-ghostwrite is on for this session/, text.slice(0, 400));
         assert.deepEqual(h.seen.map((s) => s.kind), [], "上游一次都没打");
         assert.equal(noGhostwriteCounts(peekSession(ZB2)).outputClamped, 0);
+        assert.doesNotMatch(text, /no compress tool/, "她手里有 compress，不提白名单");
+
+        // #41：宿主白名单把 compress 藏起来时，413 要说清是哪边没给，不能只说放不下
+        const tools = BIG_TOOLS.filter((t) => t.name !== "compress");
+        const hidden = await h.sendBody(HIDDEN, { model: "deepseek-flash", max_tokens: 12_500, stream: true, tools, messages: bigHistory() });
+        assert.match(hidden.text, /no compress tool in this session.*tools\.allow/, hidden.text.slice(0, 600));
+        assert.deepEqual(h.seen.map((s) => s.kind), [], "还是不代写");
     } finally {
         await h.close();
     }
