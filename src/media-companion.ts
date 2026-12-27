@@ -193,8 +193,8 @@ export class MediaCompanion {
         for (const [hash, bytes] of media) {
             if (!have.has(hash)) lines.push(this.encodeLine(hash, bytes));
         }
-        const recent = this.recent.get(file) ?? [];
-        this.recent.set(file, [...recent.slice(-1), new Set(media.keys())]);
+        const previous = this.recent.get(file)?.at(-1);
+        this.recent.set(file, [...(previous ? [previous] : []), new Set(media.keys())]);
         if (lines.length === 0) return;
         mkdirSync(path.dirname(file), { recursive: true });
         const fd = openSync(file, "a", 0o600);
