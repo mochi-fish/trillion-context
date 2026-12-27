@@ -120,15 +120,28 @@ export function isRenderedSummaryMessage(
 export function blockCoverageTimes(
   block: CompressionBlock,
   state: CompressionState,
+  inherited: readonly CompressionBlock[] = [],
 ): { startTs: number; endTs: number } | null {
+  if (block.originalSpan !== undefined) return block.originalSpan;
   const stamps = state.tsStamps;
   if (!stamps) return null;
   let lo: number | undefined;
   let hi: number | undefined;
+  // Only at merge time: a re-anchored child's current ids describe its
+  // new representation. Count its original span once instead of re-dating it.
+  let replaced: Set<string> | undefined;
+  for (const child of inherited) {
+    const span = child.originalSpan;
+    if (!span) return null;
+    replaced ??= new Set();
+    for (const id of child.effectiveMessageIds) replaced.add(id);
+    if (lo === undefined || span.startTs < lo) lo = span.startTs;
+    if (hi === undefined || span.endTs > hi) hi = span.endTs;
+  }
   // Repeated ids cannot change the extrema. Read each stamp in place so
   // large folds take linear time and need no separate list of covered ids.
   const consider = (id: string | undefined | null) => {
-    if (!id) return true;
+    if (!id || replaced?.has(id)) return true;
     const ts = stamps[id];
     if (typeof ts !== "number") return false; // never invent / narrow a range
     if (lo === undefined || ts < lo) lo = ts;
@@ -138,6 +151,9 @@ export function blockCoverageTimes(
   if (!block.effectiveMessageIds.every(consider)) return null;
   if (block.startRef && !consider(state.messageRefs.byRef[block.startRef])) return null;
   if (block.endRef && !consider(state.messageRefs.byRef[block.endRef])) return null;
+  // A legacy block may already have been re-anchored before its span
+  // could be saved. A later stamp cannot describe the original fold.
+  if (hi !== undefined && hi > block.createdAt) return null;
   return lo !== undefined && hi !== undefined
     ? { startTs: lo, endTs: hi }
     : null;

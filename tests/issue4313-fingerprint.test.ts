@@ -7,7 +7,10 @@
  */
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatTagTime, type CompressionBlock, type CompressionState } from "acp-kernel";
+import { googleToCore } from "acp-kernel/wire";
+import { reconcileFoldCoverage } from "../src/fold-reconcile.ts";
+import { createSession } from "../src/session.ts";
+import { createCore, defaultConfig, formatTagTime, type CompressionBlock, type CompressionState } from "acp-kernel";
 import { summaryFingerprintLine, blockCoverageTimes } from "../src/stream.ts";
 
 const T0 = 1760000000000; // fixed epochs; local formatting is delegated to formatTagTime
@@ -23,7 +26,7 @@ function stubBlock(ids: string[]): CompressionBlock {
         effectiveMessageIds: ids,
         directBlockIds: [],
         compressedTokens: 10,
-        createdAt: T0,
+        createdAt: T1,
         survivedCount: 0,
         generation: "young",
         active: true,
@@ -59,4 +62,46 @@ test("blockCoverageTimes: null when any covered id has no stamp (never invent a 
     const block = stubBlock(["idA", "idB"]);
     assert.equal(blockCoverageTimes(block, stubState({ idA: T0 })), null);
     assert.equal(blockCoverageTimes(block, stubState(undefined)), null);
+});
+
+test("re-anchoring a result preserves the receipt span without backdating a new raw id", () => {
+    const history = (output: string) => googleToCore({ contents: [
+        { role: "user", parts: [{ text: "start" }] },
+        { role: "model", parts: [{ functionCall: { name: "check", id: "c", args: {} } }] },
+        { role: "user", parts: [{ functionResponse: { name: "check", id: "c", response: { output } } }] },
+        ...Array.from({ length: 9 }, (_, i) => ({ role: i % 2 ? "user" : "model", parts: [{ text: `turn ${i}` }] })),
+    ] }).msgs;
+    const core = createCore({ timestamps: "inbound" });
+    const config = defaultConfig(100000);
+    const session = createSession("replay");
+    const before = history("details.receipt");
+    session.state = core.processTurn({
+        messages: before.map((m, i) => ({ ...m, ts: i < 3 ? T0 : T1 })),
+        state: session.state, config, tokenCount: 100,
+    }).state;
+    const block = stubBlock(before.slice(1, 5).map(m => m.id));
+    session.state.blocks.push(block);
+    reconcileFoldCoverage(session, before, { mode: "repair" });
+    const receipt = summaryFingerprintLine("b1", "S", blockCoverageTimes(block, session.state));
+
+    const unknown = structuredClone(session);
+    delete unknown.state.tsStamps![before[2].id];
+    const rewrapped = history("details.\nreceipt");
+    rewrapped[2].ts = T1;
+    reconcileFoldCoverage(unknown, rewrapped, { mode: "repair" });
+    const { state } = core.processTurn({ messages: rewrapped, state: unknown.state, config, tokenCount: 100 });
+    assert.equal(blockCoverageTimes(state.blocks[0], state), null);
+
+    for (const output of ["details.\nreceipt", "[image omitted]"]) {
+        const after = history(output);
+        const later = T1 + 86400000;
+        after[2].ts = later;
+        assert.equal(reconcileFoldCoverage(session, after, { mode: "repair" }).byTool, 1);
+        const turn = core.processTurn({ messages: after, state: session.state, config, tokenCount: 100 });
+        session.state = JSON.parse(JSON.stringify(turn.state));
+        assert.equal(session.state.tsStamps?.[after[2].id], later);
+        const range = blockCoverageTimes(session.state.blocks[0], session.state);
+        assert.equal(summaryFingerprintLine("b1", "S", range), receipt);
+        assert.ok(turn.messages.find(m => m.id === "acp_summary_b1")?.text?.includes(`[${formatTagTime(T0)} – ${formatTagTime(T1)}]`));
+    }
 });

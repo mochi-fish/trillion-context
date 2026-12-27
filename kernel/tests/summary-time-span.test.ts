@@ -111,6 +111,69 @@ test("a large block includes both boundary refs without quadratic deduplication"
   assert.equal(blockCoverageTimes(block, state), null);
 });
 
+test("legacy blocks with a first sight after their creation have no trustworthy span", () => {
+  const state = folded();
+  const block = state.blocks[0]!;
+  state.tsStamps!.c = block.createdAt + 1;
+  assert.equal(blockCoverageTimes(block, state), null);
+  assert.equal(summaryTimeSpan(block, state), "");
+});
+
+test("distilling a re-anchored block uses its original span and the other block's stamps", () => {
+  const core = createCore({ timestamps: "inbound" });
+  const config = defaultConfig(100000, {
+    preserveRecentMessages: 0,
+    preserveRecentTokens: 0,
+  });
+  const messages = history();
+  const state = core.applyCompression({
+    messages,
+    state: folded(core),
+    config,
+    ranges: [
+      {
+        startRef: "m00006",
+        endRef: "m00007",
+        summary:
+          "The afternoon plan changed again during the last conversation.",
+      },
+    ],
+  }).state;
+  const first = state.blocks[0]!;
+  first.createdAt = T0 + 10 * STEP;
+  const original = blockCoverageTimes(first, state);
+  assert.ok(original);
+  messages[2] = { ...messages[2]!, id: "c-new", ts: T0 + 100 * STEP };
+  first.effectiveMessageIds[2] = first.directMessageIds[2] = "c-new";
+  state.tsStamps!["c-new"] = messages[2].ts!;
+  // A legacy child without a saved span must not regain a plausible
+  // date merely because the new parent was created after the re-anchor.
+  for (const span of [undefined, null, original]) {
+    if (span === undefined) delete first.originalSpan;
+    else first.originalSpan = span;
+    const merged = core.applyCompression({
+      messages,
+      state,
+      config,
+      ranges: [
+        {
+          startRef: "b1",
+          endRef: "b2",
+          summary:
+            "The morning plan held but the afternoon plan changed again.",
+        },
+      ],
+    });
+    assert.deepEqual(merged.result.errors, []);
+    const parent = merged.state.blocks.find((b) => b.active)!;
+    assert.equal(parent.tier, 2);
+    assert.deepEqual(
+      blockCoverageTimes(parent, merged.state),
+      span ? { startTs: T0, endTs: T0 + 6 * STEP } : null,
+    );
+  }
+});
+
 test("timestamps off: the legacy header bytes exactly", () => {
   const on = createCore({ timestamps: true });
   const state = folded(on);
