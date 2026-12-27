@@ -70,6 +70,18 @@ test("an immediate self echo can corroborate a sent quote, never a competing spe
     assert.equal(mark(), summary);
 });
 
+test("the first bridge acknowledged only the exact chat and sent trimmed text", () => {
+    const call: CoreMessage = { id: "out", role: "assistant", contentType: "tool-call", toolName: "im_send", toolCallId: "a", text: JSON.stringify({ chat, text: " " + phrase + "\n" }) };
+    const ack: CoreMessage = { id: "ack", role: "tool", contentType: "tool-result", toolName: "im_send", toolCallId: "a", text: `已发到 ${chat}` };
+    const refs = assignRefs([call, ack], { existing: { byRaw: {}, byRef: {} }, nextIndex: 0 }).map;
+    assert.deepEqual(imSendEvidence([call, ack], refs, null).get("m00001"), { text: phrase, status: "sent", ack });
+    for (const suffix of ["0", "。发出去的是：「另一句」。"]) {
+        assert.equal(imSendEvidence([call, { ...ack, text: ack.text + suffix }], refs, null).size, 0);
+    }
+    const modern = { ...call, text: JSON.stringify({ chat, text_zh_cn: phrase, text_ja_jp: "別の形式" }) };
+    assert.equal(imSendEvidence([modern, ack], refs, null).size, 0);
+});
+
 test("stale, ambiguous and withdrawn deliveries never certify a draft", () => {
     const call: CoreMessage = { id: "out", role: "assistant", contentType: "tool-call", toolName: "im_send", toolCallId: "a", text: JSON.stringify({ chat, text: phrase }) };
     const ack: CoreMessage = { id: "ack", role: "tool", contentType: "tool-result", toolName: "im_send", toolCallId: "a", text: sent };
@@ -79,10 +91,13 @@ test("stale, ambiguous and withdrawn deliveries never certify a draft", () => {
     }
     const mixed = { ...call, text: JSON.stringify({ chat, text: phrase, text_zh_cn: "另一句" }) };
     assert.equal(imSendEvidence([mixed, ack], refs, null).size, 0);
-    assert.equal(imSendEvidence([call, ack], refs, {
-        filePath: "", size: 1, refs: new Set(), refNums: new Set(), rawIds: new Set(), sourceMsgIds: new Set(), markers: [],
+    const withdrawn = {
+        filePath: "", size: 1, refs: new Set<string>(), refNums: new Set<number>(), rawIds: new Set<string>(), sourceMsgIds: new Set<string>(), markers: [],
         sha256s: new Set([createHash("sha256").update(phrase).digest("hex")]),
-    }).size, 0);
+    };
+    assert.equal(imSendEvidence([call, ack], refs, withdrawn).size, 0);
+    const padded = { ...call, text: JSON.stringify({ chat, text: " " + phrase }) };
+    assert.equal(imSendEvidence([padded, { ...ack, text: `已发到 ${chat}` }], refs, withdrawn).size, 0);
     refs.byRef.m00002 = "superseded";
     assert.equal(imSendEvidence([call, ack], refs, null).size, 0);
 });
