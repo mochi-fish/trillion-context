@@ -2646,7 +2646,7 @@ export async function pipePluginChatWithStrip(
     let reader = stream.getReader();
     let decoder = new TextDecoder("utf-8");
     let buf = "";
-    const acc: UsageSample = {};
+    let acc: UsageSample = {};
     let replyPart = 0;
     let lastReplyEntry = "";
     let replyTool = 0;
@@ -2887,6 +2887,15 @@ export async function pipePluginChatWithStrip(
             return false;
         }
         if (!next) return false;
+        // Two requests, two usage reports. Book the first one here and start a
+        // fresh sample: merged field by field, the first attempt's cache write
+        // would be added to the retry's read of that same prefix, and one
+        // context would be recorded at twice its size.
+        if (session) {
+            applyUsageSample(session, acc, protocol, upstreamOrigin);
+            markDirty(session);
+        }
+        acc = {};
         // The turn is NOT over: the retry stream carries its own terminal, and a
         // cut in it must still raise the truncation signal (#721).
         sawTerminal = false;
@@ -3688,7 +3697,12 @@ export async function pipePluginChatWithStrip(
                         const fr = c0 && typeof c0 === "object" ? (c0 as Record<string, unknown>)["finishReason"] : undefined;
                         diagPushType(typeof fr === "string" ? `chunk:finish=${fr}` : "chunk");
                     } else diagPushType("frame");
-                    if (retryFraming(ev)) continue;
+                    if (retryFraming(ev)) {
+                        // Not forwarded, but it carries the retry's own input usage.
+                        const retrySample = usageFromSseEvent(ev);
+                        if (retrySample) mergeUsageSample(acc, retrySample);
+                        continue;
+                    }
                     if (ev["error"] || ev["type"] === "error") sawReplyError = true;
                     if (protocol === "anthropic" && ev["type"] === "content_block_start") blocksForwarded++;
                     // After the retryFraming gate: only the first attempt's
