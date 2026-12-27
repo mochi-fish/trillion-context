@@ -18,7 +18,7 @@ import { loadTombstones, maskAnthropicWireTombstones, maskGoogleWireTombstones }
 const ACP_TAG_HEAD_RE = /^(<acp\b[^>]*>m\d+<\/acp>(?:\r?\n)?)/;
 const SUMMARY_PREFIX = "[Compressed conversation section]";
 const ATTACHMENT_TILDE_PATH_RE = /~\/[^\s"'<>|，。、）)\]】]*\/attachments\/v1\/objects\/[0-9a-f]{2}\/[0-9a-f]{64}/;
-const W4_HINT_MARKER = "read_image({ path:";
+const W4_HINT_MARKER = "read_image({ file_path:";
 
 /** Built-in protected tools for `outboundCompactOldToolResults` (always protected). */
 export const PROTECTED_TOOL_RESULT_PATTERNS: readonly string[] = [
@@ -472,12 +472,12 @@ function appendW4HintToSummaryOrOffloadText(text: string): string {
     const m = ATTACHMENT_TILDE_PATH_RE.exec(text);
     if (!m) return text;
     const samplePath = m[0];
-    return `${text}\n[看图提示：上面列出的只读附件图仍在盘上，想重看哪张请直接调 read_image({ path: "${samplePath}" })]`;
+    return `${text}\n[看图提示：上面列出的只读附件图仍在盘上，想重看哪张请直接调 ${W4_HINT_MARKER} "${samplePath}" })]`;
 }
 
 /**
  * Opt-in `W4` L1 retrieval hint (`foldHostFileImageHint`):
- * Appends an explicit `read_image({ path: "~/.../attachments/v1/objects/..." })`
+ * Appends an explicit `read_image({ file_path: "~/.../attachments/v1/objects/..." })`
  * call hint onto outbound `[Compressed conversation section]` / offloaded-image
  * blocks carrying `~/.../attachments/v1/objects/...` paths, WITHOUT mutating
  * stored block summaries or message IDs on disk.
