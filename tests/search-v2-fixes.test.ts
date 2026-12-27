@@ -262,6 +262,92 @@ test("around keeps the exchange in ledger order and distinguishes neighbouring a
     assert.doesNotMatch(byReceipt("m00005"), /换一天/);
 });
 
+test("teaching review status follows the draft's own search span when an earlier hit is also visible", async () => {
+    for (const gap of [0, 1]) {
+        const w = new World();
+        w.owner("风筝放哪儿了");
+        w.her("风筝放好了");
+        w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "c1", text: `已发到 ${PRIV}。` });
+        w.her("风筝还在窗台");
+        const id = "t-1206-1030";
+        w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "c3", text: `交给主人看了，还没发出去（教学模式开着，这条是 ${id}）。主人放行了就照你写的发到 ${PRIV}；` });
+        // The second hit's own span ends at m00068. The earlier hit's ends at m00066.
+        while (w.rows.length < 66 + gap) w.tool("read", "普通工具输出");
+        w.add("assistant", "tool-call", { toolName: "im_review", toolCallId: "choice", text: JSON.stringify({ id, pick: "mine" }) });
+        w.add("tool", "tool-result", { toolName: "im_review", toolCallId: "choice", text: `已发到 ${PRIV}。` });
+        w.close("风筝", "");
+        const session = createSession(`teaching-span-${gap}`);
+        session.state = w.state;
+        session.state.messageRefs.byRef = Object.fromEntries(Object.entries(w.byRaw).map(([r, m]) => [m, r]));
+        session.metadata.searchV2 = S;
+        const around = executeSearchAround({ around: "m00004", __audience: PRIV }, session, S, w.source())!;
+        const found = await maybeSearchV2({ query: "风筝 窗台", __audience: PRIV }, session, { around: true }, () => {}, w.source());
+        const expected = gap ? /当时待放行，后续未核实，回执 m00005/ : /后续选择保留原稿 m00067，同址发出回执 m00068/;
+        assert.match(around.text, expected);
+        assert.match(found!.text, /已发，回执 m00003/);
+        assert.match(found!.text, expected);
+    }
+});
+
+test("teaching review links the later decision to its draft without disclosing the private review", async () => {
+    const w = new World();
+    w.owner("风筝放哪儿了");
+    w.her("风筝还在窗台");
+    const id = "t-1206-1030";
+    w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "c1", text: `交给主人看了，还没发出去（教学模式开着，这条是 ${id}）。主人放行了就照你写的发到 ${PRIV}；主人有别的写法会另外告诉你，不用等。` });
+    const args = { id, pick: "rewrite", text_zh_cn: "我移到门厅了", diff: "私下说明" };
+    w.add("assistant", "tool-call", { toolName: "im_review", toolCallId: "choice", text: JSON.stringify(args) });
+    w.add("tool", "tool-result", { toolName: "im_review", toolCallId: "choice", text: `已发到 ${PRIV}。分成 2 条发的。` });
+    w.close("风筝", "");
+    const session = createSession("teaching-choice");
+    session.state = w.state;
+    session.state.messageRefs.byRef = Object.fromEntries(Object.entries(w.byRaw).map(([r, m]) => [m, r]));
+    session.metadata.searchV2 = S;
+    const around = (ref = "m00002", audience = PRIV, settings = S) =>
+        executeSearchAround({ around: ref, __audience: audience }, session, settings, w.source())!.text;
+    const found = await maybeSearchV2({ query: "风筝 窗台", __audience: PRIV }, session, { around: true }, () => {}, w.source());
+    for (const text of [found!.text, around(), around("m00003"), around("m00004"), around("m00005")]) {
+        assert.match(text, /本行是初稿，回执 m00003；后续选择自己重写 m00004，同址发出回执 m00005/);
+        assert.doesNotMatch(text, /我移到门厅了|私下说明|im_send 已发|t-1206/);
+    }
+    assert.doesNotMatch(around("m00002", GRP), /后续选择|m00004|m00005/);
+    assert.doesNotMatch(around("m00002", "desk"), /后续选择|m00004|m00005/);
+    const tombstonesDir = mkdtempSync(join(process.env.TRILLION_SESSIONS_DIR!, "review-"));
+    writeFileSync(join(tombstonesDir, "tombstones.jsonl"), JSON.stringify({ sha256: createHash("sha256").update(args.text_zh_cn).digest("hex") }));
+    assert.match(around("m00002", PRIV, { ...S, tombstonesDir }), /待放行，后续未核实/);
+    const readersLedgerDir = mkdtempSync(join(process.env.TRILLION_SESSIONS_DIR!, "review-readers-"));
+    writeFileSync(join(readersLedgerDir, "readers.jsonl"), JSON.stringify({ ref: "m00005", readers: ["guest:10003"] }) + "\n");
+    assert.match(around("m00002", PRIV, { ...S, readersLedgerDir }), /待放行，后续未核实/);
+    assert.doesNotMatch(around("m00004", PRIV, { ...S, readersLedgerDir }), /m00002|初稿|自己重写/);
+    const choice = w.rows[3]!, receipt = w.rows[4]!;
+    const change = (r: SearchRow, text: string) => { r.content = JSON.stringify({ ...JSON.parse(r.content), text }); };
+    for (const pick of ["owner", "cat", "mine"]) {
+        change(choice, JSON.stringify({ id, pick, reason: "理由不进入搜索" }));
+        assert.match(around(), pick === "mine" ? /后续选择保留原稿 m00004/ : /后续选择采用主人的建议 m00004/);
+        assert.doesNotMatch(around(), /理由不进入搜索/);
+    }
+    for (const text of ["没填编号，这次没选、没发。", "已发到 qq:private:10003。", `已发到 ${PRIV}。发出去的是另一句话`]) {
+        change(receipt, text);
+        assert.match(around(), /待放行，后续未核实/);
+    }
+    change(receipt, "已发到 " + PRIV + "。");
+    for (const bad of [{ pick: "mine" }, { ...args, id: id + "b" }, { id, pick: "none" }]) {
+        change(choice, JSON.stringify(bad));
+        assert.match(around(), /待放行，后续未核实/);
+    }
+    change(choice, JSON.stringify(args));
+    receipt.retired = true;
+    assert.match(around(), /待放行，后续未核实/);
+    receipt.retired = false;
+    w.add("assistant", "tool-call", { toolName: "im_review", toolCallId: "retry", text: JSON.stringify(args) });
+    session.state.messageRefs.byRef.m00006 = "raw-6";
+    assert.match(around(), /待放行，后续未核实/);
+    w.rows[5]!.retired = true;
+    w.add("tool", "tool-result", { toolName: "im_send", toolCallId: "another", text: JSON.parse(w.rows[2]!.content).text });
+    session.state.messageRefs.byRef.m00007 = "raw-7";
+    assert.match(around(), /待放行，后续未核实/);
+});
+
 test("around shows a group reply without disclosing a separately restricted receipt", () => {
     const w = new World();
     w.grpAt("小蓝", "30003", "相册放哪儿");
