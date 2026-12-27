@@ -818,3 +818,14 @@ test("logger sink: file lines scrubbed, capture hook stays raw (#1718)", async (
         rmrf(tmpRoot);
     }
 });
+
+test("redactSecretsInText: a Telegram bot token in a URL path is scrubbed", () => {
+    const token = "123456789:" + "Aa0_-".repeat(7);
+    for (const s of [`https://api.telegram.org/bot${token}/getUpdates`, `bot${token.replace(":", "%3A")}/sendMessage`, `token ${token}`]) {
+        const out = redactSecretsInText(s);
+        assert.ok(!out.includes("Aa0_-Aa0_-"), out);
+        assert.ok(out.includes("<masked key>"), out);
+    }
+    assert.ok(redactSecretsInText(`https://api.telegram.org/bot${token}/getUpdates`).endsWith("/getUpdates"), "the method stays readable");
+    for (const s of ["12:34:56.789", "input=491858:cached", "2026-12-28T03:02:41", "127.0.0.1:39600/path"]) assert.equal(redactSecretsInText(s), s);
+});
