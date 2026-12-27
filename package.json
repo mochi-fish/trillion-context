@@ -74,11 +74,11 @@
     "url": "https://github.com/mochi-fish/trillion-context/issues"
   },
   "dependencies": {
-    "mysql2": "^3.24.6",
+    "mysql2": "^3.24.7",
     "zod": "4.6.7"
   },
   "optionalDependencies": {
-    "jimp": "1.6.1"
+    "jimp": "1.7.0"
   },
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "0.83.0",
