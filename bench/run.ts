@@ -1,9 +1,9 @@
 // 测速总入口。用法见 bench/README.md。
 // 每一组用例在自己的子进程里跑，家目录和临时目录都指向一个新建的临时文件夹，跑完删掉：
 // 不碰电脑上真的会话和配置，用例之间也互不影响。
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,6 +21,11 @@ function refuse(why: string): never {
     process.exit(2);
 }
 
+// 退出码 1 只留给「变差了」；参数不对、自己没跑完都是 2
+process.on("uncaughtException", (err) => {
+    console.error(err);
+    process.exit(2);
+});
 const { values: args } = parseArgs({
     options: {
         smoke: { type: "boolean" },
@@ -36,11 +41,29 @@ const mode: Mode = args.smoke ? "smoke" : args.full ? "full" : "default";
 const wanted = Object.keys(CASES).filter((id) => id.startsWith(args.only));
 if (wanted.length === 0) refuse(`没有以 ${args.only} 开头的用例；有：${Object.keys(CASES).join(" ")}`);
 if (args["write-baseline"] && args.only) refuse("基线要整套一起存，不能和 --only 一起用");
+// 要跑几分钟，读不了、写不了的先说
+const base = args.compare ? (JSON.parse(readFileSync(args.compare, "utf8")) as Report) : undefined;
+if (base) checkSchema(base);
+if (args.json) appendFileSync(args.json, "");
 const jobs = JOBS[mode].filter((job) => wanted.some((id) => CASES[id]!.suite === job.suite));
 
 const sandbox = mkdtempSync(path.join(os.tmpdir(), "trillion-bench-"));
-process.on("exit", () => rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 }));
+const running = new Set<ChildProcess>();
+/** 连它起的代理一起杀掉：代理自己退出前会存盘，把刚删掉的文件夹又写出来。
+ *  Windows 没有进程组，靠 probe.mjs 里「父进程没了就跟着退」。 */
+function killAll(child: ChildProcess): void {
+    try {
+        process.kill(-child.pid!, "SIGKILL");
+    } catch {
+        // 整组都已经退了
+    }
+}
+process.on("exit", () => {
+    running.forEach(killAll);
+    rmSync(sandbox, { recursive: true, force: true, maxRetries: 5 });
+});
 process.once("SIGINT", () => process.exit(130));
+process.once("SIGTERM", () => process.exit(143));
 /** 只带上系统运行必需的变量：这台电脑上的 TRILLION_*、代理、密钥都不进来。 */
 function sandboxEnv(name: string): NodeJS.ProcessEnv {
     const kept = Object.entries(process.env).filter(([k]) => /^(path|pathext|systemroot|windir|comspec|lang|tz)$/i.test(k));
@@ -67,7 +90,9 @@ async function run(job: Job, index: number): Promise<Result[]> {
         cwd: ROOT,
         env: sandboxEnv(`${index}-${job.suite}`),
         stdio: ["ignore", "ignore", "pipe", "ipc"],
+        detached: process.platform !== "win32", // 自成一个进程组
     });
+    running.add(child);
     let stderr = "";
     child.stderr!.setEncoding("utf8").on("data", (s: string) => (stderr += s));
     const results: Result[] = [];
@@ -76,6 +101,8 @@ async function run(job: Job, index: number): Promise<Result[]> {
         if (wanted.includes(id)) results.push(toResult(id, params, result));
     });
     const [code] = (await once(child, "close")) as [number | null];
+    if (code !== 0) killAll(child);
+    running.delete(child);
     if (code !== 0) throw new Error(`${job.suite} ${JSON.stringify(job.params)} 没跑完（退出码 ${code}）：\n${stderr.slice(-4000)}`);
     return results;
 }
@@ -109,7 +136,7 @@ const report: Report = {
 };
 checkSchema(report);
 
-const comparison = args.compare ? compare(report, JSON.parse(readFileSync(args.compare, "utf8")) as Report) : undefined;
+const comparison = base && compare(report, base);
 console.log(table(report, comparison));
 for (const note of comparison?.notes ?? []) console.log(`\n${note}`);
 if (args.json) writeFileSync(args.json, `${JSON.stringify(report, null, 1)}\n`);
