@@ -88,10 +88,10 @@ const SMOKE: Job[] = [
 ];
 const DEFAULT: Job[] = [
     talk(dsh, 1000, 4, 6),
-    talk({ ...dsh, images: 25 }, 1000, 4, 4),
+    talk({ ...dsh, images: 15 }, 400, 2, 4),
     talk(plain, 1000, 4, 6),
-    talk(dsh, 10_000, 4, 4),
-    talk(plain, 10_000, 4, 4),
+    talk(dsh, 10_000, 3, 3, 6),
+    talk(plain, 10_000, 3, 3, 6),
     { suite: "stream", params: { replies: 12, chunks: 40, gapMs: 5 } },
     { suite: "reconcile", params: { messages: 2000, edited: 100, rounds: 3 } },
     { suite: "corpus", params: {} },
