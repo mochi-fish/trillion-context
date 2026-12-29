@@ -210,6 +210,9 @@ emit("memory.peak", params, { value: (await proxy.usage()).peakRssMb, n: 1 });
 
 // ---- 重启后的第一轮：内存里什么都没有，全从盘上读回来。
 // 头一次和以后分开：一条会话头一次从盘上读回来时，代理会把消息编号重排一遍，只排这一次。
+// 没有插件的路上，查旧事是代理自己多问了模型几次；先照常聊一轮，重启前后两次请求才好比。
+story.turn();
+await send();
 for (const id of ["restart-first", "restart"]) {
     const previous = cacheOrder(upstream());
     await proxy.stop();
