@@ -41,6 +41,27 @@ export function allocateExcerptBudget(natural: readonly number[], budget: number
     return out;
 }
 
+const isLetter = (c: number): boolean => c >= 0x61 && c <= 0x7a;
+
+/** Where `surface` starts in `lower` at or after `from`, or -1. A latin edge of
+ *  it must be the edge of a word there: `app` is not inside `happy`. */
+export function indexOfSurface(lower: string, surface: string, from = 0): number {
+    const edgeL = isLetter(surface.charCodeAt(0));
+    const edgeR = isLetter(surface.charCodeAt(surface.length - 1));
+    for (let at = lower.indexOf(surface, from); at !== -1; at = lower.indexOf(surface, at + 1)) {
+        if (edgeL && at > 0 && isLetter(lower.charCodeAt(at - 1))) continue;
+        if (edgeR && at + surface.length < lower.length && isLetter(lower.charCodeAt(at + surface.length))) continue;
+        return at;
+    }
+    return -1;
+}
+
+/** The place to mark: a whole word if there is one, else the first match. */
+export function markAt(lower: string, needle: string): number {
+    const at = indexOfSurface(lower, needle);
+    return at === -1 ? lower.indexOf(needle) : at;
+}
+
 /** All occurrences of each surface in `lower` (a lower-cased text). */
 export function findHits(lower: string, groups: ReadonlyArray<{ surfaces: string[]; idf: number }>): SpanHit[] {
     const hits: SpanHit[] = [];
@@ -49,7 +70,7 @@ export function findHits(lower: string, groups: ReadonlyArray<{ surfaces: string
             if (!s) continue;
             let from = 0;
             for (;;) {
-                const at = lower.indexOf(s, from);
+                const at = indexOfSurface(lower, s, from);
                 if (at === -1) break;
                 hits.push({ pos: at, len: s.length, group: gi, idf: g.idf });
                 from = at + 1;
@@ -137,12 +158,12 @@ export function safeSlice(text: string, start: number, end: number): string {
     return text.slice(s, e);
 }
 
-/** Wrap the first occurrence of `needle` (folded match) in 【】. The fold
+/** Wrap the first `needle` (folded match, see markAt) in 【】. The fold
  *  keeps every offset (İ, full-width letters), so the mark lands on the
  *  matched characters of the original text. */
 export function markFirst(text: string, needle: string): string {
     if (!needle) return text;
-    const at = foldSameLength(text).indexOf(needle);
+    const at = markAt(foldSameLength(text), needle);
     if (at === -1) return text;
     return text.slice(0, at) + "【" + text.slice(at, at + needle.length) + "】" + text.slice(at + needle.length);
 }

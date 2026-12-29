@@ -17,6 +17,7 @@
 
 import type { CompressionBlock, CompressionState } from "acp-kernel";
 import type { RowSource, Window } from "../search-cjk/corpus.js";
+import { markAt } from "../search-cjk/excerpt.js";
 import { foldSameLength } from "../search-cjk/tokenize.js";
 import { loadRelDate, relDateLoadState, relDateModule, type RelDateModule } from "./reldate-load.js";
 import { openOccLookup, type OccExtReader, type OccTier, type OccWhen } from "./occurrence.js";
@@ -105,7 +106,7 @@ export function markFirstOutside(text: string, needle: string): string {
     if (!needle) return text;
     const spans = noteSpans(text);
     if (spans.length === 0) {
-        const at0 = foldSameLength(text).indexOf(needle);
+        const at0 = markAt(foldSameLength(text), needle);
         return at0 === -1 ? text : text.slice(0, at0) + "【" + text.slice(at0, at0 + needle.length) + "】" + text.slice(at0 + needle.length);
     }
     // 去掉注记的原文 + 每个字在 text 里的位置
@@ -117,7 +118,7 @@ export function markFirstOutside(text: string, needle: string): string {
         at = e0;
     }
     for (let i = at; i < text.length; i++) { plain += text[i]; pos.push(i); }
-    const hit = foldSameLength(plain).indexOf(needle);
+    const hit = markAt(foldSameLength(plain), needle);
     if (hit === -1) return text;
     const start = pos[hit]!;
     // 【】只括到第一处注记之前（不括进注记里）
