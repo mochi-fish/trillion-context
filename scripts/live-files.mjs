@@ -159,6 +159,10 @@ export const LIVE_FILES = [
     // get a guaranteed-dead pid. No ports, no servers, scratch XDG state, so
     // the zone band is irrelevant; the entry is for the tripwire.
     "tests/issue5955-wedged-same-lane-takeover.test.ts",
+    // The only child is one execFileSync of scripts/write-third-party-notices.mjs
+    // writing into a mkdtemp dir; the esbuild pass writes nothing. No ports, no
+    // servers, so the zone band is irrelevant; the entry is for the tripwire.
+    "tests/third-party-notices.test.ts",
 ];
 
 /** Band width per live file: the zone ladder drifts +1 per EADDRINUSE retry;
