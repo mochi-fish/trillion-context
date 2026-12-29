@@ -207,15 +207,23 @@ jobs:
           NOTES="$RUNNER_TEMP/notes.md"
           PREV="$(git describe --tags --abbrev=0 --match 'v[1-9]*' "$TAG^" 2>/dev/null || true)"
           {
-            cat "docs/releases/$TAG.md"
+            # $() 去掉文件末尾的换行，后面固定补一个空行：文件末尾有没有换行都一样
+            printf '%s\n' "$(cat "docs/releases/$TAG.md")"
             printf '\n## 安装\n\n沿用原来的安装方式，指定 `@mochi-fish/trillion-context@%s`，重启后核对实际加载的版本。只用命令行的执行 `npm install -g @mochi-fish/trillion-context@%s`。\n\n' "$VERSION" "$VERSION"
             printf '[npm](https://www.npmjs.com/package/@mochi-fish/trillion-context/v/%s)' "$VERSION"
             if [ -n "$PREV" ]; then printf ' · [完整改动](%s/compare/%s...%s)' "$REPO" "$PREV" "$TAG"; fi
             printf '\n'
           } > "$NOTES"
-          if BODY="$(gh release view "$TAG" --json body --jq .body 2>/dev/null)"; then
+          # 版本比别的标签都新才标「最新」：给旧版本线补发时不抢
+          LATEST=false
+          if [ "$(git tag -l 'v*' --sort=v:refname | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | tail -n 1)" = "$TAG" ]; then LATEST=true; fi
+          if BODY="$(gh release view "$TAG" --json body --jq .body 2>"$RUNNER_TEMP/view.err")"; then
             if [ -n "$BODY" ]; then echo "$TAG already has release notes"; exit 0; fi
             gh release edit "$TAG" --notes-file "$NOTES"
+          elif ! grep -q 'release not found' "$RUNNER_TEMP/view.err"; then
+            # 网络或权限出错，不当成「没有」
+            cat "$RUNNER_TEMP/view.err" >&2
+            exit 1
           else
-            gh release create "$TAG" --verify-tag --latest --title "trillion-context $TAG" --notes-file "$NOTES"
+            gh release create "$TAG" --verify-tag --latest="$LATEST" --title "trillion-context $TAG" --notes-file "$NOTES"
           fi
