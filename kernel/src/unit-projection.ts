@@ -624,7 +624,10 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
                 ).length === 0
               )
                 return true;
-              return hasUnrecoverableMediaPayload(msg);
+              return hasUnrecoverableMediaPayload(
+                msg,
+                mediaFoldOptions(input.config),
+              );
             };
             // #6709: `isNeverFoldable5919` lumps two very different cases under
             // ref === "BLOCKED". One is CONTENT-FREE — the body was removed by
@@ -666,7 +669,13 @@ export function projectUnit(input: UnitProjectionInput): UnitProjection {
               )
                 return false;
               const msg = msgById(id);
-              if (msg !== undefined && hasUnrecoverableMediaPayload(msg))
+              if (
+                msg !== undefined &&
+                hasUnrecoverableMediaPayload(
+                  msg,
+                  mediaFoldOptions(input.config),
+                )
+              )
                 return false;
               return true;
             };

@@ -14,15 +14,19 @@ import { DSH_HOST_COMPACTION_AUTO_EXPR } from "../src/agent/native-bootstrap.ts"
 // launcher.test.ts pins the overlay lane; this pins the BUNDLE lane (it ships
 // in the npm package and only gets teeth otherwise via the real-dsh e2e,
 // where an absent row is warn+skip, not a failure) and carrier agreement.
+// INVALID_TOOL_ARGUMENTS joined DSH's defaults in 0.2.3-alpha.3: broken tool-call
+// JSON moved there from MALFORMED_RESPONSE, so a list without it stops DSH from
+// retrying the very failure #2605 was about. Older hosts never raise the code
+// and accept any non-empty string in the list.
 
 const REPO_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 // auto 是一句表达式：平时 false，用环境变量停用 trillion 时是 true。两份补丁写同一句。
 const COMPACT_ROW = `- id: compaction-basic\n  config:\n    auto: !!js "${DSH_HOST_COMPACTION_AUTO_EXPR}"\n`;
 const RETRY_ROW_DS =
-    "- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n";
+    "- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n";
 const RETRY_ROW_DSA =
-    "- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n";
+    "- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n";
 
 test("#2605: dsh.bundle.patch.yml restates every default code + MALFORMED_RESPONSE on both DeepSeek routes", () => {
     // #2631: normalize CRLF checkouts (Git-for-Windows autocrlf) before the

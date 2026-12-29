@@ -472,3 +472,61 @@ test("6709-lockstep: merge guard and fresh-fold path agree on every BLOCKED clas
     );
   }
 });
+
+// fork: compress.foldHostFileImages makes a host-held (file_id) image nested in
+// a tool result foldable. The fold path honours the switch through
+// mediaFoldOptions(config); the merge guard must read it too, or a merge whose
+// turn holds such an image is skipped for good ("Do not retry this merge").
+function buildWithToolImage(lRef: string, block: unknown) {
+  const built = build(lRef, "Read");
+  const l = built.messages.find((m) => m.id === "l");
+  l.rawAnthropicBlock = {
+    type: "tool_result",
+    tool_use_id: "c1",
+    content: [{ type: "text", text: LONG }, block],
+  };
+  return built;
+}
+
+test("foldHostFileImages: merge guard and fold path agree on a host-held tool image", () => {
+  const fileImage = { type: "image", source: { type: "file", file_id: "file-aaaaaaaa" } };
+  const fileDocument = { type: "document", source: { type: "file", file_id: "file-aaaaaaaa" } };
+  const cases = [
+    { label: "switch on, image", block: fileImage, on: true, expectFold: true },
+    { label: "switch off, image", block: fileImage, on: false, expectFold: false },
+    { label: "switch on, not an image", block: fileDocument, on: true, expectFold: false },
+  ];
+  for (const c of cases) {
+    const cfgFor = c.on ? { ...config, foldHostFileImages: true } : config;
+    const fold = buildWithToolImage("m00006", c.block);
+    const fres = fold.core.applyCompression({
+      messages: fold.messages,
+      state: fold.state,
+      config: cfgFor,
+      ranges: [{ startRef: "m00005", endRef: "m00006", summary: SUMMARY }],
+    });
+    const fblock = fres.state.blocks.find((b) => b.blockId === "b4");
+    const foldPathFolds = !!fblock && fblock.effectiveMessageIds.includes("l");
+    assert.equal(foldPathFolds, c.expectFold, `fold path [${c.label}]`);
+
+    for (const lRef of ["m00006", "BLOCKED"]) {
+      const { core, messages, state } = buildWithToolImage(lRef, c.block);
+      const res = core.applyCompression({
+        messages,
+        state,
+        config: cfgFor,
+        ranges: [{ startRef: "b2", endRef: "b3", summary: SUMMARY }],
+      });
+      const label = `merge [${c.label}, ref ${lRef}]: ${res.result.warnings.join(" | ")}`;
+      assert.deepEqual(res.result.errors, [], label);
+      assert.equal(res.result.blocksCreated, c.expectFold ? 1 : 0, label);
+      const merged = res.state.blocks.find((b) => b.blockId === "b4");
+      assert.equal(merged?.effectiveMessageIds.includes("l") ?? false, c.expectFold, label);
+      assert.equal(
+        res.result.warnings.some((w) => w.startsWith("Merge of b3 skipped")),
+        !c.expectFold,
+        label,
+      );
+    }
+  }
+});

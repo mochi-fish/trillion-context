@@ -451,3 +451,79 @@ test("#4307 unit shapes: refused receipts recognized as failed by both prefixes"
   assert.ok(!protectedIds.has("call-failed"), "failed compress call is not re-protected via pairing");
   assert.ok(protectedIds.has("call-ok"), "successful compress call stays in the protected set");
 });
+
+// fork: DSH renders a thrown tool error as `Error: ${message}` (dsh-tools
+// toolErrorResult), and the native DSH plugin throws every failed or refused
+// compress receipt so the host marks it as an error. On that lane the receipt
+// therefore never starts with "[Compression …".
+const DSH_FAILED_RECEIPTS = [
+  "[Compression FAILED: Requested range(s) cannot be anchored. Nothing compressed. [cause: gate:none-resolved]]",
+  "[Compression refused: no net shrink — the summary you supplied is not smaller than the range it replaces.]",
+  "[Compression no-op: nothing was folded and nothing failed.]",
+];
+
+test("DSH lane: a failed receipt behind the host's \"Error: \" is still a failed compress result", () => {
+  for (const receipt of DSH_FAILED_RECEIPTS) {
+    assert.ok(isFailedCompressResult(result("r", "c1", `Error: ${receipt}`)), receipt);
+  }
+  const mcp = result("r", "c1", `Error: ${DSH_FAILED_RECEIPTS[0]}`, MCP_TOOL);
+  assert.ok(!isFailedCompressResult(mcp), "the wrapper does not widen tool-name recognition");
+  assert.ok(isFailedCompressResult(mcp, { isCompressTool: (t) => t === MCP_TOOL }));
+});
+
+test("DSH lane: only the exact wrapper around a failed receipt counts", () => {
+  const kept = [
+    "Error: [Compressed m00001–m00002 → 1 block(s), ~10 tokens saved.]",
+    "Error: tool call aborted",
+    "Error: trillion: proxy is down — recovery in progress, retry shortly",
+    "Error: Error: [Compression FAILED: nope]",
+    "Error:[Compression FAILED: nope]",
+    "TypeError: [Compression FAILED: nope]",
+    "Note: the last call said [Compression FAILED: nope]",
+    "Error: ",
+  ];
+  for (const text of kept) {
+    assert.ok(!isFailedCompressResult(result("r", "c1", text)), text);
+  }
+  assert.ok(
+    !isFailedCompressResult(result("r", "c1", "Error: [Compression FAILED: nope]", "acp_rule")),
+    "a non-compress tool is never exempted",
+  );
+});
+
+test("DSH lane: a failed exchange gets numeric refs, is advertised and folds; the successful one stays pinned", () => {
+  const core = createCore();
+  const messages = session().map((m) =>
+    m.id === "fr1" ? { ...m, text: `Error: ${m.text}` } : m,
+  );
+  const turn = core.processTurn({
+    messages,
+    state: createInitialState(),
+    config: cfg(),
+    tokenCount: 1000,
+  });
+  const byRaw = turn.state.messageRefs.byRaw;
+  assert.notEqual(byRaw["fc1"], BLOCKED_REF, "failed CALL gets a numeric ref");
+  assert.notEqual(byRaw["fr1"], BLOCKED_REF, "failed RESULT gets a numeric ref");
+  assert.equal(byRaw["sc1"], BLOCKED_REF, "successful CALL stays protected");
+  assert.equal(byRaw["sr1"], BLOCKED_REF, "successful RESULT stays protected");
+
+  const ranges = buildCompressibleRanges(messages, turn.state, cfg());
+  assert.ok(
+    ranges.compressible.some(
+      (r) => r.startRef === byRaw["u1"] && r.endRef === byRaw["fr1"] && r.count === 3,
+    ),
+    "the span including the failed exchange must be advertised compressible",
+  );
+
+  const folded = core.applyCompression({
+    messages,
+    state: turn.state,
+    config: cfg(),
+    ranges: [{ startRef: byRaw["u1"]!, endRef: byRaw["fr1"]!, summary: validSummary }],
+  });
+  assert.deepEqual(folded.result.errors, []);
+  const block = folded.state.blocks[0]!;
+  assert.ok(block.effectiveMessageIds.includes("fc1"), "the failed CALL folds");
+  assert.ok(block.effectiveMessageIds.includes("fr1"), "the failed RESULT folds");
+});

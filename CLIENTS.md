@@ -24,7 +24,8 @@ Two lanes, same plugin (#941):
    `/compact` stays available in non-web profiles. The
   same patch also adds `MALFORMED_RESPONSE` to the built-in DeepSeek routes'
   retry whitelist, so one sampling flake that breaks a tool-call argument JSON
-  retries instead of killing the turn (#2605).
+  retries instead of killing the turn (#2605). dsh 0.2.3-alpha.3 and later raise
+  `INVALID_TOOL_ARGUMENTS` for that case; the list carries both.
 - **Profile install (no launcher) — one lane (#966):** `trillion plugin install
   dsh` runs `dsh plugin --profile <name> add @mochi-fish/trillion-context` for every
   existing profile — pnpm installs the package into each profile's own

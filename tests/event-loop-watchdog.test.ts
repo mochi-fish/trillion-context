@@ -24,6 +24,17 @@ function blockMainLoop(ms: number): void {
     while (Date.now() < end) { /* spin */ }
 }
 
+/** Keep the loop wedged until the worker's FATAL line is on disk. A fixed
+ *  block gives the worker only (block - hardTimeoutMs) to run its tick: when a
+ *  loaded runner holds the worker up (one slow log write is enough), the block
+ *  ends first, the next beat resets the gap and the trip never happens. The cap
+ *  only bounds a dead trip path, which the caller's assertions then report. */
+function blockMainLoopUntilFatal(logFile: string, capMs = 10_000): void {
+    const end = Date.now() + capMs;
+    const written = () => fs.existsSync(logFile) && /FATAL/.test(fs.readFileSync(logFile, "utf8"));
+    while (!written() && Date.now() < end) blockMainLoop(10);
+}
+
 test("watchdogVerdict: threshold boundaries and warn-once semantics", () => {
     assert.equal(watchdogVerdict(1_000, false, 30_000, 300_000), "ok");
     assert.equal(watchdogVerdict(29_999, false, 30_000, 300_000), "ok");
@@ -56,7 +67,7 @@ test("wedged main loop trips the watchdog: warn + fatal forensic lines land in t
     try {
         assert.ok(handle, "handle expected");
         await sleep(50); // beats flowing — worker initialized
-        blockMainLoop(400); // synchronous spin: zero heartbeats reach the worker
+        blockMainLoopUntilFatal(logFile); // synchronous spin: zero heartbeats reach the worker
         // Deliver the queued trip message. Poll to a bounded deadline instead
         // of one fixed grace sleep: under runner load, worker init or the
         // postMessage hop can land past any small fixed window without the
@@ -156,9 +167,7 @@ test("forensic lines stay OFF the worker's stderr when a file leg exists and std
     try {
         assert.ok(handle);
         await sleep(50);
-        blockMainLoop(400);
-        await sleep(80);
-        await waitUntil(() => /FATAL/.test(fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : ""), 500);
+        blockMainLoopUntilFatal(logFile);
         const content = fs.readFileSync(logFile, "utf8");
         assert.match(content, /FATAL: main event loop silent/); // file leg carries the record
         await waitUntil(() => stderrBuf().length > 0, 200);
