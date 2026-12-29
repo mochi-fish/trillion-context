@@ -2,6 +2,7 @@
 #
 # 触发：
 #   - 推送标签 v<版本>（X.Y.Z，不带预发布后缀），和 package.json 的 version 逐字相同 → 构建、测试、真的发布；
+#     发成了再用 docs/releases/v<版本>.md 建 GitHub Release；那个文件没写就不发；
 #   - 手动触发（workflow_dispatch）→ 缺省只构建、测试、npm publish --dry-run；勾上 publish 才真的发。
 # 不用 NPM_TOKEN：发布那一步靠 GitHub 签发的 OIDC 令牌，npm 那边要先把
 #   组织 mochi-fish / 仓库 trillion-context / 工作流文件 release-npm-trillion.yml / 环境 npm
@@ -14,6 +15,7 @@
 #
 # 构建和发布分两个 job：装依赖、跑测试、构建、打包都在没有 id-token 权限的 build 里做；
 # publish 只下载 build 打好的包、核 sha256、发布，不跑仓里的任何代码。
+# 建 Release 再单开一个 job：写仓库的权限不和 id-token 放在一起。
 # 上游带过来的工作流只留了 ci.yml，和这里互不相干（不同触发、不同 concurrency 组）。
 name: release-npm-trillion
 
@@ -64,6 +66,12 @@ jobs:
             echo "::error::tag $GITHUB_REF_NAME does not match package.json version v$V"
             exit 1
           fi
+
+      # 更新日志没写就先不发：npm 上的版本删不掉，发完再补容易忘
+      - name: Release notes are written
+        if: github.event_name == 'push'
+        run: |
+          grep -q '[^[:space:]]' "docs/releases/$GITHUB_REF_NAME.md" || { echo "::error::docs/releases/$GITHUB_REF_NAME.md is missing or empty"; exit 1; }
 
       - name: Package identity
         run: |
@@ -173,3 +181,41 @@ jobs:
           node -e 'const [a,b,c]=process.argv[1].split(".").map(Number); process.exit(a>11||(a===11&&(b>5||(b===5&&c>=1)))?0:1)' "$NPMV" || { echo "::error::npm $NPMV is too old for trusted publishing (needs >= 11.5.1)"; exit 1; }
           # 路径要带 ./：不带的话 npm 把 npm-out/x.tgz 当成 GitHub 的 user/repo 简写，去 git ls-remote。
           npm publish "./$(ls npm-out/*.tgz)" --access public --provenance
+
+  # 重跑也没事：已经有正文的 Release 不动，正文是空的补上。
+  github-release:
+    needs: publish
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Create the GitHub release from docs/releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          REPO="https://github.com/$GITHUB_REPOSITORY"
+          VERSION="${TAG#v}"
+          NOTES="$RUNNER_TEMP/notes.md"
+          PREV="$(git describe --tags --abbrev=0 --match 'v[1-9]*' "$TAG^" 2>/dev/null || true)"
+          {
+            cat "docs/releases/$TAG.md"
+            printf '\n## 安装\n\n沿用原来的安装方式，指定 `@mochi-fish/trillion-context@%s`，重启后核对实际加载的版本。只用命令行的执行 `npm install -g @mochi-fish/trillion-context@%s`。\n\n' "$VERSION" "$VERSION"
+            printf '[npm](https://www.npmjs.com/package/@mochi-fish/trillion-context/v/%s)' "$VERSION"
+            if [ -n "$PREV" ]; then printf ' · [完整改动](%s/compare/%s...%s)' "$REPO" "$PREV" "$TAG"; fi
+            printf '\n'
+          } > "$NOTES"
+          if BODY="$(gh release view "$TAG" --json body --jq .body 2>/dev/null)"; then
+            if [ -n "$BODY" ]; then echo "$TAG already has release notes"; exit 0; fi
+            gh release edit "$TAG" --notes-file "$NOTES"
+          else
+            gh release create "$TAG" --verify-tag --latest --title "trillion-context $TAG" --notes-file "$NOTES"
+          fi
