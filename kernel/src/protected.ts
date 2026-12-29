@@ -36,6 +36,11 @@ export const FAILED_COMPRESS_RESULT_PREFIXES = [
   "[Compression no-op",
 ] as const;
 
+/** fork: DSH renders a thrown tool error as `Error: ${message}`, and its native
+ *  plugin throws every failed / refused compress receipt so the host marks it
+ *  as an error. The receipt then starts here, not at the "[". */
+const HOST_ERROR_WRAPPER = "Error: ";
+
 /** True when toolName denotes a compress call in ANY hosted dialect (#4289):
  *  the canonical bare "compress" plus whatever the host's isCompressTool
  *  recognizer claims (MCP lanes expose mcp__bili__compress — #2578/#2970).
@@ -61,10 +66,15 @@ export function isFailedCompressResult(
   config?: Pick<Config, "isCompressTool">,
 ): boolean {
   const text = msg.text ?? "";
+  const start = text.startsWith(HOST_ERROR_WRAPPER)
+    ? HOST_ERROR_WRAPPER.length
+    : 0;
   return (
     msg.contentType === "tool-result" &&
     isCompressToolName(msg.toolName, config) &&
-    FAILED_COMPRESS_RESULT_PREFIXES.some((prefix) => text.startsWith(prefix))
+    FAILED_COMPRESS_RESULT_PREFIXES.some((prefix) =>
+      text.startsWith(prefix, start),
+    )
   );
 }
 
