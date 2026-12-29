@@ -125,6 +125,7 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     } as unknown as ProxyOptions);
     await once(proxy, "listening");
     const base = `http://127.0.0.1:${(proxy.address() as { port: number }).port}`;
+    const session = (): Session => listSessions().find((s) => s.id.includes(conversationId))!;
     try {
         await fn({
             send: async (steps, as = wire) => {
@@ -136,13 +137,18 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
                 });
                 const text = await r.text();
                 assert.equal(r.status, 200, text);
+                // Saves run behind the replies, one after another. Real turns are
+                // seconds apart; here a slow disk lets several requests pass before
+                // the first save, and the store misses what was said in between.
+                // writeNow queues up last and saves the session as it is now.
+                await store.writeNow(session());
                 return last;
             },
             post: async (route, body) => {
                 const r = await fetch(`${base}/__bili/plugin/${route}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ conversationId, ...body }) });
                 return { status: r.status, json: (await r.json()) as Record<string, unknown> };
             },
-            session: () => listSessions().find((s) => s.id.includes(conversationId))!,
+            session,
         });
     } finally {
         proxy.close();
