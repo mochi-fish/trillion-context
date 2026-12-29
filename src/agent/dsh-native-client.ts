@@ -487,7 +487,9 @@ const zh: Dict = {
     "title": "trillion-context 压缩代理",
     "open": "打开 Web UI",
     "hint": "查看压缩状态、会话与上下文窗口。",
-    "degraded": "当前 dsh 进程未绑定 trillion 代理（未经 trillion dsh 启动，或代理尚未就绪）——先运行 /acp，或改用 trillion dsh 启动。",
+    "degraded": "当前 dsh 进程未绑定 trillion 代理。代理多半还在启动，会自动重试；过一会儿还是这样，就在对话里发一次 /acp，上面会写原因和日志在哪儿。",
+    "start_failed": "代理没起来，会自动重试；起来之前模型请求直连，不压缩。原因：{why}。日志在 {log}",
+    "uncompressed": "这些模型线的请求不经过 trillion，不会压缩：{lines}。Bedrock 接不到；Codex 换一条新会话，或把那条线的 transport 设成 sse；别的线，长对话请换一家。",
     "connecting": "正在连接 trillion 代理…",
     "stale": "运行中的 trillion 代理比已安装的配置文件旧：本页面已加载新版界面，但代理进程仍在提供旧版服务，暂时无法打开内嵌页面。若本应用已运行新版本，启动一个新会话即会自动换上新代理（也可手动结束旧代理进程立即生效）；若应用本身还是旧版本，请完全退出并重新启动 dsh。恢复前可点下方按钮直接打开 Web UI。",
     "remote_blocked": "本页面通过远程地址访问，而 trillion 面板运行在服务器本机的回环地址（127.0.0.1）上——你的浏览器无法直连它（直连会指向你自己的电脑）。要远程打开面板：在服务器上编辑 ~/.config/trillion-context/trillion-context.json，向顶层对象加入下方字段并保存——本页会在数秒内自动生效（无需重启 dsh，刷新页面同样可以）；若你能直接访问该面板地址，也可点下方按钮在配置页开启。",
@@ -517,7 +519,9 @@ const en: Dict = {
     "title": "trillion-context compression proxy",
     "open": "Open Web UI",
     "hint": "Inspect compression status, sessions and context windows.",
-    "degraded": "This dsh process is not bound to a trillion proxy (not launched via trillion dsh, or the proxy is not up yet) — run /acp first, or launch through trillion dsh.",
+    "degraded": "This dsh process is not bound to a trillion proxy yet. The proxy is most likely still starting and is retried automatically; if this stays, send /acp in a conversation — it names the reason and the log file.",
+    "start_failed": "The proxy failed to start and is retried automatically; until it is up, model requests go direct (uncompressed). Reason: {why}. Log: {log}",
+    "uncompressed": "Requests on these model lines do not go through trillion and are not compressed: {lines}. Bedrock never does; for Codex, start a new session or set that provider's transport to sse; otherwise use another provider for long conversations.",
     "connecting": "Connecting to the trillion proxy…",
     "stale": "The running trillion proxy is older than the installed profile: this page already runs the new face, but the proxy process still serves the old build, so the embedded page cannot be opened yet. If this app itself runs the new version, starting a new session swaps in the new proxy automatically (or kill the old proxy process manually for an immediate switch); if the app itself is still on the old version, fully quit and relaunch dsh. Until then, use the button below to open the Web UI directly.",
     "remote_blocked": "This page is reached through a remote address, but the trillion panel runs on the server's own loopback address (127.0.0.1) — your browser cannot reach it directly (it would point at your own machine). To open the panel remotely: edit ~/.config/trillion-context/trillion-context.json on the server and add the field below to the top-level object — this page picks it up within seconds (no dsh restart needed; reloading works too); if you CAN reach that panel address directly, use the button below to enable it from the config page.",
@@ -552,6 +556,25 @@ function readOrigin(): string | undefined {
     return typeof origin === "string" && origin.length > 0 ? origin : undefined;
 }
 
+/** 宿主那一半要设置页照着说的几件事：代理为什么没起来、哪些模型线接不到。
+ *  旧版宿主没有这些字段，当作没事。 */
+type HostNotice = { startError?: string; logFile: string; uncompressed: string[] };
+
+function hostNoticeOf(raw: unknown): HostNotice {
+    const o = (typeof raw === "object" && raw !== null ? raw : {}) as { startError?: unknown; logFile?: unknown; uncompressedLines?: unknown };
+    return {
+        ...(typeof o.startError === "string" && o.startError.length > 0 ? { startError: o.startError } : {}),
+        logFile: typeof o.logFile === "string" ? o.logFile : "",
+        uncompressed: Array.isArray(o.uncompressedLines) ? o.uncompressedLines.filter((l): l is string => typeof l === "string") : [],
+    };
+}
+
+/** 这边让给了上游（见 dsh-native.ts 的 standDownForUpstream）：面板只剩横幅，
+ *  也不去问 /bili/origin，那条路径这时是上游的。 */
+function readStandDown(): boolean {
+    return (globalThis as { __TRILLION__?: { standDown?: unknown } }).__TRILLION__?.standDown === true;
+}
+
 /** #4237: Context-tab face flags from the __TRILLION__ snapshot (host half,
  *  dsh.contextTab / dsh.contextTabLabel): `hidden` drops the conversation.view
  *  registration entirely (the top-bar entry only — compression is untouched),
@@ -572,6 +595,10 @@ function readCtxTabFace(): { hidden: boolean; label: string | undefined } {
     const raw = snap?.contextTabLabel;
     const label = typeof raw === "string" && raw.trim().length > 0 ? raw : undefined;
     return { hidden, label };
+}
+
+function alertRow(text: string): unknown {
+    return createElement("div", { role: "alert", style: { padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(217,63,11,0.5)", background: "rgba(217,63,11,0.1)", fontSize: 13, lineHeight: 1.6 } }, text);
 }
 
 function openExternal(url: string): void {
@@ -680,8 +707,9 @@ function probeForms(): string[] {
  *  a fresh theme pin — mid-session theme toggles land within one slow phase.
  *  No extra timers are scheduled here (the test pins in tests/dsh-settings-ui
  *  count every delay on this queue). */
-function probeOrigin(onOrigin: (origin: string) => void, onTheme?: (theme: "light" | "dark") => void, onTick?: (origin: string) => void): () => void {
-    if (typeof fetch !== "function") return () => {};
+function probeOrigin(onOrigin: (origin: string) => void, onTheme?: (theme: "light" | "dark") => void, onTick?: (origin: string) => void, onNotice?: (notice: HostNotice) => void): () => void {
+    if (typeof fetch !== "function" || readStandDown()) return () => {};
+    let lastNotice = "";
     let cancelled = false;
     let settled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -696,6 +724,11 @@ function probeOrigin(onOrigin: (origin: string) => void, onTheme?: (theme: "ligh
                 if (!res.ok) continue;
                 sawOk = true;
                 const data = (await res.json()) as { origin?: unknown; relay?: unknown };
+                const notice = hostNoticeOf(data);
+                if (onNotice !== undefined && !cancelled && JSON.stringify(notice) !== lastNotice) {
+                    lastNotice = JSON.stringify(notice);
+                    onNotice(notice);
+                }
                 let bind: string | undefined;
                 if (data.relay === true) bind = relayBaseOf(res);
                 else if (typeof data.origin === "string" && data.origin.length > 0) bind = data.origin;
@@ -942,6 +975,7 @@ export function apply(ctx: ClientContext): void {
         // #3693: copy feedback for the probe-error readout — declared
         // unconditionally so hook order stays stable across renders.
         const [copied, setCopied] = useState(false);
+        const [notice, setNotice] = useState<HostNotice>(() => hostNoticeOf((globalThis as { __TRILLION__?: unknown }).__TRILLION__));
         // #2288: no guard on the snapshot — the live route is authoritative
         // for the whole mount, so a stale boot value is corrected in place.
         // #3100: each resolution also probes the new origin's embed route in
@@ -956,6 +990,7 @@ export function apply(ctx: ClientContext): void {
                     },
                     setTheme,
                     (o) => probeEmbedRoute(o, setEmbed),
+                    setNotice,
                 ),
             [],
         );
@@ -990,8 +1025,11 @@ export function apply(ctx: ClientContext): void {
                 ? null
                 : renderProbeError(t, error, copied, () => startCopy(error));
         let middle: unknown;
-        if (origin === undefined) {
-            middle = createElement("p", { style: { margin: 0, opacity: 0.7, lineHeight: 1.6 } }, t("degraded"));
+        if (readStandDown()) {
+            middle = null;
+        } else if (origin === undefined) {
+            const down = notice.startError !== undefined ? t("start_failed").replace("{why}", () => notice.startError ?? "").replace("{log}", () => notice.logFile) : t("degraded");
+            middle = createElement("p", { style: { margin: 0, opacity: 0.7, lineHeight: 1.6, overflowWrap: "anywhere" } }, down);
         } else if (remoteBlocked && origin !== undefined) {
             // The jump button targets the panel's config page (#/config) in a
             // fresh tab. For a purely remote browser that address is still
@@ -1062,9 +1100,8 @@ export function apply(ctx: ClientContext): void {
             "div",
             { style: { display: "flex", flexDirection: "column", gap: 12, padding: "20px 8px" } },
             titled ? createElement("h3", { style: { margin: 0, fontSize: 16, fontWeight: 600 } }, t("title")) : null,
-            readCoinstallUpstream()
-                ? createElement("div", { role: "alert", style: { padding: "8px 12px", borderRadius: 8, border: "1px solid rgba(217,63,11,0.5)", background: "rgba(217,63,11,0.1)", fontSize: 13, lineHeight: 1.6 } }, t("coinstall"))
-                : null,
+            readCoinstallUpstream() ? alertRow(t("coinstall")) : null,
+            notice.uncompressed.length > 0 ? alertRow(t("uncompressed").replace("{lines}", () => notice.uncompressed.join(", "))) : null,
             middle,
             createElement(
                 "div",

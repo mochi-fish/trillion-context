@@ -16,6 +16,7 @@ import {
     type CompactionDisableHost,
 } from "./dsh-compaction-disable.js";
 import { logHostEvent } from "./host-log.js";
+import { dshKillSwitched } from "./native-bootstrap.js";
 import { COINSTALL_MESSAGE, detectUpstreamCoinstall, explainCoinstallError, noteUpstreamCoinstall, profileDirFromModule } from "../upstream-coinstall.js";
 import { fileURLToPath } from "node:url";
 import { pushStartupNotice } from "../startup-notices.js";
@@ -34,8 +35,10 @@ export const name = "trillion-context-compaction-gate";
 export const inject: string[] = [];
 
 /** Boot-time alarm text for a profile whose host-plane override is gone
- *  (null = the declaration survived, or the row is stock-disabled). */
-export function hostPlaneWarningFor(inner: LoaderFace): string | null {
+ *  (null = the declaration survived, or the row is stock-disabled). 用环境变量
+ *  停用时，DSH 自带的压缩本来就该开着，不算丢。 */
+export function hostPlaneWarningFor(inner: LoaderFace, env: NodeJS.ProcessEnv = process.env): string | null {
+    if (dshKillSwitched(env)) return null;
     const entries = inner.loader?.entries?.();
     if (entries === undefined) return null;
     const lost = hostPlaneRowsMissingAutoFalse(entries);

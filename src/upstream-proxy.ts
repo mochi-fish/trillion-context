@@ -35,6 +35,10 @@ export type ProxyFallbackOptions = {
      *  only arms the diagnostic peek: a fail-fast failure may name the proxy
      *  the auto chain would have picked. Egress stays direct either way. */
     defaultDirect?: boolean;
+    /** trillion-context（DSH 线）：直连名单照 DSH 自己的规矩认（dsh-http-proxy）
+     *  —— 本机地址一律直连，NO_PROXY 里写 example.com 也管 api.example.com。
+     *  别的线不设，行为不变。 */
+    dshBypassRules?: boolean;
 };
 
 export type UpstreamProxyDecision = {
@@ -183,6 +187,9 @@ type NoProxyOptions = {
      *  `.` stays literal, `*` matches any characters. NO_PROXY lists keep their
      *  conventional grammar where `*` only appears as a standalone item. */
     windowsBypass?: boolean;
+    /** DSH lane (ProxyFallbackOptions.dshBypassRules): a bare domain also covers
+     *  its subdomains, and entries may be separated by whitespace. */
+    dshRules?: boolean;
 };
 
 function wildcardHostMatch(host: string, token: string): boolean {
@@ -194,7 +201,7 @@ export function matchesNoProxy(target: URL, noProxy: string | undefined, options
     if (!noProxy) return false;
     const host = target.hostname.replace(/^\[|\]$/g, "").toLowerCase();
     const port = target.port ? Number.parseInt(target.port, 10) : defaultPort(target.protocol);
-    for (const raw of noProxy.split(/[;,]/)) {
+    for (const raw of noProxy.split(options.dshRules ? /[;,\s]+/ : /[;,]/)) {
         let token = raw.trim().toLowerCase();
         if (!token) continue;
         if (token === "*") return true;
@@ -215,7 +222,7 @@ export function matchesNoProxy(target: URL, noProxy: string | undefined, options
         }
         if (tokenPort !== undefined && tokenPort !== port) continue;
         if (options.windowsBypass && !token.startsWith("*") && token.includes("*") && wildcardHostMatch(host, token)) return true;
-        const suffix = token.startsWith("*.") ? token.slice(1) : token.startsWith(".") ? token : undefined;
+        const suffix = token.startsWith("*.") ? token.slice(1) : token.startsWith(".") ? token : options.dshRules ? `.${token}` : undefined;
         if (suffix ? host.endsWith(suffix) || host === suffix.slice(1) : host === token) return true;
     }
     return false;
@@ -311,7 +318,8 @@ export function resolveProxyDecision(
 /** Auto-detect tail shared by the normal flow and the #2809 default-direct
  *  peek: NO_PROXY → env tier → Windows bypass → Windows system proxy → direct. */
 function autoDetectProxy(target: URL | undefined, fallback: ProxyFallbackOptions): UpstreamProxyDecision {
-    if (target && matchesNoProxy(target, fallback.noProxy)) return { source: "no-proxy" };
+    if (target && fallback.dshBypassRules && hostIsLoopback(target.hostname)) return { source: "no-proxy" };
+    if (target && matchesNoProxy(target, fallback.noProxy, { dshRules: fallback.dshBypassRules })) return { source: "no-proxy" };
     const environmentCandidates: Array<[string, string | undefined]> = target?.protocol === "http:"
         ? [["HTTP_PROXY", fallback.httpProxy], ["ALL_PROXY", fallback.allProxy]]
         : [["HTTPS_PROXY", fallback.httpsProxy], ["HTTP_PROXY", fallback.httpProxy], ["ALL_PROXY", fallback.allProxy]];

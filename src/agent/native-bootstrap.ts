@@ -26,6 +26,18 @@ export function nativeBootstrapGate(env: NodeJS.ProcessEnv, optOutKey: string): 
     return true;
 }
 
+/** DSH 那边的两个停用开关，设成 0 就是停用。 */
+export function dshKillSwitched(env: NodeJS.ProcessEnv): boolean {
+    return env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_DSH === "0";
+}
+
+/** 宿主层 compaction-basic 那一行的 `auto`：平时 false（压缩归 trillion），用
+ *  TRILLION_CONTEXT_PLUGIN=0 或 TRILLION_NATIVE_DSH=0 停用时是 true，把 DSH 自带的
+ *  自动压缩还回去。只看环境变量，所以和各个条目谁先加载没有关系。旧名字一起认，
+ *  新名字优先（同 env-compat.ts）。dsh.bundle.patch.yml 里写的是同一句。 */
+export const DSH_HOST_COMPACTION_AUTO_EXPR =
+    "(process.env.TRILLION_CONTEXT_PLUGIN ?? process.env.BILLION_CONTEXT_PLUGIN) === '0' || (process.env.TRILLION_NATIVE_DSH ?? process.env.BILI_NATIVE_DSH) === '0'";
+
 /** Normalize a preset TRILLION_CONTEXT_PROXY value (http/https, trailing
  *  slashes stripped) for attach-style routing. Returns undefined when unset,
  *  blank, or not a valid http(s) origin. */

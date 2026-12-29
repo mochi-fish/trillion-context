@@ -2,7 +2,7 @@
 # Mounted automatically when the profile's package.json lists @mochi-fish/trillion-context
 # in dsh.profile.bundles (`dsh plugin --profile <name> add @mochi-fish/trillion-context`);
 # the loader resolves `name` from the profile's node_modules.
-# #1772/#2474/#3354: the `auto: false` below targets the HOST-PLANE
+# #1772/#2474/#3354: the `auto` below targets the HOST-PLANE
 # compaction-basic row. In profiles bundling @deepseek-ai/dsh-web-app that row
 # is disabled and the running instance lives inside the agent presets, whose
 # nested rows no patch layer can address by id — the preset gate rows below
@@ -23,9 +23,13 @@
       name: "@mochi-fish/trillion-context"
     - id: trillion-context-compaction-gate
       name: "@mochi-fish/trillion-context/dsh-compaction-gate"
+# `auto` is false while trillion-context owns compression. When it is switched off
+# with TRILLION_CONTEXT_PLUGIN=0 or TRILLION_NATIVE_DSH=0 this row goes back to
+# true, so DSH's own auto-compaction takes over again. Same expression as
+# DSH_HOST_COMPACTION_AUTO_EXPR in src/agent/native-bootstrap.ts.
 - id: compaction-basic
   config:
-    auto: false
+    auto: !!js "(process.env.TRILLION_CONTEXT_PLUGIN ?? process.env.BILLION_CONTEXT_PLUGIN) === '0' || (process.env.TRILLION_NATIVE_DSH ?? process.env.BILI_NATIVE_DSH) === '0'"
 # #3354: keep in sync with writeDshAcpPatch in src/launcher.ts — entry inject
 # lists are REPLACED by patches, not concatenated; if a future dsh ships its
 # own inject list on these entries, merge manually in BOTH layers.

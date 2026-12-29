@@ -1123,7 +1123,8 @@ export type ProxyOptions = {
      *  env tier is filled from the launcher-forwarded TRILLION_INHERITED_* vars.
      *  Consumed ONLY by the MITM blind-tunnel resolver — client-side aux
      *  traffic (MCP/web) regains the user's shell proxy, while model egress
-     *  keeps the clean-env direct semantics (e1c6c92). */
+     *  keeps the clean-env direct semantics (e1c6c92) on every lane but DSH
+     *  (whose proxyFallback carries the same inherited tier, see loadOptions). */
     auxProxyFallback?: ProxyFallbackOptions;
     modelContextLimit: number;
     kernelConfig: Config;
@@ -1872,25 +1873,43 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
     const httpsProxy = nonEmpty(env.HTTPS_PROXY ?? env.https_proxy);
     const allProxy = nonEmpty(env.ALL_PROXY ?? env.all_proxy);
     const noProxy = nonEmpty(env.NO_PROXY ?? env.no_proxy);
-    const proxyFallback: ProxyFallbackOptions = {
-        ...(httpProxy ? { httpProxy } : {}),
-        ...(httpsProxy ? { httpsProxy } : {}),
-        ...(allProxy ? { allProxy } : {}),
-        ...(noProxy ? { noProxy } : {}),
-        trillionPort: port,
-        globalSource: proxySource,
-        explicitDirect,
-        defaultDirect,
-    };
     // #1012: the launcher forwards the user's pre-strip proxy vars under
     // TRILLION_INHERITED_* (the child's own env tier is intentionally empty —
-    // e1c6c92). They feed ONLY the aux (blind-tunnel) fallback; explicit
-    // routes / global config / explicitDirect keep outranking them, and the
+    // e1c6c92). They feed the aux (blind-tunnel) fallback on every lane, and
+    // the model fallback on the DSH lane only (below); explicit routes /
+    // global config / explicitDirect keep outranking them, and the
     // trillionPort loop guard inside parseFallbackProxy still drops self-loops.
     const inheritedHttpProxy = nonEmpty(env.TRILLION_INHERITED_HTTP_PROXY);
     const inheritedHttpsProxy = nonEmpty(env.TRILLION_INHERITED_HTTPS_PROXY);
     const inheritedAllProxy = nonEmpty(env.TRILLION_INHERITED_ALL_PROXY);
     const inheritedNoProxy = nonEmpty(env.TRILLION_INHERITED_NO_PROXY);
+    const inheritedTier: ProxyFallbackOptions = {
+        ...(httpProxy ? {} : inheritedHttpProxy ? { httpProxy: inheritedHttpProxy } : {}),
+        ...(httpsProxy ? {} : inheritedHttpsProxy ? { httpsProxy: inheritedHttpsProxy } : {}),
+        ...(allProxy ? {} : inheritedAllProxy ? { allProxy: inheritedAllProxy } : {}),
+        ...(noProxy ? {} : inheritedNoProxy ? { noProxy: inheritedNoProxy } : {}),
+    };
+    // trillion-context（DSH 线）：DSH 自己发模型请求时认 HTTP(S)_PROXY / ALL_PROXY
+    // （dsh-http-proxy）。请求改由这个子进程出网以后也要照走，不然装上插件就连不上
+    // 模型。别的客户端当初是有意不跟的（e1c6c92），不变。
+    // 没写过 mode、也没写过顶层 proxy，而且真继承到了代理，才从缺省直连改成照走；
+    // 明确写 direct 的（proxy 写成空字符串也算）保持直连。
+    const dshLane = env.TRILLION_LAUNCHER_LANE === "dsh";
+    const followInherited = dshLane && defaultDirect && fileConfig.proxy === undefined
+        && (inheritedTier.httpProxy ?? inheritedTier.httpsProxy ?? inheritedTier.allProxy) !== undefined;
+    const proxyFallback: ProxyFallbackOptions = {
+        ...(httpProxy ? { httpProxy } : {}),
+        ...(httpsProxy ? { httpsProxy } : {}),
+        ...(allProxy ? { allProxy } : {}),
+        ...(noProxy ? { noProxy } : {}),
+        ...(dshLane ? { ...inheritedTier, dshBypassRules: true } : {}),
+        trillionPort: port,
+        globalSource: proxySource,
+        explicitDirect: explicitDirect && !followInherited,
+        defaultDirect: defaultDirect && !followInherited,
+        // DSH 不读 Windows 的系统代理，没写 mode 的人也就不该被带过去
+        ...(followInherited ? { systemProxy: { enabled: false } } : {}),
+    };
     const auxProxyFallback: ProxyFallbackOptions = {
         ...proxyFallback,
         // #1012 review catch: the DEFAULT (unset) mode resolves to "direct"
@@ -1903,10 +1922,9 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         // this explicitDirect is false, so the model-path short-circuit (and
         // the #2809 diagnostic peek inside it) can never fire for aux.
         explicitDirect: rawProxyMode === "direct" && !trillionProxy,
-        ...(httpProxy ? {} : inheritedHttpProxy ? { httpProxy: inheritedHttpProxy } : {}),
-        ...(httpsProxy ? {} : inheritedHttpsProxy ? { httpsProxy: inheritedHttpsProxy } : {}),
-        ...(allProxy ? {} : inheritedAllProxy ? { allProxy: inheritedAllProxy } : {}),
-        ...(noProxy ? {} : inheritedNoProxy ? { noProxy: inheritedNoProxy } : {}),
+        // 上面 followInherited 关掉的系统代理只管模型那条路，辅助出网照旧
+        systemProxy: undefined,
+        ...inheritedTier,
     };
     validateHttpProxy(proxy, proxyFallback.trillionPort);
     for (const [url, route] of Object.entries(routes)) {
@@ -1924,8 +1942,10 @@ export function loadOptions(env: NodeJS.ProcessEnv = process.env): ProxyOptions 
         routes,
         namedProviders,
         proxy,
-        proxyMode,
-        proxySource,
+        // 面板拿这两项显示「自动 / 直连」：照走继承来的代理时如实报 auto，
+        // 不然在面板上原样按一次保存就成了明确直连。
+        proxyMode: followInherited ? "auto" : proxyMode,
+        proxySource: followInherited ? "auto" : proxySource,
         proxyFallback,
         modelContextLimit,
         // #2578: host-side extension of the kernel's bare-name hard protection

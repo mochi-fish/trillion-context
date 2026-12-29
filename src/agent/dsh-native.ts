@@ -64,7 +64,7 @@ import { adminRelayEnabled, resolveResignSettings } from "../config.js";
 import { decodeRequestBody } from "../content-encoding.js";
 import { dshContextTabEnabled, dshContextTabLabel, limitsDecodedBytes } from "../knobs.js";
 import { MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
-import { markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
+import { dshKillSwitched, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
 import { bodyOverWindowDetail as sharedBodyOverWindowDetail, boundedToolsReady, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
 import { asciiHeaderValue, fetchHealthAnswer, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
@@ -73,11 +73,14 @@ import { PROMPT_LEDGER_CAPABILITY, PROMPT_LEDGER_HEADER, promptLedgerHeaderOf } 
 import { createForkAdopter, sideShapedBody } from "./fork-adopt.js";
 import { clearIncrementalProbe, createPrepareDirectSend, INCREMENTAL_TURN_MARKER_HEADER, INCREMENTAL_TURN_ID_HEADER, newIncrementalTurnId, noteIncrementalRejection, noteIncrementalAck, planIncrementalTurn, probeIncrementalTurns, rememberOriginalBody, sweepStale, wireMessagesLookAnthropic, type IncrementalWireMessage } from "./incremental-client.js";
 import { declareDshCompactionActive, detectCompactionOverlayGap, dshCompactionGateTelemetry } from "./dsh-compaction-disable.js";
-import { maskUrlForDiagnostics } from "../log-mask.js";
+import { maskPathsForPublish, maskUrlForDiagnostics, maskUrlsForDiagnostics, redactSecretsInText } from "../log-mask.js";
 import { mediaBytesOfWireBody } from "./media-bytes.js";
 import { conversationRecallStats, learnConversation, recallBoundaryOfMessages, recallConversation, recallHistoryFingerprints, recallLaneHasEntries, recallLaneKey } from "./conversation-recall.js";
-import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, isUpstreamHealthAnswer, noteUpstreamCoinstall, profileDirFromModule, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
+import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, explainCoinstallError, isUpstreamHealthAnswer, noteUpstreamCoinstall, profileDirFromModule, upstreamIsEnabled, withCoinstallBanner, UPSTREAM_PACKAGE } from "../upstream-coinstall.js";
 import { unsetOwnEnv } from "../env-compat.js";
+import { installDshCodexWsGuard } from "./dsh-codex-ws.js";
+import { answerFishTools } from "./dsh-fish-tools.js";
+import { defaultLogFile } from "../paths.js";
 export { sideShapedBody } from "./fork-adopt.js";
 export { mediaBytesOfWireBody } from "./media-bytes.js";
 
@@ -165,6 +168,8 @@ export type PluginContext = {
     // the plugin warn when the active profile runs its compaction inside an
     // agent preset where the bundle patch cannot reach it.
     profileContext?: { startedBundles?: readonly string[] | undefined };
+    // 宿主的条目表（cordis loader）：看上游那份这次是不是真的启用。没有就看别的。
+    loader?: { entries?: () => Iterable<unknown> } | undefined;
     inject?: (deps: readonly string[], callback: (sub: PluginContext) => void) => unknown;
     // #1809: lifecycle disposal for registrations made inside an injected
     // callback (cordis Context.effect); optional so non-cordis hosts skip it.
@@ -211,7 +216,7 @@ export function shouldBootstrapNativeDsh(env: NodeJS.ProcessEnv): boolean {
  *  spawn mode, and fall back to spawning when the attach target is dead
  *  (at startup, #983, or at runtime, #1130). */
 export function planNativeDsh(env: NodeJS.ProcessEnv): { mode: "off" | "attach" | "spawn"; attachOrigin?: string } {
-    if (env.TRILLION_CONTEXT_PLUGIN === "0" || env.TRILLION_NATIVE_DSH === "0") return { mode: "off" };
+    if (dshKillSwitched(env)) return { mode: "off" };
     if (env.TRILLION_PROVIDER_REWRITES !== undefined) return { mode: "off" };
     const attachOrigin = nativeAttachOrigin(env) ?? proxyEnvOrigin(env);
     if (attachOrigin !== undefined) return { mode: "attach", attachOrigin };
@@ -263,11 +268,18 @@ let fishCapProbedGen = -1;
 let registerBase: string | undefined;
 let registerToolsReady = false;
 
+/** 最近一次没连上代理的原因，连上就清掉。/acp 和设置页照它说话。 */
+let lastBootstrapError: string | undefined;
+
+/** 此刻登记在宿主里的工具名（dsh-fish 来问时照它报，见 dsh-fish-tools.ts）。
+ *  跟着 toolsReady 走：登记作废，名单就空。 */
+const registeredTools = new Set<string>();
+
 const register: RegisterState = {
     get base() { return registerBase; },
-    set base(v: string | undefined) { registerBase = v; fishCapGen++; },
+    set base(v: string | undefined) { registerBase = v; fishCapGen++; if (v !== undefined) lastBootstrapError = undefined; },
     get toolsReady() { return registerToolsReady; },
-    set toolsReady(v: boolean) { registerToolsReady = v; if (!v) fishCapGen++; },
+    set toolsReady(v: boolean) { registerToolsReady = v; if (!v) { fishCapGen++; registeredTools.clear(); } },
     dead: false, retryAt: 0, pending: undefined, failStreak: 0, lastRegistrationError: undefined, giveUpSeq: 0,
 };
 
@@ -760,12 +772,16 @@ export function persistClientEvent(msg: string): void {
     logHostEvent("warn", "[dsh-client]", msg);
 }
 
+/** `trillion dsh` 启动时预置的代理地址。它把 DSH 的 HTTPS_PROXY 也指到这里；
+ *  预置的代理没了、改由插件自己拉起时，这个地址不能当成用户的代理传下去。 */
+let launcherPresetOrigin: string | undefined;
+
 async function bootstrap(): Promise<string | undefined> {
     // #3616: superseded flights must not bind the newer world's origin plane.
     const gen = originGen;
     try {
         const handle = await ensureProxyRunning(
-            { host: LAUNCHER_DEFAULT_HOST, port: 0, passthrough: false, debug: false, lane: "dsh" },
+            { host: LAUNCHER_DEFAULT_HOST, port: 0, passthrough: false, debug: false, lane: "dsh", ownProxyOrigin: launcherPresetOrigin },
             { scriptPath: nativeProxyScriptPath() },
         );
         if (gen !== originGen) return handle.origin;
@@ -778,6 +794,7 @@ async function bootstrap(): Promise<string | undefined> {
         // lifecycles goes through ensureProxyRunning's instance discovery.
         return handle.origin;
     } catch (err) {
+        lastBootstrapError = errMessage(err);
         const msg = `proxy bootstrap failed — model traffic goes direct (uncompressed): ${errMessage(err)}`;
         persistClientEvent(msg);
         // #4811: a one-shot bootstrap failure must not become permanent. Plan-time
@@ -894,6 +911,7 @@ export async function verifyAttachAndRecover(attachOrigin: string): Promise<stri
                 ? `explicit attach target ${pinned} unreachable within the health deadline — NOT spawning a second instance; re-checks continue`
                 : `attach target ${pinned} unreachable within the health deadline — NOT spawning a second instance (model channel is pinned to it); re-checks continue`,
         );
+        lastBootstrapError = `${pinned} is not answering`;
         // #3380: only the origin dies here — the host-context tool
         // registrations survive, so toolsReady stays put.
         if (landingOwnsRegister(attachOrigin)) {
@@ -1070,6 +1088,7 @@ async function registerTools(ctx: PluginContext): Promise<void> {
                 if (currentUpstreamCoinstall().found) throw explainCoinstallError(err, currentUpstreamCoinstall());
                 adopted += 1;
             }
+            registeredTools.add(tool.name);
         }
         if (adopted > 0 && !regAdoptLogged) {
             regAdoptLogged = true;
@@ -1262,8 +1281,75 @@ interface LlmDispatchScope {
     fishReq?: string;
     /** Which system-prompt updates are still in force (src/prompt-ledger.ts). */
     promptLedger?: string;
+    /** 这一次请求的模型调用经过了接管那道门（fetch 拦得到）。 */
+    sawModelFetch?: boolean;
 }
 const dispatchScope = new AsyncLocalStorage<LlmDispatchScope>();
+
+// 有的模型线不走 fetch（Bedrock），或者走的地址 trillion 不认得，整段对话就不会
+// 压缩；DSH 自带的压缩这时又已经让出来了。接不到的请求这里看不见，所以反过来认：
+// 一次请求好好地收了尾，却从没经过接管那道门，这条线就是没接到。
+const uncompressedLines = new Set<string>();
+/** 认不出属于哪一次请求的模型调用。期间有过这种，就不下结论。 */
+let strayModelFetches = 0;
+
+function noteModelFetch(): void {
+    const scope = dispatchScope.getStore();
+    if (scope === undefined) strayModelFetches += 1;
+    else scope.sawModelFetch = true;
+}
+
+/** 看着一次请求收尾，记下没接到的模型线；同一条线后来接到了就划掉。 */
+function watchModelLine(options: { provider?: unknown; model?: unknown }, scope: LlmDispatchScope): (chunk: unknown) => void {
+    const { provider, model } = options;
+    if (typeof provider !== "string" || typeof model !== "string") return () => {};
+    const line = `${provider}/${model}`;
+    const strayBefore = strayModelFetches;
+    return (chunk) => {
+        const { type, reason } = (chunk ?? {}) as { type?: unknown; reason?: { kind?: unknown } };
+        if (type !== "finish") return;
+        if (scope.sawModelFetch === true) {
+            uncompressedLines.delete(line);
+            return;
+        }
+        // 出错、被打断的不算；代理没起来是另一回事，有它自己的提示。
+        if (reason?.kind === undefined || reason.kind === "error" || reason.kind === "aborted") return;
+        if (strayModelFetches !== strayBefore || !register.toolsReady || register.base === undefined) return;
+        if (uncompressedLines.has(line) || uncompressedLines.size >= 32) return;
+        uncompressedLines.add(line);
+        persistClientEvent(`trillion-native-dsh: model line ${line} does not go through trillion — its conversations are NOT compressed (dsh's own compaction already stood down). ${UNCOMPRESSED_HINT}`);
+    };
+}
+
+const UNCOMPRESSED_HINT = "Bedrock never does; for Codex, start a new session or set that provider's transport to \"sse\"; otherwise use another provider for long conversations.";
+
+/** /acp 开头的一段：这个进程里见过的、接不到的模型线。 */
+function uncompressedNote(): string {
+    if (uncompressedLines.size === 0) return "";
+    const lines = [...uncompressedLines].join(", ");
+    return `⚠️ trillion: 这些模型线的请求不经过 trillion，不会压缩：${lines}。Bedrock 接不到；Codex 换一条新会话，或把那条线的 transport 设成 sse；别的线，长对话请换一家。\n`
+        + `Not compressed (requests do not go through trillion): ${lines}. ${UNCOMPRESSED_HINT}\n\n`;
+}
+
+/** codex 的 WebSocket 要不要拦：代理在、工具登记好了、认得出是哪条会话，才拦。
+ *  少一样，拦下来的请求也压缩不了，不如让它照常连。 */
+function canTakeOverCodex(ctx: PluginContext): boolean {
+    return register.toolsReady && register.base !== undefined && state.origin !== undefined && attributionOf(ctx).state === "ok";
+}
+
+let codexSocketNoted = false;
+
+/** codex 的 WebSocket 改走 fetch（见 dsh-codex-ws.ts）。返回的函数把它撤掉。 */
+function guardCodexSocket(ctx: PluginContext): () => void {
+    return installDshCodexWsGuard({
+        canTakeOver: () => canTakeOverCodex(ctx),
+        onRefuse: () => {
+            if (codexSocketNoted) return;
+            codexSocketNoted = true;
+            persistClientEvent("trillion-native-dsh: Codex WebSocket skipped on purpose — the provider falls back to HTTP, which goes through trillion and is compressed");
+        },
+    });
+}
 
 let noticedScopedAttribution = false;
 
@@ -1330,13 +1416,16 @@ export const _pfSlotIdsOfForTest = pfSlotIdsOf;
  *  adapter's continuation (its awaits, and any fetches it starts) inside the
  *  same scope the dispatch carried. Each boundary also clears the inherited
  *  fetch-chain re-entry state (#5614) via runLlmDispatch. */
-function wrapScopedIterable<T>(iter: AsyncIterable<T>, scope: LlmDispatchScope): AsyncIterable<T> {
+function wrapScopedIterable<T>(iter: AsyncIterable<T>, scope: LlmDispatchScope, onChunk: (chunk: T) => void): AsyncIterable<T> {
     return {
         [Symbol.asyncIterator]: () => {
             const it = runLlmDispatch(scope, () => iter[Symbol.asyncIterator]());
             const run = <R>(op: () => Promise<R>): Promise<R> => runLlmDispatch(scope, op);
             return {
-                next: () => run(() => it.next()),
+                next: () => run(() => it.next()).then((r) => {
+                    if (r.done !== true) onChunk(r.value);
+                    return r;
+                }),
                 return: (value?: unknown) => run(() => it.return !== undefined ? it.return(value as never) : Promise.resolve({ done: true, value: value as T })),
                 throw: (reason?: unknown) => run(() => it.throw !== undefined ? it.throw(reason as never) : Promise.reject(reason)),
             };
@@ -1693,27 +1782,40 @@ function latestSessionNote(status: Record<string, unknown>, requestedSid: string
         : `⚠️ trillion: could not identify the current session — showing ${resolved} instead.`;
 }
 
+/** 拿给人看的那份启动失败原因。里面可能带着子进程的原始日志，密钥和地址里的账号先盖掉。 */
+function shownBootstrapError(): string | undefined {
+    return lastBootstrapError === undefined ? undefined : maskUrlsForDiagnostics(redactSecretsInText(lastBootstrapError));
+}
+
+/** 代理不在时 /acp、/acp-cache 说什么。能跑到这里，插件就是装好了的，所以不叫人
+ *  再去装一遍；知道原因就把原因和日志在哪儿说出来。 */
+function proxyDownOutcome(): CommandOutcome {
+    const reason = shownBootstrapError();
+    const why = reason !== undefined ? `\n原因 / reason: ${reason}` : "";
+    const where = `\n日志 / log: ${defaultLogFile()}`;
+    // #3380 P3: toolsReady implies a proxy WAS serving this session — a
+    // missing origin is then a transient outage with recovery running,
+    // not a missing install.
+    if (register.toolsReady) {
+        return { kind: "error", text: `trillion: proxy temporarily unreachable — it was serving this session before and recovery is running in the background; compression resumes automatically when it answers.${why}${where}` };
+    }
+    const head = lastBootstrapError !== undefined
+        ? "trillion: 代理没起来，会自动重试；起来之前模型请求直连，不压缩。The proxy failed to start. trillion keeps retrying; until it is up, model requests go direct (uncompressed)."
+        : "trillion: 代理还没起来，正在后台启动，过几秒再发一次。起来之前模型请求直连，不压缩。The proxy is not up yet. It is starting in the background; try again in a few seconds. Until then model requests go direct (uncompressed).";
+    return { kind: "error", text: `${head}${why}${where}` };
+}
+
 async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation): Promise<CommandOutcome> {
     const base = register.base;
-    if (!base) {
-        // #3380 P3: toolsReady implies a proxy WAS serving this session — a
-        // missing origin is then a transient outage with recovery running,
-        // not a missing install.
-        return {
-            kind: "error",
-            text: register.toolsReady
-                ? "trillion: proxy temporarily unreachable — it was serving this session before and recovery is running in the background; compression resumes automatically when it answers."
-                : "trillion: no proxy detected — install via `trillion plugin install dsh` or launch through `trillion dsh`.",
-        };
-    }
+    if (!base) return proxyDownOutcome();
     maybeRetry(ctx);
     // #3380 P3: wire-mode exposure — the proxy answers but the local tools are
     // down, so every model request rides bili WITHOUT identity headers
     // (anonymous zero-fold sessions, no compression). Say so in the panel the
     // user already looks at instead of letting it stay silent.
-    const wireNote = !register.toolsReady && !register.dead
+    const wireNote = uncompressedNote() + (!register.toolsReady && !register.dead
         ? `⚠️ trillion tools NOT registered — model requests ride trillion WITHOUT identity headers (wire mode: no compression, anonymous sessions). Last error: ${register.lastRegistrationError ?? "unknown"}. Restart dsh to restore; retries continue in the background.\n\n`
-        : "";
+        : "");
     // #1677: the command executor hands us the invoking session via the invocation —
     // DSH never establishes the AsyncLocalStorage boundary on the command path, so
     // currentInitiator() is always empty here and relying on it made /acp silently
@@ -1767,12 +1869,7 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
  *  (summary-ledger) report — no `full`. */
 async function cacheOutcome(ctx: PluginContext, invocation?: CommandInvocation): Promise<CommandOutcome> {
     const base = register.base;
-    if (!base) {
-        return {
-            kind: "error",
-            text: "trillion: no proxy detected — install via `trillion plugin install dsh` or launch through `trillion dsh`.",
-        };
-    }
+    if (!base) return proxyDownOutcome();
     maybeRetry(ctx);
     // #1677: same session-resolution fix as /acp — the command path carries no ALS
     // attribution, so prefer the invocation's agent session id over currentInitiator().
@@ -1975,6 +2072,34 @@ function noteLateStartedBundles(bundles: readonly string[] | undefined): void {
     if (!cur.found) logHostEvent("warn", "[trillion-native]", `${COINSTALL_MESSAGE} (seen in: startedBundles)`);
 }
 
+const STAND_DOWN_COMMAND_DELAY_MS = 5000;
+
+/** 上游 billion-context 已启用：不声明接管、不起代理、不登记工具，只留下看得见
+ *  的提示。上游有同名的 /acp、同路径的网页接口，抢先占了会让它启动失败，所以
+ *  网页接口不挂，/acp 过几秒再试一次，已经有人用就算了。 */
+function standDownForUpstream(ctx: PluginContext): void {
+    persistClientEvent("trillion-native-dsh: standing down in this process — the upstream billion-context bundle is enabled in the same profile, so compression is left to it");
+    ctx.on?.("webserver/index-inject", (table: Array<{ kind: string; name?: string; value?: unknown }>) => {
+        table.push({ kind: "global", name: "__TRILLION__", value: { origin: null, contextTab: false, coinstallUpstream: true, standDown: true } });
+    });
+    const timer = setTimeout(() => {
+        try {
+            ctx.commands.register({
+                name: "acp",
+                description: "Show trillion-context context-compression status",
+                handler: async () => withCoinstallBanner({
+                    kind: "error" as const,
+                    text: "trillion: 这次没有接管，压缩由上游 billion-context 负责。trillion-context stood down in this process; compression is left to the upstream billion-context.",
+                }),
+            });
+        } catch (err) {
+            logHostEvent("info", "[trillion-native]", `/acp stays with the upstream plugin: ${errMessage(err)}`);
+        }
+    }, STAND_DOWN_COMMAND_DELAY_MS);
+    timer.unref?.();
+    ctx.effect?.(() => () => clearTimeout(timer), "trillion: stand-down notice");
+}
+
 export async function apply(ctx: PluginContext): Promise<void> {
     // trillion-context: detect a co-installed upstream billion-context BEFORE
     // anything is provided or registered (upstream-coinstall.ts) — the clash
@@ -1984,6 +2109,13 @@ export async function apply(ctx: PluginContext): Promise<void> {
     if (coinstall.found) logHostEvent("warn", "[trillion-native]", `${COINSTALL_MESSAGE} (seen in: ${coinstall.via.join(", ")})`);
     const plan = planNativeDsh(process.env);
     if (plan.mode === "off") return;
+    // 上游那份已经启用在同一个 profile 里：这边不接管，让它一家做。只是装着、
+    // 没启用的不算，照常工作（两边都不接就谁都不压缩了）。
+    if (upstreamIsEnabled(coinstall, ctx)) {
+        standDownForUpstream(ctx);
+        return;
+    }
+    launcherPresetOrigin = proxyEnvOrigin(process.env) ?? launcherPresetOrigin;
     // #3616: a fresh activation is a fresh origin world — in-flight recoveries
     // from the previous world are superseded here (their late landings must not
     // write this world's register/state). Off-mode arms nothing and bumps
@@ -2028,6 +2160,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     register.failStreak = 0;
     register.lastRegistrationError = undefined;
     regAdoptLogged = false;
+    if (activeCtx !== ctx) registeredTools.clear();
     activeCtx = ctx;
 
     // #3394: release the live-state slot when THIS activation's context is torn
@@ -2054,6 +2187,14 @@ export async function apply(ctx: PluginContext): Promise<void> {
     const withCtxTabFace = (base: Record<string, unknown>): Record<string, unknown> => {
         base.contextTab = dshContextTabEnabled();
         if (currentUpstreamCoinstall().found) base.coinstallUpstream = true;
+        // 代理没起来的原因、接不到的模型线，设置页照着说。这份会到浏览器里，
+        // 家目录和密钥照对外的口径遮掉。
+        const reason = shownBootstrapError();
+        if (register.base === undefined && reason !== undefined) {
+            base.startError = maskPathsForPublish(reason);
+            base.logFile = maskPathsForPublish(defaultLogFile());
+        }
+        if (uncompressedLines.size > 0) base.uncompressedLines = [...uncompressedLines];
         const label = dshContextTabLabel();
         if (label !== undefined) base.contextTabLabel = label;
         return base;
@@ -2088,6 +2229,11 @@ export async function apply(ctx: PluginContext): Promise<void> {
             reportDshSessionName(register.base, typeof session.id === "string" ? session.id : undefined, title);
         });
     }
+
+    ctx.on?.("dsh-fish/tools", (ask: unknown) => answerFishTools(ask, {
+        registered: registeredTools,
+        hasSession: (id) => ctx.agents.get?.(id) !== undefined,
+    }));
 
     // Long sessions: when an agent goes idle, move the folded prefix out of the
     // history dsh resends (dsh-archive.ts). Needs the session store's flush.
@@ -2146,7 +2292,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     if (typeof ctx.inject === "function" && typeof ctx.on === "function") {
         const onEvent = ctx.on.bind(ctx);
         ctx.inject(["llm"], () => {
-            onEvent("llm/stream", (options: { sessionId?: unknown; messages?: unknown }, next: () => AsyncIterable<unknown>) => {
+            onEvent("llm/stream", (options: { sessionId?: unknown; messages?: unknown; provider?: unknown; model?: unknown }, next: () => AsyncIterable<unknown>) => {
                 const sid = typeof options?.sessionId === "string" && options.sessionId.length > 0 ? options.sessionId : undefined;
                 if (sid === undefined) return next();
                 // #4491: capture the host message ids riding the same options
@@ -2179,7 +2325,8 @@ export async function apply(ctx: PluginContext): Promise<void> {
                 // latter; each also clears inherited fetch-chain re-entry
                 // state so a new operation never looks like mid-descent
                 // re-entry (#5614).
-                return runLlmDispatch(scope, () => wrapScopedIterable(next(), scope));
+                const onChunk = watchModelLine(options, scope);
+                return runLlmDispatch(scope, () => wrapScopedIterable(next(), scope, onChunk));
             });
         });
     }
@@ -2461,6 +2608,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         return refuse(url, attr, body);
     };
     state.takeoverGate = (url, body, init) => {
+        noteModelFetch();
         const attr = attributionOf(ctx);
         if (attr.state === "ok") {
             threwStreak = 0;
@@ -2988,7 +3136,11 @@ export async function apply(ctx: PluginContext): Promise<void> {
 
     // node:test drives apply() directly with a mock ctx — never patch
     // globalThis.fetch from inside a test run.
-    if (process.env.NODE_TEST_CONTEXT === undefined) installNativeFetchIntercept(state);
+    if (process.env.NODE_TEST_CONTEXT === undefined) {
+        installNativeFetchIntercept(state);
+        if (typeof ctx.effect === "function") ctx.effect(() => guardCodexSocket(ctx), "trillion: codex websocket guard");
+        else guardCodexSocket(ctx);
+    }
 
     // #4134: hold activation until the ACP tool registration has landed (or
     // is provably not coming / 2s cap). The host composes each model round
@@ -3042,6 +3194,12 @@ export function _resetRegisterForTest(base: string | undefined, toolsReady = fal
     register.lastRegistrationError = undefined;
     register.giveUpSeq = 0;
     regAdoptLogged = false;
+    registeredTools.clear();
+    lastBootstrapError = undefined;
+    launcherPresetOrigin = undefined;
+    uncompressedLines.clear();
+    strayModelFetches = 0;
+    codexSocketNoted = false;
     modelInfo.byKey.clear();
     modelInfo.refreshingKeys.clear();
     modelInfo.retryAtByKey.clear();
@@ -3147,6 +3305,11 @@ export function _noteRoutedForTest(url: string): void {
 export function _resetRoutedForTest(): void {
     state.routedOrigin = undefined;
     state.onRoutedOriginObserved = undefined;
+}
+
+/** Test hook: codex 的 WebSocket 拦截（NODE_TEST_CONTEXT 下 apply() 不装它）。 */
+export function _guardCodexSocketForTest(ctx: PluginContext): () => void {
+    return guardCodexSocket(ctx);
 }
 
 /** Test hook (#1772): reset the once-per-process web-profile warning flag. */

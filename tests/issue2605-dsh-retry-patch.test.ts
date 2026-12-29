@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeDshAcpPatch } from "../src/launcher.ts";
+import { DSH_HOST_COMPACTION_AUTO_EXPR } from "../src/agent/native-bootstrap.ts";
 
 // #2605/#2610: both bili-owned DSH patch carriers must restate the FULL
 // default retryableCodes list plus MALFORMED_RESPONSE on the built-in
@@ -16,7 +17,8 @@ import { writeDshAcpPatch } from "../src/launcher.ts";
 
 const REPO_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
-const COMPACT_ROW = "- id: compaction-basic\n  config:\n    auto: false\n";
+// auto 是一句表达式：平时 false，用环境变量停用 trillion 时是 true。两份补丁写同一句。
+const COMPACT_ROW = `- id: compaction-basic\n  config:\n    auto: !!js "${DSH_HOST_COMPACTION_AUTO_EXPR}"\n`;
 const RETRY_ROW_DS =
     "- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n";
 const RETRY_ROW_DSA =
@@ -27,7 +29,7 @@ test("#2605: dsh.bundle.patch.yml restates every default code + MALFORMED_RESPON
     // byte-exact multi-line includes; .gitattributes pins eol=lf as the first
     // line of defense, this protects checkouts that bypass it.
     const bundle = fs.readFileSync(path.join(REPO_ROOT, "..", "dsh.bundle.patch.yml"), "utf8").replaceAll("\r\n", "\n");
-    assert.ok(bundle.includes(COMPACT_ROW), "compaction-basic auto:false row must stay intact");
+    assert.ok(bundle.includes(COMPACT_ROW), "compaction-basic auto row must stay intact");
     assert.ok(bundle.includes(RETRY_ROW_DS), "llm-deepseek retry row missing or drifted");
     assert.ok(bundle.includes(RETRY_ROW_DSA), "llm-deepseek-account retry row missing or drifted");
 });
@@ -38,7 +40,7 @@ test("#2605: launcher overlay and bundle patch carry byte-identical retry rows",
         const file = writeDshAcpPatch(home, "billion-context");
         assert.ok(file, "writeDshAcpPatch must produce the overlay file");
         const overlay = fs.readFileSync(file, "utf8");
-        assert.ok(overlay.includes(COMPACT_ROW), "compaction-basic auto:false row must stay intact");
+        assert.ok(overlay.includes(COMPACT_ROW), "compaction-basic auto row must stay intact");
         assert.ok(overlay.includes(RETRY_ROW_DS), "overlay llm-deepseek retry row missing or drifted");
         assert.ok(overlay.includes(RETRY_ROW_DSA), "overlay llm-deepseek-account retry row missing or drifted");
     } finally {
