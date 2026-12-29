@@ -67,6 +67,33 @@ export function detectUpstreamCoinstall(opts: { profileDir?: string; startedBund
     return { found: via.length > 0, via, ...(opts.profileDir !== undefined ? { profileDir: opts.profileDir } : {}) };
 }
 
+/** 上游这次是不是真的会跑。装着、写在 bundles 里都不等于会跑：用户可能在
+ *  cordis.patch.yml 里把它停用了，版本对不上的 bundle 宿主也会跳过。这时让给它，
+ *  两边就都不压缩了。所以先看宿主自己的条目表，读不到再看它报的已启动列表，
+ *  都没有（旧宿主）才按 package.json 算。Never throws. */
+export function upstreamIsEnabled(
+    finding: UpstreamCoinstall,
+    host: { loader?: { entries?: () => Iterable<unknown> } | undefined; profileContext?: { startedBundles?: readonly string[] | undefined } | undefined },
+): boolean {
+    if (!finding.found) return false;
+    try {
+        const entries = host.loader?.entries?.();
+        if (entries !== undefined) {
+            let rows = 0;
+            for (const entry of entries as Iterable<{ options?: { name?: unknown }; disabled?: unknown } | undefined>) {
+                rows += 1;
+                if (entry?.options?.name === UPSTREAM_PACKAGE && !entry.disabled) return true;
+            }
+            // 空表说明这个宿主没把条目放在这里，不能当成「没启用」。
+            if (rows > 0) return false;
+        }
+    } catch {
+        // 读不到条目表，往下看别的。
+    }
+    if (Array.isArray(host.profileContext?.startedBundles)) return host.profileContext.startedBundles.includes(UPSTREAM_PACKAGE);
+    return finding.via.includes("startedBundles") || finding.via.includes("dsh.profile.bundles");
+}
+
 let current: UpstreamCoinstall = { found: false, via: [] };
 
 /** Record the latest detection (read by /acp and the settings page). */

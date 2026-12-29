@@ -21,3 +21,12 @@ mkdirSync(out, { recursive: true });
 copyFileSync(join(src, "reldate.mjs"), join(out, "reldate.mjs"));
 copyFileSync(join(src, "RELDATE-THIRD-PARTY-NOTICES"), join(out, "RELDATE-THIRD-PARTY-NOTICES"));
 console.log(`[copy-fish-assets] dist/fish/reldate.mjs ${got.slice(0, 12)}`);
+
+// 随包的中文规则包：代理从 dist/fish/fish.json 读（src/chat-pack.ts）。不是合法 JSON、名字不对就让 build 失败。
+const pack = JSON.parse(readFileSync(join(root, "packs", "fish.json"), "utf8"));
+if (pack.name !== "fish" || typeof pack.version !== "string") {
+    console.error("[copy-fish-assets] packs/fish.json is not the fish pack (name / version missing)");
+    process.exit(1);
+}
+copyFileSync(join(root, "packs", "fish.json"), join(out, "fish.json"));
+console.log(`[copy-fish-assets] dist/fish/fish.json ${pack.version}`);

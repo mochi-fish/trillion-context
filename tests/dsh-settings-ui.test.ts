@@ -767,6 +767,69 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
     }
 });
 
+const shownText = (tree: unknown): string => {
+    const out: string[] = [];
+    collectText(tree as ElementNode, out);
+    return out.join("\n");
+};
+
+test("代理没起来：面板写原因和日志在哪儿；宿主说起来了就换掉", async () => {
+    let live: Record<string, unknown> = { origin: null, startError: "http://127.0.0.1:1 is not answering", logFile: "~/state/trillion.log" };
+    const m = await mountClient({
+        fetch: async () => ({ ok: true, json: async () => live }),
+        setTimeout: (fn: () => void) => setImmediate(fn),
+        clearTimeout: (h: NodeJS.Immediate) => clearImmediate(h),
+        __TRILLION__: { ...live },
+    });
+    m.resetHooks();
+    const first = shownText(m.component());
+    assert.match(first, /代理没起来，会自动重试[\s\S]*127\.0\.0\.1:1 is not answering[\s\S]*~\/state\/trillion\.log/);
+    assert.doesNotMatch(first, /\{why\}|\{log\}/);
+    live = { origin: null };
+    for (let i = 0; i < 5; i++) await tick();
+    const later = shownText(m.component());
+    assert.doesNotMatch(later, /is not answering/);
+    assert.match(later, /未绑定 trillion 代理/);
+    m.runCleanups();
+});
+
+test("接不到的模型线：面板点名说不会压缩；没有就不出这一行", async () => {
+    const base = { fetch: async () => ({ ok: false }), setTimeout, clearTimeout };
+    const m = await mountClient({ ...base, __TRILLION__: { origin: "http://127.0.0.1:8787", uncompressedLines: ["amazon-bedrock/a", "openai-codex/b", 7] } });
+    m.resetHooks();
+    assert.match(shownText(m.component()), /不会压缩：amazon-bedrock\/a, openai-codex\/b。/);
+    m.runCleanups();
+
+    const clean = await mountClient({ ...base, __TRILLION__: { origin: "http://127.0.0.1:8787" } });
+    clean.resetHooks();
+    assert.doesNotMatch(shownText(clean.component()), /不会压缩/);
+    clean.runCleanups();
+});
+
+test("让给上游的时候：面板只有横幅，不去问 /bili/origin，也不登记「上下文」页签", async () => {
+    let asked = 0;
+    const extra = { fetch: async () => { asked++; return { ok: false }; }, setTimeout, clearTimeout };
+    const m = await mountClient({ ...extra, __TRILLION__: { origin: null, contextTab: false, coinstallUpstream: true, standDown: true } });
+    m.resetHooks();
+    const tree = m.component() as ElementNode;
+    await tick();
+    assert.match(shownText(tree), /billion-context/);
+    assert.doesNotMatch(shownText(tree), /未绑定 trillion 代理/);
+    assert.equal(findTag(tree, "iframe"), undefined);
+    assert.equal(asked, 0);
+    assert.equal(m.pendingTimers(), 0);
+    assert.ok(!m.slotsOrder.includes("conversation.view"));
+    m.runCleanups();
+
+    // 没有让的时候照旧去问。
+    const normal = await mountClient({ ...extra, __TRILLION__: { origin: null, coinstallUpstream: true } });
+    normal.resetHooks();
+    assert.match(shownText(normal.component()), /未绑定 trillion 代理/);
+    await tick();
+    assert.ok(asked > 0);
+    normal.runCleanups();
+});
+
 test("#3373: relay mode — probe {origin:null,relay:true} binds same-origin; prefix gateways resolve through the base-relative fallback form", async () => {
     {
         // Root relay deployment: no response URL ⇒ base "" (same-origin paths).

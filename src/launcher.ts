@@ -61,7 +61,7 @@ import { stateDir } from "./paths.js";
 import { TWIN_ADOPT_EXIT_CODE } from "./listen-policy.js";
 import { tcpConnectable } from "./liveness.js";
 import { selfPackageRoot, isTrillionPiEntry, ompPluginLoadedFrom, dshNativeInstalled, claudeNativeInstalled, piPackageStrings } from "./plugin-install.js";
-import { applyOmpFirstEventTimeout, envMillis } from "./agent/native-bootstrap.js";
+import { applyOmpFirstEventTimeout, DSH_HOST_COMPACTION_AUTO_EXPR, envMillis, proxyEnvOrigin } from "./agent/native-bootstrap.js";
 import { logHostEvent } from "./agent/host-log.js";
 import { compactionDisablePatchRows } from "./agent/dsh-compaction-disable.js";
 import { log as teeLog, logTimestamp } from "./logger.js";
@@ -260,6 +260,10 @@ interface LaunchOptions {
      *  wildcard. Without this, pi and codex with identical config shape
      *  silently shared one proxy and cross-wrote each other's state. */
     lane?: string;
+    /** trillion-context（DSH 线）：`trillion dsh` 会把 DSH 的 HTTPS_PROXY 指到
+     *  自己的代理上。那个代理没了、改由插件自己拉起一份时，环境里剩下的是它的
+     *  旧地址，不是用户的代理，不能当成用户的代理传下去。 */
+    ownProxyOrigin?: string;
 }
 
 interface ProxyHandle {
@@ -3606,7 +3610,7 @@ export function writeDshAcpPatch(dshHome: string, entryName?: string): string | 
     writeOverlayFileAtomic(
         dir,
         ".bili-acp.patch.yml",
-        `- insert:\n    - id: trillion-context\n      name: ${pluginUrl.startsWith("@") ? JSON.stringify(pluginUrl) : pluginUrl}\n    - id: trillion-context-compaction-gate\n      name: ${gateUrl.startsWith("@") ? JSON.stringify(gateUrl) : gateUrl}\n- id: compaction-basic\n  config:\n    auto: false\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on trillion-context-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
+        `- insert:\n    - id: trillion-context\n      name: ${pluginUrl.startsWith("@") ? JSON.stringify(pluginUrl) : pluginUrl}\n    - id: trillion-context-compaction-gate\n      name: ${gateUrl.startsWith("@") ? JSON.stringify(gateUrl) : gateUrl}\n- id: compaction-basic\n  config:\n    auto: !!js ${JSON.stringify(DSH_HOST_COMPACTION_AUTO_EXPR)}\n# #3354/#3662: keep in sync with dsh.bundle.patch.yml — web-profile presets run their own compaction-basic in nested rows no patch layer can address by id (#1772); these gates make them wait for the load-time overlay the always-on trillion-context-compaction-gate entry registers (vendored from deshark42/dsh-compaction-basic-disable, MIT)\n${compactionDisablePatchRows()}# #2605: keep in sync with dsh.bundle.patch.yml — a patch replaces the row's whole config, so every default code is restated\n- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]\n`,
     );
     const file = path.join(dir, ".bili-acp.patch.yml");
     try {
@@ -4614,9 +4618,19 @@ function stripInheritedLauncherChannels(env: NodeJS.ProcessEnv): NodeJS.ProcessE
  *  The child itself runs with a clean env (e1c6c92: shell proxies must not
  *  hijack model egress), but its AUXILIARY egress (MITM blind tunnels for
  *  client-side MCP/web traffic) needs the user's proxy to reach hosts the
- *  client could reach before #890 stripped its env. Uppercase wins over
- *  lowercase, matching config.ts's own-env precedence. */
-export function captureInheritedProxyEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+ *  client could reach before #890 stripped its env. The DSH lane's model
+ *  egress follows it too (config.ts loadOptions). Uppercase wins over
+ *  lowercase, matching config.ts's own-env precedence. A value that points
+ *  at `ownProxyOrigin` is trillion's own address, not the user's proxy. */
+export function captureInheritedProxyEnv(env: NodeJS.ProcessEnv, ownProxyOrigin?: string): NodeJS.ProcessEnv {
+    const originOf = (url: string | undefined): string | undefined => {
+        try {
+            return url === undefined ? undefined : new URL(url).origin;
+        } catch {
+            return undefined;
+        }
+    };
+    const own = originOf(ownProxyOrigin);
     const captured: NodeJS.ProcessEnv = {};
     const pairs: Array<[string, string | undefined, string | undefined]> = [
         ["TRILLION_INHERITED_HTTP_PROXY", env.HTTP_PROXY, env.http_proxy],
@@ -4626,7 +4640,7 @@ export function captureInheritedProxyEnv(env: NodeJS.ProcessEnv): NodeJS.Process
     ];
     for (const [name, upper, lower] of pairs) {
         const value = (upper ?? lower ?? "").trim();
-        if (value) captured[name] = value;
+        if (value && (own === undefined || originOf(value) !== own)) captured[name] = value;
     }
     return captured;
 }
@@ -5969,7 +5983,9 @@ export async function ensureProxyRunning(
                     // name (withLegacyEnvTwins), so an older build answering this spawn reads it.
                     env: withLegacyEnvTwins({
                         ...stripInheritedLauncherChannels(stripInheritedProxy(process.env)),
-                        ...captureInheritedProxyEnv(process.env),
+                        // DSH 线的模型请求会跟着这几个走。在 `trillion dsh` 里再开一个 `trillion dsh`，
+                        // 环境里的 HTTPS_PROXY 是外面那个 trillion 的地址，不是用户的代理。
+                        ...captureInheritedProxyEnv(process.env, opts.ownProxyOrigin ?? (opts.lane === "dsh" ? proxyEnvOrigin(process.env) : undefined)),
                         // #1429: inside an Electron host the resolved runtime may be this
                         // same binary run as Node — force it so the child runs Node instead
                         // of relaunching the desktop app. Harmless to a real node (ignored).

@@ -45,6 +45,8 @@
 // call: the #7062 refusal storm, the #7178 model-switch dead-end, and the
 // #7169 landed-checkpoint rebase clobber are all that engine firing.
 
+import { DSH_HOST_COMPACTION_AUTO_EXPR } from "./native-bootstrap.js";
+
 /** The two dsh packages whose backends must not instantiate while bili owns the lane. */
 const DSH_COMPACTION_BASIC_PACKAGE = "@deepseek-ai/dsh-compaction-basic";
 const DSH_COMMAND_COMPACT_PACKAGE = "@deepseek-ai/dsh-command-compact";
@@ -356,6 +358,8 @@ export function hostPlaneRowsMissingAutoFalse(entries: Iterable<unknown>): strin
             ? (config as { auto?: unknown }).auto
             : undefined;
         if (auto === false) continue;
+        // 我们自己那一句 `!!js`：条目里留着的是没求值的写法。
+        if ((auto as { __jsExpr?: unknown } | null | undefined)?.__jsExpr === DSH_HOST_COMPACTION_AUTO_EXPR) continue;
         lost.push(typeof options.id === "string" && options.id.length > 0 ? options.id : DSH_COMPACTION_BASIC_PACKAGE);
     }
     return lost;

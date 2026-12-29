@@ -211,7 +211,8 @@ interface LedgerMeta {
     schema: 1;
     epoch: number;
     tzOffsetMin: number;
-    owner: { qqPrivate: string };
+    /** null = a ledger whose owner has no QQ number: nothing here names the owner, so no QQ chat may count as the owner's. */
+    owner: { qqPrivate: string | null };
     [k: string]: unknown;
 }
 
@@ -222,8 +223,10 @@ function readMeta(root: unknown, opts: { fs?: Fs } = {}): LedgerMeta | null {
         if (!m || m.schema !== 1) return null;
         if (!Number.isSafeInteger(m.epoch) || (m.epoch as number) < 1) return null;
         if (!Number.isInteger(m.tzOffsetMin) || (m.tzOffsetMin as number) < -720 || (m.tzOffsetMin as number) > 840) return null;
-        const owner = m.owner;
-        if (!isObj(owner) || typeof owner.qqPrivate !== "string" || !/^h[0-9a-f]{16}$/.test(owner.qqPrivate)) return null;
+        // ledger-core 0.2.6: the ledger of an owner without QQ says null outright (missing or malformed is still refused)
+        if (!isObj(m.owner)) return null;
+        const q = m.owner.qqPrivate;
+        if (q !== null && !(typeof q === "string" && /^h[0-9a-f]{16}$/.test(q))) return null;
         return m as unknown as LedgerMeta;
     } catch {
         return null;

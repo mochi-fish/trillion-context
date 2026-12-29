@@ -145,6 +145,7 @@ import {
     opencodeProjectBypassWarnings,
     readOpencodeProjectLayer,
 } from "../src/launcher.ts";
+import { DSH_HOST_COMPACTION_AUTO_EXPR } from "../src/agent/native-bootstrap.ts";
 import { _setForTest as registrySetForTest, _resetForTest as registryResetForTest } from "../src/registry.ts";
 
 // ensureProxyRunning coordinates across processes via <state>/proxy-starting (#707)
@@ -4337,7 +4338,7 @@ test("writeDshAcpPatch: writes insert overlay with file:// plugin URL into <home
         assert.match(txt, /^ {4}- id: trillion-context\n {6}name: file:\/\/.+dsh-native\.js$/m);
         // #3662: the always-on gate entry mounts alongside trillion-context in the URL lane too
         assert.match(txt, /^ {4}- id: trillion-context-compaction-gate\n {6}name: file:\/\/.+dsh-compaction-gate\.js$/m);
-        assert.match(txt, /^- id: compaction-basic\n  config:\n    auto: false\n/m);
+        assert.ok(txt.includes(`\n- id: compaction-basic\n  config:\n    auto: !!js "${DSH_HOST_COMPACTION_AUTO_EXPR}"\n`));
         assert.match(txt, /^- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]\n/m);
         assert.match(txt, /^- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]\n$/m);
         rmrf(`${dir}-bili`);
@@ -4760,7 +4761,7 @@ test("runLaunch dsh: non-loopback upstreams ride proxy envs, loopback keeps the 
         // client scanner attach the browser half), not the legacy file URL;
         // NODE_PATH points the scanner's CJS resolution at the base home.
         assert.ok(/- id: trillion-context\n {6}name: "@mochi-fish\/trillion-context"\n/.test(patchTxt));
-        assert.match(patchTxt, /^- id: compaction-basic\n  config:\n    auto: false\n/m);
+        assert.ok(patchTxt.includes(`\n- id: compaction-basic\n  config:\n    auto: !!js "${DSH_HOST_COMPACTION_AUTO_EXPR}"\n`));
         assert.match(patchTxt, /^- id: llm-deepseek\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]\n/m);
         assert.match(patchTxt, /^- id: llm-deepseek-account\n  config:\n    retryPolicy:\n      mode: normal\n      retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]\n$/m);
         assert.ok(String(seenEnv.NODE_PATH ?? "").startsWith(path.join(dshHome, "node_modules")), `NODE_PATH seeds the scanner: ${seenEnv.NODE_PATH}`);

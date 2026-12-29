@@ -18,14 +18,15 @@ Two lanes, same plugin (#941):
   boots with the bili tools registered natively, model requests carry
   `x-bili-plugin` + the dsh session id (plugin mode), and `/acp` is
    session-bound. dsh's native auto-compaction is disabled in the same patch
-   (host-plane `compaction-basic` → `auto: false`; web-profile preset
+   (host-plane `compaction-basic` → `auto: false`, or `true` when
+   `TRILLION_CONTEXT_PLUGIN=0` / `TRILLION_NATIVE_DSH=0` switches trillion off; web-profile preset
    instances are disabled at load time by the #3354 overlay); manual
    `/compact` stays available in non-web profiles. The
   same patch also adds `MALFORMED_RESPONSE` to the built-in DeepSeek routes'
   retry whitelist, so one sampling flake that breaks a tool-call argument JSON
   retries instead of killing the turn (#2605).
 - **Profile install (no launcher) — one lane (#966):** `trillion plugin install
-  dsh` runs `dsh plugin --profile <name> add billion-context` for every
+  dsh` runs `dsh plugin --profile <name> add @mochi-fish/trillion-context` for every
   existing profile — pnpm installs the package into each profile's own
   `node_modules`, and dsh mounts the bundled patch layer
   (`dsh.bundle.patch.yml`) automatically — besides mounting `trillion-context` and
@@ -45,15 +46,15 @@ Two lanes, same plugin (#941):
   manifest tools verbatim, and gates plugin-mode headers on tool readiness
   (round 1 rides wire mode). Opt-out: `TRILLION_NATIVE_DSH=0`. Remove with
   `trillion plugin remove dsh` or `dsh plugin --profile <name> remove
-  billion-context` — both go through the same channel. Registry installs
+  @mochi-fish/trillion-context` — both go through the same channel. Registry installs
   require a published release that carries `dsh.bundle.patch.yml`; use the
   npm form — a GitHub source address installs source without `dist/` (the
   entry points dangle and dsh silently skips the bundle; the install-time
   guard fails loudly instead, #2471). If dsh
   fails to boot right after an add with `ERR_MODULE_NOT_FOUND` on
-  `billion-context/dsh`, the profile resolved a pre-bundle copy from a stale
+  `@mochi-fish/trillion-context/dsh`, the profile resolved a pre-bundle copy from a stale
   package-metadata cache (#953) — re-add pinned: `dsh plugin --profile
-  <name> add billion-context@latest`.
+  <name> add @mochi-fish/trillion-context@latest`.
 - **Desktop app (Electron host):** the same plugin also runs inside the
   deepseek-harness **desktop** app, installed through its in-app plugin
   manager. There the bootstrap spawns its proxy from within the app process,
@@ -71,7 +72,7 @@ Two lanes, same plugin (#941):
   its periodic check sees a newer registry version (so dsh plugin-market
   users with no global bili running still refresh, #1196). Both scan
   `~/.dsh/profiles/*/package.json` and bring any registry-pinned
-  `billion-context` dependency to the target version (the new global version
+  `@mochi-fish/trillion-context` dependency to the target version (the new global version
   for the global trigger, registry-latest for the self trigger), always
   through dsh's own `plugin add` channel — never an in-place copy — so the
   loaded plugin and the proxy never drift apart again (#953); profiles
@@ -148,7 +149,7 @@ Two lanes, same plugin (#941):
      lane back to STOCK dsh behavior — presets boot normally and native
      auto-compaction returns; compression is simply off. Do NOT disable
      `trillion-context-compaction-gate` itself — that re-creates the brick. To fully
-     uninstall, remove `billion-context` from the profile's
+     uninstall, remove `@mochi-fish/trillion-context` from the profile's
      `dsh.profile.bundles` (and its dependency) and restart: the whole
      patch layer disappears and `compaction-basic` returns to stock
      `auto: true`. If you are stuck on a pre-#3662 version with the plugin

@@ -34,7 +34,7 @@ test("lean and chat contracts carry the done-state line; the timestamped lean va
 
 test("shipped fish pack: 办了几点 / 还开着带时刻, at every tier", () => {
     const pack = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8")) as { version: string; prompts: Record<string, string> };
-    assert.equal(pack.version, "0.4.1");
+    assert.equal(pack.version, "0.4.3");
     assert.match(pack.prompts.howToCompressRules!, /提醒、定时任务和托你办的事：办了的写「办了（几点，m 编号）」；还没办的写进「还开着」，带上它定的时刻。/);
     assert.match(pack.prompts.tier2DistillRules!, /提醒和定时任务办了的留一句「办了（几点）」。/);
     assert.match(pack.prompts.tier3CondenseRules!, /提醒和定时任务写明办了没有、几点。/);

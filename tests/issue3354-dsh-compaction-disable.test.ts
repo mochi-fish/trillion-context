@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { TRILLION_COMPACTION_DISABLE_SERVICE, compactionDisablePatchRows, declareDshCompactionActive, detectCompactionOverlayGap, disableBasicCompaction, registerCompactionDisable, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
+import { DSH_HOST_COMPACTION_AUTO_EXPR } from "../src/agent/native-bootstrap.ts";
 import { writeDshAcpPatch } from "../src/launcher.ts";
 
 // #3354: the vendored dsh basic-compaction disable overlay (deshark42/
@@ -162,7 +163,7 @@ test("#3354 patch carriers agree: root bundle yml and launcher overlay carry the
         assert.ok(overlay.includes(PRESET_ROWS), "launcher overlay must carry the same gate rows");
         assert.ok(overlay.includes(GATE_INSERT), "launcher overlay must mount the same gate entry (#3662)");
         // the overlay still stands down the host plane and keeps the #2605 retries
-        assert.ok(overlay.includes("- id: compaction-basic\n  config:\n    auto: false\n"));
+        assert.ok(overlay.includes(`- id: compaction-basic\n  config:\n    auto: !!js "${DSH_HOST_COMPACTION_AUTO_EXPR}"\n`));
         assert.match(overlay, /retryableCodes: \[EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE\]/);
     } finally {
         fs.rmSync(home, { recursive: true, force: true });

@@ -13,6 +13,7 @@ import {
     hostPlaneRowsMissingAutoFalse,
     type CompactionDisableHost,
 } from "../src/agent/dsh-compaction-disable.ts";
+import { DSH_HOST_COMPACTION_AUTO_EXPR } from "../src/agent/native-bootstrap.ts";
 
 const BASIC = "@deepseek-ai/dsh-compaction-basic";
 
@@ -22,6 +23,28 @@ function entry(over: Record<string, unknown> = {}) {
 
 test("#7113: an enabled row that kept auto:false is not reported", () => {
     assert.deepEqual(hostPlaneRowsMissingAutoFalse([entry({ config: { auto: false } })]), []);
+});
+
+test("宿主那一行的 auto：平时 false；TRILLION_CONTEXT_PLUGIN=0 或 TRILLION_NATIVE_DSH=0 时 true，DSH 自带的压缩回来", () => {
+    const evaluate = (env: Record<string, string>): unknown => (new Function("process", `return ${DSH_HOST_COMPACTION_AUTO_EXPR}`) as (p: { env: Record<string, string> }) => unknown)({ env });
+    for (const env of [{}, { TRILLION_CONTEXT_PLUGIN: "1" }, { TRILLION_NATIVE_DSH: "1" }, { TRILLION_CONTEXT_PLUGIN: "1", BILLION_CONTEXT_PLUGIN: "0" }] as Record<string, string>[]) {
+        assert.equal(evaluate(env), false, JSON.stringify(env));
+    }
+    for (const env of [{ TRILLION_CONTEXT_PLUGIN: "0" }, { TRILLION_NATIVE_DSH: "0" }, { BILLION_CONTEXT_PLUGIN: "0" }, { BILI_NATIVE_DSH: "0" }] as Record<string, string>[]) {
+        assert.equal(evaluate(env), true, JSON.stringify(env));
+    }
+});
+
+test("宿主那一行写着我们自己的表达式：不算丢；别的表达式算丢", () => {
+    assert.deepEqual(hostPlaneRowsMissingAutoFalse([entry({ config: { auto: { __jsExpr: DSH_HOST_COMPACTION_AUTO_EXPR } } })]), []);
+    assert.deepEqual(hostPlaneRowsMissingAutoFalse([entry({ config: { auto: { __jsExpr: "true" } } })]), ["compaction-basic"]);
+});
+
+test("用环境变量停用时，自带压缩开着是本来的样子，不报「覆盖丢了」", () => {
+    const armed = { loader: { entries: () => [entry({ config: { thresholdRatio: 0.9 } })] } };
+    assert.equal(gate.hostPlaneWarningFor(armed, { TRILLION_CONTEXT_PLUGIN: "0" }), null);
+    assert.equal(gate.hostPlaneWarningFor(armed, { TRILLION_NATIVE_DSH: "0" }), null);
+    assert.match(String(gate.hostPlaneWarningFor(armed, { TRILLION_CONTEXT_PLUGIN: "1" })), /ARMED/);
 });
 
 test("#7113: a later patch row that dropped auto is reported by entry id", () => {

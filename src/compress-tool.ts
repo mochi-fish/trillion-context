@@ -277,7 +277,7 @@ const DECOMPRESS_LIMIT_PARAM = {
     description: "Optional max leaf messages per page (default 30, max 100).",
 };
 const DECOMPRESS_HIERARCHY_DESC =
-    "Restores previously compressed content when details lost during compression are needed. On multi-tier (T2/T3) blocks, lists direct child blocks (bN, UTC+9 date span, message count, topic) by default; pass offset and limit (or full:true) to paginate leaf messages inline without temp files, subject to current audience permissions and recall tombstones." +
+    "Restores previously compressed content when details lost during compression are needed. On multi-tier (T2/T3) blocks, lists direct child blocks (bN, date span, message count, topic) by default; pass offset and limit (or full:true) to paginate leaf messages inline without temp files, subject to current audience permissions and recall tombstones." +
     DECOMPRESS_IMAGE_NOTE;
 
 export function withDecompressPaginationParams<T extends SearchToolLike>(tools: readonly T[]): T[] {
