@@ -17,7 +17,9 @@
  * kernel builtin registry — same-name user/project files still win, so
  * installs remain tunable via ~/.config/billion-context/packs/chat.json.
  */
-import type { Pack, PackSource } from "acp-kernel";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createDirPackSource, type Pack, type PackSource } from "acp-kernel";
 
 export const CHAT_COMPRESS_PHILOSOPHY = `Your summary IS memory, not an archive: after compression this is the ONLY record of the replaced conversation. Its job is continuity of RELATIONSHIP across compactions and sessions — who matters to the user, what they care about, what was promised or agreed, where open threads stand. It is NOT a moment-by-moment log of everything said; it records the PAST as state ("this happened"), never as live instructions.`;
 
@@ -75,15 +77,44 @@ export const chatPack: Pack = {
     },
 };
 
-/** In-memory PackSource serving the host-shipped packs. Sync, stateless,
- * never throws — safe to consult per turn, same contract as the kernel's
- * builtinSource. */
+const FISH_PACK_NAME = "fish";
+
+/** 随包的中文规则包 packs/fish.json 可能在的目录：从源码跑（src/ 旁边的 packs/）、
+ *  dist/*.js 旁边的 fish/、dist/agent/*.js 上一级的 fish/（构建时由
+ *  scripts/copy-fish-assets.mjs 拷过去）。 */
+function fishPackDirs(): string[] {
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    return [path.join(here, "fish"), path.join(path.dirname(here), "fish"), path.join(path.dirname(here), "packs")];
+}
+
+/** 读随包的 fish 包；几处都读不到就是 null，跟没有这个包一样。 */
+export function readShippedFishPack(dirs: readonly string[] = fishPackDirs()): Pack | null {
+    for (const dir of dirs) {
+        const pack = createDirPackSource("shipped", dir).resolve(FISH_PACK_NAME);
+        if (pack !== null) return { ...pack, source: "shipped:fish" };
+    }
+    return null;
+}
+
+let fishPack: Pack | null | undefined;
+
+/** 随包的文件不会变，一个进程里只读一次。 */
+function shippedFishPack(): Pack | null {
+    if (fishPack === undefined) fishPack = readShippedFishPack();
+    return fishPack;
+}
+
+/** PackSource serving the host-shipped packs (`chat` in memory, `fish` read
+ * once from the packaged packs/fish.json). Sync, never throws — safe to
+ * consult per turn, same contract as the kernel's builtinSource. */
 export const shippedPacksSource: PackSource = {
     id: "shipped",
     resolve(name: string): Pack | null {
-        return name === chatPack.name ? chatPack : null;
+        if (name === chatPack.name) return chatPack;
+        return name === FISH_PACK_NAME ? shippedFishPack() : null;
     },
     list(): Pack[] {
-        return [chatPack];
+        const fish = shippedFishPack();
+        return fish === null ? [chatPack] : [chatPack, fish];
     },
 };

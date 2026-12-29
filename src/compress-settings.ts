@@ -296,7 +296,7 @@ function packResolver(
 
 /** Resolve the pack surface for one request: `promptPack` names a pack in the
  *  host's resolver chain [project `./.billion-context/packs` > user
- *  `<configDir>/packs` > shipped host-bundled packs (`chat`, #5319) > kernel
+ *  `<configDir>/packs` > shipped host-bundled packs (`chat`, #5319; `fish`) > kernel
  *  builtin registry]. Unknown names fall back to the identity surface
  *  ({} — kernel defaults everywhere) with a one-time-per-name warning, so a
  *  typo never degrades the compression prompts. Directory layout is host

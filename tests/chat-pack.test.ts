@@ -2,11 +2,11 @@
  *  slot in the resolution chain [project > user > shipped > builtin]. */
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { buildCompressSystemPrompt, builtinSource, createDirPackSource, createPackResolver, defaultPrompts } from "acp-kernel";
-import { CHAT_COMPRESS_PHILOSOPHY, CHAT_HOW_TO_COMPRESS, CHAT_PROMPT_SECTIONS, chatPack, shippedPacksSource } from "../src/chat-pack.js";
+import { CHAT_COMPRESS_PHILOSOPHY, CHAT_HOW_TO_COMPRESS, CHAT_PROMPT_SECTIONS, chatPack, readShippedFishPack, shippedPacksSource } from "../src/chat-pack.js";
 import { resolveCompressSurfaceDetailed } from "../src/compress-settings.js";
 import { rmrf } from "./tmp-rm.ts";
 
@@ -50,6 +50,46 @@ test("shipped chain order: project > user > shipped > builtin; unknown falls bac
         rmrf(proj);
         rmrf(user);
     }
+});
+
+test("promptPack 写 fish：直接用随包的那份；用户自己放的同名文件仍然优先", () => {
+    const shipped = JSON.parse(readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8")) as { version: string; promptSections: Record<string, string> };
+    const user = mkdtempSync(path.join(tmpdir(), "fishpack-user-"));
+    try {
+        const d = resolveCompressSurfaceDetailed({ promptPack: "fish" }, ISOLATED);
+        assert.equal(d.packName, "fish");
+        assert.equal(d.packVersion, shipped.version);
+        assert.ok(shipped.promptSections.summariesInContext.length > 0);
+        assert.equal(d.surface.promptSections?.summariesInContext, shipped.promptSections.summariesInContext);
+        assert.equal(shippedPacksSource.resolve("fish")?.source, "shipped:fish");
+        assert.deepEqual(shippedPacksSource.list!().map((p) => p.name), ["chat", "fish"]);
+
+        writeFileSync(path.join(user, "fish.json"), JSON.stringify({ version: "9.9.9", promptSections: { howToCompress: "USER FISH" } }));
+        const own = resolveCompressSurfaceDetailed({ promptPack: "fish" }, { projectDir: NO_PROJ, userDirs: [user] });
+        assert.equal(own.packVersion, "9.9.9");
+        assert.ok((own.surface.promptSections?.howToCompress ?? "").includes("USER FISH"));
+    } finally {
+        rmrf(user);
+    }
+});
+
+test("随包的 fish 读不到：当作没有这个包，不抛", () => {
+    assert.equal(readShippedFishPack([NO_USER]), null);
+    assert.equal(readShippedFishPack([NO_USER, path.join(import.meta.dirname, "..", "packs")])?.name, "fish");
+    const broken = mkdtempSync(path.join(tmpdir(), "fishpack-broken-"));
+    try {
+        writeFileSync(path.join(broken, "fish.json"), "{ not json");
+        assert.equal(readShippedFishPack([broken]), null);
+    } finally {
+        rmrf(broken);
+    }
+});
+
+test("随包的 fish 会到没装鱼插件的人手里：点到那两件工具的话都带着「如果你有」", () => {
+    const raw = readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8");
+    const lines = raw.replaceAll("\\n", "\n").split("\n").filter((l) => /her_note|qq_history/.test(l));
+    assert.ok(lines.length > 0);
+    for (const line of lines) assert.match(line, /如果你有[^。]*(?:her_note|qq_history)/, line);
 });
 
 test("listPacks surfaces chat exactly once alongside the kernel builtins", () => {

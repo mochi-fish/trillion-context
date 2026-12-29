@@ -693,9 +693,10 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
     const fishPackRaw = readFileSync(path.join(import.meta.dirname, "..", "packs", "fish.json"), "utf8");
     assert.equal(fishPackRaw.includes("他"), false, "fish.json must never contain male pronoun 他");
     assert.equal(fishPackRaw.includes("兔"), false);
-    assert.ok(fishPackRaw.includes("主人") && fishPackRaw.includes("她"));
+    assert.ok(fishPackRaw.includes("主人"));
+    assert.equal(fishPackRaw.includes("她"), false, "0.4.2: 对人一律点名，不用代词");
     const fishPack = JSON.parse(fishPackRaw) as { version: string; toolPrompts: unknown };
-    assert.equal(fishPack.version, "0.4.1");
+    assert.equal(fishPack.version, "0.4.3");
     const surface = sanitizePackSurface(fishPack as never);
     let manifestJson = "";
     handlePluginManifest({ writeHead: () => undefined, end: (v: unknown) => { manifestJson = String(v); } } as never, cfg, surface.toolPrompts, true);
@@ -703,6 +704,12 @@ test("decompress: T2/T3 child-block directory (even when one===null), offset/lim
     const decompSchema = tools.find((x) => x.name === "decompress")!;
     assert.ok("offset" in decompSchema.input_schema.properties);
     assert.ok("limit" in decompSchema.input_schema.properties);
+
+    // 没写规则包时用的英文说明：目录的日期照 fish.dateNotes.tzOffsetMin 算，不写死时区。
+    handlePluginManifest({ writeHead: () => undefined, end: (v: unknown) => { manifestJson = String(v); } } as never, cfg, undefined, true);
+    const stock = (JSON.parse(manifestJson) as { tools: { anthropic: Array<{ name: string; description: string }> } }).tools.anthropic.find((x) => x.name === "decompress")!;
+    assert.match(stock.description, /\(bN, date span,/);
+    assert.doesNotMatch(stock.description, /UTC/);
 });
 
 // ---------- 8. search_context: UTC+9 Date Header, Synonyms, Unfolded Tail Fail-Closed & Audience ----------
