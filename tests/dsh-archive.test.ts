@@ -30,7 +30,7 @@ import { SNAPSHOT_TAG_PREFIX } from "../src/server/dsh-authored-compaction.ts";
 import { DSH_CHECKPOINT_OPEN_TAG } from "../src/server/dsh-compaction-guard.ts";
 import { openSqliteDatabase } from "../src/storage/driver.ts";
 import { UnifiedStore } from "../src/storage/store.ts";
-import { _resetSessionsForTest, listSessions, type Session } from "../src/session.ts";
+import { _resetSessionsForTest, listSessions, markDirty, snapshotMessages, type Session } from "../src/session.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 // ------------------------------------------------------------ proxy harness
@@ -96,6 +96,7 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
     const conversationId = `conv-archive-${++harnesses}`;
     let last = "";
     let speaking = wire;
+    let stamp: string | null = null; // the dsh plugin sends it back; it only does something on the OpenAI fast path
     const upstream = http.createServer((req, res) => {
         const chunks: Buffer[] = [];
         req.on("data", (c: Buffer) => chunks.push(c));
@@ -132,9 +133,10 @@ async function withHarness(wire: Wire, fn: (h: Harness) => Promise<void>): Promi
                 speaking = as;
                 const r = await fetch(`${base}/bili/${up}${PATHS[as]}`, {
                     method: "POST",
-                    headers: { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": conversationId },
+                    headers: { "content-type": "application/json", "x-bili-plugin": "dsh", "x-bili-plugin-conversation": conversationId, ...(stamp ? { "x-bili-pf-count": stamp } : {}) },
                     body: JSON.stringify(render(as, steps)),
                 });
+                stamp = r.headers.get("x-bili-pf-seq");
                 const text = await r.text();
                 assert.equal(r.status, 200, text);
                 // Saves run behind the replies, one after another. Real turns are
@@ -291,22 +293,112 @@ test("a second archive carries the first one and the fold numbers go on", async 
     });
 });
 
-test("messages withdrawn before the archive stay hidden from the history API", async () => {
+/** The two halves of a save: the session file, and the index the history API reads. */
+function saving(): { file: { writeNow: (id: string, build: () => unknown) => Promise<void> }; index: { record: (...args: unknown[]) => void } } {
+    const { store, shadow } = getStore() as unknown as { store: ReturnType<typeof saving>["file"]; shadow: ReturnType<typeof saving>["index"] };
+    return { file: store, index: shadow };
+}
+
+test("the plan is not given before the originals it takes away are saved", async () => {
     await withHarness("anthropic", async (h) => {
+        const { file } = saving();
+        const writeNow = file.writeNow.bind(file);
         const steps = work(0, 14);
-        const inside = { user: "把紫水晶吊坠藏在阁楼里了" };
-        steps.splice(3, 0, inside);
         await h.send(steps);
-        assert.match((await historyOf(h, "紫水晶吊坠")).hits, /"blockId"/, "found while it is there");
         await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
         await h.send(steps);
-        steps.splice(steps.indexOf(inside), 1);
-        await h.send(steps);
-        await h.send(applyPlan(steps, (await h.post("archive", {})).json));
-        assert.match((await historyOf(h, "赤道仪包裹")).hits, /"blockId":"b1"/);
-        assert.doesNotMatch((await historyOf(h, "紫水晶吊坠")).hits, /"blockId"/);
+        let release!: () => void;
+        const held = new Promise<void>((resolve) => { release = resolve; });
+        let started!: () => void;
+        const saveStarted = new Promise<void>((resolve) => { started = resolve; });
+        file.writeNow = async (id, build) => { started(); await held; return writeNow(id, build); };
+        let answered = false;
+        const asked = h.post("archive", {}).finally(() => { answered = true; });
+        await saveStarted;
+        for (let i = 0; i < 3; i++) assert.equal((await h.post("archive", { conversationId: "nobody" })).status, 404); // answers do get through meanwhile
+        const early = answered;
+        release();
+        assert.equal(early, false);
+        assert.equal((await asked).json.ok, true);
+        assert.match((await historyOf(h, "赤道仪包裹")).hits, /"blockId":"b1"/, "in the store before dsh drops anything");
     });
 });
+
+for (const [last, savedBefore] of [["result4x", 0], ["reply4x", 5]] as const) {
+    // reply4x: the archive ends after the next tool result, so it also takes messages no fold covers; only the folded ones are saved
+    test(`no plan while the originals up to ${last} cannot be saved: dsh keeps them and asks again later`, async () => {
+        await withHarness("anthropic", async (h) => {
+            const { file, index } = saving();
+            const writeNow = file.writeNow.bind(file);
+            const record = index.record.bind(index);
+            const steps = work(0, 14);
+            if (savedBefore > 0) await h.send(steps.slice(0, savedBefore * 3));
+            index.record = () => undefined; // a failed index write is only logged, the save goes through
+            await h.send(steps);
+            await fold(h, steps, "ask0x", last, "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            assert.deepEqual((await h.post("archive", {})).json, { ok: false, reason: "not-saved" });
+            index.record = record;
+            file.writeNow = () => Promise.reject(new Error("disk full"));
+            assert.deepEqual((await h.post("archive", {})).json, { ok: false, reason: "not-saved" });
+            file.writeNow = writeNow;
+            const { json: plan } = await h.post("archive", {});
+            assert.equal(plan.ok, true, JSON.stringify(plan));
+            await h.send(applyPlan(steps, plan));
+            assert.match((await historyOf(h, "赤道仪包裹")).hits, /"blockId":"b1"/);
+        });
+    });
+}
+
+test("openai: the originals are found after an archive when the last request brought only its newest messages", async () => {
+    const rollout = process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK;
+    process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = "1";
+    try {
+        await withHarness("openai", async (h) => {
+            const steps = work(0, 14);
+            await h.send(steps);
+            await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            const [ask, call] = work(14, 15);
+            for (const step of [ask!, call!]) await h.send((steps.push(step), steps));
+            const held = h.session().lastMessages!;
+            assert.ok(held.length < 5, `the fast path keeps only the last window, got ${held.length}`);
+            const { json: plan } = await h.post("archive", {});
+            assert.equal(plan.ok, true, JSON.stringify(plan));
+            await h.send(applyPlan(steps, plan));
+            assert.match((await historyOf(h, "赤道仪包裹")).hits, /"blockId":"b1"/);
+        });
+    } finally {
+        if (rollout === undefined) delete process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK;
+        else process.env.TRILLION_ROLLOUT_PLUGIN_FULL_RESEND_WATERMARK = rollout;
+    }
+});
+
+for (const answered of [true, false]) {
+    test(`messages withdrawn before the archive stay hidden from the history API${answered ? "" : ", also when the request without them got no answer"}`, async () => {
+        await withHarness("anthropic", async (h) => {
+            const steps = work(0, 14);
+            const inside = { user: "把紫水晶吊坠藏在阁楼里了" };
+            steps.splice(3, 0, inside);
+            await h.send(steps);
+            assert.match((await historyOf(h, "紫水晶吊坠")).hits, /"blockId"/, "found while it is there");
+            await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
+            await h.send(steps);
+            steps.splice(steps.indexOf(inside), 1);
+            if (answered) await h.send(steps);
+            else {
+                // what such a request leaves behind: its messages, but no view of it
+                const session = h.session();
+                snapshotMessages(session, session.transient!.pluginMessages!.original.filter((m) => m.text !== inside.user));
+                markDirty(session);
+                await getStore().writeNow(session);
+            }
+            await h.send(applyPlan(steps, (await h.post("archive", {})).json));
+            assert.match((await historyOf(h, "赤道仪包裹")).hits, /"blockId":"b1"/);
+            assert.doesNotMatch((await historyOf(h, "紫水晶吊坠")).hits, /"blockId"/);
+        });
+    });
+}
 
 for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
     test(`${wire}: saying again what was said before the archive is a new message`, async () => {

@@ -246,6 +246,24 @@ export function planDshArchive(session: Session): DshArchivePlan {
     return { ok: true, anchorCallId: best.callId, text: [header, ...pieces.slice(0, best.pieces).filter((p) => (p.last ?? -1) <= cut).map((p) => p.text)].join("\n\n"), blocks: archived, tokens: original.slice(0, cut + 1).reduce((sum, m) => sum + countMessageTokens(m), 0) };
 }
 
+/** Call right after planDshArchive, under the same lock, and save before the
+ *  plan is given away: from then on dsh stops sending everything up to the
+ *  anchor. A save takes in the messages the session holds, and between turns
+ *  that can be less than the last request carried (the folded view, or only the
+ *  newest messages), so this puts the whole request back. Returns the ids of
+ *  the messages the archive takes off the wire. */
+export function holdArchivedOriginals(session: Session, anchorCallId: string): string[] {
+    const view = session.transient?.pluginMessages;
+    if (!view) return [];
+    // A later request that got no answer is not in the view: what it withdrew must stay withdrawn.
+    if (session.inFlight === 0 && view.snapshot === session.transient?.snapshots) {
+        session.lastMessages = view.original;
+        session.lastMessagesFolded = false;
+    }
+    const cut = view.original.findIndex((m) => m.contentType === "tool-result" && m.toolCallId === anchorCallId);
+    return view.original.slice(0, cut + 1).map((m) => m.id);
+}
+
 const REPEAT_ID_RE = /^(h_[0-9a-f]{16})(?:_(\d+))?(#.*)?$/;
 const counters = new WeakMap<Session, { key: string; next: Map<string, number> }>();
 
