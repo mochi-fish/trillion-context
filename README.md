@@ -69,7 +69,7 @@
 - **近期未折尾巴检索与非主人轮 Fail-Closed（`includeUnfoldedTail` + `enforceAudience`）**：将尚未折叠的近期对话纳入统一 BM25 检索；全路径按信封头与账本内生执行 `turnReaders ⊆ rowReaders`（规范键 `"owner"` 并兼容旧 `"cat"` 别名）与 `tombstones` 撤回自过滤，非主人轮遇到缺少已匹配 `readers` 的尾巴行一律 Fail-Closed 拒显，杜绝正文伪造提权。
 - **`builtinSynonyms` 与 `promiseFlip`**：内置高频中文同义词互通（如 `周易 ↔ 易经`、`我的世界 ↔ mc`、`杀戮尖塔 ↔ sts`），并在追问约定时支持 `你 ↔ 我` 人称翻转检索。
 - **分层 `decompress` 与内联分页（`decompressHierarchy`）**：对 `T2`/`T3` 高阶块默认展示直接子块目录（块号、发生日期跨度、可见条数与脱敏首句），支持 `offset` / `limit` 直接在对话内分页读取底层原话（无需写 `toFile` 临时文件）；`acp_status` 支持按事件时间升序排列（`acpStatusChronological`）与 `[bN]` 摘要块锚点（`summaryAnchorBlockId`）。
-- **内置中文规则包 `0.4.1`**：随包附带 [`packs/fish.json`](packs/fish.json)（`0.4.1`，在 `0.4.0` 上加了「提醒与定时任务写明办没办」和「摘要之间的原消息先看时间」），并与 [`fish-sessionless/packages/fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 配套使用。
+- **内置中文规则包 `0.4.3`**：随包附带 [`packs/fish.json`](packs/fish.json)，和 [`fish-pack-zh`](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh) 是同一版。缺省不用它；要用就在配置文件里写 `"compress": { "promptPack": "fish" }`，不用再拷文件（`<配置目录>/packs/fish.json` 有自己的一份时用那份）。只写这一项，换上的是读摘要的说明、催压的话和三件工具的说明；写摘要、并第二层、压第三层的四段规则还是默认的。那四段也想换，照 [fish-pack-zh 的步骤](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-pack-zh#启用中文压缩规则)再写 `compress.prompts` 和 `compress.acknowledgePromptsRisk`。
 
 ### 3. 📅 旧话相对日期内联括号注记（`fish.dateNotes` · `reldate v3`）
 - 在 `search_context` 与 `decompress` 工具执行返回时，按单条事件真实时间将无歧义中文相对日期换算为内联括号（如 `下周三（=2026-11-25）`）。
@@ -104,12 +104,33 @@ trillion --version
 - **两个不同的包**：上游是 `billion-context`（命令 `bili`），本仓是 `@mochi-fish/trillion-context`（命令 `trillion`），代码派生自上游（MIT + 署名条款，见下文）。
 - **目录**：新装用 `~/.config/trillion-context/trillion-context.json`、`~/.local/share/trillion-context`、`~/.local/state/trillion-context`（日志 `trillion.log`）、`~/.cache/trillion-context`（设了 `XDG_*` 变量时跟着变量走）。这四个目录每次启动各判一次：只有 `billion-context` 目录在的（上游或本仓早先的版本留下的），就原地接着用，配置文件仍是 `billion-context.json`、日志仍是 `bili.log`，日志里记一行；新目录在但是空的、旧目录里有东西，就用旧的，并在日志里大声报一次。从不拷贝、搬动、删除；想统一成新名字，就在都没跑的时候自己把内容挪过去。`TRILLION_CONFIG_FILE`（或沿用的 `BILI_CONFIG_FILE`）照旧可以直接指到任意文件。会话数据（压缩块、`decompress` 要的原文）在数据目录的 `sessions/` 下，跟着数据目录一起原地接着用，格式不转换；从上游换过来以后，在旧会话里调一次 `search_context` 就能确认旧块认出来了。上游 `0.1.213` 以后各版本写的数据没有逐版核过，换之前先备份数据目录。想先试、又不想碰正在用的数据，设 `TRILLION_HOME=<目录>`，四个根都进这个目录，不看 XDG、不沿用旧目录。
 - **环境变量和路由**：变量名是 `TRILLION_<X>`、`TRILLION_CONTEXT_<X>`，沿用的 `BILI_<X>`、`BILLION_CONTEXT_<X>` 写法照样认；两个都设时以 `TRILLION_` 开头的为准，只设了旧名字时日志里记一行。`ACP_*` 变量不变。HTTP 路由 `/__trillion/…`、`/trillion/<上游>` 和 `/__bili/…`、`/bili/<上游>` 都认。
-- **不要两个一起跑**：同一个 DSH profile 里还装着上游 `billion-context` 时，`trillion-context` 不加载自己的条目，并在日志、`/acp` 横幅和设置页说明「同一个 profile 里还装着上游 billion-context，两个压缩插件不能同时用」，卸掉其中一个即可。别的宿主里，冲突扫描会把上游列成相冲的压缩插件；自称是上游的代理一律不接管、不关停。有几个宿主槽位沿用上游的名字，好让装法对得上——OpenCode 的插件目录、Kimi 和 Hermes 的插件 id、Codex 的插件名都是 `billion-context`，MCP 服务名是 `bili`——所以在这些宿主里装本包会替换掉上游的条目。
+- **不要两个一起跑**：同一个 DSH profile 里上游 `billion-context` 也启用着时，`trillion-context` 这次不接管，压缩交给上游那一份，并在日志、`/acp` 和设置页说明「同一个 profile 里还装着上游 billion-context，两个压缩插件不能同时用」，卸掉其中一个再重启即可。上游只是还写在依赖里、没启用的，`trillion-context` 照常工作，只提醒你卸掉它。别的宿主里，冲突扫描会把上游列成相冲的压缩插件；自称是上游的代理一律不接管、不关停。有几个宿主槽位沿用上游的名字，好让装法对得上——OpenCode 的插件目录、Kimi 和 Hermes 的插件 id、Codex 的插件名都是 `billion-context`，MCP 服务名是 `bili`——所以在这些宿主里装本包会替换掉上游的条目。
 - **一个 profile 一套压缩**。同一个 DSH profile 里暂时不能按会话分配压缩器。养鱼和干活要用不同的压缩策略，请分两个 profile 安装。和其他压缩插件（比如万卷）同装时，无法保证只有一方会改写历史。
 - 如果日志里出现 `dsh native compaction call identified` 和 `REFUSED`，表示代理在本地拒绝了 DSH 自带的摘要请求，以免同一段历史被压缩两次。透传（passthrough）也会检查。这项检查依赖已知的宿主指令和请求格式。Gemini 的 `countTokens` 只计数，照常放行。
 - **源码里的名字**：代码里用的是 trillion 自己的名字（`TrillionMessage`、`TRILLION_*` 常量、`trillion_gate_*` 错误码）。继承来的 `bili` 写法只留在本进程以外有人读的地方：`x-bili-*` 请求头和 `/__bili/`、`/bili/<upstream>` 路由（接着答话的可能还是旧代理；trillion 的写法也收）、名为 `bili` 的 MCP 服务、写进对话的记号和编号（`<bili_output_steering>`、`[bili-compress-decision]`、`msg_bili_…`）、盘上的文件和数据、别的实例要读的 `bili_throttle_*`、网页面板的浏览器存储键（`bili-language` 这类；旧键没有时也读 `trillion-*` 的写法，但从不写），以及 DSH 设置页分区、上下文标签页和横幅的 id（`bili`、`bili-context`、`bili-upstreams`）。`scripts/upstream-port/` 能把上游的补丁先换成这些名字再套。
 - **上游公开跟踪的三个安全问题，这里修了**：`decompress` 的 `toFile` 只写进代理自己的导出目录（`<状态目录>/decompress`），目录外的路径、指出去的链接一律拒，同名文件不覆盖、另起编号（上游 #6333）；`/bili/` 隧道里回环转回环管理面的豁免还要求入站 `Host` 是回环写法，DNS 重绑定的网页借不到另一份实例的管理面（上游 #6334）；代理自己的 `x-bili-*` / `x-trillion-*` 请求头不再转给模型端（只留 `x-bili-hop`、`x-bili-tunnel`、`x-bili-ws-lane` 三个链路记号），插件宿主的会话 id 也不再变成 `x-session-id` 发出去，要发就把 `promptCache.routing` 设成 `auto` / `enabled`（上游 #6335）。
 - **换回上游**：先备份上面几个目录，卸掉本包、装回 `billion-context`。上游只认 `billion-context` 目录，本仓新增的配置项上游也不认。
+
+### 和别的插件怎么搭
+
+每一样都能不装。把 `<你的 profile>` 换成你自己的，装好后重启 DSH：
+
+```bash
+dsh plugin --profile <你的 profile> add @mochi-fish/trillion-context
+```
+
+| 装了 | 多出什么 | 要注意什么 |
+|---|---|---|
+| 只有它 | 这个 profile 里的会话快满时，旧话压成摘要。模型多出 `compress`、`decompress`、`search_context`、`acp_status` 四件工具，能自己压、自己翻原话。`/acp` 看情况，设置页有面板 | 不用写什么 |
+| [dsh-fish](https://github.com/mochi-fish/dsh-fish) | 她那条会话也由它压，平时由她自己写摘要 | dsh-fish 只给她名单里的工具。1.4.6 以后的版本会自动放行 `compress` 和 `acp_status`；1.4.6 和更早的，要自己在「设置 → 大肥鱼 → 插件 → 她能用的工具」里加上这两件（配置里是 `tools.allow`）。没有 `compress` 她就压不了：平时由代理代写摘要，开了 `noGhostwrite` 会一直满着，最后报 413。`search_context` 和 `decompress` 能翻出所有旧话，装了 fish-bridge 才自动放行；没装桥又想要的自己加，加之前先想好，别人引起的那几轮她也拿得到 |
+| [fish-ledger](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-ledger#readme) | 账里多出每次请求实际发出去的和提供方报的用量，不写对话正文 | 在账本目录里建 `proxy` 目录，里面放一个叫 `enabled` 的空文件。账本不在 `~/.dsh-fish-ledger`，或者设过 `DSH_HOME`、`DSH_FISH_HOME` 的，还要给启动 DSH 的进程设 `FISH_LEDGER_DIR`，写账本目录的完整路径 |
+| [fish-bridge](https://github.com/mochi-fish/fish-sessionless/tree/main/packages/fish-bridge#readme) | QQ、Telegram 来的话进她的会话，一样由它压 | 群和来客那几轮，桥会挡住 `search_context` 和 `decompress`，免得把旧话翻给别人看。这是有意的，不用改 |
+| 上游 `billion-context` | 没有好处，一个 profile 只留一个 | 先卸掉上游：`dsh plugin --profile <你的 profile> remove billion-context`，再重启 DSH。两个都启用着时，压缩交给上游那一份 |
+
+- **哪些模型线不压缩**：DSH 里走 Bedrock 的请求接不到，不会压缩，长对话请换一家。Codex 平时走 WebSocket，代理在的时候会让它改走 HTTP，照常压缩，不用改设置；代理起来之前就连着的那条会接着用一阵，想马上换就新开一条会话，或者把那条线的 `transport` 设成 `sse`。有请求没经过代理的，日志、`/acp` 和设置页会点名是哪条线。
+- **要走网络代理的**：DSH 启动时有 `HTTPS_PROXY` 这类变量的，压缩代理连模型时也照走，`NO_PROXY` 照认。想让它直连，写 `"upstreamProxyMode": "direct"`，见 [`CONFIGURATION.zh-CN.md`](CONFIGURATION.zh-CN.md#proxy)。
+- **停用**：在 DSH 的插件页关掉整个 `@mochi-fish/trillion-context`，或者 `dsh plugin --profile <你的 profile> remove @mochi-fish/trillion-context`，再重启。别只关里面 `trillion-context` 那一行：不带网页的 profile 里，DSH 自带的自动压缩还关着，就谁都不压了。只想临时关一次，启动 DSH 时设 `TRILLION_CONTEXT_PLUGIN=0`，DSH 自带的压缩照常。
+- **不支持 `sdk-minimal`**：那种 profile 没有命令服务，插件起不来，包里写给 `llm-deepseek` 的重试设置还会盖掉它原来的设置。
 
 ## ⚙️ 配置开关速览
 
@@ -132,9 +153,10 @@ trillion --version
 | `compress.sessions[<id>].decompressHierarchy` / `enforceAudience` | `false` | `T2`/`T3` 子块目录、`offset`/`limit` 内联分页与在场受众过滤 |
 | `compress.sessions[<id>].acpStatusChronological` / `summaryAnchorBlockId` | `false` | `acp_status` 按事件时间升序排列 / 折叠锚点附带 `[bN]` |
 | `compress.search.around` / `promiseFlip` / `builtinSynonyms` | `false` | 按消息号展开前后文 / 承诺双向翻转 / 内置高频中文同义词互通 |
-| `compress.search.includeDateHeader` / `includeUnfoldedTail` | `false` | 命中结果前置 `UTC+9` 日期抬头 / 纳入近期未折尾巴检索（非主人轮 Fail-Closed） |
+| `compress.search.includeDateHeader` / `includeUnfoldedTail` | `false` | 命中结果前置发生日期抬头 / 纳入近期未折尾巴检索（非主人轮 Fail-Closed） |
 | `fish.tombstonesDir` / `fish.readersLedgerDir` | 关闭 | 撤回消息墓碑遮罩与按在场读者权限自过滤 |
 | `fish.dateNotes` | 关闭 | 在 `search_context` / `decompress` 返回结果中附注 `reldate v3` 相对日期 |
+| `fish.dateNotes.tzOffsetMin` | `540` | 上面这些日期按哪个时区算，单位是分钟。缺省是 UTC+9，不跟本机时区走；在别的时区要自己改，比如北京时间写 `480`。开 `fish.dateNotes` 之前先定好 |
 | `fishLedger` | 关闭 | 向 `fish-sessionless` 模型外证据账写请求清单哈希与用量 |
 | `autoUpdate` / `advisoryCheck` / `releaseNotesCheck` | `false` | 打开 npm 更新检查 / 安全公告监视 / 发布说明源（只查本仓自己的源） |
 
