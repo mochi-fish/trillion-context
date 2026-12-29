@@ -32,6 +32,11 @@
       "reason": "同上，论文中文版的署名"
     },
     {
+      "path": "THIRD-PARTY-NOTICES",
+      "rule": "email",
+      "reason": "构建时抄进来的第三方许可证原文，里面有那些库的作者自己写的署名邮箱（公开的，照原文保留）"
+    },
+    {
       "path": "tests/instance-governance.test.ts",
       "rule": "private-ip",
       "reason": "上游测试数据里 TRILLION_MCP_PROXY 指的 MCP 代理示例地址（私网）；改名时环境变量名换成了 TRILLION_*，地址是上游原有的"

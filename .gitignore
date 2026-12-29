@@ -1,5 +1,6 @@
 node_modules
 dist/
+/THIRD-PARTY-NOTICES
 *.log
 .env
 *.tgz
