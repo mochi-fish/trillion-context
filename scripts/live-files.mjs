@@ -163,6 +163,12 @@ export const LIVE_FILES = [
     // writing into a mkdtemp dir; the esbuild pass writes nothing. No ports, no
     // servers, so the zone band is irrelevant; the entry is for the tripwire.
     "tests/third-party-notices.test.ts",
+    // bench/run.ts --smoke: one child runner that spawns the bench suites and
+    // three real proxies (`src/index.ts start`), each on an explicit --port
+    // picked with listen(0), so the zone band is irrelevant. Every home/XDG/
+    // temp dir is the runner's own mkdtemp tree and outbound connections are
+    // refused (bench/probe.mjs). The entry is for the tripwire.
+    "tests/bench-smoke.test.ts",
 ];
 
 /** Band width per live file: the zone ladder drifts +1 per EADDRINUSE retry;
