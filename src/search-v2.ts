@@ -26,7 +26,8 @@ import type { Session } from "./session.js";
 import { getStore } from "./persist.js";
 import { toolFail, toolOk, type ProxyToolResult } from "./proxy-tool-result.js";
 import { applyFollow, classifyRow, compileSettings, coveredRefsIn, cutWindows, ensureCorpus, scrubText, type Corpus, type CorpusMessage, type FollowLane, type RowSource, type Window } from "./search-cjk/corpus.js";
-import { allocateExcerptBudget, bestSpan, findHits, markFirst, naturalSpan, safeSlice, type SpanHit } from "./search-cjk/excerpt.js";
+import { wordForms } from "./search-cjk/en-forms.js";
+import { allocateExcerptBudget, bestSpan, findHits, indexOfSurface, markAt, markFirst, naturalSpan, safeSlice, type SpanHit } from "./search-cjk/excerpt.js";
 import { GramIndex, type QueryGroup } from "./search-cjk/gram-index.js";
 import { resolveSearchV2Settings, SEARCH_V2_MAX_HITS, type SearchV2Raw, type SearchV2Settings } from "./search-cjk/settings.js";
 import { bigramSet, foldSameLength, isCjkCode, jaccard, queryUnits, type GramKey } from "./search-cjk/tokenize.js";
@@ -88,6 +89,34 @@ const CUT_QUESTION_WORDS = QUESTION_WORDS.filter((w) => !["记得", "上次", "�
  *  window that holds half of them whole passes even when they are the
  *  lighter half (「wordbuddy token 中转 充值」). */
 const KEYWORD_LIST_MIN = 3;
+/** Function and question words of an English sentence: they weigh nothing
+ *  there, like QUESTION_WORDS. */
+const EN_STOP_WORDS = new Set((
+    "a an the and or but if then of to in on at by for with from about as into is are was were be been being am "
+    + "do does did doing have has had having i you he she it we they me him her us them my your his its our their mine yours "
+    + "this that these those there here what which who whom whose when where why how can could will would shall should may might must "
+    + "not no so than too very just also up out over again any some such only own same ll re ve "
+    + "don didn doesn isn wasn weren aren hasn haven hadn won wouldn couldn shouldn"
+).split(" "));
+/** This many English words that open like a question, or end in ?, are read as
+ *  one. A shorter query (the who) and a title (the last of us) are taken word
+ *  for word. */
+const EN_SENTENCE_WORDS = 4;
+const ASKING_EN_RE = /\?|^\W*(?:what|when|where|who|whom|whose|which|why|how|did|do|does|is|are|was|were|has|have|had|can|could|will|would|should|tell|remember)\b/;
+/** The query asks something: an answer seldom repeats most of the question,
+ *  so windows under the evidence gate may be shown, marked as such. A long
+ *  keyword without any of these must still match whole. 哪吒 / 谁是卧底 /
+ *  前几天 ask nothing. */
+const ASKING_RE = /[?？]|什么|怎么|哪(?!吒)|谁(?!是卧底)|吗(?!啡)|呢(?=$|[\s,，。!！~～])|(?<![前这那好过十])几[点个次时岁天年月号]|多少|多久|多大|为何|如何|是否|有没有|是不是/;
+/** 「现在住哪」 asks which saying counts, not for a line that says 现在. In
+ *  「最近的地铁站」「最新款」 the word is part of what is looked for. */
+const NOW_RE = /(?:现在|目前|如今|眼下|这阵子|最新(?![款版]))的?|最近(?:一次)?(?![的几])/g;
+const EN_NOW_WORDS = new Set(["now", "currently", "current", "latest", "nowadays"]);
+/** Windows that hold this share of what the fullest one holds say the same
+ *  thing: of those the latest one comes first. */
+const LATEST_BAND = 0.75;
+/** A question's part match holds at least this share of its evidence mass. */
+const PART_SHARE = 0.15;
 const PROMISE_RE = /答应|说好|约好|保证|欠|一定会|发誓/;
 const PROMISE_WORDS = ["答应", "说好", "约好", "保证", "一定会", "发誓", "欠"];
 const STRONG_IDF = 2.0;
@@ -95,6 +124,9 @@ const STRONG_IDF = 2.0;
  *  a small corpus (a new session, a helper's) has no unit with idf ≥ 2. */
 const STRONG_DF_SHARE = 0.135;
 const GATE_THETA = 0.5;
+/** A Chinese question is cut into pairs, half of which straddle two words;
+ *  a little over half of them still says little. */
+const GATE_THETA_ASKED = 0.6;
 const PHRASE_BONUS = 1.3;
 const MAX_PER_BLOCK = 2;
 const DUP_JACCARD = 0.6;
@@ -146,6 +178,12 @@ interface Prepared {
     /** Keyword-list queries (KEYWORD_LIST_MIN+ typed tokens that weigh
      *  something): each token's weighted positions; empty otherwise. */
     segs: number[][];
+    /** The share of totalMass a window must cover. */
+    gate: number;
+    /** A question (ASKING_RE, or an English sentence). */
+    asks: boolean;
+    /** …about how things are now. */
+    latest: boolean;
 }
 
 function hasContent(s: string): boolean {
@@ -199,10 +237,10 @@ function isStrong(index: GramIndex, df: number): boolean {
 }
 
 /** A latin word / number unit (its mass is spread over its letters). */
-const isWordUnit = (g: Group): boolean => g.alts.length === 1 && g.alts[0]!.length === 1 && typeof g.alts[0]![0] === "string" && g.pos.length > 0 && g.pos.every((x) => x >= 0);
+const isWordUnit = (g: Group): boolean => g.alts.every((a) => a.length === 1 && typeof a[0] === "string") && g.pos.length > 0 && g.pos.every((x) => x >= 0);
 
 function emptyPrepared(q: string, tooBroad: boolean, noUnits: boolean): Prepared {
-    return { groups: [], tooBroad, noUnits, missing: [], q, zero: new Uint8Array(q.length), phrase: "", posWeight: new Map(), totalMass: 0, runs: [], segs: [] };
+    return { groups: [], tooBroad, noUnits, missing: [], q, zero: new Uint8Array(q.length), phrase: "", posWeight: new Map(), totalMass: 0, runs: [], segs: [], gate: GATE_THETA, asks: false, latest: false };
 }
 
 /**
@@ -241,14 +279,30 @@ function prepareQuery(query: string, s: SearchV2Settings, index: GramIndex): Pre
     // 2. a whole token made only of hubs / question words / stop chars says nothing
     const hubs = [...s.hubs].map((h) => foldSameLength(h)).filter(Boolean).sort(byLengthDesc);
     const weak = [...hubs, ...QUESTION_WORDS].sort(byLengthDesc);
-    for (const m of [...q.matchAll(/\S+/g)]) {
-        let rest = m[0];
+    const saysSomething = (text: string): boolean => {
+        let rest = text;
         for (const w of weak) rest = replaceAllLiteral(rest, w, " ");
         let left = "";
         for (const ch of rest) left += STOP_CHARS.has(ch) ? " " : ch;
-        if (!hasContent(left)) blank(m.index!, m.index! + m[0].length);
-    }
+        return hasContent(left);
+    };
+    for (const m of [...q.matchAll(/\S+/g)]) if (!saysSomething(m[0])) blank(m.index!, m.index! + m[0].length);
     for (const w of CUT_QUESTION_WORDS) for (const at of findTerm(q, w)) blank(at, at + w.length);
+    const words = [...q.matchAll(/[a-z]+/g)];
+    const hollow = words.filter((m) => EN_STOP_WORDS.has(m[0]) || m[0].length === 1);
+    const asksEn = words.length >= EN_SENTENCE_WORDS && hollow.length > 0 && hollow.length < words.length && ASKING_EN_RE.test(folded);
+    const asks = asksEn || ASKING_RE.test(folded);
+    if (asksEn) for (const m of hollow) blank(m.index!, m.index! + m[0].length);
+    // 2b. when 「最近」 is all there is to look for (最近怎么样), it stays
+    let latest = false;
+    if (asks) {
+        const whole = q;
+        for (const m of [...q.matchAll(NOW_RE), ...words.filter((x) => EN_NOW_WORDS.has(x[0]))]) {
+            latest = true;
+            blank(m.index!, m.index! + m[0].length);
+        }
+        if (latest && groups.length === 0 && !saysSomething(q)) q = whole;
+    }
     if (!hasContent(q) && groups.length === 0) return emptyPrepared(q, hasContent(folded), !hasContent(folded));
     // 3. a sentence-final particle at the end of a 3+ char run (成都吗 → 成都)
     for (const r of cjkRuns(q)) {
@@ -284,15 +338,26 @@ function prepareQuery(query: string, s: SearchV2Settings, index: GramIndex): Pre
         }
         groups.push({ alts: [[key]], surfaces: [...surfaces], label, idf: 0, df: 0, pos: [...pos], content });
     };
+    // a question finds an English word in any of its forms; keywords are taken
+    // as typed
+    const formsOf = (u: ReturnType<typeof queryUnits>[number]): string[] | null => {
+        const forms = asks && typeof u.key === "string" && u.key.startsWith("w:") ? wordForms(u.key.slice(2)) : [];
+        return forms.length > 1 ? forms : null;
+    };
     for (const u0 of queryUnits(q)) {
-        for (const u of splitGluedLatin(u0, index)) {
+        const known = formsOf(u0)?.some((f) => index.df(`w:${f}`) > 0);
+        for (const u of known ? [u0] : splitGluedLatin(u0, index)) {
             const content = u.pos.some((x) => zero[x] === 0);
             if (!content && (typeof u.key !== "number" || inSentence(u.pos[0]!))) continue;
             let lo = Infinity;
             let hi = -1;
             for (const x of u.pos) { if (x < lo) lo = x; if (x > hi) hi = x; }
             const label = u.pos.length > 0 ? q.slice(lo, hi + 1) : (u.surfaces[0] ?? "");
-            addUnit(u.key, u.surfaces, label, u.pos, content);
+            const forms = formsOf(u);
+            const twin = forms && groups.find((g) => isWordUnit(g) && g.alts.some((a) => a[0] === u.key));
+            if (twin) for (const x of u.pos) twin.pos.push(x);
+            else if (forms) groups.push({ alts: forms.map((f) => [`w:${f}`]), surfaces: forms, label, idf: 0, df: 0, pos: [...u.pos], content });
+            else addUnit(u.key, u.surfaces, label, u.pos, content);
         }
     }
     // 6. df / idf
@@ -358,7 +423,9 @@ function prepareQuery(query: string, s: SearchV2Settings, index: GramIndex): Pre
     const absentPos = new Set<number>();
     for (const g of absent) {
         // isWordUnit scans the whole position list. Charge an absent word once.
-        const unitWeight = isWordUnit(g) ? index.idf(0) / g.pos.length : index.idf(0);
+        // In a question it weighs in full: what holds only the common half of
+        // 「did she like the yacht」 is no answer.
+        const unitWeight = isWordUnit(g) ? ((asks ? 2 : 1) * index.idf(0)) / g.pos.length : index.idf(0);
         for (const x of g.pos) {
             if ((x >= 0 && zero[x]) || posWeight.has(x)) continue;
             absentPos.add(x);
@@ -439,7 +506,7 @@ function prepareQuery(query: string, s: SearchV2Settings, index: GramIndex): Pre
             x = y;
         }
     }
-    return { groups: kept, tooBroad: false, noUnits: false, missing, q, zero, phrase, posWeight, totalMass, runs: shortRuns, segs: segs.length >= KEYWORD_LIST_MIN ? segs : [] };
+    return { groups: kept, tooBroad: false, noUnits: false, missing, q, zero, phrase, posWeight, totalMass, runs: shortRuns, segs: !asksEn && segs.length >= KEYWORD_LIST_MIN ? segs : [], gate: asks && !asksEn ? GATE_THETA_ASKED : GATE_THETA, asks, latest };
 }
 
 /** A latin word the index has never seen, typed without the space between
@@ -479,13 +546,18 @@ interface Scored {
     doc: number;
     score: number;
     tf: number[];
+    /** Share of the query's evidence mass it covers. */
+    share: number;
+    /** Part matches: it holds a rare word, not just one char of one
+     *  (「前男友」 is not what a window with 朋友 is about). */
+    word?: boolean;
     /** Near matches: the content chars of a short word this window misses. */
     miss?: number[];
 }
 
 /** `partial`, when given, also collects windows that hold a strong unit but
  *  fail the evidence-mass gate (score scaled by the share of evidence mass
- *  they cover). search_context never passes it. */
+ *  they cover). */
 function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weight: number }[], partial?: Scored[]): { passed: Scored[]; near: Scored[]; edge: number } {
     if (p.groups.length === 0) return { passed: [], near: [], edge: 0 };
     const cand = index.match(p.groups);
@@ -512,7 +584,11 @@ function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weig
         for (const x of covered) matched += p.posWeight.get(x) ?? 0;
         // only zero-weight chars (a hub's bigram) matched: not even an edge
         if (matched <= 0) continue;
-        let pass = matched >= GATE_THETA * p.totalMass;
+        // English words that are each common can be rare together
+        const joint = p.asks && p.groups.reduce((sum, g, gi) => (tf[gi]! > 0 && isWordUnit(g) ? sum + g.idf : sum), 0) >= STRONG_IDF;
+        strong ||= joint;
+        const share = p.totalMass > 0 ? Math.min(1, matched / p.totalMass) : 0;
+        let pass = matched >= p.gate * p.totalMass;
         if (!pass && p.segs.length > 0) {
             let whole = 0;
             for (const sg of p.segs) if (sg.every((x) => covered.has(x))) whole++;
@@ -520,7 +596,10 @@ function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weig
         }
         if (!(strong && pass)) {
             edge++;
-            if (partial && strong && p.totalMass > 0) partial.push({ doc, score: score * w.weight * Math.min(1, matched / p.totalMass), tf });
+            if (partial && strong && share > 0) {
+                const word = joint || p.groups.some((g, gi) => tf[gi]! > 0 && isStrong(index, g.df) && g.pos.filter((x) => x < 0 || p.zero[x] === 0).length > 1);
+                partial.push({ doc, score: score * w.weight * share, tf, share, word });
+            }
             continue;
         }
         const miss: number[] = [];
@@ -537,13 +616,54 @@ function scoreWindows(p: Prepared, index: GramIndex, docs: { lower: string; weig
             if (touched && lack.length > 0) miss.push(...lack);
         }
         if (p.phrase && w.lower.includes(p.phrase)) score *= PHRASE_BONUS;
-        if (miss.length > 0) near.push({ doc, score: score * w.weight, tf, miss });
-        else passed.push({ doc, score: score * w.weight, tf });
+        if (miss.length > 0) near.push({ doc, score: score * w.weight, tf, share, miss });
+        else passed.push({ doc, score: score * w.weight, tf, share });
     }
     const order = (a: Scored, b: Scored): number => b.score - a.score || a.doc - b.doc;
     passed.sort(order);
     near.sort(order);
     return { passed, near, edge };
+}
+
+/** A window as the ranking sees it. */
+interface RankDoc {
+    lower: string;
+    weight: number;
+    spans?: Window["spans"];
+}
+
+/** The last line of a window that says what is asked as fully as any other
+ *  line of it. A window runs on after that line, so its own end says little
+ *  about when this was said. */
+function lastSaying(p: Prepared, doc: RankDoc): Window["spans"][number] | undefined {
+    let best: Window["spans"][number] | undefined;
+    let most = 0;
+    for (const line of doc.spans ?? []) {
+        const text = doc.lower.slice(line.start, line.end);
+        const says = p.groups.reduce((sum, g) => (g.content && g.surfaces.some((sf) => indexOfSurface(text, sf) !== -1) ? sum + g.idf : sum), 0);
+        if (says === 0 || says < most * LATEST_BAND) continue;
+        best = line;
+        most = Math.max(most, says);
+    }
+    return best;
+}
+
+/**
+ * What a search lists, best first. Windows that pass the gate; else near
+ * matches; else, for a question, windows that only hold part of it. Asked how
+ * things are now, those that say it as fully as any other are listed latest
+ * first (what was talked about before what was read), also the ones just under
+ * the gate.
+ */
+function listed(p: Prepared, r: { passed: Scored[]; near: Scored[]; partial: Scored[] }, docs: RankDoc[]): { pool: Scored[]; tier: "passed" | "near" | "partial" } {
+    const part = p.asks ? r.partial.filter((x) => x.word && x.share >= PART_SHARE) : [];
+    const tier = r.passed.length > 0 ? "passed" : r.near.length > 0 ? "near" : "partial";
+    const all = tier === "near" ? r.near : [...r.passed, ...part];
+    if (!p.latest) return { pool: all, tier };
+    const enough = all.reduce((m, x) => Math.max(m, x.share), 0) * LATEST_BAND;
+    const close = all.filter((x) => x.share >= enough).map((x) => ({ x, weight: docs[x.doc]!.weight, at: lastSaying(p, docs[x.doc]!)?.ref ?? x.doc }));
+    close.sort((a, b) => b.weight - a.weight || b.at - a.at || b.x.score - a.x.score);
+    return { pool: [...close.map((c) => c.x), ...all.filter((x) => x.share < enough)], tier };
 }
 
 /** A window keeps the higher of its two scores (promise flip). */
@@ -624,7 +744,7 @@ function markNeedle(p: Prepared, tf: number[], text: string): string {
     }
     if (best) return best;
     const order = p.groups.map((g, i) => ({ g, i })).filter((x) => tf[x.i]! > 0 && x.g.content).sort((a, b) => b.g.idf - a.g.idf || a.i - b.i);
-    for (const { g } of order) for (const sf of g.surfaces) if (lower.includes(sf)) return sf;
+    for (const { g } of order) for (const sf of g.surfaces) if (indexOfSurface(lower, sf) !== -1) return sf;
     return "";
 }
 
@@ -680,7 +800,7 @@ function cutExcerpt(w: Window, hits: SpanHit[], len: number, natural: { start: n
     const plain = markFirst(excerpt, mark);
     // A lead-in can belong to a different speaker. Locate the highlight in the
     // original line spans, before date annotations or a following reply are added.
-    const pos = mark ? lower.indexOf(mark) : -1;
+    const pos = mark ? markAt(lower, mark) : -1;
     const focus = pos < 0 ? undefined : lineAt(w, bs[0] + Math.max(0, pos - prefix.length));
     // fork（日期，D5）：开着时同一段原话加注记（每行用自己的锚点），【】不标进注记里；关着时一个字节不变
     let noteHits = 0;
@@ -1155,7 +1275,8 @@ export function renderSearch(
     const p = prepareQuery(query, s, corpus.index);
     if (p.noUnits) return { out: `「${q}」：这种符号找不了（只认中文、字母和数字）；换成字词再找。`, hits: 0, edge: 0, summaries: 0, units: 0 };
     if (p.tooBroad) return { out: `「${q}」：这几个字到处都有，太宽了；换个更具体的词（人名、地方、东西、数字）再找。`, hits: 0, edge: 0, summaries: 0, units: 0 };
-    let { passed, near, edge } = scoreWindows(p, corpus.index, docs);
+    let partial: Scored[] = [];
+    let { passed, near, edge } = scoreWindows(p, corpus.index, docs, partial);
     // S6 promise flip: a second reading with 你↔我 swapped; a window keeps the
     // higher of its two scores (the swap keeps the length, so positions agree).
     let flipP: Prepared | null = null;
@@ -1164,19 +1285,26 @@ export function renderSearch(
         if (fq !== query) {
             flipP = prepareQuery(fq, s, corpus.index);
             if (!flipP.tooBroad && !flipP.noUnits) {
-                const r2 = scoreWindows(flipP, corpus.index, docs);
+                const part2: Scored[] = [];
+                const r2 = scoreWindows(flipP, corpus.index, docs, part2);
                 passed = mergeBest(passed, r2.passed);
                 const full = new Set(passed.map((x) => x.doc));
                 near = mergeBest(near, r2.near).filter((x) => !full.has(x.doc));
+                for (const x of near) full.add(x.doc);
+                partial = mergeBest(partial, part2).filter((x) => !full.has(x.doc));
                 edge = Math.max(edge, r2.edge);
             }
         }
     }
-    // only near matches (a short word with a char off: 王小明 → 王小红): list
-    // them as such; otherwise they count with the edge
-    const useNear = passed.length === 0 && near.length > 0;
+    // only near matches (a short word with a char off: 王小明 → 王小红), or
+    // for a question only part matches: list them as such. What is not a
+    // candidate counts with the edge
+    partial.sort((a, b) => b.score - a.score || a.doc - b.doc);
+    const { pool, tier } = listed(p, { passed, near, partial }, docs);
+    const useNear = tier === "near";
     if (!useNear) edge += near.length;
-    const pool = useNear ? near : passed;
+    const pooled = new Set(pool.map((x) => x.doc));
+    edge = Math.max(0, edge - partial.filter((x) => pooled.has(x.doc)).length);
     // dedupe / diversity
     const picked: Scored[] = [];
     const perBlock = new Map<string, number>();
@@ -1205,7 +1333,9 @@ export function renderSearch(
     const promiseBonus = flipP ? PROMISE_WORDS.filter((x) => query.includes(x)).map((x) => ({ surfaces: [x], idf: 1 })) : [];
     const prepared = picked.map((c) => {
         const w = docs[c.doc]!;
-        const hits = findHits(w.lower, [...spanGroups, ...promiseBonus]);
+        let hits = findHits(w.lower, [...spanGroups, ...promiseBonus]);
+        const say = p.latest ? lastSaying(p, w) : undefined;
+        if (say) hits = hits.filter((h) => h.pos >= say.start && h.pos < say.end);
         const nat = naturalSpan(w.text, hits, EXCERPT_MAX);
         const line = lineAt(w, nat.start);
         const spk = line && nat.start > line.start && line.speaker ? line.speaker.length + 3 : 0;
@@ -1262,6 +1392,8 @@ export function renderSearch(
     }
     const parents = parentMap(state);
     const items: string[] = [];
+    const fully = new Set(passed.map((x) => x.doc));
+    let below = 0;
     let n = 0;
     let tip: { ref: number; mark: string; block: string } | null = null;
     for (const { x, cut } of cuts) {
@@ -1282,7 +1414,9 @@ export function renderSearch(
                 if (opts.dateHeaderOfRef) dateHead = stampDates(lines, cut.lines.map(l => opts.dateHeaderOfRef!(l.ref)));
             }
         }
-        const missNote = useNear && x.c.miss ? `（「${charsAt(p, x.c.miss).join("」「")}」没对上）` : "";
+        const part = tier === "passed" && !fully.has(x.c.doc);
+        if (part) below++;
+        const missNote = useNear && x.c.miss ? `（「${charsAt(p, x.c.miss).join("」「")}」没对上）` : part ? "（只对上一部分）" : "";
         const head = `[${n}] ${dateHead ? `${dateHead} · ` : ""}${x.w.blockId} · ${laneTitle(x.w)} · ${span}${upNote}${missNote}`;
         items.push(`${head}\n  ${lines.join("\n").replaceAll("\n", "\n  ")}`);
     }
@@ -1350,9 +1484,9 @@ export function renderSearch(
     const sumPart = sumLines.length > 0 ? `、${sumLines.length} 块摘要` : "";
     const header = n === 0
         ? `「${q}」：原话里没找到，摘要里有 ${sumLines.length} 块（按相关排；没列出来的不等于没有）`
-        : useNear
-            ? `「${q}」：没有原样对上的；下面 ${n} 处只对上了一部分${sumPart ? `（另有${sumPart.slice(1)}）` : ""}，可能是别的名字或东西，看清楚再用`
-            : `「${q}」：找到 ${n} 处原话${sumPart}（按相关排，每处只给命中的一小段；没列出来的不等于没有）`;
+        : tier !== "passed"
+            ? `「${q}」：没有原样对上的；下面 ${n} 处只对上了一部分${sumPart ? `（另有${sumPart.slice(1)}）` : ""}，可能是别的${useNear ? "名字或东西" : "事"}，看清楚再用`
+            : `「${q}」：找到 ${n - below} 处原话${below > 0 ? `、${below} 处只对上一部分的` : ""}${sumPart}（${p.latest ? "对得差不多的里晚说的在前" : "按相关排"}，每处只给命中的一小段；没列出来的不等于没有）`;
     const blocks: string[] = [header];
     if (notes.length > 0) blocks.push(notes.join("\n"));
     if (opts.filteredNote) blocks.push(opts.filteredNote);
@@ -1388,11 +1522,11 @@ export function rankWindows(
     query: string,
     s: SearchV2Settings,
     index: GramIndex,
-    docs: { lower: string; weight: number }[],
+    docs: RankDoc[],
     flip: boolean,
-): { tooBroad: boolean; noUnits: boolean; passed: RankedWindow[]; near: RankedWindow[]; partial: RankedWindow[] } {
+): { tooBroad: boolean; noUnits: boolean; passed: RankedWindow[]; near: RankedWindow[]; partial: RankedWindow[]; listed: RankedWindow[] } {
     const p = prepareQuery(query, s, index);
-    if (p.noUnits || p.tooBroad) return { tooBroad: p.tooBroad, noUnits: p.noUnits, passed: [], near: [], partial: [] };
+    if (p.noUnits || p.tooBroad) return { tooBroad: p.tooBroad, noUnits: p.noUnits, passed: [], near: [], partial: [], listed: [] };
     let partial: Scored[] = [];
     let { passed, near } = scoreWindows(p, index, docs, partial);
     if (flip && s.promiseFlip && PROMISE_RE.test(query)) {
@@ -1420,7 +1554,7 @@ export function rankWindows(
         content.every((g) => !isStrong(index, g.df));
     const order = (a: Scored, b: Scored): number => b.score - a.score || a.doc - b.doc;
     const out = (xs: Scored[]): RankedWindow[] => [...xs].sort(order).map((x) => ({ doc: x.doc, score: x.score }));
-    return { tooBroad, noUnits: false, passed: out(passed), near: out(near), partial: out(partial) };
+    return { tooBroad, noUnits: false, passed: out(passed), near: out(near), partial: out(partial), listed: listed(p, { passed, near, partial: [...partial].sort(order) }, docs).pool.map((x) => ({ doc: x.doc, score: x.score })) };
 }
 
 interface RankedWindow {
