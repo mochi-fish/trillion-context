@@ -20,7 +20,10 @@ net.Socket.prototype.connect = function (...args) {
 if (process.send) process.on("disconnect", () => process.exit(1));
 if (process.env.BENCH_PROXY === "1") {
     process.on("message", (msg) => {
-        if (msg === "stop") process.emit("SIGTERM");
-        else if (msg === "usage") process.send({ cpu: process.cpuUsage(), resources: process.resourceUsage() });
+        if (msg === "stop") {
+            process.emit("SIGTERM");
+            // 真关掉 DSH 时它的连接也断了；不断的话，代理要等空闲连接过期，每次白等四秒
+            for (const h of process._getActiveHandles()) if (h instanceof net.Socket && h.server) h.destroy();
+        } else if (msg === "usage") process.send({ cpu: process.cpuUsage(), resources: process.resourceUsage() });
     });
 }
