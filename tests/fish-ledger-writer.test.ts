@@ -311,6 +311,66 @@ test("writer: meta.json / salt unreadable at open (EBUSY once), or a root that s
     }
 });
 
+/** meta.json with its own `owner` (ledger-core 0.2.6 writes qqPrivate: null for an owner without QQ). */
+const metaOf = (owner: unknown): Record<string, unknown> => ({ schema: 1, epoch: 1, createdAt: "2026-11-20T03:00:00.000Z", tzOffsetMin: 540, by: "test", owner });
+
+test("主人没有 QQ 的账本（qqPrivate 明写 null）照常记账；漏写、写坏的照旧不认", () => {
+    const parent = tmp("noqq");
+    try {
+        const open = (name: string, owner: unknown): { w: ReturnType<typeof openWriter>; root: string } => {
+            const sub = path.join(parent, name);
+            mkdirSync(sub);
+            const root = makeRoot(sub, { meta: metaOf(owner) });
+            return { w: openWriter({ root, writer: "proxy", version: "t" }), root };
+        };
+        const { w, root } = open("null", { qqPrivate: null });
+        assert.deepEqual([w.state().state, w.state().reason], ["on", null]);
+        assert.equal(w.meta?.owner.qqPrivate, null, "没有就是没有，不补一个假的");
+        assert.ok(w.append("usage", { ref: { layer: "provider" }, data: { total: 1 } }));
+        w.close("test");
+        const file = readdirSync(path.join(root, "proxy")).find((f) => /^ledger-.*\.jsonl$/.test(f));
+        assert.ok(file && rows(path.join(root, "proxy", file)).some((r) => r.kind === "usage"));
+
+        for (const [i, owner] of [{}, { qqPrivate: "" }, { qqPrivate: 0 }, { qqPrivate: false }, { qqPrivate: "null" }, { qqPrivate: "h" + "z".repeat(16) }, null, undefined, []].entries()) {
+            const bad = open(`bad-${i}`, owner);
+            assert.deepEqual([bad.w.state().state, bad.w.state().reason], ["off", "no-meta"], JSON.stringify(owner));
+            assert.equal(bad.w.append("usage", { ref: { layer: "provider" }, data: { total: 1 } }), null);
+            bad.w.close("test");
+        }
+    } finally {
+        rmSync(parent, { recursive: true, force: true });
+    }
+});
+
+test("主人没有 QQ 的账本：谁的 QQ 私聊都不算主人，Telegram 的主人照旧要账上写着才认", () => {
+    const parent = tmp("noqq-readers");
+    const root = makeRoot(parent, { meta: metaOf({ qqPrivate: null }) });
+    const dir = path.join(root, "readers");
+    mkdirSync(dir);
+    const say = (chat: string): string => `（${chat}）\n花开了`;
+    const owner = say("Telegram 私聊 · 主人 · 这条编号 701 · telegram:owner");
+    const unlisted = say("Telegram 私聊 · 主人 · 这条编号 702 · telegram:owner");
+    const row = (rpc: number, text: string, readers: string[]): string => JSON.stringify({
+        rpcId: `sys-im-telegram-1700000000001-${rpc}-a`, readers, telegramText: "hmac:" + hmacHex(KEY, "telegram-readers-v1\n" + text),
+    }) + "\n";
+    writeFileSync(path.join(dir, "readers.jsonl"), row(1, owner, ["fish", "owner"]));
+    const turn = (text: string): ReturnType<typeof resolveCurrentTurnAudience> => resolveCurrentTurnAudience(undefined, [
+        { role: "user", id: "h_wire", contentType: "text", text },
+    ], { ledger: loadReadersLedger(dir) });
+    try {
+        startFishLedger({ version: "1.0.0", commit: "fixture", env: { FISH_LEDGER_DIR: root } });
+        assert.equal(fishLedgerHealth().state, "on");
+        assert.equal(turn(owner).isOwnerTurn, true, "账上写着给主人看的那一条");
+        assert.equal(turn(unlisted).isOwnerTurn, false, "只有抬头、账上没有这一条");
+        for (const chat of ["QQ 私聊 · 访客 · qq:private:10001", "QQ 私聊 · 主人 · qq:private:10001", "QQ 私聊 · null · qq:private:null", "QQ 私聊 · 0 · qq:private:0"]) {
+            assert.deepEqual([turn(say(chat)).kind, turn(say(chat)).isOwnerTurn], ["guest", false], chat);
+        }
+    } finally {
+        _resetFishLedgerForTest();
+        rmSync(parent, { recursive: true, force: true });
+    }
+});
+
 // ------------------------------------------------------------------ contract with the core
 
 type Core = Record<string, (...args: unknown[]) => unknown>;
