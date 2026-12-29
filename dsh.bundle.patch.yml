@@ -49,13 +49,16 @@
 # merge), so each row restates every default code plus MALFORMED_RESPONSE —
 # dropping any default code silently removes its retries. Rows absent on a
 # given DSH version are skipped with a warning, never a boot failure.
+# INVALID_TOOL_ARGUMENTS is a default since DSH 0.2.3-alpha.3: broken tool-call
+# JSON raises it now, MALFORMED_RESPONSE keeps the other protocol breaks.
+# Older DSH versions never raise it and accept any string in this list.
 - id: llm-deepseek
   config:
     retryPolicy:
       mode: normal
-      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]
+      retryableCodes: [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]
 - id: llm-deepseek-account
   config:
     retryPolicy:
       mode: normal
-      retryableCodes: [EMPTY_RESPONSE, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]
+      retryableCodes: [EMPTY_RESPONSE, INVALID_TOOL_ARGUMENTS, RATE_LIMIT, SERVER, TIMEOUT, TRANSPORT, MALFORMED_RESPONSE]

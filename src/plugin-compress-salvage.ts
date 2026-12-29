@@ -1,9 +1,10 @@
 // #2580 (#1518 stage 2): salvage ladder for compress tool-call arguments on
 // the plugin verbatim lane. Hosts here (dsh desktop) run ONE strict
-// JSON.parse per tool call; failure aborts the whole turn (MALFORMED_RESPONSE)
-// before any lenient parsing sees the bytes, and this relay holds the complete
-// argument string before the host parses it — the only layer where a rescue
-// still saves the turn.
+// JSON.parse per tool call; failure rejects the whole reply before any lenient
+// parsing sees the bytes (INVALID_TOOL_ARGUMENTS since DSH 0.2.3-alpha.3,
+// MALFORMED_RESPONSE before) and costs a re-request at best. This relay holds
+// the complete argument string before the host parses it — the only layer
+// where a rescue still saves the reply.
 // #1039 boundary: VALID-JSON arguments are forwarded byte-identical; rewrites
 // happen only after strict JSON.parse fails, and every rescue is
 // acceptance-tested by re-parsing through parseCompressArgs.
