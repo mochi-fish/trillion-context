@@ -3,7 +3,7 @@
 // 别的 WebSocket 一概不动。
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { installDshCodexWsGuard, isCodexSocketUrl } from "../src/agent/dsh-codex-ws.ts";
 import { _guardCodexSocketForTest, _registerStateForTest, _resetRegisterForTest } from "../src/agent/dsh-native.ts";
 import { runScoped, withDshPlugin } from "./dsh-native-harness.ts";
@@ -113,7 +113,7 @@ test("接在 DSH 插件上：代理在、工具登记好、认得出会话，才
 
 test("真的 pi-ai codex 实现：拦下来以后自己退回走 fetch；不拦就照旧先开 WebSocket", async () => {
     const provider = fileURLToPath(new URL("../node_modules/@earendil-works/pi-coding-agent/node_modules/@earendil-works/pi-ai/dist/api/openai-codex-responses.js", import.meta.url));
-    const { stream } = (await import(provider)) as { stream: (model: unknown, context: unknown, options: unknown) => AsyncIterable<unknown> };
+    const { stream } = (await import(pathToFileURL(provider).href)) as { stream: (model: unknown, context: unknown, options: unknown) => AsyncIterable<unknown> };
     useFakeSocket();
     const fetched: string[] = [];
     globalThis.fetch = (async (input: unknown) => {
