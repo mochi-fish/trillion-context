@@ -47,6 +47,7 @@ if (base) checkSchema(base);
 if (args.json) appendFileSync(args.json, "");
 const jobs = JOBS[mode].filter((job) => wanted.some((id) => CASES[id]!.suite === job.suite));
 
+const load = os.loadavg()[0]!; // 自己还没开跑，这是别的程序的
 const sandbox = mkdtempSync(path.join(os.tmpdir(), "trillion-bench-"));
 const running = new Set<ChildProcess>();
 /** 连它起的代理一起杀掉：代理自己退出前会存盘，把刚删掉的文件夹又写出来。
@@ -139,6 +140,7 @@ checkSchema(report);
 const comparison = base && compare(report, base);
 console.log(table(report, comparison));
 for (const note of comparison?.notes ?? []) console.log(`\n${note}`);
+if (load > os.cpus().length / 2) console.log(`\n注意：开跑时机器正忙着别的（负载 ${load.toFixed(1)}，${os.cpus().length} 核），速度会偏慢、忽高忽低。`);
 if (args.json) writeFileSync(args.json, `${JSON.stringify(report, null, 1)}\n`);
 if (args["write-baseline"]) {
     writeFileSync(BASELINE, `${JSON.stringify(report, null, 1)}\n`);
