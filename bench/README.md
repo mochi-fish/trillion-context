@@ -5,7 +5,7 @@
 ```sh
 npm run bench                                   # 日常用，几分钟
 npm run bench -- --smoke                        # 只看跑不跑得通，数字没有意义；CI 跑的就是它
-npm run bench -- --full                         # 再加三万条消息的会话和另外两种搭配，要跑很久
+npm run bench -- --full                         # 再加三万条消息的会话和另外几种搭配，要跑很久
 npm run bench -- --only cache.                  # 只跑、只看编号以 cache. 开头的
 npm run bench -- --json 结果.json                # 另存一份 JSON
 npm run bench -- --write-baseline               # 把这次的结果存成 bench/baseline.json
@@ -19,9 +19,10 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 1. 在一台安静的机器上，对着改之前的代码跑 `--write-baseline`。想以后 `--full` 也能比，就 `--full --write-baseline`，它包含日常那套的全部。
 2. 改完在同一台机器上跑 `--compare bench/baseline.json`。
 
-- **速度**：比基线慢 30% 以上、又超过这个用例自己的绝对差（写在 `cases.ts` 的 `noise`），才标「变慢」。只是提醒，不算失败；想让它算失败就加 `--strict-speed`。
-- **质量**：比基线差、或者低于底线，就标出来，并以退出码 1 结束。没有基线时只看底线。
-- 换了机器、系统或 Node 版本，会先提示环境不同，速度只能当参考。
+- **速度**：比基线慢 30% 以上、又超过这个用例自己的绝对差（写在 `cases.ts` 的 `noise`），才标「变慢」。量了好几次的，中位数和最好的一次都得这么慢才算，免得机器一时忙就误报。只是提醒，不算失败；想让它算失败就加 `--strict-speed`。
+- **质量**：结果每次都一样，所以只要比基线差、或者没过底线，就标出来，并以退出码 1 结束。没有基线时只看底线。百分比只往差里约，三万条里丢一条也看得见。
+- 换了机器、系统或 Node 版本，会提示环境不同，速度只能当参考。
+- 参数写错、中途出错没跑完，退出码是 2。
 
 ## 量的是什么
 
@@ -35,7 +36,7 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 | `format` | 模型接口：`anthropic` 或 `openai`（chat completions） |
 | `engine` | `search_context` 用哪种找法，就是配置里的 `compress.search.engine`。默认的 `substring` 只认原词，所以拿东西的名字去查；`cjk` 用整句问话去查 |
 | `messages` / `folds` / `images` | 会话有多少条消息、折叠过几次、带几张图 |
-| `stage` | `folded` 是折叠以后；`archived` 是 DSH 又把折叠过的开头归档以后 |
+| `stage` | `folded` 是折叠以后；`archived` 是 DSH 又把折叠过的开头归档以后（只有 `dsh` 这条路有） |
 
 ### 每轮要等多久
 
@@ -56,9 +57,9 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 | 用例 | 变差了会看到什么 |
 |---|---|
 | `turn.cpu` | 每轮风扇多转一会儿。含回答以后存盘和更新索引 |
-| `turn.written` | 每轮往硬盘写得更多。只有 Linux 报得出字节数，别的系统没有这一条 |
+| `turn.written` | 每轮往硬盘写得更多。只在 Linux 上准；临时文件夹在内存盘（tmpfs）上时数不到、会是 0，用 `TMPDIR` 指到真硬盘上再跑 |
 | `memory.peak` | 代理占的内存更多 |
-| `store.load` / `store.save` | 单独量存储层：读回一条会话、存一次会话 |
+| `store.load` / `store.save` | 单独量存储层：读回一条会话、存一次会话。放在最后量，`dsh` 这条路上已经归档过 |
 | `store.disk` | 会话在硬盘上占得更多 |
 | `image.memory` | 存着的缩图占的内存更多 |
 
@@ -79,7 +80,7 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 
 | 用例 | 变差了会看到什么 |
 |---|---|
-| `keep.live` | 没折叠的消息丢了、重复了或者被改了，图片和工具结果也核对 |
+| `keep.live` | 没折叠的消息丢了、重复了或者被改了。文字、图片、思考、工具的参数和结果都核对；归档以后再核对一遍 |
 | `keep.folded` | 折叠过的原文又发出去了，等于白折 |
 | `keep.expand` | 折叠过的消息展开时找不回来，或者字对不上。只核对文字，不核对图片 |
 | `search.found` | 埋在折叠里、只说过一次的事，`search_context` 找不到 |
@@ -104,15 +105,17 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 | `recall.direct` | `tests/fixtures/history-corpus-v2` 里直接问的题，前 5 条要有答案。底线 100% |
 | `recall.top5` / `recall.mrr` | 所有该找到的题：前 5 条里有没有、排得靠不靠前 |
 | `recall.false` | 没发生过的事也给出高分结果的比例，越低越好。题目故意很像真的，所以本来就不低 |
-| `recall.speed` | 问一题要多久 |
-| `kernel.mrr` / `kernel.top1` / `kernel.top3` | `kernel/bench/search` 那套题，内核检索的默认算法 |
+| `kernel.mrr` | `kernel/bench/search` 那套题，答案排得靠不靠前。用内核的 `substring` 算法，默认的 `search_context` 用的就是它。同义词、错别字本来就找不到，所以到不了 100% |
 
 ## 没量什么
 
 - 真模型：回答得好不好、摘要写得好不好、要等多久。假模型的摘要是随机字，只看原文找不找得回来。
 - 服务商实际算多少缓存命中：这里只比请求的开头是不是一样。
-- 自动触发的折叠和紧急截断：上下文上限设得特别大，折叠都由脚本在固定位置发起。
+- 自动触发的折叠、催模型折叠的提示和紧急截断：上下文上限设得特别大，折叠都由脚本在固定位置发起。
+- DSH 把归档写进自己会话的那一步：归档的切口和内容由正式代理给出，换掉开头这个动作由脚本代做。
 - Responses、Gemini 接口和 DSH 以外的客户端插件。
+- 默认关着的开关（相对时间、净化旧思考之类）：除了查历史的找法，代理都用默认配置。
+- 代理从启动到能接请求要多久：这里从源码启动，比装好的慢，重启那几条等它能接请求了才开始计时。
 - 多条会话同时进行，以及开着几天以后内存会不会一直涨。
 - Windows 和 macOS：只在 Linux 上跑过，CI 在 Windows 上跳过这一项。
 - 跨引擎的检索对比（LoCoMo 等公开题库）在 `fish-sessionless` 的 `evals/` 里。

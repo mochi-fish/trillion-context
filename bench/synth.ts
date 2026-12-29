@@ -69,7 +69,7 @@ export class Story {
     turn(image?: string): void {
         const k = String(this.n).padStart(6, "0");
         this.items.push(
-            { kind: "call", id: `call_${k}`, name: "run", args: { cmd: this.text(80) }, think: this.text(160), mark: `[t${k}]`, text: `[t${k}] ${this.text(60)}`, result: `[t${k}] ${this.text(800)}` },
+            { kind: "call", id: `call_${k}`, name: "run", args: { cmd: this.text(80).replaceAll("\n", "") }, think: this.text(160), mark: `[t${k}]`, text: `[t${k}] ${this.text(60)}`, result: `[t${k}] ${this.text(800)}` },
             { kind: "say", mark: `[a${k}]`, text: `[a${k}] ${this.text(130)}` },
             this.ask(image),
         );

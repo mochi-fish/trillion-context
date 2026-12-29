@@ -61,9 +61,11 @@ function refOf(sent: string, x: Item): string {
 }
 /** 一条消息里的字：正文，加上工具结果。 */
 const textsOf = (x: Item): string[] => (x.kind === "call" ? [x.text, x.result] : [x.text]);
-/** 这条消息的每一部分（字和图片）的全文，在请求里各出现几次。 */
+/** 这条消息的每一部分在请求里各出现几次：字、图片、工具参数，还有思考（带签名，改了模型会拒收）。
+ *  归档时抄进检查点的几条不带思考，正式代码就是这样，不查。 */
 function copies(sent: string, x: Item): number[] {
-    const parts = x.kind === "user" && x.image ? [x.text, x.image] : textsOf(x);
+    const more = x.kind === "user" ? [x.image] : x.kind === "call" ? [(x.args as { cmd: string }).cmd, format === "anthropic" && items.includes(x) ? x.think : undefined] : [];
+    const parts = [...textsOf(x), ...more.filter((part) => part !== undefined)];
     return parts.map((part) => sent.split(JSON.stringify(part).slice(1, -1)).length - 1);
 }
 
@@ -158,13 +160,18 @@ emit("turn.cpu", params, { samples: main.cpu });
 emit("turn.written", params, { value: main.writtenMb, n: turns });
 emit("cache.turn", params, { value: Math.min(...main.kept), n: turns });
 
-// ---- 核对：没折叠的每条恰好出现一次，折叠过的原文一条都不在
+// ---- 核对：没折叠的每条恰好出现一次（归档后夹在前面的几条在检查点里），折叠过的原文一条都不在
+function checkLive(stage: "folded" | "archived"): void {
+    const sent = upstream();
+    const live = [...new Set([...story.items, ...items])].filter((x) => x.mark !== "" && !folded.has(x));
+    emit("keep.live", { ...params, stage }, { value: (100 * live.filter((x) => copies(sent, x).every((n) => n === 1)).length) / live.length, n: live.length });
+}
+const folded = new Set(blocks.flat());
+checkLive("folded");
 {
     const inbound = body();
     const sent = upstream();
-    const live = [...items.slice(0, OPENING_ITEMS), ...items.slice(foldedTo).filter((x) => x.mark !== "")];
     const gone = blocks.flat();
-    emit("keep.live", params, { value: (100 * live.filter((x) => copies(sent, x).every((n) => n === 1)).length) / live.length, n: live.length });
     emit("keep.folded", params, { value: (100 * gone.filter((x) => copies(sent, x).every((n) => n === 0)).length) / gone.length, n: gone.length });
     const tokens = (text: string): number => countMessageTokens({ text });
     emit("shrink.bytes", params, { value: 100 * (1 - Buffer.byteLength(sent) / Buffer.byteLength(inbound)), n: 1 });
@@ -191,8 +198,9 @@ async function search(stage: "folded" | "archived"): Promise<void> {
     const apiMs: number[] = [];
     for (const needle of story.needles) {
         const t = performance.now();
-        await postJson(`${proxy.origin}/__trillion/v1/history/search`, { query: needle.question, conversationIds: [CONVERSATION], audience: "owner", limit: 5 }, { "x-trillion-token": token });
+        const { results } = await postJson(`${proxy.origin}/__trillion/v1/history/search`, { query: needle.question, conversationIds: [CONVERSATION], audience: "owner", limit: 5 }, { "x-trillion-token": token });
         apiMs.push(performance.now() - t);
+        if ((results as unknown[]).length === 0) throw new Error(`历史接口查「${needle.question}」什么都没回`);
     }
     emit("search.api-first", p, { samples: apiMs.slice(0, 1) });
     emit("search.api", p, { samples: apiMs.slice(1) });
@@ -223,6 +231,7 @@ if (lane === "dsh") {
     const after = await steady(turns);
     emit("turn.archived", params, { samples: after.ms });
     emit("cache.archived", params, { value: Math.min(...after.kept), n: turns });
+    checkLive("archived");
     await search("archived");
 }
 
