@@ -358,7 +358,8 @@ export interface CompressionState {
      pre-existing persisted states lack it. */
   emergencyTruncateLatch?: EmergencyTruncateLatchEntry[];
   /** #4316 layer 3 PR3/3: refs have been aligned onto the unified ledger
-     (ref = store row seq + 1) exactly once. Set by restampRefsToLedger;
+     (ref = store row seq + 1) exactly once, or never needed to be. Set by
+     restampRefsToLedger, and by a host on the state of a new conversation;
      assignRefs' stamp path keeps new arrivals aligned from then on. */
   refLedgerAligned?: boolean;
   /** Ref-migration render deferral (#3939 ②/#3805): padded refs minted by the

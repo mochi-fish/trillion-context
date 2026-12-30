@@ -17,6 +17,7 @@ test.after(() => rmrf(root));
 
 function snapshot(requests: number, nextBlockId: number, orphan = true): Session {
     const session = createSession("frozen-session");
+    delete session.state.refLedgerAligned; // written before the ledger alignment existed
     session.stats.requests = requests;
     session.state.nextBlockId = nextBlockId;
     session.lastSeen = 1000;

@@ -45,7 +45,7 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 |---|---|
 | `turn.steady` | 每说一句，都要多等一会儿才轮到模型。从客户端交出请求，量到模型收全 |
 | `turn.archived` | 同上，会话归档以后的 |
-| `turn.restart-first` | 重启代理后第一句特别慢。会话头一次从盘上读回来，要多做一次编号整理，单独量 |
+| `turn.restart-first` | 重启代理后第一句特别慢。会话头一次从盘上读回来，单独量 |
 | `turn.restart` | 以后每次重启后的第一句 |
 | `stream.first` / `stream.chunk` | 模型已经吐字了，屏幕上晚一拍才出来 |
 | `fold.run` | 折叠时卡住更久。沿途每次折叠都量，会话越长越慢 |
@@ -74,7 +74,7 @@ npm run bench -- --compare bench/baseline.json  # 跟基线比
 | `cache.fold` | 折叠动到了折的那段前面的内容，多丢了缓存。底线 100% |
 | `cache.archived` | 归档以后每一轮丢缓存。底线 100% |
 | `cache.restart` | 每次重启都丢缓存。底线 100% |
-| `cache.restart-first` | 会话头一次重启后能保留多少。现在 `dsh` 这条路上折叠过的会话会丢掉一大半（代理重排消息编号，每条会话一次），所以没有底线，只跟基线比 |
+| `cache.restart-first` | 会话头一次重启就丢缓存。底线 100%。还没做过编号整理的旧会话，升级后头一次重启照旧会重排一次编号，这里量不到 |
 | `shrink.bytes` / `shrink.tokens` | 发给模型的请求变大。算法是和客户端交来的原样比少了多少 |
 
 ### 有没有丢东西
