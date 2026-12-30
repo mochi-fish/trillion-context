@@ -45,7 +45,7 @@ import { toLegacyLike, type LegacySessionLike } from "./storage/ingest.js";
 import { sha256Hex, type CheckpointRow, type MessageRefContentRow } from "./storage/store.js";
 import { contentStoreOf } from "./store.js";
 import type { WireProtocol } from "./util.js";
-import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBRATION_CLAMP_MIN, CALIBRATION_SAMPLE_MAX, CALIBRATION_SAMPLE_MIN, CALIBRATION_SAMPLE_WINDOW } from "./cache-ledger.js";
+import { currentContextObservation, CALIBRATION_CLAMP_MAX, CALIBRATION_CLAMP_MIN, CALIBRATION_SAMPLE_MAX, CALIBRATION_SAMPLE_MIN, CALIBRATION_SAMPLE_WINDOW } from "./cache-ledger.js";
 
 /**
  * On-disk persistence for proxy sessions.
@@ -3661,14 +3661,16 @@ export class SessionStore {
         this.committedMetaFp.set(id, this.metaFingerprint(metadata));
     }
 
-    /** #5506: stable identity of a persisted-shape metadata view — JSON-normalized
-     *  (dates → strings, undefined dropped: mirrors what persistence does) then
-     *  key-sorted canonicalized (field order must not matter across a disk
-     *  round-trip). An unserializable view yields a unique sentinel so the gate
-     *  fails CLOSED (skip the fold), never open. */
+    /** #5506: identity of a persisted-shape metadata view, taken from the very
+     *  JSON a save writes. Field order counts: both sides come from the same
+     *  live object, and JSON keeps the order across a disk round-trip. Sorting
+     *  the keys first took a quarter of a second per save at 10,000 messages;
+     *  a view that did get reordered merely stays resident until its next save.
+     *  An unserializable view yields a unique sentinel so the gate fails CLOSED
+     *  (skip the fold), never open. */
     private metaFingerprint(view: Record<string, unknown>): string {
         try {
-            return createHash("sha256").update(canonicalJson(JSON.parse(JSON.stringify(view))), "utf8").digest("hex");
+            return createHash("sha256").update(JSON.stringify(view), "utf8").digest("hex");
         } catch {
             return "\u0000unhashable-" + Math.random().toString(36).slice(2);
         }
