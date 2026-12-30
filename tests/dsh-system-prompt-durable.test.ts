@@ -54,6 +54,7 @@ import {
     withDurableProtection,
 } from "../src/durable-message-guards.ts";
 import { parsePromptLedger, promptDigest, promptLedgerHeaderOf } from "../src/prompt-ledger.ts";
+import { _setInvariantJudgeForTest, type JudgeVerdict } from "../src/invariant-judge.ts";
 
 const PAD = "lorem ipsum dolor sit amet consectetur adipiscing elit ".repeat(60);
 const PROMPT_V1 = "You are the harness agent. PROMPT-REV-1 answer in English.";
@@ -408,6 +409,8 @@ const E2E_V3 = `PROMPT-REV-3 answer in German. ${"q".repeat(600)}`;
  *  leading system message, each update a string-content system in history. */
 async function runFoldScenario(wire: Wire, agent: string, conv: string): Promise<{ raw: string; messages: WireMsg[] }> {
     const rig = await startRig();
+    const verdicts: JudgeVerdict[] = [];
+    _setInvariantJudgeForTest(true, (v) => verdicts.push(v));
     try {
         const headers: Record<string, string> = { "content-type": "application/json", "x-bili-plugin": agent, "x-bili-plugin-conversation": conv };
         // Whole-prompt host (before 0.2.3): no source.sections on any message.
@@ -450,8 +453,12 @@ async function runFoldScenario(wire: Wire, agent: string, conv: string): Promise
         history.push({ role: "user", content: filler("F9") });
         await post(history);
         const raw = rig.bodies.at(-1)!;
+        // Behind a fold the Messages wire carries the pinned prompt in the
+        // user's voice; the outbound judge must not take that for a loss.
+        assert.deepEqual([verdicts.at(-1)?.folded, verdicts.flatMap((v) => v.violations)], [true, []]);
         return { raw, messages: (JSON.parse(raw) as { messages: WireMsg[] }).messages };
     } finally {
+        _setInvariantJudgeForTest(false);
         await rig.close();
     }
 }

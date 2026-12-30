@@ -6,6 +6,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { CoreMessage } from "acp-kernel";
 import { judgeInboundOutbound, maybeRunInvariantJudge, maybeJudgeContinuity, _setInvariantJudgeForTest, type JudgeVerdict } from "../src/invariant-judge.js";
+import { responsesToCoreWithToolImages } from "../src/responses-tool-output.js";
 import { setLogCapture } from "../src/logger.js";
 
 let n = 0;
@@ -366,6 +367,38 @@ test("I1 emergency-truncation twin: prefix+marker+suffix clip of the same messag
   const v = judgeInboundOutbound(entry, exit);
   assert.equal(v.ok, true, JSON.stringify(v.violations));
   assert.equal(v.exempt?.truncate, 1);
+});
+
+test("I1 emergency-truncation twin: a clip that saves less than the number tag adds passes too", () => {
+  const orig = "abcdefghij".repeat(20);
+  const clip = `${orig.slice(0, 60)}\n\n...[truncated for context space] — original ~50 tokens]...\n\n${orig.slice(-60)}`;
+  assert.ok(clip.length < orig.length && tagged(clip).length > orig.length);
+  assert.equal(judgeInboundOutbound([mk("user", "text", orig)], [mk("user", "text", tagged(clip))]).ok, true);
+});
+
+test("I1 what the send path swaps for a stand-in is not a rewrite: an image over the size limit, half a character", () => {
+  const entry = [mk("user", "text", "[image]"), mk("assistant", "text", "a drawing"), mk("user", "text", "half \udcca of it"), mk("assistant", "text", "ok")];
+  const exit = [mk("user", "text", "[image: png 900x700 m00002 omitted for size limit]"), entry[1]!, mk("user", "text", "half \ufffd of it"), entry[3]!];
+  assert.equal(judgeInboundOutbound(entry, exit).ok, true);
+  assert.equal(judgeInboundOutbound(entry, [mk("user", "text", "[image: gone]"), ...exit.slice(1)]).ok, false);
+});
+
+test("I1 a Responses tool result with an image reads the same on both sides", () => {
+  const body = { model: "m", input: [
+    { type: "message", role: "user", content: [{ type: "input_text", text: "look" }] },
+    { type: "function_call", call_id: "shot", name: "screenshot", arguments: "{}" },
+    { type: "function_call_output", call_id: "shot", output: [{ type: "input_text", text: "It failed." }, { type: "input_image", image_url: "data:image/png;base64,AAAA" }] },
+  ] };
+  const seen: JudgeVerdict[] = [];
+  _setInvariantJudgeForTest(true, (v) => seen.push(v));
+  try {
+    const originalMessages = responsesToCoreWithToolImages(body as unknown as Parameters<typeof responsesToCoreWithToolImages>[0]).msgs;
+    maybeRunInvariantJudge({ originalMessages, body: JSON.stringify(body), protocol: "responses" });
+    maybeRunInvariantJudge({ originalMessages, body: JSON.stringify(body).replace("It failed.", "It passed."), protocol: "responses" });
+  } finally {
+    _setInvariantJudgeForTest(false);
+  }
+  assert.deepEqual(seen.map((v) => v.ok), [true, false]);
 });
 
 test("I1 truncated twin directly before a fold carrier keeps carrier pinning green (live fuzz-1592 geometry)", () => {

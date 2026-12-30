@@ -912,6 +912,7 @@ async function forwardCaptured(
             // (reference-inequality); otherwise this is byte-identical to
             // prepared.originalMessages.
             originalMessages: prepared.judgeBaseline ?? prepared.originalMessages,
+            folded: prepared.judgeFolded,
             body: sentBody,
             protocol: prepared.protocol,
             sessionId: prepared.session.id,

@@ -35,6 +35,8 @@ export {
   prune,
   baseIdOf,
   isCovered,
+  coveredSeqIntervals,
+  isCoveredBySeq,
   SUMMARY_HEADER,
   summaryMessageId,
   isSummaryMessageId,

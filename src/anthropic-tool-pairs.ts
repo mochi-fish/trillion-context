@@ -20,7 +20,7 @@ interface ToolPairRepair<T> {
     unpaired: number;
 }
 
-const MISSING_RESULT_TEXT = "[tool result unavailable]";
+export const MISSING_RESULT_TEXT = "[tool result unavailable]";
 
 const blocksOf = (m: WireMessage): Block[] =>
     Array.isArray(m.content) ? (m.content as unknown[]).filter((b): b is Block => typeof b === "object" && b !== null)
