@@ -63,6 +63,7 @@ import { MISSING_RESULT_TEXT } from "./anthropic-tool-pairs.js";
 import { responsesToCoreWithToolImages } from "./responses-tool-output.js";
 import { scrubLoneSurrogates } from "./text-safe.js";
 import { RESPONSES_TURN_SEPARATOR } from "./turn-separator.js";
+import { isNudgeEchoText } from "./marker/anchors.js";
 
 // `<acp tokens="N" type="T">ref</acp>`; angle brackets hex-escaped per KDD#2.
 // An optional leading newline is consumed too — the renderer injects the tag on
@@ -689,8 +690,10 @@ export function judgeInboundOutbound(
 
     // Carrier pinning (I2): a non-carrier element sitting before the fold carrier
     // that exceeds the matched frozen prefix means the anchor drifted.
-    if (folded && sumIdx > matched) {
-      for (let k = matched; k < sumIdx; k++) {
+    // Counted from where the walk stopped: `matched` leaves out the reasoning it
+    // passed, and pointed at elements that had matched.
+    if (folded) {
+      for (let k = j; k < sumIdx; k++) {
         const x = exit[k];
         if (!isCarrier(x) && !isReasoning(x)) {
           violations.push({ kind: "carrier-drift", index: -1, detail: `element before fold carrier at outbound[${k}]: ${fp(x)}` });
@@ -786,7 +789,11 @@ function parseExitCores(body: string | Buffer | undefined, protocol: string | un
       case "openai": return (reasoningAliases !== undefined ? openaiToCore(value as Parameters<typeof openaiToCore>[0], { reasoningAliases }) : openaiToCore(value as Parameters<typeof openaiToCore>[0])).msgs;
       case "anthropic": return anthropicToCore(value as Parameters<typeof anthropicToCore>[0]).msgs;
       case "responses": return responsesToCoreWithToolImages(value as Parameters<typeof responsesToCoreWithToolImages>[0]).msgs;
-      case "google": return googleToCore(value as Parameters<typeof googleToCore>[0]).msgs;
+      case "google": {
+        // A CloudCode loop round goes out in its envelope (#3280).
+        const { contents, request } = (value ?? {}) as { contents?: unknown; request?: unknown };
+        return googleToCore((contents === undefined && request ? request : value) as Parameters<typeof googleToCore>[0]).msgs;
+      }
       default: return null;
     }
   } catch { return null; }
@@ -878,7 +885,8 @@ export function maybeJudgeContinuity(
 ): void {
   if (!armed() || !prev) return;
   try {
-    const entry = parseExitCores(prev, protocol);
+    // The nudge at the end of a request is ours and meant for that one only.
+    const entry = parseExitCores(prev, protocol)?.filter((m) => m.role !== "user" || !isNudgeEchoText(m.text ?? ""));
     const exitCores0 = parseExitCores(body, protocol);
     if (!entry || !exitCores0) return;
     const exitCores = fault ? fault([...exitCores0]) : exitCores0;

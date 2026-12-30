@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 import type { CoreMessage } from "acp-kernel";
 import { judgeInboundOutbound, maybeRunInvariantJudge, maybeJudgeContinuity, _setInvariantJudgeForTest, type JudgeVerdict } from "../src/invariant-judge.js";
 import { responsesToCoreWithToolImages } from "../src/responses-tool-output.js";
+import { MARKER_INTEGRITY_NOTE } from "../src/marker/anchors.js";
 import { setLogCapture } from "../src/logger.js";
 
 let n = 0;
@@ -255,6 +256,32 @@ test("loop continuity judge: prev-outbound -> next-outbound append is green, mid
     maybeJudgeContinuity(prev, corrupt, "openai", "s-loop");
     assert.equal(seen.at(-1)?.ok, false);
     assert.ok(seen.at(-1)!.violations.some((x) => x.kind === "mid-history-rewrite"));
+  } finally {
+    _setInvariantJudgeForTest(false);
+  }
+});
+
+test("loop continuity judge: a compress round is green — reasoning before the fold, last round's nudge, a CloudCode envelope", () => {
+  const seen: JudgeVerdict[] = [];
+  _setInvariantJudgeForTest(true, (v) => seen.push(v));
+  const user = (text: string) => ({ type: "message", role: "user", content: [{ type: "input_text", text }] });
+  const said = (text: string) => ({ type: "message", role: "assistant", content: [{ type: "output_text", text }] });
+  const head = [user("start"), { type: "reasoning", id: "rs_1", summary: [] }, { type: "function_call", call_id: "c1", name: "run", arguments: "{}" }, { type: "function_call_output", call_id: "c1", output: "ran" }];
+  const responses = (input: unknown[]) => JSON.stringify({ model: "m", input });
+  const summary = user("[Compressed conversation section]\nwhat was said");
+  const nudge = user(`compress early${MARKER_INTEGRITY_NOTE}`);
+  const google = (n: number, text = "turn") => ({ contents: Array.from({ length: n }, (_, i) => ({ role: i % 2 === 0 ? "user" : "model", parts: [{ text: `${text} ${i}` }] })) });
+  const ok = (prev: string, next: string, protocol: string): boolean => {
+    maybeJudgeContinuity(prev, next, protocol, "s-loop");
+    return seen.at(-1)!.ok;
+  };
+  try {
+    assert.equal(ok(responses([...head, said("a"), user("b"), said("c")]), responses([...head, summary, said("c")]), "responses"), true);
+    assert.equal(ok(responses([...head, said("a"), user("b")]), responses([...head, user("nobody said this"), summary]), "responses"), false);
+    assert.equal(ok(responses([...head, said("a"), nudge]), responses([...head, said("a"), user("next")]), "responses"), true);
+    assert.equal(ok(responses([...head, said("a"), user("b"), nudge]), responses([...head, said("a"), user("next")]), "responses"), false);
+    assert.equal(ok(JSON.stringify(google(4)), JSON.stringify({ project: "p", request: google(5) }), "google"), true);
+    assert.equal(ok(JSON.stringify(google(4)), JSON.stringify({ project: "p", request: google(5, "tale") }), "google"), false);
   } finally {
     _setInvariantJudgeForTest(false);
   }
