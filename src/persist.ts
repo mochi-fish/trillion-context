@@ -4,7 +4,7 @@ import { readdir, readFile, rm } from "node:fs/promises";
 import * as path from "node:path";
 const { join } = path;
 import { MEDIA_COMPANION_SUFFIX, MediaCompanion, companionFor, joinRecordMedia, mediaCompanionFor, recordMediaRefs, splitRecordMedia } from "./media-companion.js";
-import { BLOCK_COMPANION_SUFFIX, joinRecordBlocks, splitRecordBlocks, takeBlockRefs } from "./block-companion.js";
+import { BLOCK_COMPANION_SUFFIX, joinRecordBlocks, nameOriginals, openBlockRefs, splitRecordBlocks, takeBlockRefs, type BlockRef, type NamedOriginals } from "./block-companion.js";
 import { StateStore, flatFileNameFor, type PersistedEnvelope, type StateStoreCodec } from "acp-kernel/persist";
 import type { TrillionMessage } from "acp-kernel/wire";
 import { sessionsDir } from "./paths.js";
@@ -494,6 +494,10 @@ export class SessionStore {
     private readonly codec?: StateStoreCodec;
     private readonly readCodec: StateStoreCodec;
     private readonly companions: MediaCompanion;
+    /** The originals each session's envelope named when it was last read, so a
+     *  save can keep naming the ones it did not find (openBlockRefs). */
+    private readonly namedOriginals = new Map<string, NamedOriginals>();
+    private readonly reportedMissing = new Map<string, string>();
     private boundedReads = false;
     private diskFiles: string[] = [];
     /** #3931 step 3: loadEnvelope lazily seeds the disk index on first use
@@ -752,23 +756,26 @@ export class SessionStore {
     /** Wrap a record builder for the kernel store: images and the originals of
      *  folded blocks go to their companion files once, the envelope keeps
      *  references. What cannot be written there stays inline, so the envelope
-     *  and its companions are always complete together. */
+     *  and its companions are always complete together. An original this session
+     *  could not read stays named: dropping the reference would lose the text
+     *  for good because of a lock or a file copied too late. */
     private forDisk(build: () => PersistedSession): () => PersistedSession {
         return () => {
             const record = build();
             const file = this.canonicalFileOf(record);
-            const aside = (from: PersistedSession, slim: PersistedSession, payloads: Map<string, string>, target: string, what: string): PersistedSession => {
+            const aside = (from: PersistedSession, slim: PersistedSession, payloads: Map<string, string>, target: string, what: string, alsoNamed: string[] = []): PersistedSession => {
                 if (payloads.size === 0) return from;
                 try {
-                    this.companions.store(target, payloads);
+                    this.companions.store(target, payloads, alsoNamed);
                     return slim;
                 } catch (err) {
                     this.log("warn", `[persist] ${path.basename(target)} for ${record.id} not written, keeping the ${what} inside the session file: ${errText(err)}`);
                     return from;
                 }
             };
-            const blocks = splitRecordBlocks(record);
-            const withoutBlocks = aside(record, blocks.record, blocks.texts, companionFor(file, BLOCK_COMPANION_SUFFIX), "originals of folded blocks");
+            const open = this.openOriginals(record, record.blockContents);
+            const blocks = splitRecordBlocks(record, open);
+            const withoutBlocks = aside(blocks.whole, blocks.record, blocks.texts, companionFor(file, BLOCK_COMPANION_SUFFIX), "originals of folded blocks", [...open.values()].map((ref) => ref.h));
             const media = splitRecordMedia(withoutBlocks);
             return aside(withoutBlocks, media.record, media.media, mediaCompanionFor(file), "images");
         };
@@ -780,7 +787,24 @@ export class SessionStore {
      *  the length of the text outside the envelope, for the decoded-size
      *  budgets (#2803). */
     private joinCompanions(record: PersistedSession, file?: string): number {
-        return this.joinMedia(record, file) + joinRecordBlocks(record, (refs) => this.readBlockOriginals(record, refs, file));
+        let chars = this.joinMedia(record, file);
+        const refs = joinRecordBlocks(record, (wanted) => this.readBlockOriginals(record, wanted, file));
+        if (refs.size > 0) this.namedOriginals.set(record.id, nameOriginals(record, refs));
+        else this.namedOriginals.delete(record.id);
+        for (const { n } of refs.values()) chars += n;
+        return chars;
+    }
+
+    private openOriginals(record: PersistedSession, contents: Record<string, BlockContent>): Map<string, BlockRef> {
+        const named = this.namedOriginals.get(record.id);
+        return named ? openBlockRefs(record.state, contents, named) : new Map();
+    }
+
+    /** The index can lack an original the companion has: it was rebuilt from
+     *  this envelope by an older build, which cannot read the companion. */
+    private withCompanionOriginals(record: PersistedSession, contents: Record<string, BlockContent>): Record<string, BlockContent> {
+        const open = this.openOriginals(record, contents);
+        return open.size === 0 ? contents : { ...contents, ...Object.fromEntries(this.readBlockOriginals(record, open)) };
     }
 
     /** The files that may hold a record's payloads, best first. A copy moved
@@ -792,9 +816,17 @@ export class SessionStore {
 
     private readBlockOriginals(record: PersistedSession, refs: ReadonlyMap<string, { h: string }>, file?: string): Map<string, BlockContent> {
         const out = new Map<string, BlockContent>();
+        let unreadable = "";
         for (const companion of this.companionCandidates(record, file, BLOCK_COMPANION_SUFFIX)) {
             if (out.size === refs.size) break;
-            const texts = this.companions.read(companion);
+            let texts: Map<string, string>;
+            try {
+                texts = this.companions.read(companion);
+            } catch (err) {
+                // One session's file must not keep the others from loading.
+                unreadable = ` (${errText(err)})`;
+                continue;
+            }
             for (const [id, { h }] of refs) {
                 const text = texts.get(h);
                 if (text !== undefined && !out.has(id)) out.set(id, JSON.parse(text) as BlockContent);
@@ -811,7 +843,11 @@ export class SessionStore {
             if (content) out.set(id, content);
         }
         const gone = lost.filter((id) => !out.has(id));
-        this.log("warn", `[persist] ${record.id}: the original text of ${lost.length} folded block(s) is not next to the session file; ${lost.length - gone.length} read from the index instead${gone.length > 0 ? `, not found: ${gone.join(", ")} (their summaries are unaffected)` : ""}`);
+        // Every save asks again for what is still missing; saying so once will do.
+        const report = `${lost.join()} ${gone.join()}`;
+        if (this.reportedMissing.get(record.id) === report) return out;
+        this.reportedMissing.set(record.id, report);
+        this.log("warn", `[persist] ${record.id}: the original text of ${lost.length} folded block(s) is not next to the session file${unreadable}; ${lost.length - gone.length} read from the index instead${gone.length > 0 ? `, not found: ${gone.join(", ")} (their summaries are unaffected)` : ""}`);
         return out;
     }
 
@@ -1459,7 +1495,11 @@ export class SessionStore {
                 this.shadow.importRecord(payload);
             }
             const view = this.shadow.viewFor(id);
-            if (view) return buildSession(viewToRecord(view));
+            if (view) {
+                const record = viewToRecord(view);
+                record.blockContents = this.withCompanionOriginals(record, record.blockContents);
+                return buildSession(record);
+            }
         }
         return buildSession(payload);
     }
@@ -1636,6 +1676,8 @@ export class SessionStore {
     }
 
     private async removeSessionFiles(id: string, meta?: { protocol?: string; upstreamOrigin?: string }): Promise<void> {
+        this.namedOriginals.delete(id);
+        this.reportedMissing.delete(id);
         for (const rel of await this.findSessionFiles(id, meta)) {
             await rm(path.join(this.sessionsDir, rel), { force: true }).catch(() => {});
             if (rel.endsWith(".json") && !rel.endsWith(".fb.json")) {
@@ -2040,6 +2082,7 @@ export class SessionStore {
      *  rewrite. */
     private afterLoad(id: string, view: LegacySessionLike): Session {
         const record = viewToRecord(view);
+        record.blockContents = this.withCompanionOriginals(record, record.blockContents);
         const session = buildSession(record);
         // #4788 D2: a cold load IS a disk proof of this live revision.
         this.noteDurable(id, session.revisionEpoch);
@@ -2166,9 +2209,10 @@ export class SessionStore {
             };
         }
         if (!indexed) return null;
+        const fromIndex = Object.fromEntries(restoreBlockContents(indexed.blockContents ?? []));
         return {
             ...(fields.metadata ? { metadata: indexed.metadata } : {}),
-            ...(fields.blockContents ? { blockContents: Object.fromEntries(restoreBlockContents(indexed.blockContents ?? [])) } : {}),
+            ...(fields.blockContents ? { blockContents: envelope ? this.withCompanionOriginals(envelope.payload, fromIndex) : fromIndex } : {}),
         };
     }
 

@@ -18,10 +18,13 @@
  *  - Reading is lazy. Most reads of an envelope want its counters or its
  *    metadata, and one of them happens on every save.
  *  - An original that cannot be found leaves its block without content, which
- *    every reader already handles; the summary is unaffected.
+ *    every reader already handles; the summary is unaffected. Its reference
+ *    stays in the envelope (`openBlockRefs`): the file may only be locked, or
+ *    still be on its way from another machine.
  */
 import { createHash } from "node:crypto";
-import type { BlockContent } from "./session.js";
+import type { CompressionState } from "acp-kernel";
+import { blockContentSnapshot, type BlockContent } from "./session.js";
 
 export const BLOCK_COMPANION_SUFFIX = ".blocks.jsonl";
 /** Smaller blocks stay inline: a reference would save next to nothing. */
@@ -30,8 +33,34 @@ const REFS_KEY = "blockOriginals";
 
 /** `h` names the payload; `n` is its length, so a size budget (#2803) can count
  *  the text without reading it. */
-type BlockRef = { h: string; n: number };
-type BlockRecord = { metadata?: Record<string, unknown>; blockContents: Record<string, BlockContent> };
+export type BlockRef = { h: string; n: number };
+type BlockRecord = { metadata?: Record<string, unknown>; blockContents: Record<string, BlockContent>; state: CompressionState };
+
+/** Does a record have the block's text itself? The stand-in the index keeps for
+ *  a block that never had any (completeBlockContents) does not count. */
+function hasOriginal(contents: Record<string, BlockContent>, block: { blockId: string; summary?: string }): boolean {
+    return contents[block.blockId]?.full !== undefined && blockContentSnapshot({ get: (id) => contents[id] }, block) !== undefined;
+}
+
+/** What an envelope named, with the birth of each block: ids start over when a
+ *  session is reset, and the new b1 must not get the old one's text. */
+export type NamedOriginals = ReadonlyMap<string, { ref: BlockRef; createdAt: number }>;
+
+export function nameOriginals(record: { state: CompressionState }, refs: ReadonlyMap<string, BlockRef>): NamedOriginals {
+    const born = new Map(record.state.blocks.map((b) => [b.blockId, b.createdAt]));
+    return new Map([...refs].flatMap(([id, ref]) => (born.has(id) ? [[id, { ref, createdAt: born.get(id)! }] as const] : [])));
+}
+
+/** The references of blocks a session still has but whose text is not in
+ *  `contents`. */
+export function openBlockRefs(state: CompressionState, contents: Record<string, BlockContent>, named: NamedOriginals): Map<string, BlockRef> {
+    const open = new Map<string, BlockRef>();
+    for (const block of state.blocks) {
+        const known = named.get(block.blockId);
+        if (known && known.createdAt === block.createdAt && !hasOriginal(contents, block)) open.set(block.blockId, known.ref);
+    }
+    return open;
+}
 
 function blockRefs(metadata: Record<string, unknown> | undefined): Map<string, BlockRef> {
     const out = new Map<string, BlockRef>();
@@ -52,8 +81,10 @@ export function takeBlockRefs(record: { metadata?: Record<string, unknown> }): M
     return refs;
 }
 
-/** Swap block contents for references. `texts` maps hash → payload. */
-export function splitRecordBlocks<T extends BlockRecord>(record: T): { record: T; texts: Map<string, string> } {
+/** Swap block contents for references. `texts` maps hash → payload; `whole` is
+ *  the record to write when they cannot be stored. Both carry `open`, the
+ *  references whose text the session does not have. */
+export function splitRecordBlocks<T extends BlockRecord>(record: T, open: ReadonlyMap<string, BlockRef> = new Map()): { record: T; texts: Map<string, string>; whole: T } {
     const texts = new Map<string, string>();
     const refs: Record<string, BlockRef> = {};
     const inline: Record<string, BlockContent | object> = {};
@@ -68,22 +99,27 @@ export function splitRecordBlocks<T extends BlockRecord>(record: T): { record: T
         refs[id] = { h, n: text.length };
         inline[id] = {};
     }
-    if (texts.size === 0) return { record, texts };
-    return { record: { ...record, blockContents: inline, metadata: { ...record.metadata, [REFS_KEY]: refs } }, texts };
+    if (texts.size === 0 && open.size === 0) return { record, texts, whole: record };
+    const empty = Object.fromEntries([...open.keys()].map((id) => [id, {}]));
+    const naming = (contents: Record<string, BlockContent | object>, own: Record<string, BlockRef>): T =>
+        ({ ...record, blockContents: { ...contents, ...empty }, metadata: { ...record.metadata, [REFS_KEY]: { ...own, ...Object.fromEntries(open) } } });
+    return { record: naming(inline, refs), texts, whole: open.size === 0 ? record : naming(record.blockContents, {}) };
 }
 
 /** Undo splitRecordBlocks on a record just parsed from disk: `blockContents`
  *  becomes a property that calls `load` when something first reads it. Content
  *  written inline wins over a reference, because only an older build that took
- *  over the session in between writes both. Returns the length of the text left
- *  outside, for the decoded-size budgets. */
-export function joinRecordBlocks(record: BlockRecord, load: (refs: ReadonlyMap<string, BlockRef>) => ReadonlyMap<string, BlockContent>): number {
+ *  over the session in between writes both. Returns the references that are
+ *  left. */
+export function joinRecordBlocks(record: BlockRecord, load: (refs: ReadonlyMap<string, BlockRef>) => ReadonlyMap<string, BlockContent>): ReadonlyMap<string, BlockRef> {
     const inline = record.blockContents ?? {};
     const refs = takeBlockRefs(record);
-    for (const [id, content] of Object.entries(inline)) {
-        if (content?.full !== undefined) refs.delete(id);
+    if (refs.size === 0) return refs;
+    const blocks = new Map(record.state.blocks.map((b) => [b.blockId, b]));
+    for (const id of refs.keys()) {
+        if (hasOriginal(inline, blocks.get(id) ?? { blockId: id })) refs.delete(id);
     }
-    if (refs.size === 0) return 0;
+    if (refs.size === 0) return refs;
     let joined: Record<string, BlockContent> | undefined;
     Object.defineProperty(record, "blockContents", {
         enumerable: true,
@@ -102,7 +138,5 @@ export function joinRecordBlocks(record: BlockRecord, load: (refs: ReadonlyMap<s
             joined = value;
         },
     });
-    let chars = 0;
-    for (const { n } of refs.values()) chars += n;
-    return chars;
+    return refs;
 }

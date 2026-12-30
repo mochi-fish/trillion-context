@@ -175,6 +175,89 @@ test("without its companion a session keeps its folds; the index gives the text 
     }
 });
 
+test("originals that cannot be read for a while keep their place, and only that session goes without", async () => {
+    // Locked by another program (a directory in its place fails the same way),
+    // or a session file copied to a new machine before its companion.
+    for (const away of ["unreadable", "missing"]) {
+        await withDir("legacy", async (dir, open) => {
+            const contents = { b1: original("b1"), b2: original("b2") };
+            await open().writeNow(session("away", contents));
+            await open().writeNow(session("other", { b1: original("other") }));
+            const aside = path.join(dir, "aside");
+            fs.renameSync(blocksOf(dir, "away"), aside);
+            if (away === "unreadable") fs.mkdirSync(blocksOf(dir, "away"));
+
+            const logs: string[] = [];
+            const store = open(logs);
+            for (const all of [await store.boot({ maxSessions: 5, maxBytes: 10_000_000 }), await open().boot(), await open().loadAll()]) {
+                assert.deepEqual(contentsOf(all.get("other")), { b1: original("other") }, away);
+                assert.deepEqual(contentsOf(all.get("away")), {}, away);
+            }
+            // The conversation goes on: one fold is dropped, one is made, over several saves.
+            const s = store.loadSync("away", META)!;
+            s.state.blocks.shift();
+            s.state.blocks.push(block("b3"));
+            s.state.nextBlockId = 4;
+            s.blockContents.set("b3", original("b3"));
+            for (let i = 0; i < 3; i++) {
+                s.inFlight = i % 2;
+                s.stats.requests++;
+                await store.writeNow(s);
+            }
+            assert.equal(logs.filter((l) => l.includes("away: the original text of 2")).length, 1, logs.join("\n"));
+
+            if (away === "unreadable") fs.rmdirSync(blocksOf(dir, "away"));
+            fs.appendFileSync(blocksOf(dir, "away"), fs.readFileSync(aside));
+            assert.deepEqual(contentsOf(open().loadSync("away", META)), { b3: original("b3"), b2: original("b2") }, away);
+        });
+    }
+});
+
+test("a session that starts over does not get the text of its former folds", async () => {
+    await withDir("legacy", async (dir, open) => {
+        await open().writeNow(session("reset", { b1: original("b1"), b2: original("b2") }));
+        const aside = path.join(dir, "aside");
+        fs.renameSync(blocksOf(dir, "reset"), aside);
+        const store = open();
+        const s = store.loadSync("reset", META)!;
+        s.state.blocks = [block("b1", 2), block("b2", 3)];
+        s.blockContents.set("b1", { one: null, full: { text: "short", count: 1 } });
+        s.stats.requests++;
+        await store.writeNow(s);
+        fs.renameSync(aside, blocksOf(dir, "reset"));
+        assert.deepEqual(contentsOf(open().loadSync("reset", META)), { b1: { one: null, full: { text: "short", count: 1 } } });
+    });
+});
+
+test("an index an older build filled from this session file does not hide the originals", async () => {
+    await withDir("full", async (dir, open) => {
+        const contents = { b1: original("b1"), b2: original("b2") };
+        const store = open();
+        await store.writeNow(session("rebuilt", contents));
+        const envelope = fs.readFileSync(fileOf(dir, "rebuilt"));
+        store.closeQuietly();
+        // It reads no companion, so its index says the folds never had a text.
+        for (const f of fs.readdirSync(dir).filter((n) => n.startsWith("index.db"))) fs.rmSync(path.join(dir, f));
+        const older = open();
+        const bare = session("rebuilt", contents);
+        bare.blockContents.clear();
+        await older.writeNow(bare);
+        older.closeQuietly();
+        fs.writeFileSync(fileOf(dir, "rebuilt"), envelope);
+
+        const next = open();
+        const s = next.loadSync("rebuilt", META)!;
+        assert.deepEqual(contentsOf(s), contents);
+        s.inFlight = 0;
+        s.stats.requests++;
+        await next.writeNow(s);
+        assert.deepEqual(contentsOf(s), contents, "also when read again after the save");
+        assert.deepEqual(contentsOf((await open().loadAll()).get("rebuilt")), contents);
+        fs.rmSync(blocksOf(dir, "rebuilt"));
+        assert.deepEqual(contentsOf(open().loadSync("rebuilt", META)), contents, "the index has them again");
+    });
+});
+
 test("cut off while appending: the previous save still loads whole", async () => {
     await withDir("legacy", async (dir, open) => {
         await open().writeNow(session("torn", { b1: original("b1") }));
@@ -247,6 +330,26 @@ test("originals no session file refers to are dropped, unless a set-aside copy m
             assert.deepEqual(contentsOf(open().loadSync("compact", META)), { b1: original("small") });
         });
     }
+});
+
+test("compacting keeps an original the session has not read yet", async () => {
+    await withDir("legacy", async (dir, open) => {
+        await open().writeNow(session("late", { b1: original("big", 9_000_000) }));
+        const aside = path.join(dir, "aside");
+        fs.renameSync(blocksOf(dir, "late"), aside);
+        const store = open();
+        const s = store.loadSync("late", META)!;
+        fs.renameSync(aside, blocksOf(dir, "late"));
+        s.state.blocks.push(block("b2"));
+        s.state.nextBlockId = 3;
+        s.inFlight = 1;
+        s.blockContents.set("b2", original("b2"));
+        for (let i = 0; i < 3; i++) {
+            s.stats.requests++;
+            await store.writeNow(s);
+        }
+        assert.deepEqual(contentsOf(open().loadSync("late", META)), { b1: original("big", 9_000_000), b2: original("b2") });
+    });
 });
 
 test("encrypted sessions keep their originals encrypted", async () => {
