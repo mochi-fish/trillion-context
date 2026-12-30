@@ -891,9 +891,9 @@ export async function handlePluginArchive(payload: string, res: import("node:htt
     if (!session) return reply(404, { ok: false, error: `unknown plugin conversation id "${conversationId}"` });
     const { plan, originals } = await withSessionLock(session, () => {
         const plan = planDshArchive(session);
-        return { plan, originals: plan.ok ? holdArchivedOriginals(session, plan.anchorCallId) : [] };
+        return { plan, originals: plan.ok ? holdArchivedOriginals(session, plan.anchorCallId) : null };
     });
-    if (plan.ok && !(await originalsSaved(session, originals))) return reply(200, { ok: false, reason: "not-saved" });
+    if (plan.ok && !(originals && await originalsSaved(session, originals))) return reply(200, { ok: false, reason: "not-saved" });
     reply(200, plan);
 }
 

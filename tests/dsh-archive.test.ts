@@ -18,7 +18,7 @@ process.env.NODE_ENV = "test";
 
 import { defaultConfig, type CoreMessage } from "acp-kernel";
 import type { ProxyOptions } from "../src/config.ts";
-import { DSH_ARCHIVES_KEY, planDshArchive } from "../src/dsh-archive.ts";
+import { DSH_ARCHIVES_KEY, holdArchivedOriginals, planDshArchive } from "../src/dsh-archive.ts";
 import { archiveSpan, createDshArchiver } from "../src/agent/dsh-archive.ts";
 import { reconcileFoldCoverage } from "../src/fold-reconcile.ts";
 import { storeHistorySource } from "../src/history/store-source.ts";
@@ -692,6 +692,19 @@ test("a tool call nobody answered does not keep an archive from happening", () =
     const plan = planDshArchive(session as unknown as Session);
     assert.ok(plan.ok, JSON.stringify(plan));
     assert.equal(plan.anchorCallId, "t1", "still not before the result of c1");
+});
+
+test("the last request is put back for the save, but only while it is the session's newest and still has the anchor", () => {
+    const original = ["c1", "r1", "c2", "r2"].map((id) => ({ id, role: id.startsWith("c") ? "assistant" : "tool", contentType: id.startsWith("c") ? "tool-call" : "tool-result", toolCallId: `t${id[1]}`, text: "x" }));
+    const hold = (anchor: string, over: { inFlight?: number; snapshots?: number } = {}): { ids: string[] | null; putBack: boolean } => {
+        const session = { inFlight: over.inFlight ?? 0, lastMessages: [], lastMessagesFolded: true, transient: { pluginMessages: { original, processed: original, snapshot: 1 }, snapshots: over.snapshots ?? 1 } } as unknown as Session;
+        const ids = holdArchivedOriginals(session, anchor);
+        return { ids, putBack: session.lastMessages === (original as unknown) && session.lastMessagesFolded === false };
+    };
+    assert.deepEqual(hold("t1"), { ids: ["c1", "r1"], putBack: true });
+    assert.deepEqual(hold("t1", { inFlight: 1 }), { ids: ["c1", "r1"], putBack: false }, "a running request has its own messages there");
+    assert.deepEqual(hold("t1", { snapshots: 2 }), { ids: ["c1", "r1"], putBack: false }, "a later request got no answer");
+    assert.deepEqual(hold("gone"), { ids: null, putBack: false }, "an anchor nobody knows is not an archive without originals");
 });
 
 // -------------------------------------------------------------- plugin half

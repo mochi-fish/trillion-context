@@ -251,16 +251,17 @@ export function planDshArchive(session: Session): DshArchivePlan {
  *  anchor. A save takes in the messages the session holds, and between turns
  *  that can be less than the last request carried (the folded view, or only the
  *  newest messages), so this puts the whole request back. Returns the ids of
- *  the messages the archive takes off the wire. */
-export function holdArchivedOriginals(session: Session, anchorCallId: string): string[] {
+ *  the messages the archive takes off the wire, or null when the anchor is not
+ *  in the last request: then nobody can tell what would go. */
+export function holdArchivedOriginals(session: Session, anchorCallId: string): string[] | null {
     const view = session.transient?.pluginMessages;
-    if (!view) return [];
+    const cut = view?.original.findIndex((m) => m.contentType === "tool-result" && m.toolCallId === anchorCallId) ?? -1;
+    if (!view || cut === -1) return null;
     // A later request that got no answer is not in the view: what it withdrew must stay withdrawn.
     if (session.inFlight === 0 && view.snapshot === session.transient?.snapshots) {
         session.lastMessages = view.original;
         session.lastMessagesFolded = false;
     }
-    const cut = view.original.findIndex((m) => m.contentType === "tool-result" && m.toolCallId === anchorCallId);
     return view.original.slice(0, cut + 1).map((m) => m.id);
 }
 
