@@ -48,7 +48,7 @@
 
 import "../env-compat.js"; // trillion-context: fold TRILLION_* env names first (before any module reads the environment)
 import { AsyncLocalStorage } from "node:async_hooks";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -63,7 +63,7 @@ import { APIG_RESIGN_SCHEME, unresolvedRefusals } from "../apig-resign.js";
 import { adminRelayEnabled, resolveResignSettings } from "../config.js";
 import { decodeRequestBody } from "../content-encoding.js";
 import { dshContextTabEnabled, dshContextTabLabel, limitsDecodedBytes } from "../knobs.js";
-import { MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
+import { hashId, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { dshKillSwitched, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
 import { bodyOverWindowDetail as sharedBodyOverWindowDetail, boundedToolsReady, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
@@ -80,7 +80,7 @@ import { COINSTALL_MESSAGE, currentUpstreamCoinstall, detectUpstreamCoinstall, e
 import { unsetOwnEnv } from "../env-compat.js";
 import { installDshCodexWsGuard } from "./dsh-codex-ws.js";
 import { answerFishTools } from "./dsh-fish-tools.js";
-import { defaultLogFile } from "../paths.js";
+import { defaultLogFile, stateDir } from "../paths.js";
 export { sideShapedBody } from "./fork-adopt.js";
 export { mediaBytesOfWireBody } from "./media-bytes.js";
 
@@ -112,6 +112,8 @@ function regBackoffMs(failStreak: number): number {
 }
 
 type AgentLike = {
+    status?: string;
+    ctx?: { tools?: { restrict: (filter: { deny: string[] }) => () => void } };
     session?: {
         id?: unknown;
         // #2381: dsh-session Session surface — the EpochHeader the NEXT request
@@ -275,6 +277,25 @@ let lastBootstrapError: string | undefined;
  *  跟着 toolsReady 走：登记作废，名单就空。 */
 const registeredTools = new Set<string>();
 
+// 只存明确停用的会话。按宿主给的完整 id 分开，不动压缩状态或会话日志。
+function disabledMarker(sid: string): string {
+    return path.join(stateDir(), "dsh-compression-off", hashId(sid));
+}
+
+function compressionEnabled(sid: string): boolean {
+    return !existsSync(disabledMarker(sid));
+}
+
+const liftToolMask = new WeakMap<AgentLike, () => void>();
+function syncCompressionTools(agent: AgentLike, enabled: boolean): void {
+    if (enabled) {
+        liftToolMask.get(agent)?.();
+        liftToolMask.delete(agent);
+    } else if (registeredTools.size > 0 && agent.ctx?.tools && !liftToolMask.has(agent)) {
+        liftToolMask.set(agent, agent.ctx.tools.restrict({ deny: [...registeredTools] }));
+    }
+}
+
 const register: RegisterState = {
     get base() { return registerBase; },
     set base(v: string | undefined) { registerBase = v; fishCapGen++; if (v !== undefined) lastBootstrapError = undefined; },
@@ -397,6 +418,34 @@ const RELAY_RESPONSE_DROP = new Set(["connection", "keep-alive", "transfer-encod
 const RELAY_MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 type RelayRes = { writeHead: (status: number, headers?: Record<string, string>) => void; write?: (chunk: string | Uint8Array) => boolean; end: (body?: string | Uint8Array) => void };
+
+function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRes): void {
+    const req = raw as { url: string; method: string; headers: Record<string, string> };
+    const params = new URL(req.url, "http://localhost").searchParams;
+    const sid = params.get("sessionId");
+    const reply = (code: number, body: object): void => {
+        res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(JSON.stringify(body));
+    };
+    if (!sid) return reply(400, { error: "missing sessionId" });
+    if (req.method === "GET") return reply(200, { enabled: compressionEnabled(sid) });
+    if (req.method !== "POST") return reply(405, { error: "expected GET or POST" });
+    if (req.headers["x-trillion-action"] !== "compression") return reply(403, { error: "missing action header" });
+    const value = params.get("enabled");
+    if (value !== "0" && value !== "1") return reply(400, { error: "expected enabled=0 or 1" });
+    const agent = ctx.agents.get?.(sid);
+    if (agent?.status === "running") return reply(409, { error: "session busy" });
+    const enabled = value === "1";
+    const marker = disabledMarker(sid);
+    if (enabled) rmSync(marker, { force: true });
+    else {
+        mkdirSync(path.dirname(marker), { recursive: true });
+        writeFileSync(marker, "");
+    }
+    if (agent) syncCompressionTools(agent, enabled);
+    logHostEvent("info", "[trillion-native]", `session ${hashId(sid)}: trillion compression ${enabled ? "on" : "off"}`);
+    reply(200, { enabled });
+}
 
 async function relayAdminRequest(req: unknown, res: RelayRes): Promise<void> {
     const fail = (status: number, code: string): void => {
@@ -1015,6 +1064,7 @@ function toolDefinition(tool: ManifestTool): ToolDefinition {
             if (typeof sid !== "string" || sid.length === 0) {
                 throw new Error(`trillion tool ${tool.name} requires an owning agent session`);
             }
+            if (!compressionEnabled(sid)) throw new Error("这条会话已停用 trillion-context。");
             const out = await forwardTool(base, sid, tool.name, args, exec.signal, true);
             // #2204: dsh tool results are plain strings — a business failure
             // throws so the host renders an error, not success text.
@@ -1302,7 +1352,7 @@ function noteModelFetch(): void {
 /** 看着一次请求收尾，记下没接到的模型线；同一条线后来接到了就划掉。 */
 function watchModelLine(options: { provider?: unknown; model?: unknown }, scope: LlmDispatchScope): (chunk: unknown) => void {
     const { provider, model } = options;
-    if (typeof provider !== "string" || typeof model !== "string") return () => {};
+    if (typeof provider !== "string" || typeof model !== "string" || !compressionEnabled(scope.sid)) return () => {};
     const line = `${provider}/${model}`;
     const strayBefore = strayModelFetches;
     return (chunk) => {
@@ -1334,7 +1384,9 @@ function uncompressedNote(): string {
 /** codex 的 WebSocket 要不要拦：代理在、工具登记好了、认得出是哪条会话，才拦。
  *  少一样，拦下来的请求也压缩不了，不如让它照常连。 */
 function canTakeOverCodex(ctx: PluginContext): boolean {
-    return register.toolsReady && register.base !== undefined && state.origin !== undefined && attributionOf(ctx).state === "ok";
+    if (!register.toolsReady || register.base === undefined || state.origin === undefined) return false;
+    const sid = sessionIdOf(ctx);
+    return sid !== undefined && compressionEnabled(sid);
 }
 
 let codexSocketNoted = false;
@@ -1822,6 +1874,7 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
     // show ANOTHER (most-recently-active) session's panel. Prefer the invocation's
     // agent session id; fall back to ALS attribution, then the latest-session fallback.
     const sid = invocationSidOf(invocation) ?? sessionIdOf(ctx);
+    if (sid !== undefined && !compressionEnabled(sid)) return { kind: "success", text: "这条会话已停用 trillion-context。DSH 自带的自动压缩仍按整个 profile 关闭。" };
     let fellBackToLatest = false;
     let status: Record<string, unknown> | undefined = sid !== undefined ? await fetchStatus(base, sid) : undefined;
     if (status === undefined) {
@@ -1874,6 +1927,7 @@ async function cacheOutcome(ctx: PluginContext, invocation?: CommandInvocation):
     // #1677: same session-resolution fix as /acp — the command path carries no ALS
     // attribution, so prefer the invocation's agent session id over currentInitiator().
     const sid = invocationSidOf(invocation) ?? sessionIdOf(ctx);
+    if (sid !== undefined && !compressionEnabled(sid)) return { kind: "success", text: "这条会话已停用 trillion-context。" };
     let target = sid;
     let fallbackNote: string | undefined;
     if (target === undefined) {
@@ -2006,7 +2060,7 @@ async function maybeNegotiatedClaim(url: string, init: RequestInit | undefined):
     const messages = (body as { messages?: unknown }).messages;
     if (!Array.isArray(messages) || messages.length === 0) return undefined;
     const sid = recallConversation(laneKey, recallHistoryFingerprints(messages));
-    if (sid === undefined) return undefined;
+    if (sid === undefined || !compressionEnabled(sid)) return undefined;
     pendingNegotiatedStamps.set(init, sid);
     const stats = conversationRecallStatsLine();
     persistClientEvent(`trillion-native-dsh: model request NEGOTIATED back onto session — takeover gate recalled ${maskUrlForDiagnostics(laneKey)} as a known continuation${stats}; compression and guards stay armed (#4082)`);
@@ -2235,6 +2289,13 @@ export async function apply(ctx: PluginContext): Promise<void> {
         hasSession: (id) => ctx.agents.get?.(id) !== undefined,
     }));
 
+    // 恢复会话时，在宿主为这一轮拍下工具表之前重新应用它自己的限制。
+    ctx.on?.("agent/status", ({ agent, status }: { agent?: unknown; status?: unknown }) => {
+        const current = agent as AgentLike | undefined;
+        const sid = current?.session?.id;
+        if (status === "running" && current && typeof sid === "string") syncCompressionTools(current, compressionEnabled(sid));
+    });
+
     // Long sessions: when an agent goes idle, move the folded prefix out of the
     // history dsh resends (dsh-archive.ts). Needs the session store's flush.
     if (typeof ctx.inject === "function") {
@@ -2242,7 +2303,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
             ctx.inject(["sessions"], (sub) => {
                 const store = sub.sessions;
                 if (typeof sub.on !== "function" || typeof store?.flush !== "function") return;
-                sub.on("agent/status", createDshArchiver({ base: () => register.base, flush: (session) => store.flush?.(session) }));
+                sub.on("agent/status", createDshArchiver({ base: () => register.base, flush: (session) => store.flush?.(session), enabled: compressionEnabled }));
             });
         } catch {
             // older builds without the service: nothing is archived
@@ -2270,6 +2331,11 @@ export async function apply(ctx: PluginContext): Promise<void> {
             res.writeHead(200, { "content-type": "application/json" });
             res.end(body);
         },
+    };
+    const compressionRoute = {
+        kind: "exact" as const,
+        path: "/bili/compression",
+        handler: (req: unknown, res: RelayRes): void => sessionCompression(ctx, req, res),
     };
     const adminRelayRoute = {
         kind: "prefix" as const,
@@ -2341,22 +2407,26 @@ export async function apply(ctx: PluginContext): Promise<void> {
             if (ws === undefined) return;
             if (typeof sub.effect === "function") sub.effect(() => {
                 const offOrigin = ws.register(originRoute);
+                const offCompression = ws.register(compressionRoute);
                 const offRelay = ws.register(adminRelayRoute);
                 // The effect's return value is how dsh disposes this
                 // registration on re-run — combine both route disposers or
                 // stale duplicates accumulate in the router table.
                 return () => {
                     offOrigin?.();
+                    offCompression?.();
                     offRelay?.();
                 };
-            }, "trillion: panel routes (origin + admin relay)");
+            }, "trillion: panel routes (origin + compression + admin relay)");
             else {
                 ws.register(originRoute);
+                ws.register(compressionRoute);
                 ws.register(adminRelayRoute);
             }
         });
     } else if (ctx.webServer !== undefined) {
         ctx.webServer.register(originRoute);
+        ctx.webServer.register(compressionRoute);
         ctx.webServer.register(adminRelayRoute);
     }
 
@@ -2554,6 +2624,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
                 });
                 const again = attributionOf(ctx);
                 if (again.state === "ok") {
+                    if (!compressionEnabled(again.sid)) return false;
                     persistClientEvent(`trillion-native-dsh: takeover gate attribution recovered after ${attempt} settle-retr${attempt === 1 ? "y" : "ies"} — ${gateKeyOf(url)} claimed (#2924)`);
                     noteAttrRecovery();
                     return true;
@@ -2611,6 +2682,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
         noteModelFetch();
         const attr = attributionOf(ctx);
         if (attr.state === "ok") {
+            if (!compressionEnabled(attr.sid)) return false;
             threwStreak = 0;
             threwGiveUpNoticed = false;
             noteAttrRecovery();

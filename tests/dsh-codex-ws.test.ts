@@ -2,11 +2,15 @@
 // trillion 能接的时候让那一次连接失败，pi-ai 自己退回走 fetch；接不了的时候不拦；
 // 别的 WebSocket 一概不动。
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import { afterEach, test } from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { installDshCodexWsGuard, isCodexSocketUrl } from "../src/agent/dsh-codex-ws.ts";
 import { _guardCodexSocketForTest, _registerStateForTest, _resetRegisterForTest } from "../src/agent/dsh-native.ts";
 import { runScoped, withDshPlugin } from "./dsh-native-harness.ts";
+import { stateDir } from "../src/paths.ts";
+import { hashId } from "../src/util.ts";
 
 const CODEX = "wss://chatgpt.com/backend-api/codex/responses";
 
@@ -99,6 +103,11 @@ test("接在 DSH 插件上：代理在、工具登记好、认得出会话，才
             }
         });
         const line = { provider: "openai-codex", model: "model-x" };
+        assert.equal(await dial({ sessionId: "s1", ...line }), "拦了");
+        const disabled = path.join(stateDir(), "dsh-compression-off");
+        mkdirSync(disabled, { recursive: true });
+        writeFileSync(path.join(disabled, hashId("s-off")), "");
+        assert.equal(await dial({ sessionId: "s-off", ...line }), "连了", "只放过停用的会话");
         assert.equal(await dial({ sessionId: "s1", ...line }), "拦了");
         assert.equal(await dial(line), "连了", "认不出会话，拦下来也压缩不了");
 

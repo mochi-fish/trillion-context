@@ -47,6 +47,7 @@ interface ArchiveDeps {
     base: () => string | undefined;
     /** dsh's session durability checkpoint. */
     flush: (session: object) => unknown;
+    enabled?: (id: string) => boolean;
     /** Overrides for tests. */
     minNodes?: number;
     retryGrowth?: number;
@@ -155,6 +156,7 @@ export function createDshArchiver(deps: ArchiveDeps): (event: { agent?: unknown;
         const id = session?.id;
         const size = session?.surface?.nodes?.length ?? 0;
         if (!session || typeof id !== "string" || typeof session.append !== "function" || typeof agent?.runMaintenance !== "function" || size < minNodes || asking.has(session)) return;
+        if (deps.enabled?.(id) === false) return;
         const last = triedAt.get(session);
         if (last !== undefined && size >= last && size - last < retryGrowth) return;
         const base = deps.base();
@@ -173,7 +175,7 @@ export function createDshArchiver(deps: ArchiveDeps): (event: { agent?: unknown;
             const waited = Date.now() - askedAt;
             if (typeof plan === "string") return nothing(plan);
             await agent.runMaintenance(async (signal) => {
-                if (signal.aborted) return;
+                if (signal.aborted || deps.enabled?.(id) === false) return;
                 const nodes = session.surface?.nodes;
                 if (nodes?.length !== size || nodes.at(-1) !== tail) {
                     logHostEvent("info", "[native-client]", `dsh archive: ${id} moved on during the ${waited} ms the plan took; the next idle asks again`);

@@ -827,6 +827,22 @@ async function withPlanner(reply: () => unknown | Promise<unknown>, fn: (base: s
     }
 }
 
+test("plugin: turning compression off cancels a pending archive and prevents new ones", async () => {
+    let enabled = true;
+    await withPlanner(() => {
+        enabled = false;
+        return { ok: true, anchorCallId: "c14", text: "TEXT", tokens: 12 };
+    }, async (base, asked) => {
+        const agent = fakeAgent(20);
+        const raw = agent.events.length;
+        const onStatus = createDshArchiver({ base: () => base, flush: () => assert.fail(), minNodes: 20, enabled: () => enabled });
+        await onStatus({ agent, status: "idle" });
+        await onStatus({ agent, status: "idle" });
+        assert.equal(asked(), 1);
+        assert.equal(agent.events.length, raw);
+    });
+});
+
 test("plugin: an idle, long session gets one closed compaction transaction", async () => {
     await withPlanner(() => ({ ok: true, anchorCallId: "c14", text: "TEXT", tokens: 12.4 }), async (base, asked) => {
         const agent = fakeAgent(20);

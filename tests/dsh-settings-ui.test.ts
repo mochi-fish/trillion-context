@@ -179,9 +179,8 @@ test("#1809: live /bili/origin route reflects the bound origin", async () => {
             _resetRegisterForTest("http://127.0.0.1:8787");
             const routes: RouteRow[] = [];
             apply(routeCtx(routes, []) as Parameters<typeof apply>[0]);
-            // #3373: the panel now registers two routes — the origin probe and
-            // the /__bili admin relay (fail-closed while the gate is off).
-            assert.equal(routes.length, 2);
+            assert.equal(routes.length, 3);
+            assert.equal(routes.find(r => r.path === "/bili/compression")?.kind, "exact");
             const originRoute = routes.find((r) => r.path === "/bili/origin")!;
             const relayRoute = routes.find((r) => r.path === "/__bili")!;
             assert.equal(originRoute.kind, "exact");
@@ -205,7 +204,7 @@ test("#1809: /bili/origin answers null before binding", async () => {
             _resetRegisterForTest(undefined);
             const routes: RouteRow[] = [];
             apply(routeCtx(routes, []) as Parameters<typeof apply>[0]);
-            assert.equal(routes.length, 2);
+            assert.equal(routes.length, 3);
             const originRoute = routes.find((r) => r.path === "/bili/origin")!;
             const res = new FakeRes();
             await originRoute.handler({}, res);
@@ -301,15 +300,15 @@ test("#1809: route registration rides the injected context's effect lifecycle", 
             };
             apply(ctx as Parameters<typeof apply>[0]);
             assert.equal(effects.length, 1, "registration must be wrapped in the context effect");
-            assert.equal(effects[0].label, "trillion: panel routes (origin + admin relay)");
+            assert.equal(effects[0].label, "trillion: panel routes (origin + compression + admin relay)");
             const cleanup = effects[0].fn();
-            assert.equal(routes.length, 2);
+            assert.equal(routes.length, 3);
             // #3373 review: the effect fn must hand back a combined disposer —
-            // dsh calls it on re-run to un-register BOTH routes; returning
+            // dsh calls it on re-run to un-register all routes; returning
             // undefined lets stale duplicates accumulate in the router table.
             assert.equal(typeof cleanup, "function", "the combined disposer doubles as the effect cleanup");
             (cleanup as () => void)();
-            assert.equal(disposed, 2);
+            assert.equal(disposed, 3);
         });
     } finally {
         rmrf(home);
@@ -639,8 +638,8 @@ test("#1590/#2125: client bundle registers the settings.section entry bili AND t
 
     const m = await mountClient(extra);
     assert.deepEqual(Array.from(m.inject), ["slots", "locale"]);
-    assert.deepEqual(m.slotsOrder, ["settings.section", "plugins.bundle.config", "conversation.view", "shell.overlay"]);
-    assert.equal(m.optionsBySlot.size, 4);
+    assert.deepEqual(m.slotsOrder, ["settings.section", "plugins.bundle.config", "conversation.view", "shell.overlay", "conversation.input.right"]);
+    assert.equal(m.optionsBySlot.size, 5);
     // #3862: the per-session Context tab sits right of the built-in chat (0) /
     // trajectory (10) faces and any third-party context tab (dsh-context: 20).
     const viewSlot = m.optionsBySlot.get("conversation.view")!;
@@ -819,6 +818,7 @@ test("让给上游的时候：面板只有横幅，不去问 /bili/origin，也�
     assert.equal(asked, 0);
     assert.equal(m.pendingTimers(), 0);
     assert.ok(!m.slotsOrder.includes("conversation.view"));
+    assert.ok(!m.slotsOrder.includes("conversation.input.right"));
     m.runCleanups();
 
     // 没有让的时候照旧去问。
@@ -1818,6 +1818,45 @@ test("#3693: the Context tab surfaces status-poll failures verbatim with a copy 
     m.runCleanups();
 });
 
+test("composer switch follows the current session and only reflects confirmed changes", async () => {
+    const props = { sessionId: "room/a" };
+    const calls: string[] = [];
+    let busy = true;
+    const m = await mountClient({
+        fetch: async (url: string, init?: RequestInit) => {
+            calls.push(url);
+            if (init?.method === "POST") {
+                assert.equal((init.headers as Record<string, string>)["x-trillion-action"], "compression");
+                if (busy) return { ok: false, status: 409 };
+                return { ok: true, json: async () => ({ enabled: url.endsWith("&enabled=1") }) };
+            }
+            return { ok: true, json: async () => ({ enabled: true }) };
+        },
+    }, "conversation.input.right", props);
+    const button = () => findButton(m.component())!.props!;
+    assert.equal(button().disabled, true);
+    await tick();
+    assert.equal(button().role, "switch");
+    assert.equal(button()["aria-checked"], true);
+    await (button().onClick as () => Promise<void>)();
+    assert.equal(button()["aria-checked"], true);
+    assert.match(String(button().title), /空闲/);
+    busy = false;
+    await (button().onClick as () => Promise<void>)();
+    assert.equal(button()["aria-checked"], false);
+    props.sessionId = "room-b";
+    assert.equal(button().disabled, true);
+    await tick();
+    assert.equal(button()["aria-checked"], true);
+    assert.deepEqual(calls, [
+        "/bili/compression?sessionId=room%2Fa",
+        "/bili/compression?sessionId=room%2Fa&enabled=0",
+        "/bili/compression?sessionId=room%2Fa&enabled=0",
+        "/bili/compression?sessionId=room-b",
+    ]);
+    m.runCleanups();
+});
+
 // #3862: the per-session Context tab (conversation.view slot). The tab does
 // NOT re-render the data natively (#3886 v1); it EMBEDS the web UI's own
 // session page (?embed=1 + #/session/<id>) so compression tree and ledger
@@ -2050,8 +2089,8 @@ test("#4237: contextTab=false hides the Context tab; absent field fails open to 
     const hidden = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTab: false } });
     // #4254: the shell.overlay availability pill is NOT user-hidable — it rides along
     // even when the Context tab is hidden (it is an error surface, not a preference).
-    assert.deepEqual(hidden.slotsOrder, ["settings.section", "plugins.bundle.config", "shell.overlay"]);
-    assert.equal(hidden.optionsBySlot.size, 3);
+    assert.deepEqual(hidden.slotsOrder, ["settings.section", "plugins.bundle.config", "shell.overlay", "conversation.input.right"]);
+    assert.equal(hidden.optionsBySlot.size, 4);
     assert.ok(!hidden.optionsBySlot.has("conversation.view"), "hidden tab registers nothing");
     assert.ok(hidden.optionsBySlot.has("shell.overlay"), "the #4254 pill stays registered");
     hidden.runCleanups();
@@ -2062,7 +2101,7 @@ test("#4237: contextTab=false hides the Context tab; absent field fails open to 
     // explicit on keeps it; (absent-field fail-open is pinned by the #1590/#2125
     // and #3862 tests above, which mount without the field).
     const shown = await mountClient({ ...baseExtra(), __TRILLION__: { origin: "http://127.0.0.1:8787", contextTab: true } });
-    assert.deepEqual(shown.slotsOrder, ["settings.section", "plugins.bundle.config", "conversation.view", "shell.overlay"]);
+    assert.deepEqual(shown.slotsOrder, ["settings.section", "plugins.bundle.config", "conversation.view", "shell.overlay", "conversation.input.right"]);
     shown.runCleanups();
 });
 

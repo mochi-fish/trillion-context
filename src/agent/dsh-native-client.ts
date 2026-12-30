@@ -501,6 +501,11 @@ const zh: Dict = {
     "tab_updates": "版本",
     "tab_blog": "博客",
     "tab_ctx": "上下文",
+    "compression": "本会话的 Trillion Context 压缩",
+    "compression_on": "已启用 Trillion Context。关闭后会保留历史，DSH 不会自动接管压缩。",
+    "compression_off": "本会话已停用 Trillion Context，点击重新启用。",
+    "compression_busy": "本会话正在处理消息，请等会话空闲后再切换。",
+    "compression_error": "无法确认压缩状态，点击重新读取。",
     "ctx_waiting": "等待首个模型请求…",
     "ctx_nodata": "暂无上下文数据——完成一次模型请求后自动刷新。",
     "ctx_refresh": "刷新",
@@ -533,6 +538,11 @@ const en: Dict = {
     "tab_updates": "Versions",
     "tab_blog": "Blog",
     "tab_ctx": "Context",
+    "compression": "Trillion Context compression for this conversation",
+    "compression_on": "Trillion Context is on. Turning it off keeps history and does not enable DSH compaction.",
+    "compression_off": "Trillion Context is off for this conversation. Click to enable it.",
+    "compression_busy": "Wait until this conversation is idle before switching.",
+    "compression_error": "Compression status unavailable. Click to refresh.",
     "ctx_waiting": "Waiting for the first model request…",
     "ctx_nodata": "No context data yet — refreshes automatically after the first model request.",
     "ctx_refresh": "Refresh",
@@ -1183,4 +1193,55 @@ export function apply(ctx: ClientContext): void {
         "shell.overlay",
         () => ctx.slots.register({ name: "shell.overlay", id: "bili-upstreams", order: 100, label: () => t("upstreams_label"), locale: NS }, upstreamBanner()),
     );
+    // DSH renders this list immediately before its model picker. Never use the
+    // panel's latest-session fallback to change a conversation's compression.
+    if (readStandDown()) return;
+    const compressionSwitch = ({ sessionId }: Record<string, unknown>) => {
+        type State = { id: string; enabled?: boolean; pending?: boolean; error?: string };
+        const id = typeof sessionId === "string" ? sessionId : "";
+        const [state, setState] = useState<State>({ id, pending: true });
+        const current = state.id === id ? state : { id, pending: true };
+        const request = async (enabled?: boolean) => {
+            const pending = { id, enabled, pending: true };
+            setState(pending);
+            const path = probeForms().at(-1)!.replace(/origin$/, "compression") + "?sessionId=" + encodeURIComponent(id);
+            let next: State;
+            try {
+                const response = enabled === undefined
+                    ? await fetch(path)
+                    : await fetch(path + "&enabled=" + (enabled ? "0" : "1"), { method: "POST", headers: { "x-trillion-action": "compression" } });
+                if (response.status === 409) {
+                    next = { id, enabled, error: "compression_busy" };
+                } else {
+                    const data = response.ok ? await response.json() as { enabled?: unknown } : null;
+                    if (typeof data?.enabled !== "boolean") throw new Error("Missing compression status");
+                    next = { id, enabled: data.enabled };
+                }
+            } catch {
+                next = { id, error: "compression_error" };
+            }
+            // A late response from the previous tab must not move this switch.
+            setState((prev) => prev === pending ? next : prev);
+        };
+        useEffect(() => { if (id) void request(); }, [id]);
+        if (!id) return null;
+        const { enabled, pending, error } = current;
+        const title = t(error ?? (enabled === undefined ? "compression" : enabled ? "compression_on" : "compression_off"));
+        return createElement("button", {
+            type: "button", role: enabled === undefined ? "button" : "switch", title,
+            "aria-label": error ? title : t("compression"), "aria-checked": enabled,
+            "aria-busy": !!pending, disabled: !!pending, onClick: () => request(enabled),
+            style: { display: "inline-flex", alignItems: "center", gap: 5, height: 26, padding: "0 2px", border: 0,
+                background: "transparent", color: "inherit", fontSize: 12, cursor: pending ? "wait" : "pointer" },
+        }, "Trillion", enabled === undefined ? (pending ? "…" : "") : createElement("span", {
+            "aria-hidden": true,
+            style: { display: "flex", alignItems: "center", justifyContent: enabled ? "flex-end" : "flex-start",
+                width: 24, height: 14, padding: 2, boxSizing: "border-box", borderRadius: 8,
+                background: enabled ? "var(--dsw-alias-brand-primary, #3967d6)" : "#858995", opacity: pending ? 0.55 : 1 },
+        }, createElement("span", { style: { width: 10, height: 10, borderRadius: "50%", background: "white" } })),
+        error ? createElement("span", { role: "status", "aria-label": title }, "!") : null);
+    };
+    ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
+        name: "conversation.input.right", id: "trillion-compression", order: 100, label: () => t("compression"), locale: NS,
+    }, compressionSwitch));
 }

@@ -6,11 +6,65 @@ import { answerFishTools } from "../src/agent/dsh-fish-tools.ts";
 import { isDshCompactionActive, _resetDshCompactionVerdictForTest } from "../src/agent/dsh-compaction-disable.ts";
 import { apply, verifyAttachAndRecover, _registerStateForTest, _resetRegisterForTest, _stateTakeoverGateForTest } from "../src/agent/dsh-native.ts";
 import { upstreamIsEnabled } from "../src/upstream-coinstall.ts";
-import { makeDshPlugin, runStream, withDshEnv, withDshPlugin, type DshPlugin } from "./dsh-native-harness.ts";
+import { makeDshPlugin, runScoped, runStream, withDshEnv, withDshPlugin, type DshPlugin } from "./dsh-native-harness.ts";
 
 const BEDROCK = { sessionId: "s1", provider: "amazon-bedrock", model: "some-model" };
 const LINE = "amazon-bedrock/some-model";
 const MODEL_URL = "https://api.example.com/v1/chat/completions";
+
+test("对话框只切换指定会话，运行中不切，恢复后只撤自己的工具限制", async () => {
+    const a = "session-foo";
+    const b = "foo";
+    let hidden: string[] = [];
+    const agent = { session: { id: a }, status: "idle", ctx: { tools: {
+        restrict: ({ deny }: { deny: string[] }) => {
+            hidden = deny;
+            return () => { hidden = []; };
+        },
+    } } };
+    type Route = Parameters<NonNullable<DshPlugin["ctx"]["webServer"]>["register"]>[0];
+    const routes = new Map<string, Route>();
+    const request = async (method: string, query: string, expected: number, action = "compression") => {
+        let status = 0;
+        let body = "";
+        const route = routes.get("/bili/compression");
+        assert.ok(route);
+        await route.handler({ method, url: route.path + "?" + query, headers: { "x-trillion-action": action } },
+            { writeHead: code => { status = code; }, end: s => { body = String(s ?? ""); } });
+        assert.equal(status, expected);
+        return JSON.parse(body);
+    };
+    await withDshPlugin(async plugin => {
+        const gate = (sessionId: string) => runScoped(plugin, { sessionId }, () => _stateTakeoverGateForTest()!(MODEL_URL));
+        const off = "sessionId=" + a + "&enabled=0";
+        assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: true });
+        await request("POST", off, 403, "");
+        await request("POST", "enabled=0", 400);
+        await request("POST", "sessionId=" + a + "&enabled=false", 400);
+        agent.status = "running";
+        await request("POST", off, 409);
+        assert.equal(await gate(a), true);
+        agent.status = "idle";
+        assert.deepEqual(await request("POST", off, 200), { enabled: false });
+        assert.deepEqual(hidden.sort(), [...plugin.tools].sort());
+        assert.deepEqual(await Promise.all([gate(a), gate(b)]), [false, true]);
+        assert.deepEqual(await request("GET", "sessionId=" + b, 200), { enabled: true });
+        assert.match((await plugin.commands.get("acp")!()).text, /已停用/);
+        await apply(plugin.ctx);
+        assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: false });
+        assert.deepEqual(await request("POST", "sessionId=" + a + "&enabled=1", 200), { enabled: true });
+        assert.equal(await gate(a), true);
+        assert.deepEqual(hidden, []);
+    }, undefined, {
+        agents: { currentInitiator: () => agent, get: id => id === a ? agent : undefined },
+        inject: (deps, fn) => {
+            if (deps.includes("webServer")) fn({ ...makeDshPlugin().ctx, webServer: {
+                register: route => { routes.set(route.path, route); return undefined; },
+            } });
+            if (deps.includes("llm")) fn(makeDshPlugin().ctx);
+        },
+    });
+});
 
 /** 一次请求：touch 里可以装作发了模型请求，然后以 kind 收尾。 */
 async function turn(plugin: DshPlugin, options: Record<string, unknown>, kind: string, touch?: () => unknown): Promise<void> {
