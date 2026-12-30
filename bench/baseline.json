@@ -1,0 +1,2515 @@
+{
+ "schema": "mochi-bench/1",
+ "repo": "trillion-context",
+ "commit": "a8e4475dd310b2ca22d2e9ed1b3af001aef4e35e",
+ "dirty": false,
+ "date": "2026-12-30T01:34:53.595Z",
+ "env": {
+  "runtime": "node v24.24.0",
+  "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+  "cores": 4,
+  "os": "Linux 6.18.44-fc-v5796 x64"
+ },
+ "mode": "default",
+ "results": [
+  {
+   "id": "fold.run",
+   "title": "折叠一次要多久",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 4,
+   "p50": 66.8,
+   "p95": 91.4,
+   "min": 56.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.fold",
+   "title": "折叠后，折的那段之前原样保留",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 4,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.steady",
+   "title": "每轮发给模型前多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 6,
+   "p50": 93.8,
+   "p95": 97.2,
+   "min": 87.3,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.cpu",
+   "title": "每轮代理用掉的 CPU（含存盘）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 6,
+   "p50": 194.9,
+   "p95": 261.5,
+   "min": 181.9,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.written",
+   "title": "每轮写盘的量",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 6,
+   "value": 2.54,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.turn",
+   "title": "下一轮原样保留的开头（缓存能命中）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 6,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 127,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "keep.folded",
+   "title": "折叠过的原文没有再发出去",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 654,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "shrink.bytes",
+   "title": "请求少发了多少字节",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 81.01,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "shrink.tokens",
+   "title": "请求少发了多少 token",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 81.417,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 83,
+   "p95": 83,
+   "min": 83,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 6.95,
+   "p95": 9.722,
+   "min": 6.348,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 10,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 72.1,
+   "p95": 72.1,
+   "min": 72.1,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 4.467,
+   "p95": 5.785,
+   "min": 4.331,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "memory.peak",
+   "title": "代理内存最高到多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 500.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.restart-first",
+   "title": "会话头一次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 281.9,
+   "p95": 281.9,
+   "min": 281.9,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.restart-first",
+   "title": "会话头一次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 23.088,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.restart",
+   "title": "以后每次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 242.2,
+   "p95": 242.2,
+   "min": 242.2,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.restart",
+   "title": "以后每次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.archived",
+   "title": "归档以后每轮多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 6,
+   "p50": 52.4,
+   "p95": 70.8,
+   "min": 47.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.archived",
+   "title": "归档以后下一轮原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 6,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 154,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 82.6,
+   "p95": 82.6,
+   "min": 82.6,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 5.51,
+   "p95": 7.202,
+   "min": 4.68,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 10,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 101.4,
+   "p95": 101.4,
+   "min": 101.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 5.156,
+   "p95": 6.127,
+   "min": 4.766,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "keep.expand",
+   "title": "折叠过的每条都能展开找回",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 654,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.load",
+   "title": "从盘上读回会话",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 19.1,
+   "p95": 26.8,
+   "min": 17.6,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.save",
+   "title": "把会话存盘",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 113.6,
+   "p95": 162.9,
+   "min": 106.6,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.disk",
+   "title": "会话在盘上占多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 6.003,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "fold.run",
+   "title": "折叠一次要多久",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 2,
+   "p50": 57.9,
+   "p95": 68.6,
+   "min": 57.9,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "cache.fold",
+   "title": "折叠后，折的那段之前原样保留",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 2,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.steady",
+   "title": "每轮发给模型前多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 4,
+   "p50": 170.8,
+   "p95": 181.6,
+   "min": 165.1,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.cpu",
+   "title": "每轮代理用掉的 CPU（含存盘）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 4,
+   "p50": 321.4,
+   "p95": 346.5,
+   "min": 267.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.written",
+   "title": "每轮写盘的量",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 4,
+   "value": 1.05,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "cache.turn",
+   "title": "下一轮原样保留的开头（缓存能命中）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 4,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 76,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "keep.folded",
+   "title": "折叠过的原文没有再发出去",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 246,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "shrink.bytes",
+   "title": "请求少发了多少字节",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 67.034,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "shrink.tokens",
+   "title": "请求少发了多少 token",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 67.157,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 57.4,
+   "p95": 57.4,
+   "min": 57.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 4.733,
+   "p95": 6.673,
+   "min": 4.473,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 10,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 58.8,
+   "p95": 58.8,
+   "min": 58.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 3.584,
+   "p95": 10.7,
+   "min": 3.389,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "memory.peak",
+   "title": "代理内存最高到多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 526,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.restart-first",
+   "title": "会话头一次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 359.7,
+   "p95": 359.7,
+   "min": 359.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "cache.restart-first",
+   "title": "会话头一次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 1.436,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.restart",
+   "title": "以后每次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 320.5,
+   "p95": 320.5,
+   "min": 320.5,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "cache.restart",
+   "title": "以后每次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "turn.archived",
+   "title": "归档以后每轮多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 4,
+   "p50": 146.7,
+   "p95": 152.1,
+   "min": 144.1,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "cache.archived",
+   "title": "归档以后下一轮原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 4,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 97,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 78.8,
+   "p95": 78.8,
+   "min": 78.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 4.033,
+   "p95": 14.4,
+   "min": 3.395,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 10,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 48.4,
+   "p95": 48.4,
+   "min": 48.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 3.424,
+   "p95": 3.778,
+   "min": 2.807,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "keep.expand",
+   "title": "折叠过的每条都能展开找回",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 246,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "store.load",
+   "title": "从盘上读回会话",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 10.2,
+   "p95": 15.6,
+   "min": 9.292,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "store.save",
+   "title": "把会话存盘",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 61.2,
+   "p95": 71.5,
+   "min": 50.5,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "store.disk",
+   "title": "会话在盘上占多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 12.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 15,
+    "messages": 400,
+    "folds": 2
+   }
+  },
+  {
+   "id": "fold.run",
+   "title": "折叠一次要多久",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 4,
+   "p50": 59.4,
+   "p95": 64.9,
+   "min": 56.1,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.fold",
+   "title": "折叠后，折的那段之前原样保留",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 4,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.steady",
+   "title": "每轮发给模型前多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 6,
+   "p50": 83,
+   "p95": 88.2,
+   "min": 67.6,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.cpu",
+   "title": "每轮代理用掉的 CPU（含存盘）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 6,
+   "p50": 168.4,
+   "p95": 200.2,
+   "min": 146.2,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.written",
+   "title": "每轮写盘的量",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 6,
+   "value": 1.816,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.turn",
+   "title": "下一轮原样保留的开头（缓存能命中）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 6,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 127,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "keep.folded",
+   "title": "折叠过的原文没有再发出去",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 654,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "shrink.bytes",
+   "title": "请求少发了多少字节",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 79.314,
+   "floor": 50,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "shrink.tokens",
+   "title": "请求少发了多少 token",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 79.783,
+   "floor": 50,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 23.1,
+   "p95": 23.1,
+   "min": 23.1,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 11.4,
+   "p95": 39.1,
+   "min": 9.175,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 10,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 91.7,
+   "p95": 91.7,
+   "min": 91.7,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 9,
+   "p50": 4.49,
+   "p95": 5.651,
+   "min": 4.255,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "memory.peak",
+   "title": "代理内存最高到多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 433.1,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.restart-first",
+   "title": "会话头一次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 246.4,
+   "p95": 246.4,
+   "min": 246.4,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.restart-first",
+   "title": "会话头一次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "turn.restart",
+   "title": "以后每次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 231.6,
+   "p95": 231.6,
+   "min": 231.6,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "cache.restart",
+   "title": "以后每次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "keep.expand",
+   "title": "折叠过的每条都能展开找回",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 654,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.load",
+   "title": "从盘上读回会话",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 37.1,
+   "p95": 48.9,
+   "min": 33.8,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.save",
+   "title": "把会话存盘",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 186.1,
+   "p95": 186.7,
+   "min": 169.8,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "store.disk",
+   "title": "会话在盘上占多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 5,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "engine": "substring",
+    "images": 0,
+    "messages": 1000,
+    "folds": 4
+   }
+  },
+  {
+   "id": "fold.run",
+   "title": "折叠一次要多久",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 1854.7,
+   "p95": 4902.3,
+   "min": 1018.2,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "cache.fold",
+   "title": "折叠后，折的那段之前原样保留",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 3,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.steady",
+   "title": "每轮发给模型前多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 774.2,
+   "p95": 792.8,
+   "min": 773.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.cpu",
+   "title": "每轮代理用掉的 CPU（含存盘）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 1889.3,
+   "p95": 2005.1,
+   "min": 1745.9,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.written",
+   "title": "每轮写盘的量",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 3,
+   "value": 23.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "cache.turn",
+   "title": "下一轮原样保留的开头（缓存能命中）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 3,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 343,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "keep.folded",
+   "title": "折叠过的原文没有再发出去",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 7179,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "shrink.bytes",
+   "title": "请求少发了多少字节",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 95.038,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "shrink.tokens",
+   "title": "请求少发了多少 token",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 95.099,
+   "floor": 50,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 533,
+   "p95": 533,
+   "min": 533,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 5,
+   "p50": 41,
+   "p95": 44.5,
+   "min": 40.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 6,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 1060.5,
+   "p95": 1060.5,
+   "min": 1060.5,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 5,
+   "p50": 35.5,
+   "p95": 47.3,
+   "min": 34.3,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "folded"
+   }
+  },
+  {
+   "id": "memory.peak",
+   "title": "代理内存最高到多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 709.2,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.restart-first",
+   "title": "会话头一次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 3255.7,
+   "p95": 3255.7,
+   "min": 3255.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "cache.restart-first",
+   "title": "会话头一次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 9.662,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.restart",
+   "title": "以后每次重启后的第一轮（冷）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 1521.1,
+   "p95": 1521.1,
+   "min": 1521.1,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "cache.restart",
+   "title": "以后每次重启后原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 1,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "turn.archived",
+   "title": "归档以后每轮多等的时间（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 232,
+   "p95": 239,
+   "min": 218.2,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "cache.archived",
+   "title": "归档以后下一轮原样保留的开头",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 3,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "keep.live",
+   "title": "没折叠的消息都在、不重复",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 361,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool-first",
+   "title": "search_context 头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 530.5,
+   "p95": 530.5,
+   "min": 530.5,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.tool",
+   "title": "search_context（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 5,
+   "p50": 26,
+   "p95": 28.2,
+   "min": 24.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.found",
+   "title": "search_context 找到只说过一次的事",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 6,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api-first",
+   "title": "历史接口头一次（冷，要建索引）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 1,
+   "p50": 1308.5,
+   "p95": 1308.5,
+   "min": 1308.5,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "search.api",
+   "title": "历史接口（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 5,
+   "p50": 46,
+   "p95": 95.1,
+   "min": 44,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3,
+    "stage": "archived"
+   }
+  },
+  {
+   "id": "keep.expand",
+   "title": "折叠过的每条都能展开找回",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 7179,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "store.load",
+   "title": "从盘上读回会话",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 159.5,
+   "p95": 162.4,
+   "min": 151.4,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "store.save",
+   "title": "把会话存盘",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 1055.9,
+   "p95": 1058.6,
+   "min": 1025.7,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "store.disk",
+   "title": "会话在盘上占多少",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 56.8,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "engine": "cjk",
+    "images": 0,
+    "messages": 10000,
+    "folds": 3
+   }
+  },
+  {
+   "id": "stream.first",
+   "title": "第一个字晚到多少",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 12,
+   "p50": 0.786,
+   "p95": 1.034,
+   "min": 0.551,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "stream.chunk",
+   "title": "后面每一块晚到多少",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 468,
+   "p50": 0.691,
+   "p95": 1.084,
+   "min": 0.389,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "stream.text",
+   "title": "转发的回答一个字不差",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 12,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "dsh",
+    "format": "anthropic",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "stream.first",
+   "title": "第一个字晚到多少",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 12,
+   "p50": 0.713,
+   "p95": 0.851,
+   "min": 0.613,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "stream.chunk",
+   "title": "后面每一块晚到多少",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 468,
+   "p50": 0.7,
+   "p95": 0.942,
+   "min": 0.443,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "stream.text",
+   "title": "转发的回答一个字不差",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 12,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "lane": "proxy",
+    "format": "openai",
+    "chunks": 40,
+    "gapMs": 5
+   }
+  },
+  {
+   "id": "reconcile.same",
+   "title": "折叠对账：历史原样重发（热）",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 3.735,
+   "p95": 3.742,
+   "min": 3.348,
+   "params": {
+    "messages": 2000
+   }
+  },
+  {
+   "id": "reconcile.respaced",
+   "title": "折叠对账：旧消息全都只变了空白",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 1016.6,
+   "p95": 1020.6,
+   "min": 987.3,
+   "params": {
+    "messages": 2000
+   }
+  },
+  {
+   "id": "reconcile.respaced-kept",
+   "title": "只变了空白的旧消息认得回来",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 2000,
+   "value": 100,
+   "floor": 100,
+   "params": {
+    "messages": 2000
+   }
+  },
+  {
+   "id": "reconcile.edited",
+   "title": "折叠对账：一批旧消息同时改了字",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 380.5,
+   "p95": 518.4,
+   "min": 370.3,
+   "params": {
+    "messages": 100
+   }
+  },
+  {
+   "id": "recall.direct",
+   "title": "历史题库：直接问的，前 5 条里有答案",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 30,
+   "value": 100,
+   "floor": 100,
+   "params": {}
+  },
+  {
+   "id": "recall.top5",
+   "title": "历史题库：所有该找到的，前 5 条里有答案",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 139,
+   "value": 98.561,
+   "floor": 95,
+   "params": {}
+  },
+  {
+   "id": "recall.mrr",
+   "title": "历史题库：答案排得靠前（MRR@5）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 139,
+   "value": 98.561,
+   "floor": 95,
+   "params": {}
+  },
+  {
+   "id": "recall.false",
+   "title": "历史题库：没有的事也报「找到了」",
+   "kind": "quality",
+   "unit": "%",
+   "better": "lower",
+   "n": 30,
+   "value": 33.334,
+   "floor": 45,
+   "params": {}
+  },
+  {
+   "id": "kernel.mrr",
+   "title": "内核检索题库：答案排得靠前（MRR）",
+   "kind": "quality",
+   "unit": "%",
+   "better": "higher",
+   "n": 48,
+   "value": 79.7,
+   "floor": 75,
+   "params": {}
+  },
+  {
+   "id": "image.first",
+   "title": "一张新的大图缩小重编码",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 655.1,
+   "p95": 668.3,
+   "min": 600.2,
+   "params": {
+    "width": 2400,
+    "height": 1600
+   }
+  },
+  {
+   "id": "image.again",
+   "title": "同一张图再发一次",
+   "kind": "speed",
+   "unit": "ms",
+   "better": "lower",
+   "n": 3,
+   "p50": 29.8,
+   "p95": 30.9,
+   "min": 27.9,
+   "params": {
+    "width": 2400,
+    "height": 1600
+   }
+  },
+  {
+   "id": "image.memory",
+   "title": "存着的缩小结果占多少内存",
+   "kind": "speed",
+   "unit": "MB",
+   "better": "lower",
+   "n": 1,
+   "value": 21.1,
+   "params": {
+    "width": 2400,
+    "height": 1600,
+    "count": 3
+   }
+  }
+ ]
+}
