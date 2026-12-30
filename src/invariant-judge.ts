@@ -34,12 +34,12 @@
 // caller can: prepare hands over the inbound positions the session's folds
 // cover (`folded`, see foldedInbound), taken from the same state that built the
 // request. With it every other message is checked, also behind the first fold,
-// and a host's own summary-shaped message (an archive checkpoint) is a message
-// like any other. Without it the judge falls back to reading the exit: the
-// first summary carrier marks the fold and everything after it is unchecked.
-// That reading fails when the summary travels in the compress call that wrote
-// it (#4311) — there is no carrier to find, and every folded message looked
-// dropped.
+// each fold must have its own summary on the exit, and a host's own
+// summary-shaped message (an archive checkpoint) is a message like any other.
+// Without it the judge falls back to reading the exit: the first summary
+// carrier marks the fold and everything after it is unchecked. That reading
+// fails when the summary travels in the compress call that wrote it (#4311) —
+// there is no carrier to find, and every folded message looked dropped.
 //
 // Division of labor (kept separate on purpose): this judge = attribution
 // ("whose fault"); seamLcp (#2131, consecutive outbound-vs-previous-outbound)
@@ -112,7 +112,23 @@ export interface JudgeVerdict {
 /** Inbound position → what keeps the message off the wire: a fold, whose
  *  summary stands in for it, or the absorb tool, whose call stays in the
  *  history and says it itself. */
-export type FoldedInbound = ReadonlyMap<number, "block" | "absorbed">;
+export type FoldedInbound = ReadonlyMap<number, "block" | "absorbed"> & {
+  /** For the positions marked "block": the folds that hide each one. Two folds
+   *  can hide the same message; a block a later fold took over is not named.
+   *  Without it only the lack of any summary shows. */
+  readonly hiddenBy?: ReadonlyMap<number, readonly HidingFold[]>;
+};
+
+/** An active fold and what its summary can be recognised by on the exit. */
+interface HidingFold {
+  summary: string;
+  /** Id of the compress call that wrote it. Absent when no call did. */
+  callId?: string;
+  startRef?: string;
+  endRef?: string;
+}
+
+const UNNAMED_FOLD: HidingFold = { summary: "" };
 
 interface JudgeOptions {
   // Carriers are few per request; a wider gap than this before the next stable
@@ -343,9 +359,11 @@ function firstOf(folded: FoldedInbound): number {
 
 /** Where a fold leaves two of a speaker's texts next to each other, a wire that
  *  allows one text per message carries them as one. Returns the inbound indexes
- *  `x` holds, in full and in order, starting at `i`; empty when it does not. */
+ *  `x` holds, in full and in order, starting at `i`; empty when it does not.
+ *  One text next to empty messages is no join: those have to be sent themselves. */
 function joinedTexts(entry: readonly CoreMessage[], due: readonly boolean[], i: number, x: CoreMessage): number[] {
   const held: number[] = [];
+  let worded = 0;
   let rest = normText(x);
   for (let at = i; at < entry.length && rest !== ""; at++) {
     if (!due[at]) continue;
@@ -353,9 +371,10 @@ function joinedTexts(entry: readonly CoreMessage[], due: readonly boolean[], i: 
     const text = normText(m);
     if (m.role !== x.role || m.contentType !== x.contentType || x.contentType !== "text" || !rest.startsWith(text)) return [];
     held.push(at);
+    if (text !== "") worded++;
     rest = rest.slice(text.length).trimStart();
   }
-  return rest === "" ? held : [];
+  return rest === "" && worded > 1 ? held : [];
 }
 
 const TOOL_UPDATE_LINE_RE = /^\[tool_(?:addition|removal)\]$/gm;
@@ -376,6 +395,81 @@ function systemCarriedBy(e: CoreMessage, exit: readonly CoreMessage[], at: numbe
     rest = rest.slice(text.length).trimStart();
   }
   return rest === "" ? k - at : 0;
+}
+
+/** Text cut down to its letters and digits, so that a summary compares equal in
+ *  a message, in a call's JSON arguments and in JSON inside that JSON. */
+function gist(text: string): string {
+  return text
+    .replace(/\\+u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\+[bfnrt]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+// A call keeps about 200 characters of each summary it wrote
+// (hideConsumedCompressCalls in the kernel); this much of the gist fits in.
+const SUMMARY_HEAD_LETTERS = 100;
+// Our own answers to a compress call that folded nothing.
+const NOTHING_FOLDED_RE = /\[Compression (?:FAILED|REFUSED|no-op)\b/i;
+// plugin.ts PLUGIN_FOLD_CALLID_PREFIX: an id we made up for a fold whose real
+// call id the host did not tell. Its call is known by the range it names.
+const MADE_UP_CALL_ID_PREFIX = "plugin_";
+
+/** The entries of a compress call that carry a summary; undefined when the
+ *  arguments have another shape. */
+function summaryEntries(call: CoreMessage): unknown[] | undefined {
+  const text = call.text ?? "";
+  try {
+    const args = JSON.parse(text.slice(text.indexOf("{"))) as { content?: unknown };
+    const content: unknown = typeof args.content === "string" ? JSON.parse(args.content) : args.content;
+    if (!Array.isArray(content)) return undefined;
+    return content.filter((entry) => typeof (entry as { summary?: unknown } | null)?.summary === "string");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Tells for each of `folds` whether something on the exit stands in for it: a
+ * rendered summary, or the compress call that wrote it. Where that cannot be
+ * told (a summary without text, or one reworded after the call) the answer is
+ * yes: a wrong alarm on every turn costs more than a miss.
+ */
+function standInsOn(exit: readonly CoreMessage[], folds: ReadonlySet<HidingFold>): (fold: HidingFold) => boolean {
+  const allCalls = exit.filter((m) => m.contentType === "tool-call" && isCompressToolName(m.toolName));
+  const nothingFolded = new Map<string, boolean>(); // ids get reused: every answer has to say so
+  for (const m of exit) {
+    if (m.contentType !== "tool-result" || !m.toolCallId) continue;
+    const says = NOTHING_FOLDED_RE.test((m.text ?? "").replace(RENDER_TAG_RE, "").slice(0, 40));
+    nothingFolded.set(m.toolCallId, says && nothingFolded.get(m.toolCallId) !== false);
+  }
+  const calls = allCalls.filter((m) => nothingFolded.get(m.toolCallId ?? "") !== true);
+  const inCalls = calls.map((m) => gist(m.text ?? ""));
+  const inTexts = exit.filter((m) => isCarrier(m) && !allCalls.includes(m)).map((m) => gist(m.text ?? ""));
+  const headOf = (fold: HidingFold): string => gist(fold.summary.trim().slice(0, 4 * SUMMARY_HEAD_LETTERS)).slice(0, SUMMARY_HEAD_LETTERS);
+  const heads = new Map<string, number>();
+  for (const fold of folds) heads.set(headOf(fold), (heads.get(headOf(fold)) ?? 0) + 1);
+
+  return (fold) => {
+    const head = headOf(fold);
+    if (head === "") return inTexts.length > 0 || calls.length > 0;
+    // Summaries written to one pattern can start alike. A message holds all of
+    // its summary, so there the whole of it tells them apart.
+    const own = heads.get(head) === 1 ? head : gist(fold.summary);
+    if (inTexts.some((text) => text.includes(own)) || inCalls.some((text) => text.includes(head))) return true;
+    if (fold.callId === undefined) return false;
+    if (fold.callId.startsWith(MADE_UP_CALL_ID_PREFIX)) {
+      const { startRef, endRef } = fold;
+      return calls.some(({ text }) => !startRef || !endRef || (text?.includes(startRef) === true && text.includes(endRef)));
+    }
+    // One call can write several folds and lose the entry of one of them.
+    const siblings = [...folds].filter((other) => other.callId === fold.callId).length;
+    return allCalls.some((call) => {
+      if (call.toolCallId !== fold.callId) return false;
+      const entries = summaryEntries(call);
+      return entries === undefined || entries.length >= siblings;
+    });
+  };
 }
 
 interface Alignment {
@@ -403,10 +497,10 @@ function alignKnownFolds(entry: readonly CoreMessage[], exit: readonly CoreMessa
     if (m.toolCallId && m.contentType === "tool-result" && halves.unopenedResultIds.has(m.toolCallId)) return false;
     return !isEchoedCarrier(m);
   });
-  const orphans = new Set(entry.filter((m, i) => !due[i] && m.contentType === "tool-result" && m.toolCallId && halves.unopenedResultIds.has(m.toolCallId)).map(normText));
+  const orphans = new Set(entry.filter((m, i) => !due[i] && m.contentType === "tool-result" && m.toolCallId && halves.unopenedResultIds.has(m.toolCallId)).map((m) => normText(m) || MISSING_RESULT_TEXT));
   // What we write into a history to keep a strict wire happy: an answer to a
   // call that never got one, a user turn between two assistant turns, a result
-  // without its call as plain text.
+  // without its call as plain text (a placeholder when it was empty).
   const ours = (x: CoreMessage): boolean => {
     if (isReasoning(x) || isCarrier(x) || isCompressExchange(x, exitCompress)) return true;
     if (x.contentType === "tool-result") return normText(x) === MISSING_RESULT_TEXT && x.toolCallId !== undefined && halves.unansweredCallIds.has(x.toolCallId);
@@ -519,8 +613,21 @@ function alignKnownFolds(entry: readonly CoreMessage[], exit: readonly CoreMessa
       j = twin || replaced ? k + 1 : k;
     }
   }
-  if ([...folded.values()].includes("block") && !exit.some((x) => isCarrier(x) || isCompressExchange(x, exitCompress))) {
-    violations.push({ kind: "mid-history-drop", index: firstOf(folded), detail: `${folded.size} folded message(s) left the wire and no summary stands in for them` });
+  const hiddenBy = folded.hiddenBy ?? new Map([...folded].filter(([, by]) => by === "block").map(([i]) => [i, [UNNAMED_FOLD]]));
+  // Of the folds that hide a message one has to speak for it: where a fold lies
+  // in another one, the outer summary covers the inner one as well.
+  const folds = new Set([...hiddenBy.values()].flat());
+  const standsIn = standInsOn(exit, folds);
+  const missing = new Set([...folds].filter((fold) => !standsIn(fold)));
+  const losses = new Map<HidingFold, { index: number; count: number }>();
+  for (const [index, by] of missing.size > 0 ? hiddenBy : []) {
+    if (!by.every((fold) => missing.has(fold))) continue;
+    const loss = losses.get(by.at(-1)!);
+    if (loss) loss.count++;
+    else losses.set(by.at(-1)!, { index, count: 1 });
+  }
+  for (const { index, count } of losses.values()) {
+    violations.push({ kind: "mid-history-drop", index, detail: `${count} folded message(s) left the wire and no summary stands in for them` });
   }
   return { matched, total, violations };
 }
@@ -533,24 +640,42 @@ function alignKnownFolds(entry: readonly CoreMessage[], exit: readonly CoreMessa
  */
 export function foldedInbound(msgs: readonly CoreMessage[], state: CompressionState): FoldedInbound | undefined {
   if (!armed()) return undefined;
-  const covered = new Set<string>();
-  for (const id of coveredMessageIds(state)) covered.add(baseIdOf(id));
-  const intervals = coveredSeqIntervals(state);
+  const foldsOf = new Map<string, HidingFold[]>(); // by message id
+  const spans: { fold: HidingFold; intervals: ReturnType<typeof coveredSeqIntervals> }[] = [];
+  for (const block of state.blocks) {
+    if (!block.active) continue;
+    const alone = { ...state, blocks: [block] };
+    const fold: HidingFold = { summary: block.summary ?? "", callId: block.compressCallId, startRef: block.startRef, endRef: block.endRef };
+    const only = [fold];
+    for (const id of new Set([...coveredMessageIds(alone)].map(baseIdOf))) {
+      const others = foldsOf.get(id);
+      foldsOf.set(id, others ? [...others, fold] : only);
+    }
+    const intervals = coveredSeqIntervals(alone);
+    if (intervals.length > 0) spans.push({ fold, intervals });
+  }
   const absorbed = new Set<string>();
   for (const { callMessageId, resultMessageId } of state.absorbed ?? []) {
     if (callMessageId) absorbed.add(baseIdOf(callMessageId));
     if (resultMessageId) absorbed.add(baseIdOf(resultMessageId));
   }
-  const out = new Map<number, "block" | "absorbed">();
-  if (covered.size === 0 && intervals.length === 0 && absorbed.size === 0) return out;
+  const hiddenBy = new Map<number, readonly HidingFold[]>();
+  const out = Object.assign(new Map<number, "block" | "absorbed">(), { hiddenBy });
+  if (foldsOf.size === 0 && spans.length === 0 && absorbed.size === 0) return out;
   // The opening user message is sent even when a fold covers it (#3642: all of
   // its parts).
   const opening = msgs.findIndex((m) => m.role === "user");
   const openingWire = opening < 0 ? undefined : wireIndexOf(msgs[opening]!);
   msgs.forEach((m, i) => {
     if (i === opening || (m.role === "user" && openingWire !== undefined && wireIndexOf(m) === openingWire)) return;
-    if (isCovered(m.id, covered) || isCoveredBySeq(m.ledgerSeq, intervals)) out.set(i, "block");
-    else if (isCovered(m.id, absorbed)) out.set(i, "absorbed");
+    let by = foldsOf.get(baseIdOf(m.id)) ?? [];
+    for (const { fold, intervals } of spans) {
+      if (isCoveredBySeq(m.ledgerSeq, intervals) && !by.includes(fold)) by = [...by, fold];
+    }
+    if (by.length > 0) {
+      out.set(i, "block");
+      hiddenBy.set(i, by);
+    } else if (isCovered(m.id, absorbed)) out.set(i, "absorbed");
   });
   return out;
 }

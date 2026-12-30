@@ -25,6 +25,85 @@ const kinds = (...args: Parameters<typeof judge>): string[] => judge(...args).vi
 const block = (over: Partial<CompressionBlock>): CompressionBlock => ({ blockId: "b1", active: true, summary: "s", effectiveMessageIds: [], directMessageIds: [], ...over }) as CompressionBlock;
 const stateWith = (blocks: CompressionBlock[], over: Partial<CompressionState> = {}): CompressionState => ({ ...createInitialState(), blocks, ...over });
 
+/** What the session says of `entry` when each fold hides the messages `from` to `to`. */
+function hiddenIn(entry: CoreMessage[], folds: (Partial<CompressionBlock> & { from: number; to: number })[]): FoldedInbound {
+    _setInvariantJudgeForTest(true);
+    try {
+        return foldedInbound(entry, stateWith(folds.map(({ from, to, ...over }, i) => block({ blockId: `b${i + 1}`, effectiveMessageIds: entry.slice(from, to + 1).map((m) => m.id), ...over }))))!;
+    } finally {
+        _setInvariantJudgeForTest(false);
+    }
+}
+/** Everything `folded` leaves in place, with `more` put behind the opening message. */
+const sentWith = (entry: CoreMessage[], folded: FoldedInbound, ...more: CoreMessage[]): CoreMessage[] => [entry[0]!, ...more, ...entry.slice(1).filter((_, i) => !folded.has(i + 1))];
+const losses = (entry: CoreMessage[], folded: FoldedInbound, ...more: CoreMessage[]): string[] =>
+    judgeInboundOutbound(entry, sentWith(entry, folded, ...more), { folded }).violations.map((v) => `${v.kind}@${v.index}: ${/^\d+/.exec(v.detail)?.[0]}`);
+const ONE = "The first part was about the garden. " + "They compared \"early\" and late kinds,\nwhat to sow in März, and 什么时候浇水. ".repeat(8);
+const TWO = "Later on they planned a journey. " + "By train as far as the coast,\nthen on foot. ".repeat(8);
+const rendered = (...summaries: string[]): CoreMessage => say("user", summaries.map((s, i) => `[Compressed conversation section] [b${i + 1}] — topic ${i}\n${s.trim()}`).join("\n\n"));
+/** The compress call as it is sent later: each summary cut short, `nested` when the model wrote the list as a string. */
+const wrote = (id: string, summaries: string[], nested = false, answer = "[Compressed → 1 block(s)]"): CoreMessage[] => {
+    const content = summaries.map((s, i) => ({ startId: `m0000${i}`, endId: `m0001${i}`, summary: `${s.slice(0, 199)}…` }));
+    return [{ ...call(id, "compress"), text: JSON.stringify({ topic: "t", content: nested ? JSON.stringify(content) : content }) }, result(id, answer)];
+};
+
+test("each fold needs a summary of its own, in a message or in the call that wrote it", () => {
+    const entry = talk(20);
+    const folded = hiddenIn(entry, [{ from: 2, to: 9, summary: ONE, compressCallId: "fold_1" }, { from: 20, to: 29, summary: TWO, compressCallId: "fold_2" }]);
+    const failed = wrote("fold_3", [ONE, TWO], false, "[Compression FAILED — nothing was folded]");
+    const [first, second] = ["mid-history-drop@2: 8", "mid-history-drop@20: 10"];
+    for (const standIns of [
+        [rendered(ONE), rendered(TWO)], [rendered(ONE, TWO)], [rendered(TWO, ONE)],
+        [...wrote("fold_1", [ONE]), ...wrote("fold_2", [TWO])], [...wrote("fold_1", [ONE], true), rendered(TWO)],
+        [...wrote("renamed_by_the_host", [ONE, TWO])], [...failed, rendered(ONE, TWO)],
+    ]) assert.deepEqual(losses(entry, folded, ...standIns), []);
+    for (const only of [[rendered(TWO)], wrote("fold_2", [TWO]), wrote("fold_2", [TWO], true), [rendered(TWO), ...failed]]) assert.deepEqual(losses(entry, folded, ...only), [first]);
+    for (const only of [[rendered(ONE)], wrote("fold_1", [ONE]), [...failed, rendered(ONE)]]) assert.deepEqual(losses(entry, folded, ...only), [second]);
+    for (const none of [[], failed]) assert.deepEqual(losses(entry, folded, ...none), [first, second]);
+});
+
+test("where folds lie in one another the outer summary is enough", () => {
+    const entry = talk(20);
+    const outer = { from: 2, to: 29, summary: TWO };
+    const taken = hiddenIn(entry, [{ from: 2, to: 9, summary: ONE, active: false }, outer]);
+    assert.deepEqual(losses(entry, taken, rendered(TWO)), []);
+    assert.deepEqual(losses(entry, taken, rendered(ONE)), ["mid-history-drop@2: 28"], "the summary of a fold that is no more speaks for nothing");
+    const both = hiddenIn(entry, [{ from: 2, to: 9, summary: ONE }, outer]);
+    assert.deepEqual(losses(entry, both, rendered(ONE, TWO)), []);
+    assert.deepEqual(losses(entry, both, rendered(TWO)), []);
+    assert.deepEqual(losses(entry, both, rendered(ONE)), ["mid-history-drop@10: 20"], "the inner one speaks for its own part only");
+});
+
+test("a fold whose summary cannot be recognised is no reason for an alarm", () => {
+    const entry = talk(20);
+    const other = { from: 20, to: 29, summary: TWO, compressCallId: "fold_2" };
+    const empty = hiddenIn(entry, [{ from: 2, to: 9, summary: " \n" }, other]);
+    assert.deepEqual(losses(entry, empty, rendered(TWO)), []);
+    assert.deepEqual(losses(entry, empty), ["mid-history-drop@2: 8", "mid-history-drop@20: 10"], "nothing at all is still a loss");
+
+    // Reworded after the call, which still has the first wording.
+    const reworded = hiddenIn(entry, [{ from: 2, to: 9, summary: `Corrected: ${ONE}`, compressCallId: "fold_1" }, other]);
+    assert.deepEqual(losses(entry, reworded, ...wrote("fold_1", ["In other words."]), rendered(TWO)), []);
+    assert.deepEqual(losses(entry, reworded, ...wrote("fold_9", ["In other words."]), rendered(TWO)), ["mid-history-drop@2: 8"]);
+
+    // The host did not tell the call's id: it is known by the range it names.
+    const unnamed = hiddenIn(entry, [{ from: 2, to: 9, summary: `Corrected: ${ONE}`, compressCallId: "plugin_1_b1", startRef: "m00000", endRef: "m00010" }, other]);
+    assert.deepEqual(losses(entry, unnamed, ...wrote("fold_9", ["In other words."]), rendered(TWO)), []);
+    assert.deepEqual(losses(entry, unnamed, ...wrote("fold_9", ["In other words."]).map((m) => ({ ...m, text: m.text!.replace("m00010", "m00012") })), rendered(TWO)), ["mid-history-drop@2: 8"]);
+});
+
+test("folds of one call, and summaries that start alike, are told apart", () => {
+    const entry = talk(20);
+    const together = (first: string): FoldedInbound => hiddenIn(entry, [{ from: 2, to: 9, summary: first, compressCallId: "fold_1" }, { from: 20, to: 29, summary: TWO, compressCallId: "fold_1" }]);
+    assert.deepEqual(losses(entry, together(ONE), ...wrote("fold_1", [ONE, TWO])), []);
+    assert.deepEqual(losses(entry, together(`Corrected: ${ONE}`), ...wrote("fold_1", [ONE, TWO])), []);
+    assert.deepEqual(losses(entry, together(ONE), ...wrote("fold_1", [TWO])), ["mid-history-drop@2: 8"], "the call lost one of its entries");
+
+    const alike = hiddenIn(entry, [{ from: 2, to: 9, summary: `${ONE} Part one.` }, { from: 20, to: 29, summary: `${ONE} Part two.` }]);
+    assert.deepEqual(losses(entry, alike, rendered(`${ONE} Part one.`), rendered(`${ONE} Part two.`)), []);
+    assert.deepEqual(losses(entry, alike, rendered(`${ONE} Part two.`)), ["mid-history-drop@2: 8"]);
+});
+
 test("a fold whose summary rides in the compress call is not a loss; a loss on either side of it is", () => {
     const entry = [...talk(10), call("fold_1", "compress"), result("fold_1", "[Compressed m00003–m00010 → 1 block(s)]"), ...talk(3)];
     const folded = range(2, 9);
@@ -107,6 +186,12 @@ test("what a strict wire makes us write is explained, only where it belongs", ()
     for (const gone of [go, ra, wedged, ok, never, done, really]) assert.notDeepEqual(kinds(entry, sent.filter((m) => m !== gone), new Set()), [], `lost ${gone!.text}`);
     assert.notDeepEqual(kinds(entry, sent.map((m) => (m === ra ? { ...m, text: "[tool result unavailable]" } : m)), new Set()), [], "a result that was there");
     assert.notDeepEqual(kinds(entry, [go!, a!, wedged!, ok!, ra!, b!, ...sent.slice(6)], new Set()), [], "a result behind a message it preceded");
+
+    // A result with nothing in it and no call goes out as a placeholder.
+    const empty = [say("user", "go"), say("assistant", "ok"), result("lost", ""), say("assistant", "done")];
+    const placeholder = say("user", "[tool result unavailable]");
+    assert.deepEqual(kinds(empty, [empty[0]!, empty[1]!, placeholder, empty[3]!], new Set()), []);
+    assert.deepEqual(kinds(empty, [empty[0]!, say("user", ""), empty[1]!, placeholder, empty[3]!], new Set()), ["mid-insertion@1"], "an empty message nobody wrote");
 });
 
 test("two texts of one speaker that a fold leaves side by side may travel as one message", () => {
@@ -119,6 +204,12 @@ test("two texts of one speaker that a fold leaves side by side may travel as one
     for (const [a, b] of [["answer 1", "answer 33"], ["answer 1", ""], ["answer 3", "answer 1"], ["", "answer 3"]]) {
         assert.notDeepEqual(kinds(entry, join(a!, b!), folded).filter((k) => k.startsWith("mid")), [], `${a} + ${b}`);
     }
+
+    // An empty message can be in a join, but one text alone is none: there the empty one was lost.
+    const [first, second] = [say("user", "one"), say("user", "two")];
+    const around = (...msgs: CoreMessage[]): CoreMessage[] => [entry[0]!, entry[1]!, ...msgs, entry[3]!];
+    assert.deepEqual(kinds(around(first, say("user", ""), second), around(say("user", "one\n\ntwo")), new Set()), []);
+    assert.deepEqual(kinds(around(say("user", ""), first), around(first), new Set()), ["mid-history-drop@2"]);
 });
 
 test("a checkpoint the host wrote is one of its messages, a summary of ours it echoes is not", () => {
