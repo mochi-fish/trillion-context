@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
-import { defaultConfig, createInitialState, defaultCountTokens } from "acp-kernel";
+import { defaultConfig, defaultCountTokens } from "acp-kernel";
 import { startServer, isSideRequest, outputBudgetField, restoreOutputBudget, sideRequestGuard, resolveKnownOutputCeiling, _resetNoOutputCeilingWarningsForTest, _resetDshMidBandWarningsForTest, OUTPUT_RESTORE_ABSOLUTE_FLOOR } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { recordPluginRuntimeInfo, _resetPluginStateForTest } from "../src/plugin.ts";
@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
-import { getSession, peekSession, _resetSessionsForTest } from "../src/session.ts";
+import { createSession, getSession, peekSession, _resetSessionsForTest } from "../src/session.ts";
 import { rmrf } from "./tmp-rm.ts";
 
 // #388: side requests (title-gen / small utility calls) share the main session
@@ -810,7 +810,7 @@ test("e2e: anthropic side request (title-gen) leaves main session kernel state u
 
         const s1 = getSession(SESSION);
         assert.ok(s1, "session exists after the main request");
-        assert.notEqual(JSON.stringify(s1.state), JSON.stringify(createInitialState()), "main request must mutate kernel state");
+        assert.notEqual(JSON.stringify(s1.state), JSON.stringify(createSession("untouched").state), "main request must mutate kernel state");
         assert.ok(Object.keys(s1.state.messageRefs.byRaw).length > 0, "refs assigned to the main messages");
         assert.equal(s1.stats.lastInputTokens, MAIN_INPUT_TOKENS, "main request usage captured as the nudge baseline");
         assert.ok(s1.lastMessages && s1.lastMessages.length > 0, "message snapshot set to the main request view");
@@ -1034,7 +1034,7 @@ test("e2e: oversized side request is blocked locally (413), never reaches the up
 
         const s = getSession(SESSION);
         assert.ok(s, "session row exists (created before the gate)");
-        assert.equal(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state untouched by side requests (blocked or not)");
+        assert.equal(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state untouched by side requests (blocked or not)");
         assert.equal(s.stats.requests, 0, "side requests do not count as main requests");
     } finally {
         await closeRig(rig);
@@ -1070,7 +1070,7 @@ test("e2e: overflow 400 on a side request arms the stated window; next one is bl
         const j = (await r2.json()) as { error: { code: string } };
         assert.equal(j.error.code, "side_request_payload_too_large");
         assert.equal(rig.upstreamHits, 1, "second oversized side request must NOT reach the upstream again");
-        assert.equal(JSON.stringify(getSession(SESSION).state), JSON.stringify(createInitialState()), "kernel state untouched throughout");
+        assert.equal(JSON.stringify(getSession(SESSION).state), JSON.stringify(createSession("untouched").state), "kernel state untouched throughout");
     } finally {
         await closeRig(rig);
     }

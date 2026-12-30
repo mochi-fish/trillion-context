@@ -30,6 +30,17 @@
 // the judge needs no cross-request state — structurally avoiding the process-
 // local seam pairing's restart blindness (#2773).
 //
+// What the inbound cannot tell is which messages a fold took off the wire. The
+// caller can: prepare hands over the inbound positions the session's folds
+// cover (`folded`, see foldedInbound), taken from the same state that built the
+// request. With it every other message is checked, also behind the first fold,
+// each fold must have its own summary on the exit, and a host's own
+// summary-shaped message (an archive checkpoint) is a message like any other.
+// Without it the judge falls back to reading the exit: the first summary
+// carrier marks the fold and everything after it is unchecked. That reading
+// fails when the summary travels in the compress call that wrote it (#4311) —
+// there is no carrier to find, and every folded message looked dropped.
+//
 // Division of labor (kept separate on purpose): this judge = attribution
 // ("whose fault"); seamLcp (#2131, consecutive outbound-vs-previous-outbound)
 // = miss detection ("money lost"). A client restart/id-change passes I1
@@ -43,16 +54,23 @@
 // Pure: no I/O, no mutation. `judgeInboundOutbound` never throws on well-formed
 // input; the runtime wrapper records events only and never blocks traffic.
 
-import { parseStoredPlaceholder, type CoreMessage } from "acp-kernel";
-import { openaiToCore, anthropicToCore, responsesToCore, googleToCore } from "acp-kernel/wire";
+import { baseIdOf, coveredMessageIds, coveredSeqIntervals, isCovered, isCoveredBySeq, parseStoredPlaceholder, type CompressionState, type CoreMessage } from "acp-kernel";
+import { openaiToCore, anthropicToCore, googleToCore, type TrillionMessage } from "acp-kernel/wire";
 import { log as loggerLog } from "./logger.js";
 import { invariantJudgeEnabled } from "./knobs.js";
 import { normalizeEchoArtifacts } from "./loop/tag-echo-filter.js";
+import { MISSING_RESULT_TEXT } from "./anthropic-tool-pairs.js";
+import { responsesToCoreWithToolImages } from "./responses-tool-output.js";
+import { scrubLoneSurrogates } from "./text-safe.js";
+import { RESPONSES_TURN_SEPARATOR } from "./turn-separator.js";
+import { isNudgeEchoText } from "./marker/anchors.js";
 
 // `<acp tokens="N" type="T">ref</acp>`; angle brackets hex-escaped per KDD#2.
 // An optional leading newline is consumed too — the renderer injects the tag on
 // its own line, so leaving it behind would false-positive every re-tagged turn.
 const RENDER_TAG_RE = /\n?\x3cacp\s[^>]*\x3e[\s\S]*?\x3c\/acp\x3e/g;
+// The note of src/egress-shed.ts.
+const SHED_IMAGE_RE = /\[image: [^\]\n]* omitted for size limit\]/g;
 const CHAIN_TAG_PREFIX = "\x3cbili-chain ";
 const SUMMARY_MARKER = "[Compressed conversation section]";
 // kernel/src/crush.ts CRUSH_KEY — a tool-result decoding to an object with this
@@ -91,6 +109,27 @@ export interface JudgeVerdict {
   renderLane?: boolean;
 }
 
+/** Inbound position → what keeps the message off the wire: a fold, whose
+ *  summary stands in for it, or the absorb tool, whose call stays in the
+ *  history and says it itself. */
+export type FoldedInbound = ReadonlyMap<number, "block" | "absorbed"> & {
+  /** For the positions marked "block": the folds that hide each one. Two folds
+   *  can hide the same message; a block a later fold took over is not named.
+   *  Without it only the lack of any summary shows. */
+  readonly hiddenBy?: ReadonlyMap<number, readonly HidingFold[]>;
+};
+
+/** An active fold and what its summary can be recognised by on the exit. */
+interface HidingFold {
+  summary: string;
+  /** Id of the compress call that wrote it. Absent when no call did. */
+  callId?: string;
+  startRef?: string;
+  endRef?: string;
+}
+
+const UNNAMED_FOLD: HidingFold = { summary: "" };
+
 interface JudgeOptions {
   // Carriers are few per request; a wider gap than this before the next stable
   // match reads as a rewrite, not an injection. Default 4.
@@ -108,6 +147,11 @@ interface JudgeOptions {
   // entry[renderTailStart..] against the outbound; the rendered prefix is exempt
   // from the frozen-prefix requirement. Absent ⇒ legacy full inbound-vs-outbound.
   renderTailStart?: number;
+  // Inbound indexes that folds took off the wire this turn (foldedInbound).
+  // Present — even empty — means the caller knows, so everything else must be
+  // on the exit. Ignored on a render-lane turn, whose baseline is the rendered
+  // view, not the inbound.
+  folded?: FoldedInbound;
 }
 
 function normText(m: CoreMessage): string {
@@ -117,7 +161,10 @@ function normText(m: CoreMessage): string {
   // #1634, dead ref-close #2862 …) so an echo shape one side legitimately
   // removed can never read as a mid-history rewrite. RENDER_TAG_RE stays as
   // a belt for the kernel's canonical render form.
-  return normalizeEchoArtifacts((m.text ?? "").replace(RENDER_TAG_RE, "")).trim();
+  // An image left out for the size limit has a note in its place, and half a
+  // character is sent as U+FFFD (text-safe.ts): neither is a rewrite.
+  const text = (m.text ?? "").replace(RENDER_TAG_RE, "").replace(SHED_IMAGE_RE, "[image]");
+  return normalizeEchoArtifacts(scrubLoneSurrogates(text)).trim();
 }
 
 function isReasoning(m: CoreMessage): boolean {
@@ -173,12 +220,12 @@ function isTruncatedTwin(a: CoreMessage, b: CoreMessage): boolean {
   const bt = b.text ?? "";
   const m = TRUNCATION_LINE_RE.exec(bt);
   if (!m) return false;
-  const at = a.text ?? "";
-  if (!at || at.length <= bt.length) return false;
   const strip = (s: string): string => s.replace(RENDER_TAG_RE, "").trim();
   const pre = strip(bt.slice(0, m.index));
   const post = strip(bt.slice(m.index + m[0].length));
-  const na = strip(at);
+  const na = strip(a.text ?? "");
+  // The clip can save fewer characters than the number tag adds.
+  if (na.length <= strip(bt).length) return false;
   return pre.length > 0 && post.length > 0 && na.startsWith(pre) && na.endsWith(post);
 }
 
@@ -198,7 +245,7 @@ function stableEqual(a: CoreMessage, b: CoreMessage): boolean {
   if (isCrushedToolResult(b)) return true;
   if (a.contentType === "tool-result" && isCcrStoredResult(b)) return true; // #4186 G2
   if (isTruncatedTwin(a, b)) return true; // #4186 G3
-  return normText(a) === normText(b);
+  return a.text === b.text || normText(a) === normText(b);
 }
 
 // Lockstep with isMcpTrillionCompress (src/config.ts, #2970/#3222): canonical bare
@@ -275,6 +322,366 @@ function egressPairingViolations(entry: readonly CoreMessage[], exit: readonly C
   return out;
 }
 
+/** Ids of the compress exchanges in a history. Calls carry the tool's name on
+ *  every wire, results only on some. */
+function compressCallIds(msgs: readonly CoreMessage[]): Set<string> {
+  const ids = new Set<string>();
+  for (const m of msgs) {
+    if (m.contentType === "tool-call" && m.toolCallId && isCompressToolName(m.toolName)) ids.add(m.toolCallId);
+  }
+  return ids;
+}
+
+function isCompressExchange(m: CoreMessage, callIds: ReadonlySet<string>): boolean {
+  if (m.contentType !== "tool-call" && m.contentType !== "tool-result") return false;
+  return isCompressToolName(m.toolName) || (m.toolCallId !== undefined && callIds.has(m.toolCallId));
+}
+
+/** A host setting without content (an effort level). Of two that a fold leaves
+ *  side by side only the last is sent (#5688). */
+function isDirective(m: CoreMessage): boolean {
+  const raw = (m as TrillionMessage).rawAnthropicMessage as { role?: unknown; content?: unknown } | undefined;
+  return raw?.role === "system" && Array.isArray(raw.content) && raw.content.length === 0;
+}
+
+/** A summary or chain checkpoint of ours that the host stored and sends back. */
+function isEchoedCarrier(m: CoreMessage): boolean {
+  if (m.summaryOfBlockId !== undefined || m.id.startsWith("acp_summary")) return true;
+  const t = normText(m);
+  return t.startsWith(CHAIN_TAG_PREFIX) || t.startsWith(SUMMARY_MARKER);
+}
+
+/** Lowest position foldedInbound collected (in ascending order); -1 for none. */
+function firstOf(folded: FoldedInbound): number {
+  for (const i of folded.keys()) return i;
+  return -1;
+}
+
+/** Where a fold leaves two of a speaker's texts next to each other, a wire that
+ *  allows one text per message carries them as one. Returns the inbound indexes
+ *  `x` holds, in full and in order, starting at `i`; empty when it does not.
+ *  One text next to empty messages is no join: those have to be sent themselves. */
+function joinedTexts(entry: readonly CoreMessage[], due: readonly boolean[], i: number, x: CoreMessage): number[] {
+  const held: number[] = [];
+  let worded = 0;
+  let rest = normText(x);
+  for (let at = i; at < entry.length && rest !== ""; at++) {
+    if (!due[at]) continue;
+    const m = entry[at]!;
+    const text = normText(m);
+    if (m.role !== x.role || m.contentType !== x.contentType || x.contentType !== "text" || !rest.startsWith(text)) return [];
+    held.push(at);
+    if (text !== "") worded++;
+    rest = rest.slice(text.length).trimStart();
+  }
+  return rest === "" && worded > 1 ? held : [];
+}
+
+const TOOL_UPDATE_LINE_RE = /^\[tool_(?:addition|removal)\]$/gm;
+
+/** A system message in mid-history is legal only in some places. Where a fold,
+ *  or a strict server, makes its place illegal, it goes out in the user's voice
+ *  with its text blocks intact (healIllegalSystemPositions in the kernel,
+ *  systemToUser). Returns how many messages of the exit, from `at`, carry `e`;
+ *  0 when they do not. */
+function systemCarriedBy(e: CoreMessage, exit: readonly CoreMessage[], at: number): number {
+  if (at < exit.length && stableEqual(e, exit[at]!)) return 1;
+  let rest = normText(e).replace(TOOL_UPDATE_LINE_RE, "").trim();
+  let k = at;
+  for (; k < exit.length && rest !== ""; k++) {
+    const x = exit[k]!;
+    const text = normText(x);
+    if (x.role !== "user" || x.contentType !== "text" || text === "" || !rest.startsWith(text)) return 0;
+    rest = rest.slice(text.length).trimStart();
+  }
+  return rest === "" ? k - at : 0;
+}
+
+/** Text cut down to its letters and digits, so that a summary compares equal in
+ *  a message, in a call's JSON arguments and in JSON inside that JSON. */
+function gist(text: string): string {
+  return text
+    .replace(/\\+u([0-9a-fA-F]{4})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/\\+[bfnrt]/g, "")
+    .replace(/[^\p{L}\p{N}]+/gu, "");
+}
+
+// A call keeps about 200 characters of each summary it wrote
+// (hideConsumedCompressCalls in the kernel); this much of the gist fits in.
+const SUMMARY_HEAD_LETTERS = 100;
+// Our own answers to a compress call that folded nothing.
+const NOTHING_FOLDED_RE = /\[Compression (?:FAILED|REFUSED|no-op)\b/i;
+// plugin.ts PLUGIN_FOLD_CALLID_PREFIX: an id we made up for a fold whose real
+// call id the host did not tell. Its call is known by the range it names.
+const MADE_UP_CALL_ID_PREFIX = "plugin_";
+
+/** The entries of a compress call that carry a summary; undefined when the
+ *  arguments have another shape. */
+function summaryEntries(call: CoreMessage): unknown[] | undefined {
+  const text = call.text ?? "";
+  try {
+    const args = JSON.parse(text.slice(text.indexOf("{"))) as { content?: unknown };
+    const content: unknown = typeof args.content === "string" ? JSON.parse(args.content) : args.content;
+    if (!Array.isArray(content)) return undefined;
+    return content.filter((entry) => typeof (entry as { summary?: unknown } | null)?.summary === "string");
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Tells for each of `folds` whether something on the exit stands in for it: a
+ * rendered summary, or the compress call that wrote it. Where that cannot be
+ * told (a summary without text, or one reworded after the call) the answer is
+ * yes: a wrong alarm on every turn costs more than a miss.
+ */
+function standInsOn(exit: readonly CoreMessage[], folds: ReadonlySet<HidingFold>): (fold: HidingFold) => boolean {
+  const allCalls = exit.filter((m) => m.contentType === "tool-call" && isCompressToolName(m.toolName));
+  const nothingFolded = new Map<string, boolean>(); // ids get reused: every answer has to say so
+  for (const m of exit) {
+    if (m.contentType !== "tool-result" || !m.toolCallId) continue;
+    const says = NOTHING_FOLDED_RE.test((m.text ?? "").replace(RENDER_TAG_RE, "").slice(0, 40));
+    nothingFolded.set(m.toolCallId, says && nothingFolded.get(m.toolCallId) !== false);
+  }
+  const calls = allCalls.filter((m) => nothingFolded.get(m.toolCallId ?? "") !== true);
+  const inCalls = calls.map((m) => gist(m.text ?? ""));
+  const inTexts = exit.filter((m) => isCarrier(m) && !allCalls.includes(m)).map((m) => gist(m.text ?? ""));
+  const headOf = (fold: HidingFold): string => gist(fold.summary.trim().slice(0, 4 * SUMMARY_HEAD_LETTERS)).slice(0, SUMMARY_HEAD_LETTERS);
+  const heads = new Map<string, number>();
+  for (const fold of folds) heads.set(headOf(fold), (heads.get(headOf(fold)) ?? 0) + 1);
+
+  return (fold) => {
+    const head = headOf(fold);
+    if (head === "") return inTexts.length > 0 || calls.length > 0;
+    // Summaries written to one pattern can start alike. A message holds all of
+    // its summary, so there the whole of it tells them apart.
+    const own = heads.get(head) === 1 ? head : gist(fold.summary);
+    if (inTexts.some((text) => text.includes(own)) || inCalls.some((text) => text.includes(head))) return true;
+    if (fold.callId === undefined) return false;
+    if (fold.callId.startsWith(MADE_UP_CALL_ID_PREFIX)) {
+      const { startRef, endRef } = fold;
+      return calls.some(({ text }) => !startRef || !endRef || (text?.includes(startRef) === true && text.includes(endRef)));
+    }
+    // One call can write several folds and lose the entry of one of them.
+    const siblings = [...folds].filter((other) => other.callId === fold.callId).length;
+    return allCalls.some((call) => {
+      if (call.toolCallId !== fold.callId) return false;
+      const entries = summaryEntries(call);
+      return entries === undefined || entries.length >= siblings;
+    });
+  };
+}
+
+interface Alignment {
+  matched: number;
+  total: number;
+  violations: Violation[];
+}
+
+/**
+ * Walk both histories when the caller knows what the folds took away: every
+ * other inbound message must reach the exit, in order and normalized-equal, on
+ * either side of a fold. Loss and reordering are reported where they happen and
+ * the walk picks up again right after, so one bad message is one finding.
+ */
+function alignKnownFolds(entry: readonly CoreMessage[], exit: readonly CoreMessage[], folded: FoldedInbound): Alignment {
+  const violations: Violation[] = [];
+  const entryCompress = compressCallIds(entry);
+  const exitCompress = compressCallIds(exit);
+  // Half of a tool pair is unsendable: once a fold takes one half, or the host
+  // never sent it, the other half leaves too. A pair we broke is I3's finding.
+  const halves = pairingState(entry.filter((_, i) => !folded.has(i)));
+  const due = entry.map((m, i) => {
+    if (folded.has(i) || isReasoning(m) || isCompressExchange(m, entryCompress) || isDirective(m)) return false;
+    if (m.toolCallId && m.contentType === "tool-call" && halves.unansweredCallIds.has(m.toolCallId)) return false;
+    if (m.toolCallId && m.contentType === "tool-result" && halves.unopenedResultIds.has(m.toolCallId)) return false;
+    return !isEchoedCarrier(m);
+  });
+  const orphans = new Set(entry.filter((m, i) => !due[i] && m.contentType === "tool-result" && m.toolCallId && halves.unopenedResultIds.has(m.toolCallId)).map((m) => normText(m) || MISSING_RESULT_TEXT));
+  // What we write into a history to keep a strict wire happy: an answer to a
+  // call that never got one, a user turn between two assistant turns, a result
+  // without its call as plain text (a placeholder when it was empty).
+  const ours = (x: CoreMessage): boolean => {
+    if (isReasoning(x) || isCarrier(x) || isCompressExchange(x, exitCompress)) return true;
+    if (x.contentType === "tool-result") return normText(x) === MISSING_RESULT_TEXT && x.toolCallId !== undefined && halves.unansweredCallIds.has(x.toolCallId);
+    return x.role === "user" && x.contentType === "text" && (normText(x) === RESPONSES_TURN_SEPARATOR || orphans.has(normText(x)));
+  };
+  // Results are sent directly behind their call, in front of whatever the host
+  // has between the two (repairAnthropicToolPairs).
+  const pulledUp = (k: number, after: number): number | undefined => {
+    const id = exit[k]!.toolCallId;
+    if (exit[k]!.contentType !== "tool-result" || id === undefined) return undefined;
+    let call = k - 1;
+    while (call >= 0 && exit[call]!.toolCallId !== undefined && !(exit[call]!.contentType === "tool-call" && exit[call]!.toolCallId === id)) call--;
+    if (call < 0 || exit[call]!.toolCallId !== id) return undefined;
+    const at = entry.findIndex((m, i) => i > after && due[i] === true && m.toolCallId === id && stableEqual(m, exit[k]!));
+    return at < 0 ? undefined : at;
+  };
+
+  // Only a mismatch needs to look further than the next message.
+  const keyOf = (m: CoreMessage): string => `${m.role}\u0000${m.contentType}\u0000${m.contentType === "tool-call" ? m.toolName ?? "" : ""}\u0000${normText(m)}`;
+  const positions = (msgs: readonly CoreMessage[], counts: (i: number) => boolean): Map<string, number[]> => {
+    const out = new Map<string, number[]>();
+    msgs.forEach((m, i) => {
+      if (!counts(i)) return;
+      const key = keyOf(m);
+      const at = out.get(key);
+      if (at) at.push(i);
+      else out.set(key, [i]);
+    });
+    return out;
+  };
+  let dueAt: Map<string, number[]> | undefined;
+  let spareAt: Map<string, number[]> | undefined;
+  let exitAt: Map<string, number[]> | undefined;
+
+  let matched = 0;
+  let total = 0;
+  let j = 0;
+  let last = -1; // inbound index of the last match
+  for (let i = 0; i < entry.length; i++) {
+    if (!due[i]) continue;
+    const e = entry[i]!;
+    total++;
+    let k = j;
+    let carriedBy = 0; // messages of the exit that hold e
+    for (; k < exit.length; k++) {
+      const x = exit[k]!;
+      carriedBy = e.role === "system" ? systemCarriedBy(e, exit, k) : Number(stableEqual(e, x));
+      if (carriedBy > 0) break;
+      if (ours(x)) continue;
+      const answer = pulledUp(k, i);
+      if (answer !== undefined) {
+        due[answer] = false;
+        matched++;
+        total++;
+        j = k + 1;
+        continue;
+      }
+      // What did not have to be sent may still have been, in its place.
+      spareAt ??= positions(entry, (at) => !due[at]);
+      if (!spareAt.get(keyOf(x))?.some((at) => at > last)) break;
+    }
+    if (carriedBy > 0) {
+      matched++;
+      last = i;
+      j = k + carriedBy;
+      continue;
+    }
+    if (k === exit.length) {
+      violations.push({ kind: "mid-history-drop", index: i, detail: `inbound[${i}] ${fp(e)} absent from outbound` });
+      continue;
+    }
+    const x = exit[k]!;
+    const joined = joinedTexts(entry, due, i, x);
+    if (joined.length > 0) {
+      matched += joined.length;
+      total += joined.length - 1;
+      i = last = joined.at(-1)!;
+      j = k + 1;
+      continue;
+    }
+    dueAt ??= positions(entry, (at) => due[at]!);
+    exitAt ??= positions(exit, () => true);
+    // Short messages repeat ("ok"), so a twin further on proves little: when the
+    // histories agree again right after, this one message was replaced.
+    let nextDue = i + 1;
+    while (nextDue < entry.length && !due[nextDue]) nextDue++;
+    let nextExit = k + 1;
+    while (nextExit < exit.length && ours(exit[nextExit]!)) nextExit++;
+    const replaced = nextDue === entry.length || nextExit === exit.length
+      ? nextDue === entry.length && nextExit === exit.length
+      : stableEqual(entry[nextDue]!, exit[nextExit]!);
+    const again = replaced ? undefined : exitAt.get(keyOf(e))?.find((at) => at > k);
+    const xInbound = dueAt.get(keyOf(x));
+    const resume = replaced ? undefined : xInbound?.find((at) => at > i && due[at]);
+    if (resume !== undefined && (again === undefined || resume - i <= again - k)) {
+      let lost = 0;
+      for (let at = i; at < resume; at++) if (due[at]) lost++;
+      violations.push({ kind: "mid-history-drop", index: i, detail: `inbound[${i}] ${fp(e)} absent from outbound${lost > 1 ? ` (${lost} messages in a row)` : ""}` });
+      total += lost - 1;
+      i = resume - 1;
+      j = k;
+    } else if (again !== undefined) {
+      violations.push({ kind: "mid-insertion", index: i, detail: `${xInbound ? "inbound message out of order" : "unexplained outbound element"} before inbound[${i}]: ${fp(x)}` });
+      total--;
+      i--;
+      j = again;
+    } else {
+      const twin = x.role === e.role && x.contentType === e.contentType;
+      violations.push({ kind: twin ? "mid-history-rewrite" : "mid-history-drop", index: i, detail: `inbound[${i}] ${fp(e)} ${twin ? `became ${fp(x)}` : "absent from outbound"}` });
+      j = twin || replaced ? k + 1 : k;
+    }
+  }
+  const hiddenBy = folded.hiddenBy ?? new Map([...folded].filter(([, by]) => by === "block").map(([i]) => [i, [UNNAMED_FOLD]]));
+  // Of the folds that hide a message one has to speak for it: where a fold lies
+  // in another one, the outer summary covers the inner one as well.
+  const folds = new Set([...hiddenBy.values()].flat());
+  const standsIn = standInsOn(exit, folds);
+  const missing = new Set([...folds].filter((fold) => !standsIn(fold)));
+  const losses = new Map<HidingFold, { index: number; count: number }>();
+  for (const [index, by] of missing.size > 0 ? hiddenBy : []) {
+    if (!by.every((fold) => missing.has(fold))) continue;
+    const loss = losses.get(by.at(-1)!);
+    if (loss) loss.count++;
+    else losses.set(by.at(-1)!, { index, count: 1 });
+  }
+  for (const { index, count } of losses.values()) {
+    violations.push({ kind: "mid-history-drop", index, detail: `${count} folded message(s) left the wire and no summary stands in for them` });
+  }
+  return { matched, total, violations };
+}
+
+/**
+ * The inbound positions this session's folds keep off the wire: what prune and
+ * the absorb view remove, read from the state they work with. Take it in the
+ * same turn that builds the request — a later compress would name messages this
+ * request still carries. Undefined when the judge is off.
+ */
+export function foldedInbound(msgs: readonly CoreMessage[], state: CompressionState): FoldedInbound | undefined {
+  if (!armed()) return undefined;
+  const foldsOf = new Map<string, HidingFold[]>(); // by message id
+  const spans: { fold: HidingFold; intervals: ReturnType<typeof coveredSeqIntervals> }[] = [];
+  for (const block of state.blocks) {
+    if (!block.active) continue;
+    const alone = { ...state, blocks: [block] };
+    const fold: HidingFold = { summary: block.summary ?? "", callId: block.compressCallId, startRef: block.startRef, endRef: block.endRef };
+    const only = [fold];
+    for (const id of new Set([...coveredMessageIds(alone)].map(baseIdOf))) {
+      const others = foldsOf.get(id);
+      foldsOf.set(id, others ? [...others, fold] : only);
+    }
+    const intervals = coveredSeqIntervals(alone);
+    if (intervals.length > 0) spans.push({ fold, intervals });
+  }
+  const absorbed = new Set<string>();
+  for (const { callMessageId, resultMessageId } of state.absorbed ?? []) {
+    if (callMessageId) absorbed.add(baseIdOf(callMessageId));
+    if (resultMessageId) absorbed.add(baseIdOf(resultMessageId));
+  }
+  const hiddenBy = new Map<number, readonly HidingFold[]>();
+  const out = Object.assign(new Map<number, "block" | "absorbed">(), { hiddenBy });
+  if (foldsOf.size === 0 && spans.length === 0 && absorbed.size === 0) return out;
+  // The opening user message is sent even when a fold covers it (#3642: all of
+  // its parts).
+  const opening = msgs.findIndex((m) => m.role === "user");
+  const openingWire = opening < 0 ? undefined : wireIndexOf(msgs[opening]!);
+  msgs.forEach((m, i) => {
+    if (i === opening || (m.role === "user" && openingWire !== undefined && wireIndexOf(m) === openingWire)) return;
+    let by = foldsOf.get(baseIdOf(m.id)) ?? [];
+    for (const { fold, intervals } of spans) {
+      if (isCoveredBySeq(m.ledgerSeq, intervals) && !by.includes(fold)) by = [...by, fold];
+    }
+    if (by.length > 0) {
+      out.set(i, "block");
+      hiddenBy.set(i, by);
+    } else if (isCovered(m.id, absorbed)) out.set(i, "absorbed");
+  });
+  return out;
+}
+
+const wireIndexOf = (m: CoreMessage): number | undefined => (m as TrillionMessage).wireIndex;
+
 /**
  * Reconcile one request's inbound core against its outbound core. Returns a
  * structured verdict; never throws on well-formed input. On a corrupted stream
@@ -294,8 +701,6 @@ export function judgeInboundOutbound(
   // The fold point is the first summary carrier; everything before it is the
   // frozen prefix (must match), everything from it on is the fold/tail (free).
   const sumIdx = exit.findIndex(isSummaryCarrier);
-  const folded = sumIdx !== -1;
-  const freezeEnd = folded ? sumIdx : exit.length;
   let foldStart = -1;
 
   // #4241 render-lane tail-fidelity: when THIS turn's outbound prefix was
@@ -309,9 +714,17 @@ export function judgeInboundOutbound(
   // shadow's job (outbound-vs-previous-outbound), not this inbound-vs-outbound.
   const rts = opts.renderTailStart;
   const renderLane = typeof rts === "number" && Number.isFinite(rts) && rts >= 0;
+  const known = renderLane ? undefined : opts.folded;
+  const folded = known !== undefined ? known.size > 0 : sumIdx !== -1;
+  const freezeEnd = folded ? sumIdx : exit.length;
 
   let j = 0;
-  if (renderLane) {
+  if (known !== undefined) {
+    const aligned = alignKnownFolds(entry, exit, known);
+    ({ matched, total } = aligned);
+    violations.push(...aligned.violations);
+    foldStart = firstOf(known);
+  } else if (renderLane) {
     let located = false; // have we matched at least one tail message yet?
     for (let i = rts!; i < entry.length; i++) {
       const e = entry[i];
@@ -402,8 +815,10 @@ export function judgeInboundOutbound(
 
     // Carrier pinning (I2): a non-carrier element sitting before the fold carrier
     // that exceeds the matched frozen prefix means the anchor drifted.
-    if (folded && sumIdx > matched) {
-      for (let k = matched; k < sumIdx; k++) {
+    // Counted from where the walk stopped: `matched` leaves out the reasoning it
+    // passed, and pointed at elements that had matched.
+    if (folded) {
+      for (let k = j; k < sumIdx; k++) {
         const x = exit[k];
         if (!isCarrier(x) && !isReasoning(x)) {
           violations.push({ kind: "carrier-drift", index: -1, detail: `element before fold carrier at outbound[${k}]: ${fp(x)}` });
@@ -416,13 +831,17 @@ export function judgeInboundOutbound(
   // The named exemptions are COUNT-BOUNDED (#3842): the ledger is the whole
   // outbound exempt volume (carriers + policy reasoning drops + crush
   // envelopes), independent of matching — a defect mass-producing exempt-
-  // looking elements surfaces even when every stable message matched.
+  // looking elements surfaces even when every stable message matched. What the
+  // client sent itself is not something we produced: a long thinking session
+  // resends hundreds of reasoning items every turn.
   const carrierExempt = exit.filter(isCarrier).length;
   const reasoningExempt = exit.filter(isReasoning).length;
   const crushExempt = exit.filter(isCrushedToolResult).length;
   const ccrExempt = exit.filter(isCcrStoredResult).length;
   const truncateExempt = exit.filter(isTruncationExit).length;
-  const exemptTotal = carrierExempt + reasoningExempt + crushExempt + ccrExempt + truncateExempt;
+  const produced = (now: number, is: (m: CoreMessage) => boolean): number => (now === 0 ? 0 : Math.max(0, now - entry.filter(is).length));
+  const exemptTotal = produced(carrierExempt, isCarrier) + produced(reasoningExempt, isReasoning) + produced(crushExempt, isCrushedToolResult)
+    + produced(ccrExempt, isCcrStoredResult) + produced(truncateExempt, isTruncationExit);
   if (exemptTotal > maxExempt) {
     violations.push({
       kind: "exemption-overflow",
@@ -473,6 +892,8 @@ interface InvariantJudgeInput {
    *  the first client index of the live tail; the judge then validates only that
    *  suffix against the outbound (the rendered prefix is exempt). Absent ⇒ legacy. */
   renderTailStart?: number;
+  /** foldedInbound of the turn that built this body. */
+  folded?: FoldedInbound;
 }
 
 // Re-parse the ACTUAL outbound body through its own wire codec so the exit side
@@ -492,8 +913,12 @@ function parseExitCores(body: string | Buffer | undefined, protocol: string | un
     switch (protocol) {
       case "openai": return (reasoningAliases !== undefined ? openaiToCore(value as Parameters<typeof openaiToCore>[0], { reasoningAliases }) : openaiToCore(value as Parameters<typeof openaiToCore>[0])).msgs;
       case "anthropic": return anthropicToCore(value as Parameters<typeof anthropicToCore>[0]).msgs;
-      case "responses": return responsesToCore(value as Parameters<typeof responsesToCore>[0]).msgs;
-      case "google": return googleToCore(value as Parameters<typeof googleToCore>[0]).msgs;
+      case "responses": return responsesToCoreWithToolImages(value as Parameters<typeof responsesToCoreWithToolImages>[0]).msgs;
+      case "google": {
+        // A CloudCode loop round goes out in its envelope (#3280).
+        const { contents, request } = (value ?? {}) as { contents?: unknown; request?: unknown };
+        return googleToCore((contents === undefined && request ? request : value) as Parameters<typeof googleToCore>[0]).msgs;
+      }
       default: return null;
     }
   } catch { return null; }
@@ -560,7 +985,7 @@ function runInvariantJudge(input: InvariantJudgeInput): void {
     const exitCores0 = parseExitCores(input.body, input.protocol, input.parsed, input.openaiReasoningAliases);
     if (!exitCores0) return; // unparseable/unknown wire → skip, never false-positive
     const exitCores = fault ? fault([...exitCores0]) : exitCores0;
-    const v = judgeInboundOutbound(entry, exitCores, { renderTailStart: input.renderTailStart });
+    const v = judgeInboundOutbound(entry, exitCores, { renderTailStart: input.renderTailStart, folded: input.folded });
     // Every judged request reports its verdict (ok or not): consumers must be
     // able to see folded-but-clean traffic too, not just violations — that is
     // how the live I2 path proves a real fold stayed green (#3842).
@@ -585,7 +1010,8 @@ export function maybeJudgeContinuity(
 ): void {
   if (!armed() || !prev) return;
   try {
-    const entry = parseExitCores(prev, protocol);
+    // The nudge at the end of a request is ours and meant for that one only.
+    const entry = parseExitCores(prev, protocol)?.filter((m) => m.role !== "user" || !isNudgeEchoText(m.text ?? ""));
     const exitCores0 = parseExitCores(body, protocol);
     if (!entry || !exitCores0) return;
     const exitCores = fault ? fault([...exitCores0]) : exitCores0;

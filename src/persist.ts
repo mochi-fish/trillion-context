@@ -3,7 +3,8 @@ import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, rea
 import { readdir, readFile, rm } from "node:fs/promises";
 import * as path from "node:path";
 const { join } = path;
-import { MediaCompanion, joinRecordMedia, mediaCompanionFor, recordMediaRefs, splitRecordMedia } from "./media-companion.js";
+import { MEDIA_COMPANION_SUFFIX, MediaCompanion, companionFor, joinRecordMedia, mediaCompanionFor, recordMediaRefs, splitRecordMedia } from "./media-companion.js";
+import { BLOCK_COMPANION_SUFFIX, joinRecordBlocks, nameOriginals, openBlockRefs, splitRecordBlocks, takeBlockRefs, type BlockRef, type NamedOriginals } from "./block-companion.js";
 import { StateStore, flatFileNameFor, type PersistedEnvelope, type StateStoreCodec } from "acp-kernel/persist";
 import type { TrillionMessage } from "acp-kernel/wire";
 import { sessionsDir } from "./paths.js";
@@ -35,7 +36,7 @@ import { markDirty } from "./session.js";
 import { validCostUsd } from "./billing.js";
 import { mergeState } from "./state-hydration.js";
 import { restampRefsToLedger, restampContentStore } from "acp-kernel";
-import { LazyBlockContents, isDroppedContentStore, isDroppedMetadata, lazyContentStore, lazyMetadata, peekSession, sessionWeight } from "./session.js";
+import { LazyBlockContents, blockContentSnapshot, isDroppedContentStore, isDroppedMetadata, lazyContentStore, lazyMetadata, peekSession, sessionWeight } from "./session.js";
 import type { Session, BlockContent, BlockView } from "./session.js";
 import { orphanContents, resolveStorageMode, UnifiedShadow, hadIntegrityQuickCheckFailure, type StorageMode } from "./storage/shadow.js";
 import { noteColdLoad } from "./attach-heartbeat.js";
@@ -44,7 +45,7 @@ import { toLegacyLike, type LegacySessionLike } from "./storage/ingest.js";
 import { sha256Hex, type CheckpointRow, type MessageRefContentRow } from "./storage/store.js";
 import { contentStoreOf } from "./store.js";
 import type { WireProtocol } from "./util.js";
-import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBRATION_CLAMP_MIN, CALIBRATION_SAMPLE_MAX, CALIBRATION_SAMPLE_MIN, CALIBRATION_SAMPLE_WINDOW } from "./cache-ledger.js";
+import { currentContextObservation, CALIBRATION_CLAMP_MAX, CALIBRATION_CLAMP_MIN, CALIBRATION_SAMPLE_MAX, CALIBRATION_SAMPLE_MIN, CALIBRATION_SAMPLE_WINDOW } from "./cache-ledger.js";
 
 /**
  * On-disk persistence for proxy sessions.
@@ -95,7 +96,9 @@ import { currentContextObservation, canonicalJson, CALIBRATION_CLAMP_MAX, CALIBR
  *
  * IMAGES: payloads of 2 KB and up live once in `<name>.media.jsonl` beside the
  * envelope, which refers to them by hash (src/media-companion.ts, issue 26).
- * Copy or move the two together. Envelopes with inline images keep loading.
+ * The originals of folded blocks do the same in `<name>.blocks.jsonl`
+ * (src/block-companion.ts). Copy or move the files together. Envelopes with
+ * inline images or originals keep loading and convert on their next save.
  *
  * KNOWN LIMITATIONS:
  *  - No fsync of temp file or directory entry — a power loss can lose the
@@ -247,7 +250,9 @@ interface PersistedSession {
     lastInputTokens?: number;
     contextTokens?: number;
     state: CompressionState;
-    /** blockContents serialized as a plain record (Maps do not survive JSON). */
+    /** blockContents serialized as a plain record (Maps do not survive JSON).
+     *  On disk a block whose content went to the `.blocks.jsonl` companion has
+     *  an empty entry here and a reference in metadata (src/block-companion.ts). */
     blockContents: Record<string, BlockContent>;
     /** Latest folded-view conversation snapshot (v3+): prune() rendered
      *  summaries in place of folded ranges, then truncated to the newest
@@ -488,7 +493,11 @@ export class SessionStore {
     }
     private readonly codec?: StateStoreCodec;
     private readonly readCodec: StateStoreCodec;
-    private readonly mediaCompanion: MediaCompanion;
+    private readonly companions: MediaCompanion;
+    /** The originals each session's envelopes have named, so a save can keep
+     *  naming the ones it did not find (openBlockRefs). */
+    private readonly namedOriginals = new Map<string, NamedOriginals>();
+    private readonly reportedMissing = new Map<string, string>();
     private boundedReads = false;
     private diskFiles: string[] = [];
     /** #3931 step 3: loadEnvelope lazily seeds the disk index on first use
@@ -620,7 +629,7 @@ export class SessionStore {
         this.codec = createStorageCodec({ key, compress: persistZstdEnabled() });
         // Read historical compression without changing the opt-in write policy.
         this.readCodec = this.codec ?? createStorageCodec({ compress: true })!;
-        this.mediaCompanion = new MediaCompanion(this.codec, this.readCodec);
+        this.companions = new MediaCompanion(this.codec, this.readCodec);
         if (key) {
             baseLog("info", "[persist] session-file encryption enabled (AES-256-GCM)");
         } else if (this.codec) {
@@ -723,10 +732,10 @@ export class SessionStore {
             // before the kernel extraction (and every v1/v2 file before it).
             legacy: (parsed) => (isValidRecord(parsed) ? { id: parsed.id, payload: parsed, version: parsed.version, savedAt: parsed.savedAt } : null),
             // The kernel hands every record it reads to validate first, so this
-            // is also where its images come back from the companion file.
+            // is also where it is put together with its companion files.
             validate: (envelope) => {
                 if (!isValidRecord(envelope.payload)) return false;
-                this.joinMedia(envelope.payload);
+                this.joinCompanions(envelope.payload);
                 return true;
             },
             // #2298: CCR content-store envelopes (#1097) co-reside in the SAME
@@ -739,40 +748,126 @@ export class SessionStore {
         });
     }
 
-    private mediaFileOf(record: PersistedSession): string {
-        return mediaCompanionFor(path.join(this.sessionsDir, relPathFor(record.id, record.meta?.protocol ?? record.protocol, record.meta?.upstreamOrigin ?? record.upstreamOrigin)));
+    /** Where a record's envelope lives by its own id and route. */
+    private canonicalFileOf(record: PersistedSession): string {
+        return path.join(this.sessionsDir, relPathFor(record.id, record.meta?.protocol ?? record.protocol, record.meta?.upstreamOrigin ?? record.upstreamOrigin));
     }
 
-    /** Wrap a record builder for the kernel store: images go to the companion
-     *  file once, the envelope keeps references. If the companion cannot be
-     *  written the images stay inline, so the envelope is always complete. */
+    /** Wrap a record builder for the kernel store: images and the originals of
+     *  folded blocks go to their companion files once, the envelope keeps
+     *  references. What cannot be written there stays inline, so the envelope
+     *  and its companions are always complete together. An original this session
+     *  could not read stays named: dropping the reference would lose the text
+     *  for good because of a lock or a file copied too late. */
     private forDisk(build: () => PersistedSession): () => PersistedSession {
         return () => {
             const record = build();
-            const { record: slim, media } = splitRecordMedia(record);
-            if (media.size === 0) return record;
-            try {
-                this.mediaCompanion.store(this.mediaFileOf(record), media);
-                return slim;
-            } catch (err) {
-                this.log("warn", `[persist] image file for ${record.id} not written, keeping the images inside the session file: ${errText(err)}`);
-                return record;
-            }
+            const file = this.canonicalFileOf(record);
+            const aside = (from: PersistedSession, slim: PersistedSession, payloads: Map<string, string>, target: string, what: string, alsoNamed: string[] = []): PersistedSession => {
+                try {
+                    // Without payloads too: older ones may still need encrypting.
+                    this.companions.store(target, payloads, alsoNamed);
+                    return slim;
+                } catch (err) {
+                    this.log("warn", `[persist] ${path.basename(target)} for ${record.id} not written, ${payloads.size === 0 ? "leaving it as it is" : `keeping the ${what} inside the session file`}: ${errText(err)}`);
+                    return from;
+                }
+            };
+            const open = this.openOriginals(record, record.blockContents);
+            const blocks = splitRecordBlocks(record, open);
+            const withoutBlocks = aside(blocks.whole, blocks.record, blocks.texts, companionFor(file, BLOCK_COMPANION_SUFFIX), "originals of folded blocks", [...open.values()].map((ref) => ref.h));
+            const media = splitRecordMedia(withoutBlocks);
+            return aside(withoutBlocks, media.record, media.media, mediaCompanionFor(file), "images");
         };
     }
 
     /** Undo forDisk on a record just parsed from `file` (default: the record's
-     *  own canonical path). No-op for records without references. Returns the
-     *  length of the text put back, for the decoded-size budgets (#2803). */
+     *  own canonical path). No-op for records without references. Images come
+     *  back now, originals when something first reads `blockContents`. Returns
+     *  the length of the text outside the envelope, for the decoded-size
+     *  budgets (#2803). */
+    private joinCompanions(record: PersistedSession, file?: string): number {
+        let chars = this.joinMedia(record, file);
+        const refs = joinRecordBlocks(record, (wanted) => this.readBlockOriginals(record, wanted, file));
+        if (refs.size > 0) {
+            const named: NamedOriginals = this.namedOriginals.get(record.id) ?? new Map();
+            nameOriginals(named, record, refs);
+            this.namedOriginals.set(record.id, named);
+        }
+        for (const { n } of refs.values()) chars += n;
+        return chars;
+    }
+
+    /** For a session whose files are deleted. */
+    forgetOriginals(id: string): void {
+        this.namedOriginals.delete(id);
+        this.reportedMissing.delete(id);
+    }
+
+    private openOriginals(record: PersistedSession, contents: Record<string, BlockContent>): Map<string, BlockRef> {
+        const named = this.namedOriginals.get(record.id);
+        return named ? openBlockRefs(record.state, contents, named) : new Map();
+    }
+
+    /** The index can lack an original the companion has: it was rebuilt from
+     *  this envelope by an older build, which cannot read the companion. */
+    private withCompanionOriginals(record: PersistedSession, contents: Record<string, BlockContent>): Record<string, BlockContent> {
+        const open = this.openOriginals(record, contents);
+        return open.size === 0 ? contents : { ...contents, ...Object.fromEntries(this.readBlockOriginals(record, open)) };
+    }
+
+    /** The files that may hold a record's payloads, best first. A copy moved
+     *  without its companion (e.g. into the cold tree) can still use the one at
+     *  the canonical path. */
+    private companionCandidates(record: PersistedSession, file: string | undefined, suffix: string): Set<string> {
+        return new Set([...(file ? [companionFor(file, suffix)] : []), companionFor(this.canonicalFileOf(record), suffix)]);
+    }
+
+    private readBlockOriginals(record: PersistedSession, refs: ReadonlyMap<string, { h: string }>, file?: string): Map<string, BlockContent> {
+        const out = new Map<string, BlockContent>();
+        let unreadable = "";
+        for (const companion of this.companionCandidates(record, file, BLOCK_COMPANION_SUFFIX)) {
+            if (out.size === refs.size) break;
+            let texts: Map<string, string>;
+            try {
+                texts = this.companions.read(companion);
+            } catch (err) {
+                // One session's file must not keep the others from loading.
+                unreadable = ` (${errText(err)})`;
+                continue;
+            }
+            for (const [id, { h }] of refs) {
+                const text = texts.get(h);
+                if (text !== undefined && !out.has(id)) out.set(id, JSON.parse(text) as BlockContent);
+            }
+        }
+        if (out.size === refs.size) return out;
+        // The unified index holds the same text. Its stand-in for a block that
+        // never had any (completeBlockContents) is not an original.
+        const lost = [...refs.keys()].filter((id) => !out.has(id));
+        const indexed = new Map(this.shadow?.getBlockContents(record.id) ?? []);
+        const summaries = new Map(record.state.blocks.map((b) => [b.blockId, b]));
+        for (const id of lost) {
+            const content = blockContentSnapshot(indexed, summaries.get(id) ?? { blockId: id });
+            if (content) out.set(id, content);
+        }
+        const gone = lost.filter((id) => !out.has(id));
+        // Every save asks again for what is still missing; saying so once will do.
+        const report = `${lost.join()} ${gone.join()}`;
+        if (this.reportedMissing.get(record.id) === report) return out;
+        this.reportedMissing.set(record.id, report);
+        this.log("warn", `[persist] ${record.id}: the original text of ${lost.length} folded block(s) is not next to the session file${unreadable}; ${lost.length - gone.length} read from the index instead${gone.length > 0 ? `, not found: ${gone.join(", ")} (their summaries are unaffected)` : ""}`);
+        return out;
+    }
+
+    /** Put the images back; returns the length of what was put back. */
     private joinMedia(record: PersistedSession, file?: string): number {
         const refs = recordMediaRefs(record);
         if (refs.length === 0) return 0;
         const media = new Map<string, string>();
-        // A copy moved without its companion (e.g. into the cold tree) can
-        // still use the one at the canonical path.
-        for (const companion of new Set([...(file ? [mediaCompanionFor(file)] : []), this.mediaFileOf(record)])) {
+        for (const companion of this.companionCandidates(record, file, MEDIA_COMPANION_SUFFIX)) {
             if (refs.every((h) => media.has(h))) break;
-            for (const [hash, bytes] of this.mediaCompanion.read(companion)) media.set(hash, bytes);
+            for (const [hash, bytes] of this.companions.read(companion)) media.set(hash, bytes);
         }
         const missing = joinRecordMedia(record, media);
         if (missing.length > 0) this.log("warn", `[persist] ${record.id}: ${missing.length} of ${refs.length} saved image(s) not found next to the session file; those messages keep their text only`);
@@ -1307,7 +1402,7 @@ export class SessionStore {
         }
         if (raw && typeof raw === "object" && "payload" in raw && "id" in raw && raw.id !== id) return null;
         if (payload.id !== id) return null;
-        this.joinMedia(payload, file);
+        this.joinCompanions(payload, file);
         this.preoomPending.delete(file);
         return { id, payload, version: payload.version, savedAt: payload.savedAt };
     }
@@ -1409,7 +1504,11 @@ export class SessionStore {
                 this.shadow.importRecord(payload);
             }
             const view = this.shadow.viewFor(id);
-            if (view) return buildSession(viewToRecord(view));
+            if (view) {
+                const record = viewToRecord(view);
+                record.blockContents = this.withCompanionOriginals(record, record.blockContents);
+                return buildSession(record);
+            }
         }
         return buildSession(payload);
     }
@@ -1586,15 +1685,18 @@ export class SessionStore {
     }
 
     private async removeSessionFiles(id: string, meta?: { protocol?: string; upstreamOrigin?: string }): Promise<void> {
+        this.forgetOriginals(id);
         for (const rel of await this.findSessionFiles(id, meta)) {
             await rm(path.join(this.sessionsDir, rel), { force: true }).catch(() => {});
             if (rel.endsWith(".json") && !rel.endsWith(".fb.json")) {
                 await rm(path.join(this.sessionsDir, `${rel.slice(0, -".json".length)}.content-store.json`), { force: true }).catch(() => {});
             }
             // Shared by the canonical file and its .fb spill; both go here.
-            const media = mediaCompanionFor(path.join(this.sessionsDir, rel));
-            this.mediaCompanion.forget(media);
-            await rm(media, { force: true }).catch(() => {});
+            for (const suffix of [MEDIA_COMPANION_SUFFIX, BLOCK_COMPANION_SUFFIX]) {
+                const companion = companionFor(path.join(this.sessionsDir, rel), suffix);
+                this.companions.forget(companion);
+                await rm(companion, { force: true }).catch(() => {});
+            }
         }
     }
 
@@ -1988,6 +2090,7 @@ export class SessionStore {
      *  rewrite. */
     private afterLoad(id: string, view: LegacySessionLike): Session {
         const record = viewToRecord(view);
+        record.blockContents = this.withCompanionOriginals(record, record.blockContents);
         const session = buildSession(record);
         // #4788 D2: a cold load IS a disk proof of this live revision.
         this.noteDurable(id, session.revisionEpoch);
@@ -2114,9 +2217,10 @@ export class SessionStore {
             };
         }
         if (!indexed) return null;
+        const fromIndex = Object.fromEntries(restoreBlockContents(indexed.blockContents ?? []));
         return {
             ...(fields.metadata ? { metadata: indexed.metadata } : {}),
-            ...(fields.blockContents ? { blockContents: Object.fromEntries(restoreBlockContents(indexed.blockContents ?? [])) } : {}),
+            ...(fields.blockContents ? { blockContents: envelope ? this.withCompanionOriginals(envelope.payload, fromIndex) : fromIndex } : {}),
         };
     }
 
@@ -2874,7 +2978,7 @@ export class SessionStore {
             }
             const v = parsed.value;
             const record = v !== null && typeof v === "object" && "payload" in v ? v.payload : v;
-            if (isValidRecord(record)) parsed.bytes += this.joinMedia(record, file);
+            if (isValidRecord(record)) parsed.bytes += this.joinCompanions(record, file);
             return parsed;
         } catch {
             return null;
@@ -3150,7 +3254,8 @@ export class SessionStore {
     private stampOwnWrite(id: string): void {
         const token = this.ownCommit.get(id);
         if (!token) return;
-        this.mediaCompanion.compact(mediaCompanionFor(path.join(this.sessionsDir, relPathFor(id, token.meta?.protocol, token.meta?.upstreamOrigin))));
+        const envelope = path.join(this.sessionsDir, relPathFor(id, token.meta?.protocol, token.meta?.upstreamOrigin));
+        for (const suffix of [MEDIA_COMPANION_SUFFIX, BLOCK_COMPANION_SUFFIX]) this.companions.compact(companionFor(envelope, suffix));
         const stat = this.statEnvelope(id, token.meta);
         if (!stat) return;
         token.written = stat;
@@ -3608,14 +3713,16 @@ export class SessionStore {
         this.committedMetaFp.set(id, this.metaFingerprint(metadata));
     }
 
-    /** #5506: stable identity of a persisted-shape metadata view — JSON-normalized
-     *  (dates → strings, undefined dropped: mirrors what persistence does) then
-     *  key-sorted canonicalized (field order must not matter across a disk
-     *  round-trip). An unserializable view yields a unique sentinel so the gate
-     *  fails CLOSED (skip the fold), never open. */
+    /** #5506: identity of a persisted-shape metadata view, taken from the very
+     *  JSON a save writes. Field order counts: both sides come from the same
+     *  live object, and JSON keeps the order across a disk round-trip. Sorting
+     *  the keys first took a quarter of a second per save at 10,000 messages;
+     *  a view that did get reordered merely stays resident until its next save.
+     *  An unserializable view yields a unique sentinel so the gate fails CLOSED
+     *  (skip the fold), never open. */
     private metaFingerprint(view: Record<string, unknown>): string {
         try {
-            return createHash("sha256").update(canonicalJson(JSON.parse(JSON.stringify(view))), "utf8").digest("hex");
+            return createHash("sha256").update(JSON.stringify(view), "utf8").digest("hex");
         } catch {
             return "\u0000unhashable-" + Math.random().toString(36).slice(2);
         }
@@ -4111,6 +4218,9 @@ export function recordToLegacyView(record: unknown): LegacySessionLike | null {
 }
 
 function buildSession(parsed: PersistedSession): Session {
+    // An older build that read this session's envelope may have copied the disk
+    // references into the index along with the rest of the metadata.
+    takeBlockRefs(parsed);
     const blockContents = restoreBlockContents(Object.entries(parsed.blockContents ?? {}));
     // Read grouped shape (v2+); fall back to flat fields for v1 files.
     const meta = parsed.meta ?? {};

@@ -29,6 +29,7 @@ import { adoptContentStore, ccrEnabled, ccrLoopConfig, contentStoreOf, imageResc
 import { rulesEnabled, storeEffectiveRules } from "../rules-feature.js";
 import { autoFoldEngaged, autoFoldFloor, conversationPromptSections, externalSummaryEnabled, growthFoldingArmed, messageTimestampSections } from "../external-summary-surface.js";
 import { filterDeadRanges } from "../dead-ranges.js";
+import { foldedInbound, type FoldedInbound } from "../invariant-judge.js";
 import { detectGenerationBoundary, GENERATION_BOUNDARY_NOTE } from "../generation-boundary.js";
 import { attachSubagentSessions } from "../subagent-sessions.js";
 import { estimateCoreMessages, estimateCoreMessagesUpper } from "../preflight.js";
@@ -111,6 +112,7 @@ export async function prepareResponses(
     let processedMessages: CoreMessage[] = [];
     let originalMessages: CoreMessage[] = [];
     let judgeBaseline: readonly CoreMessage[] | undefined;
+    let judgeFolded: FoldedInbound | undefined;
     let nudge: NudgeDecision | undefined;
     let nudgeOutcome: Prepared["nudgeOutcome"];
     let responsesProjection: ResponsesProjection | undefined;
@@ -368,6 +370,7 @@ reconcileFoldCoverage(session, msgs, { mode: foldMode, sessionId, log, markerStr
         // fork: requireUsageSampleForTruncate — the kernel held a cut on an estimate reading; count it, say it once per turn.
         if (truncateHeldThisTurn(loopConfig, tokenCount, tokenCountSource)) log("info", truncateHeldLine(sessionId, tokenCount, loopConfig.modelContextLimit, noteTruncateHeld(session, tokenCount, loopConfig.modelContextLimit)));
         session.state = turn.state;
+        judgeFolded = foldedInbound(renderMsgs, turn.state);
         adoptContentStore(session, turn.contentStore);
         // #4528: split the kernel pass from its post-processing scan passes so
         // each is a bounded synchronous stretch rather than one long block.
@@ -742,6 +745,7 @@ reconcileFoldCoverage(session, msgs, { mode: foldMode, sessionId, log, markerStr
         processedMessages,
         originalMessages,
         judgeBaseline,
+        judgeFolded,
         responsesProjection,
         systemNotes: sysNotes,
         protocol: "responses",

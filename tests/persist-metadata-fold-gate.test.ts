@@ -97,3 +97,55 @@ test("metadata fold stays closed for a session with no committed save yet (#5506
         rmrf(dir);
     }
 });
+
+test("a view read back from storage still matches what was committed, in every storage mode", async (t) => {
+    // The fingerprint is the JSON a save writes, field order included, so the
+    // copy that comes back must keep that order or metadata would stay resident.
+    const prior = process.env.TRILLION_STORAGE_UNIFIED;
+    try {
+        for (const mode of ["legacy", "shadow", "full"]) {
+            await t.test(mode, async () => {
+                process.env.TRILLION_STORAGE_UNIFIED = mode;
+                const dir = mkdtempSync(join(tmpdir(), "trillion-fpgate-back-"));
+                const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
+                try {
+                    const s = makeSession("fpgate-back");
+                    s.metadata.zebra = { z: 1, a: 2 };
+                    s.metadata.apple = { "10": "ten", b: 1, "2": "two" };
+                    await store.writeNow(s);
+                    assert.equal(isDroppedMetadata(s.metadata), true, "precondition: dropped after the save");
+                    assert.deepEqual((s.metadata as Record<string, unknown>).zebra, { z: 1, a: 2 });
+                    assert.equal(isDroppedMetadata(s.metadata), false, "precondition: reading brought it back");
+                    foldGate(store).dropResidentMetadata(s);
+                    assert.equal(isDroppedMetadata(s.metadata), true, "unchanged metadata can be dropped again");
+                } finally {
+                    store.closeQuietly();
+                    rmrf(dir);
+                }
+            });
+        }
+    } finally {
+        if (prior === undefined) delete process.env.TRILLION_STORAGE_UNIFIED;
+        else process.env.TRILLION_STORAGE_UNIFIED = prior;
+    }
+});
+
+test("checking the metadata of a long session does not rebuild it key by key", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trillion-fpgate-cost-"));
+    const sort = Array.prototype.sort;
+    try {
+        const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
+        const s = makeSession("fpgate-cost");
+        // The fold ledger keeps one small record per folded message.
+        s.metadata.foldAnchors = Object.fromEntries(Array.from({ length: 5_000 }, (_, i) => [`h_${i}`, { h: "a", i, n: "b" }]));
+        let sorted = 0;
+        Array.prototype.sort = function (this: unknown[], ...args) { sorted += 1; return sort.apply(this, args); };
+        await store.writeNow(s);
+        Array.prototype.sort = sort;
+        assert.equal(isDroppedMetadata(s.metadata), true, "precondition: the gate ran and let the drop through");
+        assert.ok(sorted < 1_000, `one save sorted ${sorted} lists for 5,000 ledger entries`);
+    } finally {
+        Array.prototype.sort = sort;
+        rmrf(dir);
+    }
+});

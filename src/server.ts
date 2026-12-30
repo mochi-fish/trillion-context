@@ -56,6 +56,8 @@ import { FORCE_TEXT_PROTOCOL } from "./server/inject.js";
 export { isChatGptCodexUpstream, isCodexResponsesLite, resolvePromptCacheKey, shouldInjectPromptCacheKey } from "./server/prepare-responses.js";
 import { trillionToolsDeclaredOnWire, countTrillionToolUses, evaluateSelfHealRound, nudgeSuppressed, pluginLaneDegraded, pluginLaneRestore } from "./session-self-heal.js";
 import { getSession, hasProcessedState, listSessions, peekSession, type PendingRetrieval, type Session, initSessions, markDirty, flushAllSessions, acquireInFlight, releaseInFlight, totalInFlight, snapshotMessages, ensureCanonicalId, storeEffectiveConfig, foldCoverage, postRebuildAnchorTokens, setPostRebuildAnchor, tickPostRebuildAnchor, splitSessionWarnings, usageAnchorCycleStale, staleSmallAnchorFallback, RESPONSES_TURN_SEPARATOR_ID_PREFIX } from "./session.js";
+import { RESPONSES_TURN_SEPARATOR } from "./turn-separator.js";
+import type { FoldedInbound } from "./invariant-judge.js";
 import { detectStaleInstall, isVersionNewer } from "./update.js";
 import { decideEaddrinuse, eaddrinuseExitCode, isPortBusyError, postBindCanLadder, UPGRADE_REPLACEMENT_ENV, type FailFastReason } from "./listen-policy.js";
 import { getAdvisoryState, cannotResolveTarget } from "./advisory.js";
@@ -1966,6 +1968,9 @@ export type Prepared = {
      *  from the frozen prefix). Undefined = client-authoritative turn, the
      *  judge keeps originalMessages (byte-identical behavior). */
     judgeBaseline?: readonly CoreMessage[];
+    /** Positions in the judged baseline that folds took off the wire this turn
+     *  (foldedInbound). Undefined = the judge is off, or no turn ran. */
+    judgeFolded?: FoldedInbound;
     protocol: WireProtocol;
     stream: boolean;
     compressInjected: boolean;
@@ -2848,8 +2853,6 @@ export function stripKernelSummaries(messages: TrillionMessage[], state: Compres
 // function_call*, <=1 reasoning). Rebuild boundaries from the ORIGINAL history
 // AFTER dedup: drop a reasoning whose turn body was wholly folded away (keep
 // originally-reasoning-only turns), else separate the runs with a user marker.
-const RESPONSES_TURN_SEPARATOR = "[The exchange between these two assistant turns was compressed.]";
-
 export function repairResponsesAssistantOrdering(folded: CoreMessage[], original: CoreMessage[]): CoreMessage[] {
     const runOf = new Map<string, number>();
     const runHasBody = new Map<number, boolean>();

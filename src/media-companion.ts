@@ -15,15 +15,22 @@
  *  - Only hashes listed in `mediaRefs` are substituted, so message text that
  *    merely looks like a reference is left alone.
  *  - Envelopes without `mediaRefs` (every older file) are read untouched.
+ *  - Lines from before an encryption key was set are encrypted by the next
+ *    save, as the envelope itself is. Whenever the file is rewritten, a line
+ *    that cannot be read (written with another key, damaged) is carried over.
  *
  * The reference spelling is the one the unified index already uses
  * (storage/identity.ts), so an older build that imports such an envelope still
  * resolves the images its index knows.
+ *
+ * MediaCompanion itself knows nothing about images; the originals of folded
+ * blocks use it for a file of their own (src/block-companion.ts).
  */
 import { createHash } from "node:crypto";
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { StateStoreCodec } from "acp-kernel/persist";
+import { ENCRYPT_MAGIC } from "./encrypt.js";
 
 export const MEDIA_COMPANION_SUFFIX = ".media.jsonl";
 /** Smaller payloads stay inline: a reference would save next to nothing. */
@@ -44,7 +51,11 @@ function sha256(bytes: string): string {
 
 /** `<dir>/<name>.json` and its `.fb.json` spill share one companion. */
 export function mediaCompanionFor(envelopeFile: string): string {
-    return envelopeFile.replace(/(\.fb)?\.json$/, "") + MEDIA_COMPANION_SUFFIX;
+    return companionFor(envelopeFile, MEDIA_COMPANION_SUFFIX);
+}
+
+export function companionFor(envelopeFile: string, suffix: string): string {
+    return envelopeFile.replace(/(\.fb)?\.json$/, "") + suffix;
 }
 
 /** Copy-on-write walk: returns the SAME object when nothing below changed, so
@@ -174,7 +185,15 @@ function namesAny(value: unknown, hashes: ReadonlySet<string>): boolean {
     return hit;
 }
 
-type Known = { size: number; mtimeMs: number; ino: number; chars: Map<string, number> };
+type Known = { size: number; mtimeMs: number; ino: number; chars: Map<string, number>; plain: boolean };
+/** `unread`: the lines that yield no payload. `plain`: some line is not
+ *  encrypted. */
+type Contents = { payloads: Map<string, string>; unread: string[]; plain: boolean };
+
+/** By its header: a compressed line does not look like JSON either. */
+function isEncrypted(line: string): boolean {
+    return Buffer.from(line.slice(0, 12), "base64").subarray(0, ENCRYPT_MAGIC.length).equals(ENCRYPT_MAGIC);
+}
 
 /** Reads and appends companions. Remembers which hashes a file holds, keyed to
  *  the file's stat, so another process touching the file forces a re-read. */
@@ -183,18 +202,29 @@ export class MediaCompanion {
     /** Refs of the last two envelopes built per file. After an envelope lands,
      *  the one on disk is always among them. */
     private readonly recent = new Map<string, Set<string>[]>();
+    private readonly encrypts: boolean;
 
-    constructor(private readonly codec: StateStoreCodec | undefined, private readonly readCodec: StateStoreCodec) {}
+    constructor(private readonly codec: StateStoreCodec | undefined, private readonly readCodec: StateStoreCodec) {
+        this.encrypts = isEncrypted(this.encode("{}"));
+    }
 
-    /** Make sure every payload is durable in `file`. Throws on failure. */
-    store(file: string, media: ReadonlyMap<string, string>): void {
-        const have = this.contents(file);
+    /** Make sure every payload is durable in `file`, and nothing in it is left
+     *  unencrypted once there is a key. Throws on failure. `alsoNamed`: hashes
+     *  the envelope refers to without having the payload. */
+    store(file: string, media: ReadonlyMap<string, string>, alsoNamed: readonly string[] = []): void {
+        // Also without payloads: what an earlier save left behind is still text.
+        if (this.encrypts && this.look(file)?.plain) {
+            const { payloads, unread } = this.scan(file);
+            this.rewrite(file, payloads, unread);
+        }
+        if (media.size === 0) return;
+        const have = this.look(file)?.chars ?? new Map<string, number>();
         const lines: string[] = [];
         for (const [hash, bytes] of media) {
             if (!have.has(hash)) lines.push(this.encodeLine(hash, bytes));
         }
         const previous = this.recent.get(file)?.at(-1);
-        this.recent.set(file, [...(previous ? [previous] : []), new Set(media.keys())]);
+        this.recent.set(file, [...(previous ? [previous] : []), new Set([...media.keys(), ...alsoNamed])]);
         if (lines.length === 0) return;
         mkdirSync(path.dirname(file), { recursive: true });
         const fd = openSync(file, "a", 0o600);
@@ -210,12 +240,16 @@ export class MediaCompanion {
         }
         const chars = new Map(have);
         for (const [hash, bytes] of media) chars.set(hash, bytes.length);
-        this.remember(file, chars);
+        this.remember(file, chars, !this.encrypts);
     }
 
     /** Payloads held by `file`; empty when it does not exist. */
     read(file: string): Map<string, string> {
-        const out = new Map<string, string>();
+        return this.scan(file).payloads;
+    }
+
+    private scan(file: string): Contents {
+        const out: Contents = { payloads: new Map(), unread: [], plain: false };
         let text: string;
         try {
             text = readFileSync(file, "utf8");
@@ -225,15 +259,47 @@ export class MediaCompanion {
         }
         for (const line of text.split("\n")) {
             if (line.length === 0) continue;
+            if (!isEncrypted(line)) out.plain = true;
             try {
                 const json = line.startsWith("{") ? line : this.readCodec.decode(Buffer.from(line, "base64"));
                 const { h, b } = JSON.parse(json) as { h?: unknown; b?: unknown };
-                if (typeof h === "string" && typeof b === "string" && sha256(b) === h) out.set(h, b);
-            } catch {
-                // torn or damaged line: its image counts as absent
+                if (typeof h === "string" && typeof b === "string" && sha256(b) === h) {
+                    out.payloads.set(h, b);
+                    continue;
+                }
+            } catch (err) {
+                // Out of memory is not damage: calling the payload absent here
+                // would let the next save drop the reference to it.
+                if (err instanceof RangeError) throw err;
             }
+            // Torn or damaged line: its payload counts as absent.
+            out.unread.push(line);
         }
         return out;
+    }
+
+    /** Replace `file` in one step. Throws on failure; the old file stays. */
+    private rewrite(file: string, payloads: ReadonlyMap<string, string>, unread: readonly string[]): void {
+        const lines = [
+            ...unread.map((line) => (this.encrypts && !isEncrypted(line) ? this.encode(line) : line)),
+            ...[...payloads].map(([hash, bytes]) => this.encodeLine(hash, bytes)),
+        ];
+        const tmp = path.join(path.dirname(file), `.tmp-${path.basename(file)}-${process.pid}`);
+        this.known.delete(file);
+        try {
+            const fd = openSync(tmp, "w", 0o600);
+            try {
+                writeFileSync(fd, lines.map((line) => `${line}\n`).join(""));
+                fsyncSync(fd);
+            } finally {
+                closeSync(fd);
+            }
+            renameSync(tmp, file);
+        } catch (err) {
+            rmSync(tmp, { force: true });
+            throw err;
+        }
+        this.remember(file, new Map([...payloads].map(([hash, bytes]) => [hash, bytes.length])), !this.encrypts);
     }
 
     /** Call after an envelope landed: drops payloads no envelope needs once
@@ -249,21 +315,19 @@ export class MediaCompanion {
             else deadChars += chars;
         }
         if (deadChars < COMPACT_MIN_DEAD_CHARS || deadChars < liveChars) return;
-        const tmp = path.join(path.dirname(file), `.tmp-${path.basename(file)}-${process.pid}`);
+        // A session file set aside as `.corrupt-*` (persist.ts) refers to
+        // payloads this process no longer counts as live.
+        const base = `${path.basename(file).replace(/\.[a-z]+\.jsonl$/, "")}.`;
         try {
-            const keep = [...this.read(file)].filter(([hash]) => live.has(hash));
-            const fd = openSync(tmp, "w", 0o600);
-            try {
-                writeFileSync(fd, keep.map(([hash, bytes]) => this.encodeLine(hash, bytes) + "\n").join(""));
-                fsyncSync(fd);
-            } finally {
-                closeSync(fd);
-            }
-            renameSync(tmp, file);
-            this.remember(file, new Map(keep.map(([hash, bytes]) => [hash, bytes.length])));
+            if (readdirSync(path.dirname(file)).some((name) => name.startsWith(base) && name.includes(".corrupt-"))) return;
+        } catch {
+            return;
+        }
+        try {
+            const { payloads, unread } = this.scan(file);
+            this.rewrite(file, new Map([...payloads].filter(([hash]) => live.has(hash))), unread);
         } catch {
             this.known.delete(file);
-            rmSync(tmp, { force: true });
         }
     }
 
@@ -273,25 +337,30 @@ export class MediaCompanion {
     }
 
     private encodeLine(hash: string, bytes: string): string {
-        const json = JSON.stringify({ h: hash, b: bytes });
-        const coded = this.codec?.encode(json);
+        return this.encode(JSON.stringify({ h: hash, b: bytes }));
+    }
+
+    private encode(text: string): string {
+        const coded = this.codec?.encode(text);
         // A codec may decline to frame a body; unframed JSON stays readable.
-        if (coded === undefined || typeof coded === "string" || coded[0] === 0x7b) return json;
+        if (coded === undefined || typeof coded === "string" || coded[0] === 0x7b) return text;
         return coded.toString("base64");
     }
 
-    private contents(file: string): ReadonlyMap<string, number> {
+    /** What `file` holds; undefined when it does not exist. */
+    private look(file: string): Known | undefined {
         const known = this.known.get(file);
         const st = statSync(file, { throwIfNoEntry: false });
-        if (!st) return new Map();
-        if (known && known.size === st.size && known.mtimeMs === st.mtimeMs && known.ino === st.ino) return known.chars;
-        const chars = new Map([...this.read(file)].map(([hash, bytes]) => [hash, bytes.length]));
-        this.remember(file, chars);
-        return chars;
+        if (!st) return undefined;
+        if (known && known.size === st.size && known.mtimeMs === st.mtimeMs && known.ino === st.ino) return known;
+        const { payloads, plain } = this.scan(file);
+        return this.remember(file, new Map([...payloads].map(([hash, bytes]) => [hash, bytes.length])), plain);
     }
 
-    private remember(file: string, chars: Map<string, number>): void {
+    private remember(file: string, chars: Map<string, number>, plain: boolean): Known {
         const st = statSync(file);
-        this.known.set(file, { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, chars });
+        const known = { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, chars, plain };
+        this.known.set(file, known);
+        return known;
     }
 }

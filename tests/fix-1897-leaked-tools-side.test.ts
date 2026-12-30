@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
-import { defaultConfig, createInitialState } from "acp-kernel";
+import { defaultConfig } from "acp-kernel";
 import { startServer, stripLeakedTrillionTools, TRILLION_TOOL_NAMES } from "../src/server.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { PROXY_TOOL_NAMES, ABSORB_TOOL_NAME, RETRIEVE_TOOL_NAME, RULE_TOOL_NAME } from "../src/compress-tool.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
-import { getSession, _resetSessionsForTest } from "../src/session.ts";
+import { createSession, getSession, _resetSessionsForTest } from "../src/session.ts";
 
 // #1897: omp registers bili's ACP tools as first-class extension tools and
 // includes them in EVERY model request — including the session-start title
@@ -202,7 +202,7 @@ test("e2e: omp title-gen with leaked bili tools is demoted to side passthrough (
 
         const s = getSession(SESSION);
         assert.ok(s, "session row exists (created before the gate)");
-        assert.equal(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state untouched by the demoted request");
+        assert.equal(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state untouched by the demoted request");
         assert.equal(s.stats.requests, 0, "demoted request is NOT a main turn");
         assert.equal(s.stats.lastInputTokens, 0, "title usage must not seed the nudge baseline (#460 contract; fresh sessions start at 0)");
         assert.equal(s.metadata.outputBudgetHighWater, undefined, "leak cannot seed the output-budget high-water mark");
@@ -244,7 +244,7 @@ test("e2e: faithful omp lane — no plugin headers, identity register + prompt_c
 
         const s = getSession(SESSION);
         assert.ok(s, "session derives from prompt_cache_key even without conversation headers");
-        assert.equal(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state untouched");
+        assert.equal(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state untouched");
         assert.equal(s.stats.requests, 0, "demoted request is NOT a main turn");
         assert.equal(s.metadata.pluginAgent, "omp", "identity register bound plugin mode before the side gate");
     } finally {
@@ -275,7 +275,7 @@ test("e2e: mixed host+bili tools stay a MAIN turn through the pipeline (#546 dir
 
         const s = getSession(SESSION);
         assert.equal(s.stats.requests, 1, "mixed-tools request goes through the main pipeline");
-        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state advanced by the main turn");
+        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state advanced by the main turn");
     } finally {
         await closeRig(rig);
     }
@@ -321,7 +321,7 @@ test("e2e: all-bili tools WITH history artifacts stay a MAIN turn (#1197 boundar
 
         const s = getSession(SESSION);
         assert.equal(s.stats.requests, 1, "all-bili tools + history artifacts = live session → processed, not demoted (#1197)");
-        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state advanced by the main turn");
+        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state advanced by the main turn");
     } finally {
         await closeRig(rig);
     }

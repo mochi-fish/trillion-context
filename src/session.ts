@@ -1460,6 +1460,16 @@ export async function getSessionAsync(id: string, meta?: SessionMeta): Promise<S
     return pending;
 }
 
+/** State of a conversation this version numbers from the first message on. The
+ *  one-time ledger alignment at a cold load (maybeRestampToLedger in persist.ts)
+ *  is for sessions numbered before it existed; here it would only rename
+ *  messages the provider has cached under the numbers they were sent with. The
+ *  numbers do differ from the ledger's: a compress exchange takes two rows and
+ *  no number, before a restart and after it. */
+function newState(): CompressionState {
+    return { ...createInitialState(), refLedgerAligned: true };
+}
+
 export function createSession(id: string, meta?: Session["meta"]): Session {
     return {
         id,
@@ -1468,7 +1478,7 @@ export function createSession(id: string, meta?: Session["meta"]): Session {
         // #3093: stamp provenance on the LIVE object too — the web detail panel
         // reads live sessions directly; buildRecord re-stamps the same values on save.
         metadata: { biliVersion: VERSION, storageMode: effectiveFileStorageMode() },
-        state: createInitialState(),
+        state: newState(),
         createdAt: Date.now(),
         lastSeen: Date.now(),
         blockContents: new Map(),
@@ -1692,7 +1702,7 @@ export function cacheBlockContent(session: Session, blockId: string, content: Bl
 }
 
 export function resetSessionCompression(session: Session): void {
-    session.state = createInitialState();
+    session.state = newState();
     session.blockContents.clear();
     // The kernel contract ties the store to the state ('host resets the store
     // with the state'): a full rebase restarts refs at m00001, so old entries

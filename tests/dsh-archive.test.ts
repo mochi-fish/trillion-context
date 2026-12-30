@@ -21,6 +21,7 @@ import type { ProxyOptions } from "../src/config.ts";
 import { DSH_ARCHIVES_KEY, holdArchivedOriginals, planDshArchive } from "../src/dsh-archive.ts";
 import { archiveSpan, createDshArchiver } from "../src/agent/dsh-archive.ts";
 import { reconcileFoldCoverage } from "../src/fold-reconcile.ts";
+import { _setInvariantJudgeFaultForTest, _setInvariantJudgeForTest, type JudgeVerdict } from "../src/invariant-judge.ts";
 import { storeHistorySource } from "../src/history/store-source.ts";
 import { expandHistory, parseExpandRequest, parseSearchRequest, searchHistory } from "../src/history/core.ts";
 import { SessionStore, _setStoreForTest, getStore } from "../src/persist.ts";
@@ -549,6 +550,78 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
             assert.ok(ep.ok);
             assert.match(JSON.stringify(await expandHistory(storeHistorySource(reads, { scope: "test" }), ep.value)), /x-detail/);
         });
+    });
+}
+
+for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
+    test(`${wire}: the outbound judge is quiet before a fold, behind folds and after an archive, and names every fault there`, async () => {
+        const verdicts: JudgeVerdict[] = [];
+        let fault: ((exit: CoreMessage[]) => CoreMessage[]) | undefined;
+        let sent: CoreMessage[] = [];
+        _setInvariantJudgeForTest(true, (v) => verdicts.push(v));
+        _setInvariantJudgeFaultForTest((exit) => { sent = exit; return fault ? fault([...exit]) : exit; });
+        try {
+            await withHarness(wire, async (h) => {
+                const judged = async (steps: Step[]): Promise<JudgeVerdict> => {
+                    verdicts.length = 0;
+                    await h.send(steps);
+                    assert.equal(verdicts.length, 1);
+                    return verdicts[0]!;
+                };
+                /** Every message still on the wire is compared, none is reported; then one is lost, changed or moved. */
+                const probe = async (stage: string, steps: Step[]): Promise<void> => {
+                    const quiet = await judged(steps);
+                    assert.deepEqual(quiet.violations, [], stage);
+                    assert.equal(quiet.folded, h.session().state.blocks.some((b) => b.active), stage);
+                    const live = sent.map((m, at) => ({ at, tag: /\b(?:ask|reply)\d+x/.exec(m.text ?? "")?.[0], m }))
+                        .filter(({ tag, m }) => tag && m.contentType === "text" && !m.text!.includes("SUMMARY-"));
+                    assert.ok(live.length >= 10 && quiet.matched >= live.length, `${stage}: ${quiet.matched} compared of ${live.length}`);
+                    const spots = [...new Set([0, 1, 2, Math.floor(live.length / 2), live.length - 2, live.length - 1])];
+                    for (const spot of spots) {
+                        const { at, tag } = live[spot]!;
+                        fault = (exit) => exit.filter((_, i) => i !== at);
+                        const lost = await judged(steps);
+                        assert.deepEqual([lost.violations.length, lost.violations[0]?.kind], [1, "mid-history-drop"], `${stage}: ${tag} lost`);
+                        assert.ok(lost.violations[0]!.detail.includes(tag!), lost.violations[0]!.detail);
+                        fault = (exit) => exit.map((m, i) => (i === at ? { ...m, text: m.text!.replace("-detail", "-changed") } : m));
+                        const changed = await judged(steps);
+                        assert.deepEqual([changed.violations.length, changed.violations[0]?.kind], [1, "mid-history-rewrite"], `${stage}: ${tag} changed`);
+                        assert.ok(changed.violations[0]!.detail.includes(tag!), changed.violations[0]!.detail);
+                        const other = live[spot === live.length - 1 ? spot - 1 : spot + 1]!.at;
+                        fault = (exit) => { [exit[at], exit[other]] = [exit[other]!, exit[at]!]; return exit; };
+                        assert.equal((await judged(steps)).ok, false, `${stage}: ${tag} swapped with its neighbour`);
+                        fault = undefined;
+                    }
+                };
+                const steps = work(0, 24);
+                await probe("nothing folded", steps);
+                await fold(h, steps, "ask0x", "result4x", "SUMMARY-ONE of the early work");
+                await probe("one fold", steps);
+                await fold(h, steps, "ask8x", "result12x", "SUMMARY-TWO of the later work");
+                steps.push(...work(24, 27));
+                await probe("two folds with messages between them", steps);
+                for (const own of ["SUMMARY-ONE", "SUMMARY-TWO"]) {
+                    // Whatever carries it: a message, or the compress call and its answer.
+                    fault = (exit) => {
+                        const calls = new Set(exit.filter((m) => m.toolCallId && m.text?.includes(own)).map((m) => m.toolCallId));
+                        return exit.filter((m) => !m.text?.includes(own) && !(m.toolCallId && calls.has(m.toolCallId)));
+                    };
+                    const { violations } = await judged(steps);
+                    assert.deepEqual(violations.map((v) => v.kind), ["mid-history-drop"], `${own} lost`);
+                    assert.match(violations[0]!.detail, /no summary stands in/);
+                }
+                fault = undefined;
+                const { json: plan } = await h.post("archive", {});
+                assert.equal(plan.ok, true, JSON.stringify(plan));
+                const after = [...applyPlan(steps, plan), ...work(27, 30)];
+                await probe("archived", after);
+                fault = (exit) => exit.filter((m) => !m.text?.includes("SUMMARY-ONE"));
+                assert.equal((await judged(after)).ok, false, "the checkpoint itself went missing");
+            });
+        } finally {
+            _setInvariantJudgeFaultForTest(null);
+            _setInvariantJudgeForTest(false);
+        }
     });
 }
 

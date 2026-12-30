@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import http from "node:http";
 import { once } from "node:events";
-import { defaultConfig, createInitialState } from "acp-kernel";
+import { defaultConfig } from "acp-kernel";
 import { startServer } from "../src/server.ts";
 import { isServerToolUtilityCall, isSideRequest, resolveSideLane, SIDE_REQUEST_MAX_TOKENS } from "../src/server/side-request.ts";
 import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
-import { getSession, _resetSessionsForTest } from "../src/session.ts";
+import { createSession, getSession, _resetSessionsForTest } from "../src/session.ts";
 
 // #2500: Claude Code sends WebSearch sub-requests under the MAIN session id —
 // one message, tools = ONLY Anthropic server-executed web_search_/web_fetch_
@@ -210,7 +210,7 @@ test("e2e: WebSearch sub-request rides the side passthrough — no re-anchor, no
         await r1.text();
         const s1 = getSession(SESSION);
         assert.ok(s1, "session exists after the main request");
-        assert.notEqual(JSON.stringify(s1.state), JSON.stringify(createInitialState()), "main request must mutate kernel state");
+        assert.notEqual(JSON.stringify(s1.state), JSON.stringify(createSession("untouched").state), "main request must mutate kernel state");
         assert.equal(s1.stats.lastInputTokens, MAIN_INPUT_TOKENS, "main usage captured as the nudge baseline");
         assert.equal(s1.metadata.outputBudgetHighWater, 1024, "high-water learned from the healthy main turn");
 
@@ -278,7 +278,7 @@ test("e2e: forced-search turn WITH conversation history stays a main turn — co
         const s = getSession(`${SESSION}-control`);
         assert.ok(s, "session exists after the control request");
         assert.ok(s.stats.requests >= 1, "history-bearing forced-search request must go through the pipeline, not the side passthrough");
-        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createInitialState()), "kernel state must advance for the control request");
+        assert.notEqual(JSON.stringify(s.state), JSON.stringify(createSession("untouched").state), "kernel state must advance for the control request");
         assert.ok(JSON.stringify(rig.lastBody ?? {}).length > JSON.stringify(body).length + 1000, "proxy-mode injection (tools/prompt) still happens for real main turns");
     } finally {
         await closeRig(rig);

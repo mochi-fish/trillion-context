@@ -29,7 +29,7 @@ export const CASES: Record<string, Case> = {
     "fold.run": speed("conversation", "折叠一次要多久", "ms", 100),
     "cache.turn": quality("conversation", "下一轮原样保留的开头（缓存能命中）", 100),
     "cache.fold": quality("conversation", "折叠后，折的那段之前原样保留", 100),
-    "cache.restart-first": quality("conversation", "会话头一次重启后原样保留的开头"),
+    "cache.restart-first": quality("conversation", "会话头一次重启后原样保留的开头", 100),
     "cache.restart": quality("conversation", "以后每次重启后原样保留的开头", 100),
     "cache.archived": quality("conversation", "归档以后下一轮原样保留的开头", 100),
     "keep.live": quality("conversation", "没折叠的消息都在、不重复", 100),

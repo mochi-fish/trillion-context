@@ -4,7 +4,8 @@ import path from "node:path";
 import { log as loggerLog } from "./logger.js";
 import { defaultCountTokens } from "acp-kernel";
 import { getStore, type SessionStore } from "./persist.js";
-import { MEDIA_COMPANION_SUFFIX, mediaCompanionFor } from "./media-companion.js";
+import { BLOCK_COMPANION_SUFFIX } from "./block-companion.js";
+import { MEDIA_COMPANION_SUFFIX, companionFor } from "./media-companion.js";
 import { sessionsDir } from "./paths.js";
 import { dropSessionForGc, peekSession } from "./session.js";
 import { stateDir } from "./paths.js";
@@ -162,24 +163,51 @@ async function walkSessionFiles(dir: string): Promise<string[]> {
     return walkFiles(dir, (name) => name.endsWith(".json"));
 }
 
-async function walkMediaCompanions(dir: string): Promise<string[]> {
-    return walkFiles(dir, (name) => name.endsWith(MEDIA_COMPANION_SUFFIX));
+/** Files that hold what a session file only refers to: its images, and the
+ *  originals of its folded blocks. */
+const PAYLOAD_SUFFIXES = [MEDIA_COMPANION_SUFFIX, BLOCK_COMPANION_SUFFIX] as const;
+
+async function walkPayloadCompanions(dir: string): Promise<string[]> {
+    return walkFiles(dir, (name) => PAYLOAD_SUFFIXES.some((suffix) => name.endsWith(suffix)));
 }
 
-function hasSessionFile(media: string): boolean {
-    const base = media.slice(0, -MEDIA_COMPANION_SUFFIX.length);
-    return existsSync(`${base}.json`) || existsSync(`${base}.fb.json`);
+/** Names of the session files in the cold tree, wherever they sit in it: they
+ *  are found by name (persist.ts). Undefined when the tree cannot be read. */
+async function coldSessionNames(dir: string): Promise<ReadonlySet<string> | undefined> {
+    const cold = `${dir}-cold`;
+    if (!existsSync(cold)) return new Set();
+    try {
+        return new Set((await walkSessionFiles(cold)).map((file) => path.basename(file)));
+    } catch {
+        return undefined;
+    }
 }
 
-async function removeMediaCompanion(dir: string, media: string, result: GcResult): Promise<void> {
-    const st = await stat(media).catch(() => null);
+/** Is there still a session file that may refer to this companion? Besides the
+ *  one next to it that is one moved to the cold tree on its own, which reads
+ *  the companion from here, and one set aside as `.corrupt-*` (persist.ts),
+ *  which is good again once it is renamed back. Yes when it cannot be told: the
+ *  next sweep looks again. */
+async function hasSessionFile(companion: string, cold: ReadonlySet<string> | undefined): Promise<boolean> {
+    const base = path.basename(companion).slice(0, -PAYLOAD_SUFFIXES.find((suffix) => companion.endsWith(suffix))!.length);
+    const home = path.dirname(companion);
+    if (cold === undefined || [`${base}.json`, `${base}.fb.json`].some((name) => cold.has(name) || existsSync(path.join(home, name)))) return true;
+    try {
+        return (await readdir(home)).some((name) => name.startsWith(`${base}.`) && name.includes(".corrupt-"));
+    } catch {
+        return true;
+    }
+}
+
+async function removePayloadCompanion(dir: string, companion: string, result: GcResult): Promise<void> {
+    const st = await stat(companion).catch(() => null);
     if (!st) return;
     try {
-        await rm(media, { force: true });
+        await rm(companion, { force: true });
     } catch {
         return; // the orphan pass retries next sweep
     }
-    loggerLog("info", `[gc] removed session images ${path.relative(dir, media)} (${st.size} B)`);
+    loggerLog("info", `[gc] removed session ${companion.endsWith(MEDIA_COMPANION_SUFFIX) ? "images" : "originals"} ${path.relative(dir, companion)} (${st.size} B)`);
     result.companionsRemoved++;
     result.bytesFreed += st.size;
 }
@@ -203,7 +231,7 @@ interface GcResult {
     kept: number;
     unreadable: number;
     bytesFreed: number;
-    /** #1180: content-store and image companion files removed (co-deletions + orphan sweeps) */
+    /** #1180: content-store, image and block companion files removed (co-deletions + orphan sweeps) */
     companionsRemoved: number;
     /** #1995: image-spill directories removed (co-deletions + stale-mtime sweep) */
     imgDirsRemoved: number;
@@ -232,6 +260,7 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         if (f.endsWith(companionSuffix)) companions.push(f);
         else sessionFiles.push(f);
     }
+    const cold = await coldSessionNames(dir);
     const deletedSessions = new Set<string>();
     const coDeleted = new Set<string>();
     for (const file of sessionFiles) {
@@ -302,10 +331,13 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         result.removed++;
         result.bytesFreed += st.size;
         deletedSessions.add(file);
-        // Images go with the session file, unless its canonical/spill sibling
-        // (they share one companion) is still there.
-        const media = mediaCompanionFor(file);
-        if (!hasSessionFile(media)) await removeMediaCompanion(dir, media, result);
+        if (view.id !== null) store.forgetOriginals(view.id);
+        // Images and originals go with the session file, unless another one
+        // (e.g. its canonical/spill sibling) still shares them.
+        for (const suffix of PAYLOAD_SUFFIXES) {
+            const companion = companionFor(file, suffix);
+            if (!(await hasSessionFile(companion, cold))) await removePayloadCompanion(dir, companion, result);
+        }
         // #1995 review ②: the image-restore spill tree
         // (<state>/retrieve/img/<sessionId>/) shares this session's lifecycle —
         // refs are per-session, so once the file is gone the spills are
@@ -416,13 +448,13 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         const parent = path.dirname(companion);
         if (parent !== dir) await rmdir(parent).catch(() => {});
     }
-    // Image companions whose session file is gone (an older build deleted the
-    // session without knowing about them). Same age gate.
-    for (const media of await walkMediaCompanions(dir).catch(() => [])) {
-        if (hasSessionFile(media)) continue;
-        const st = await stat(media).catch(() => null);
+    // Payload companions whose session file is gone (an older build deleted
+    // the session without knowing about them). Same age gate.
+    for (const companion of await walkPayloadCompanions(dir).catch(() => [])) {
+        if (await hasSessionFile(companion, cold)) continue;
+        const st = await stat(companion).catch(() => null);
         if (!st || now - st.mtimeMs < cfg.maxAgeMs) continue;
-        await removeMediaCompanion(dir, media, result);
+        await removePayloadCompanion(dir, companion, result);
     }
     // #1995 review ②+③: image-spill directories orphaned by anything but the
     // co-delete above (crash between file rm and dir rm, unreadable ids, dir

@@ -16,6 +16,9 @@
  *  exclude them everywhere coverage is stored or compared. */
 export const RESPONSES_TURN_SEPARATOR_ID_PREFIX = "acp_turn_sep_";
 
+/** What such a marker says on the wire, where it has no id. */
+export const RESPONSES_TURN_SEPARATOR = "[The exchange between these two assistant turns was compressed.]";
+
 export function isResponsesTurnSeparatorId(id: string): boolean {
     return id.startsWith(RESPONSES_TURN_SEPARATOR_ID_PREFIX);
 }
