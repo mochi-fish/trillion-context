@@ -3505,10 +3505,10 @@ export class SessionStore {
         this.maybeCutForkBase(session);
         this.noteDurable(session.id, proofRevision);
         this.lastSaveLanded.set(session.id, true);
-        this.foldResidentTail(session);
-        this.dropResidentBlockContents(session);
-        this.dropResidentMetadata(session);
-        this.dropResidentContentStore(session);
+        // A whole turn can pass while the file is written. What it added is not
+        // in this record, so only the gated discharge may drop fields here.
+        this.runIdleSpill(session);
+        this.saveWritesInFlight.delete(session.id);
         this.drainFlushWaiters(session.id, true);
     }
 

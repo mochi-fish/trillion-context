@@ -90,3 +90,50 @@ test("writeNow: a write issued after an earlier one fully settled still supersed
         rmrf(dir);
     }
 });
+
+test("writeNow: what a turn adds while the file is written stays in memory until its own save", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3406-wn3-"));
+    try {
+        const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
+        const kernel = (store as unknown as { store: { writeNow: (id: string, build: () => unknown) => Promise<void> } }).store;
+        const write = kernel.writeNow.bind(kernel);
+        const s = makeSession("turn-during-writenow");
+        s.lastMessages = [msg("m1", "UPDATE-ONE")];
+        kernel.writeNow = async (id, build) => {
+            await write(id, build);
+            // the record is on disk without this turn, and the caller has not gone on yet
+            s.lastMessages = [msg("m1", "UPDATE-ONE"), msg("m2", "UPDATE-TWO")];
+            s.lastMessagesFolded = false;
+            s.blockContents.set("b1", { one: null, full: { text: "ORIGINAL-OF-B1", count: 1 } });
+            s.revisionEpoch = (s.revisionEpoch ?? 0) + 1;
+        };
+        await store.writeNow(s);
+        kernel.writeNow = write;
+        assert.equal(s.lastMessagesFolded, false, "the unsaved tail is still the raw one");
+        assert.match(JSON.stringify(s.blockContents.get("b1") ?? null), /ORIGINAL-OF-B1/);
+        await store.writeNow(s);
+        await store.flushAll([]);
+        const back = await reload(dir, "turn-during-writenow");
+        assert.match(JSON.stringify(back.lastMessages), /UPDATE-TWO/);
+        assert.match(JSON.stringify(back.blockContents.get("b1") ?? null), /ORIGINAL-OF-B1/);
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test("writeNow: nothing counts as still being written after it returned", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "trillion-3406-wn4-"));
+    try {
+        const store = new SessionStore({ dir, debounceMs: 60000, enabled: true });
+        const s = makeSession("settled-writenow");
+        s.lastMessages = [msg("m1", "UPDATE-ONE")];
+        await store.writeNow(s);
+        let settled = false;
+        void store.afterNextFlush(s.id).then(() => { settled = true; });
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.equal(settled, true);
+        await store.flushAll([]);
+    } finally {
+        rmrf(dir);
+    }
+});
