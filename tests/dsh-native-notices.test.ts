@@ -24,19 +24,30 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
     } } };
     type Route = Parameters<NonNullable<DshPlugin["ctx"]["webServer"]>["register"]>[0];
     const routes = new Map<string, Route>();
-    const request = async (method: string, query: string, expected: number, action = "compression") => {
+    const request = async (method: string, query: string, expected: number, action = "compression", principal: string | null = "owner") => {
         let status = 0;
         let body = "";
         const route = routes.get("/bili/compression");
         assert.ok(route);
         await route.handler({ method, url: route.path + "?" + query, headers: { "x-trillion-action": action } },
-            { writeHead: code => { status = code; }, end: s => { body = String(s ?? ""); } });
+            { writeHead: code => { status = code; }, end: s => { body = String(s ?? ""); } },
+            principal === null ? undefined : { principal: { kind: principal } });
         assert.equal(status, expected);
         return JSON.parse(body);
     };
     await withDshPlugin(async plugin => {
         const gate = (sessionId: string) => runScoped(plugin, { sessionId }, () => _stateTakeoverGateForTest()!(MODEL_URL));
         const off = "sessionId=" + a + "&enabled=0";
+        for (const principal of [null, "guest"]) {
+            await request("GET", "sessionId=" + a, 403, "compression", principal);
+            await request("POST", off, 403, "compression", principal);
+        }
+        await request("GET", "sessionId=unknown", 404);
+        await request("POST", "sessionId=unknown&enabled=0", 404);
+        assert.equal(await gate("unknown"), true, "拒绝的请求不能留下停用标记");
+        assert.deepEqual(await request("POST", "sessionId=cold&enabled=0", 200), { enabled: false });
+        assert.deepEqual(await request("GET", "sessionId=cold", 200), { enabled: false });
+        await request("POST", "sessionId=cold&enabled=1", 200);
         assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: true });
         await request("POST", off, 403, "");
         await request("POST", "enabled=0", 400);
@@ -56,6 +67,10 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
         assert.equal(await gate(a), true);
         assert.deepEqual(hidden, []);
     }, undefined, {
+        get: name => {
+            if (name === "sessions") return { get: (id: string) => id === a || id === b ? { id } : undefined };
+            if (name === "sessionPersistence") return { stat: async (id: string) => id === "cold" ? { header: { id } } : undefined };
+        },
         agents: { currentInitiator: () => agent, get: id => id === a ? agent : undefined },
         inject: (deps, fn) => {
             if (deps.includes("webServer")) fn({ ...makeDshPlugin().ctx, webServer: {
@@ -303,4 +318,43 @@ test("dsh-fish/tools：没有 add、add 抛错、宿主查会话抛错，都不�
     let called = false;
     answerFishTools({ sessionId: "abc", add: () => { called = true; } }, { registered, hasSession: () => { throw new Error("boom"); } });
     assert.equal(called, false, "认不出会话就不答");
+});
+
+test("停用会话先 running 后拿到清单，下一步仍看不到工具；热卸载只撤本次限制", async () => {
+    const { mkdirSync, writeFileSync } = await import("node:fs");
+    const { stateDir } = await import("../src/paths.ts");
+    const { hashId } = await import("../src/util.ts");
+    const { _settleNativeForTest } = await import("../src/agent/dsh-native.ts");
+    await withDshPlugin(async () => {
+        const id = "late-manifest";
+        const dir = path.join(stateDir(), "dsh-compression-off");
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(path.join(dir, hashId(id)), "");
+        const masks = new Set<string[]>([["other"]]);
+        const agent = { session: { id }, ctx: { tools: {
+            restrict: ({ deny }: { deny: string[] }) => {
+                masks.add(deny);
+                return () => { masks.delete(deny); };
+            },
+        } } };
+        for (let i = 0; i < 2; i++) {
+            const plugin = makeDshPlugin();
+            plugin.ctx.agents.list = () => [agent];
+            const disposers: Array<() => void> = [];
+            plugin.ctx.effect = fn => {
+                const dispose = fn();
+                if (dispose) disposers.push(dispose);
+            };
+            await apply(plugin.ctx);
+            if (i === 0) {
+                for (const handler of plugin.events.get("agent/status")!) handler({ agent, status: "running" }, () => undefined);
+            }
+            assert.equal(plugin.tools.length, 0);
+            await _settleNativeForTest();
+            assert.deepEqual(plugin.tools, ["compress", "late_tool"]);
+            assert.deepEqual(plugin.tools.filter(name => ![...masks].some(mask => mask.includes(name))), []);
+            for (const dispose of disposers) dispose();
+            assert.deepEqual([...masks], [["other"]]);
+        }
+    }, ["compress", "late_tool"]);
 });

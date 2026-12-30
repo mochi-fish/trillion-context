@@ -1818,6 +1818,14 @@ test("#3693: the Context tab surfaces status-poll failures verbatim with a copy 
     m.runCleanups();
 });
 
+test("composer switch stays hidden when the host denies access", async () => {
+    const m = await mountClient({ fetch: async () => ({ ok: false, status: 403 }) }, "conversation.input.right", { sessionId: "guest" });
+    m.component();
+    await tick();
+    assert.equal(m.component(), null);
+    m.runCleanups();
+});
+
 test("composer switch follows the current session and only reflects confirmed changes", async () => {
     const props = { sessionId: "room/a" };
     const calls: string[] = [];

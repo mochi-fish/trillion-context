@@ -156,11 +156,12 @@ type ToolDefinition = {
 };
 
 type CommandOutcome = { kind: "success" | "error"; text: string };
+type WebPeer = { principal: { kind: string } };
 
 export type PluginContext = {
     tools: { register: (definition: ToolDefinition) => unknown };
     commands: { register: (command: { name: string; description: string; handler: (invocation?: CommandInvocation) => Promise<CommandOutcome> }) => unknown };
-    agents: { currentInitiator?: () => AgentLike | undefined; get?: (id: string) => AgentLike | undefined };
+    agents: { currentInitiator?: () => AgentLike | undefined; get?: (id: string) => AgentLike | undefined; list?: () => AgentLike[] };
     // Runtime-info sources (#955), resolved via dynamic ctx.inject when the
     // host exposes them (both are core dsh services; optional so older dsh
     // builds or stripped hosts keep the plugin alive without model info).
@@ -191,6 +192,7 @@ export type PluginContext = {
     // predate this process (resumes); the store lookup re-labels sids with
     // live traffic after a proxy respawn (fresh dedup key, nothing armed).
     sessions?: { get?: (id: string) => { id?: unknown } | undefined; list?: () => Array<{ id?: unknown }>; flush?: (session: object) => unknown };
+    get?: (name: string) => unknown;
     sessionTitle?: { get?: (session: unknown) => { title?: unknown } | undefined };
     // #1809: browser HTTP carrier (web/desktop profiles only) — hosts the live
     // /bili/origin route the settings entry polls. Optional like llm/
@@ -200,7 +202,7 @@ export type PluginContext = {
         register: (route: {
             kind: "exact" | "prefix";
             path: string;
-            handler: (req: unknown, res: { writeHead: (status: number, headers?: Record<string, string>) => void; write?: (chunk: string | Uint8Array) => boolean; end: (body?: string | Uint8Array) => void }) => void | Promise<void>;
+            handler: (req: unknown, res: { writeHead: (status: number, headers?: Record<string, string>) => void; write?: (chunk: string | Uint8Array) => boolean; end: (body?: string | Uint8Array) => void }, peer?: WebPeer) => void | Promise<void>;
         }) => (() => void) | undefined;
     };
 };
@@ -286,13 +288,17 @@ function compressionEnabled(sid: string): boolean {
     return !existsSync(disabledMarker(sid));
 }
 
-const liftToolMask = new WeakMap<AgentLike, () => void>();
-function syncCompressionTools(agent: AgentLike, enabled: boolean): void {
-    if (enabled) {
-        liftToolMask.get(agent)?.();
-        liftToolMask.delete(agent);
-    } else if (registeredTools.size > 0 && agent.ctx?.tools && !liftToolMask.has(agent)) {
-        liftToolMask.set(agent, agent.ctx.tools.restrict({ deny: [...registeredTools] }));
+const toolMasks = new WeakMap<PluginContext, WeakMap<AgentLike, () => void>>();
+function syncCompressionTools(ctx: PluginContext, agent: AgentLike, enabled: boolean, manifest?: string[]): void {
+    const masks = toolMasks.get(ctx);
+    if (!masks) return;
+    if (enabled || manifest) {
+        masks.get(agent)?.();
+        masks.delete(agent);
+    }
+    if (!enabled && agent.ctx?.tools && !masks.has(agent)) {
+        const deny = manifest ?? [...registeredTools];
+        if (deny.length) masks.set(agent, agent.ctx.tools.restrict({ deny }));
     }
 }
 
@@ -419,15 +425,22 @@ const RELAY_MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 type RelayRes = { writeHead: (status: number, headers?: Record<string, string>) => void; write?: (chunk: string | Uint8Array) => boolean; end: (body?: string | Uint8Array) => void };
 
-function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRes): void {
-    const req = raw as { url: string; method: string; headers: Record<string, string> };
-    const params = new URL(req.url, "http://localhost").searchParams;
-    const sid = params.get("sessionId");
+async function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRes, peer?: WebPeer): Promise<void> {
     const reply = (code: number, body: object): void => {
         res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
         res.end(JSON.stringify(body));
     };
+    if (peer?.principal?.kind !== "owner") return reply(403, { error: "owner required" });
+    const req = raw as { url: string; method: string; headers: Record<string, string> };
+    const params = new URL(req.url, "http://localhost").searchParams;
+    const sid = params.get("sessionId");
     if (!sid) return reply(400, { error: "missing sessionId" });
+    // 不启动 agent。刚建立的会话先看内存，未打开的旧会话只读持久化元数据。
+    const sessions = ctx.get?.("sessions") as PluginContext["sessions"];
+    if (!sessions?.get?.(sid)) {
+        const storage = ctx.get?.("sessionPersistence") as { stat: (id: string) => Promise<unknown> } | undefined;
+        if (!await storage?.stat(sid)) return reply(404, { error: "unknown session" });
+    }
     if (req.method === "GET") return reply(200, { enabled: compressionEnabled(sid) });
     if (req.method !== "POST") return reply(405, { error: "expected GET or POST" });
     if (req.headers["x-trillion-action"] !== "compression") return reply(403, { error: "missing action header" });
@@ -442,7 +455,7 @@ function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRes): vo
         mkdirSync(path.dirname(marker), { recursive: true });
         writeFileSync(marker, "");
     }
-    if (agent) syncCompressionTools(agent, enabled);
+    if (agent) syncCompressionTools(ctx, agent, enabled);
     logHostEvent("info", "[trillion-native]", `session ${hashId(sid)}: trillion compression ${enabled ? "on" : "off"}`);
     reply(200, { enabled });
 }
@@ -1124,6 +1137,13 @@ async function registerTools(ctx: PluginContext): Promise<void> {
         // flight — a re-activation mid-fetch must not register into (or die
         // on) the deactivated context captured at call time.
         const target = activeCtx ?? ctx;
+        // DSH 的 deny 可以先于注册。清单可能晚于 running，先遮住下一步会看到的名字，
+        // 包括上次只登记了一部分的工具，再把新工具发布给宿主。
+        const deny = [...new Set([...registeredTools, ...tools.map(tool => tool.name)])];
+        for (const agent of target.agents.list?.() ?? []) {
+            const sid = agent.session?.id;
+            if (typeof sid === "string") syncCompressionTools(target, agent, compressionEnabled(sid), deny);
+        }
         let adopted = 0;
         for (const tool of tools) {
             try {
@@ -2217,6 +2237,17 @@ export async function apply(ctx: PluginContext): Promise<void> {
     if (activeCtx !== ctx) registeredTools.clear();
     activeCtx = ctx;
 
+    // 限制挂在 agent.ctx 上，agent 可以比这次插件激活活得久。只撤本次的限制。
+    if (!toolMasks.has(ctx)) {
+        const masks = new WeakMap<AgentLike, () => void>();
+        toolMasks.set(ctx, masks);
+        const agents = ctx.agents;
+        ctx.effect?.(() => () => {
+            toolMasks.delete(ctx);
+            for (const agent of agents.list?.() ?? []) masks.get(agent)?.();
+        }, "trillion: session tool masks");
+    }
+
     // #3394: release the live-state slot when THIS activation's context is torn
     // down — generation- AND ownership-guarded so neither an older instance's
     // late teardown nor an older activation of the same instance
@@ -2293,7 +2324,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     ctx.on?.("agent/status", ({ agent, status }: { agent?: unknown; status?: unknown }) => {
         const current = agent as AgentLike | undefined;
         const sid = current?.session?.id;
-        if (status === "running" && current && typeof sid === "string") syncCompressionTools(current, compressionEnabled(sid));
+        if (status === "running" && current && typeof sid === "string") syncCompressionTools(ctx, current, compressionEnabled(sid));
     });
 
     // Long sessions: when an agent goes idle, move the folded prefix out of the
@@ -2335,7 +2366,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     const compressionRoute = {
         kind: "exact" as const,
         path: "/bili/compression",
-        handler: (req: unknown, res: RelayRes): void => sessionCompression(ctx, req, res),
+        handler: (req: unknown, res: RelayRes, peer?: WebPeer): Promise<void> => sessionCompression(ctx, req, res, peer),
     };
     const adminRelayRoute = {
         kind: "prefix" as const,

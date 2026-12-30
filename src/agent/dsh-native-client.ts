@@ -1197,7 +1197,7 @@ export function apply(ctx: ClientContext): void {
     // panel's latest-session fallback to change a conversation's compression.
     if (readStandDown()) return;
     const compressionSwitch = ({ sessionId }: Record<string, unknown>) => {
-        type State = { id: string; enabled?: boolean; pending?: boolean; error?: string };
+        type State = { id: string; enabled?: boolean; pending?: boolean; denied?: boolean; error?: string };
         const id = typeof sessionId === "string" ? sessionId : "";
         const [state, setState] = useState<State>({ id, pending: true });
         const current = state.id === id ? state : { id, pending: true };
@@ -1210,7 +1210,9 @@ export function apply(ctx: ClientContext): void {
                 const response = enabled === undefined
                     ? await fetch(path)
                     : await fetch(path + "&enabled=" + (enabled ? "0" : "1"), { method: "POST", headers: { "x-trillion-action": "compression" } });
-                if (response.status === 409) {
+                if (response.status === 403) {
+                    next = { id, denied: true };
+                } else if (response.status === 409) {
                     next = { id, enabled, error: "compression_busy" };
                 } else {
                     const data = response.ok ? await response.json() as { enabled?: unknown } : null;
@@ -1224,7 +1226,7 @@ export function apply(ctx: ClientContext): void {
             setState((prev) => prev === pending ? next : prev);
         };
         useEffect(() => { if (id) void request(); }, [id]);
-        if (!id) return null;
+        if (!id || current.denied) return null;
         const { enabled, pending, error } = current;
         const title = t(error ?? (enabled === undefined ? "compression" : enabled ? "compression_on" : "compression_off"));
         return createElement("button", {
