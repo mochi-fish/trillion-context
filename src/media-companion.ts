@@ -19,9 +19,12 @@
  * The reference spelling is the one the unified index already uses
  * (storage/identity.ts), so an older build that imports such an envelope still
  * resolves the images its index knows.
+ *
+ * MediaCompanion itself knows nothing about images; the originals of folded
+ * blocks use it for a file of their own (src/block-companion.ts).
  */
 import { createHash } from "node:crypto";
-import { closeSync, fsyncSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { StateStoreCodec } from "acp-kernel/persist";
 
@@ -44,7 +47,11 @@ function sha256(bytes: string): string {
 
 /** `<dir>/<name>.json` and its `.fb.json` spill share one companion. */
 export function mediaCompanionFor(envelopeFile: string): string {
-    return envelopeFile.replace(/(\.fb)?\.json$/, "") + MEDIA_COMPANION_SUFFIX;
+    return companionFor(envelopeFile, MEDIA_COMPANION_SUFFIX);
+}
+
+export function companionFor(envelopeFile: string, suffix: string): string {
+    return envelopeFile.replace(/(\.fb)?\.json$/, "") + suffix;
 }
 
 /** Copy-on-write walk: returns the SAME object when nothing below changed, so
@@ -229,8 +236,11 @@ export class MediaCompanion {
                 const json = line.startsWith("{") ? line : this.readCodec.decode(Buffer.from(line, "base64"));
                 const { h, b } = JSON.parse(json) as { h?: unknown; b?: unknown };
                 if (typeof h === "string" && typeof b === "string" && sha256(b) === h) out.set(h, b);
-            } catch {
-                // torn or damaged line: its image counts as absent
+            } catch (err) {
+                // Out of memory is not damage: calling the payload absent here
+                // would let the next save drop the reference to it.
+                if (err instanceof RangeError) throw err;
+                // torn or damaged line: its payload counts as absent
             }
         }
         return out;
@@ -249,6 +259,14 @@ export class MediaCompanion {
             else deadChars += chars;
         }
         if (deadChars < COMPACT_MIN_DEAD_CHARS || deadChars < liveChars) return;
+        // A session file set aside as `.corrupt-*` (persist.ts) refers to
+        // payloads this process no longer counts as live.
+        const base = `${path.basename(file).replace(/\.[a-z]+\.jsonl$/, "")}.`;
+        try {
+            if (readdirSync(path.dirname(file)).some((name) => name.startsWith(base) && name.includes(".corrupt-"))) return;
+        } catch {
+            return;
+        }
         const tmp = path.join(path.dirname(file), `.tmp-${path.basename(file)}-${process.pid}`);
         try {
             const keep = [...this.read(file)].filter(([hash]) => live.has(hash));
