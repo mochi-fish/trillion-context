@@ -1,6 +1,6 @@
 import { BLOCKED_REF, COMPRESS_TOOL_NAME, type CompressionCore, type Config, type CoreMessage, type NudgeDecision, type RetrievalExport, type ToolPrompts, applyAcpToolOverrides, applyRetrieve, countMessageTokens, parseStoredPlaceholder, prune } from "acp-kernel";
 import { dshAuthoredCompactionEnabled, imageRescaleEnabled, publicSnapshotCapBytes } from "./knobs.js";
-import { planDshArchive } from "./dsh-archive.js";
+import { holdArchivedOriginals, planDshArchive } from "./dsh-archive.js";
 import { buildStatusPanel } from "acp-kernel/panel";
 import { fileURLToPath } from "node:url";
 import type { ServerResponse } from "node:http";
@@ -453,7 +453,7 @@ export function rememberPluginMessages(sessionId: string, processed: CoreMessage
             if (!incoming.some((m) => knownIds.has(m.id))) return;
         }
     }
-    transient.pluginMessages = { processed, original, nudge };
+    transient.pluginMessages = { processed, original, nudge, snapshot: transient.snapshots };
     if (typeof session.metadata.pluginAgent === "string" && original.length > 0) {
         // #2077: copy-on-write snapshot maintenance. A raw id is a SHA-256 of
         // the message identity plus a deterministic within-conversation
@@ -870,9 +870,9 @@ export function handlePluginCompact(payload: string, res: import("node:http").Se
     res.end(JSON.stringify({ ok: true, conversationId }));
 }
 
-/** Plan an archive of the folded prefix (src/dsh-archive.ts). Read-only here:
- *  the dsh plugin writes the checkpoint into its own session, and the next
- *  request that carries it lands the archive. */
+/** Plan an archive of the folded prefix (src/dsh-archive.ts). Nothing leaves
+ *  the wire here: the dsh plugin writes the checkpoint into its own session,
+ *  and the next request that carries it lands the archive. */
 export async function handlePluginArchive(payload: string, res: import("node:http").ServerResponse): Promise<void> {
     const reply = (status: number, body: unknown): void => {
         res.writeHead(status, { "content-type": "application/json" });
@@ -889,7 +889,32 @@ export async function handlePluginArchive(payload: string, res: import("node:htt
     if (!dshAuthoredCompactionEnabled()) return reply(200, { ok: false, reason: "disabled" });
     const { session } = resolveConversation(conversationId);
     if (!session) return reply(404, { ok: false, error: `unknown plugin conversation id "${conversationId}"` });
-    reply(200, await withSessionLock(session, () => planDshArchive(session)));
+    const { plan, originals } = await withSessionLock(session, () => {
+        const plan = planDshArchive(session);
+        return { plan, originals: plan.ok ? holdArchivedOriginals(session, plan.anchorCallId) : null };
+    });
+    if (plan.ok && !(originals && await originalsSaved(session, originals))) return reply(200, { ok: false, reason: "not-saved" });
+    reply(200, plan);
+}
+
+/** Saves run behind the replies. One that comes after the archive no longer has
+ *  the originals, and search and the history API would never find them. So save
+ *  now, and wait for it. Outside the session lock: a request that arrives
+ *  meanwhile goes on, and the plugin then drops the plan. A failed index write
+ *  does not fail the save, so the index is asked as well. */
+async function originalsSaved(session: Session, originals: readonly string[]): Promise<boolean> {
+    const store = getStore();
+    try {
+        await store.writeNow(session);
+    } catch (err) {
+        loggerLog("warn", `[${session.id}] dsh archive held back: the session was not saved (${String(err)})`);
+        return false;
+    }
+    if (store.unifiedHistoryReads() === null) return true; // no index the history API could read
+    const known = new Set(store.unifiedAllMessageIds(session.id) ?? []);
+    const missing = originals.filter((id) => !known.has(id)).length;
+    if (missing > 0) loggerLog("warn", `[${session.id}] dsh archive held back: ${missing} of the ${originals.length} messages it would take off the wire are not in the index`);
+    return missing === 0;
 }
 
 // #2322: the host named the conversation (pi /name) — remember it as the

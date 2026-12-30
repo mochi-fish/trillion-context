@@ -324,7 +324,11 @@ export type PendingRetrieval = {
 export type Session = {
     /** 派生缓存随会话释放，供驻留字节计量遍历；不进入持久化投影或 wire。 */
     transient?: {
-        pluginMessages?: { processed: CoreMessage[]; original: CoreMessage[]; nudge?: NudgeDecision };
+        pluginMessages?: { processed: CoreMessage[]; original: CoreMessage[]; nudge?: NudgeDecision; snapshot?: number };
+        /** How many requests have set lastMessages. pluginMessages.snapshot is
+         *  this count when the view was remembered: equal means both still come
+         *  from the same request (one that failed upstream is not remembered). */
+        snapshots?: number;
         sentBody?: SeamSlot;
         settledBody?: SeamSlot;
         /** #3023 (cache-ledger): the CLIENT's resent message list of the
@@ -1679,6 +1683,8 @@ export function snapshotMessages(session: Session, messages: CoreMessage[]): voi
     if (messages.length > 0) {
         session.lastMessages = messages;
         session.lastMessagesFolded = false;
+        const transient = (session.transient ??= {});
+        transient.snapshots = (transient.snapshots ?? 0) + 1;
         delete session.metadata.handoffResponse;
     }
 }
