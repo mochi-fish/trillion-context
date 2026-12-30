@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { createHash } from "node:crypto";
 import { createInitialState, type CompressionState } from "acp-kernel";
 import { SessionStore, relPathFor } from "../src/persist.ts";
 import { MediaCompanion, companionFor } from "../src/media-companion.ts";
 import { BLOCK_COMPANION_SUFFIX } from "../src/block-companion.ts";
+import { createStorageCodec } from "../src/encrypt.ts";
 import { gcSessionFiles } from "../src/session-gc.ts";
 import type { BlockContent, Session } from "../src/session.ts";
 import { rmrf } from "./tmp-rm.ts";
@@ -64,6 +66,35 @@ async function withDir(mode: string, run: (dir: string, open: (logs?: string[]) 
 const fileOf = (dir: string, id: string, origin = META.upstreamOrigin): string => path.join(dir, relPathFor(id, META.protocol, origin));
 const blocksOf = (dir: string, id: string, origin?: string): string => companionFor(fileOf(dir, id, origin), BLOCK_COMPANION_SUFFIX);
 const contentsOf = (s: Session | null | undefined): Record<string, BlockContent> => Object.fromEntries(s!.blockContents);
+
+async function withEnv(env: Record<string, string>, run: () => Promise<unknown>): Promise<void> {
+    const before = Object.keys(env).map((k) => [k, process.env[k]] as const);
+    Object.assign(process.env, env);
+    try {
+        await run();
+    } finally {
+        for (const [k, v] of before) {
+            if (v === undefined) delete process.env[k];
+            else process.env[k] = v;
+        }
+    }
+}
+const withKey = (run: () => Promise<unknown>): Promise<void> => withEnv({ TRILLION_ENCRYPTION_KEY: "ab".repeat(32) }, run);
+const allEncrypted = (file: string): boolean =>
+    fs.readFileSync(file, "utf8").split("\n").filter(Boolean).every((line) => Buffer.from(line, "base64").toString("latin1").startsWith("BILIENC1"));
+
+/** 90 days without a visit, for the file and for what it says of itself. */
+function age(file: string): void {
+    const old = Date.now() - 90 * 86_400_000;
+    if (file.endsWith(".json")) {
+        const env = JSON.parse(fs.readFileSync(file, "utf8")) as { savedAt: number; payload: { savedAt: number } };
+        env.savedAt = env.payload.savedAt = old;
+        fs.writeFileSync(file, JSON.stringify(env));
+    }
+    fs.utimesSync(file, new Date(old), new Date(old));
+}
+const sweep = (dir: string, store: SessionStore): Promise<void> =>
+    withEnv({ TRILLION_SESSION_GC: "1" }, () => gcSessionFiles({ dir, store, imgRoot: path.join(dir, "img") }));
 
 for (const mode of MODES) {
     test(`${mode}: a fold's originals are written once and every reader still gets them`, async () => {
@@ -209,6 +240,69 @@ test("originals that cannot be read for a while keep their place, and only that 
             if (away === "unreadable") fs.rmdirSync(blocksOf(dir, "away"));
             fs.appendFileSync(blocksOf(dir, "away"), fs.readFileSync(aside));
             assert.deepEqual(contentsOf(open().loadSync("away", META)), { b3: original("b3"), b2: original("b2") }, away);
+        });
+    }
+});
+
+test("an older file from another upstream does not take the place of originals that cannot be read", async () => {
+    const former = { protocol: "openai" as const, upstreamOrigin: "http://other.example" };
+    const contents = { b1: original("b1"), b2: original("b2") };
+    const olderFiles: Record<string, BlockContent>[] = [{}, { b1: original("b1") }, { b1: original("b1 as first told") }];
+    for (const older of olderFiles) {
+        for (const away of ["unreadable", "missing"]) {
+            await withDir("legacy", async (dir, open) => {
+                const what = `${away}, ${Object.keys(older).length} fold(s) in the older file`;
+                await open().writeNow(session("moved", older, former));
+                age(fileOf(dir, "moved", former.upstreamOrigin));
+                const current = session("moved", contents);
+                current.stats.requests = 5;
+                await open().writeNow(current);
+                const aside = path.join(dir, "aside");
+                fs.renameSync(blocksOf(dir, "moved"), aside);
+                if (away === "unreadable") fs.mkdirSync(blocksOf(dir, "moved"));
+
+                const store = open();
+                await store.boot({ maxSessions: 5, maxBytes: 10_000_000 });
+                const s = store.loadSync("moved", META)!;
+                assert.equal(s.state.blocks.length, 2, what);
+                // The session list and the clean-up read the older file as well.
+                await store.readRawFile(fileOf(dir, "moved", former.upstreamOrigin));
+                for (let i = 0; i < 2; i++) {
+                    s.stats.requests++;
+                    await store.writeNow(s);
+                }
+
+                if (away === "unreadable") fs.rmdirSync(blocksOf(dir, "moved"));
+                fs.renameSync(aside, blocksOf(dir, "moved"));
+                assert.deepEqual(contentsOf(open().loadSync("moved", META)), contents, what);
+            });
+        }
+    }
+});
+
+test("a deleted session is forgotten: one that takes its id does not name its originals", async () => {
+    for (const how of ["removed", "swept"]) {
+        await withDir("legacy", async (dir, open) => {
+            await open().writeNow(session("again", { b1: original("b1") }));
+            fs.rmSync(blocksOf(dir, "again"));
+            const store = open();
+            const s = store.loadSync("again", META)!;
+            if (how === "removed") {
+                await store.removeSession("again");
+            } else {
+                // Started over, so that nothing of value is in the file.
+                s.state.blocks = [];
+                s.stats.requests++;
+                await store.writeNow(s);
+                age(fileOf(dir, "again"));
+                await sweep(dir, store);
+            }
+            assert.ok(!fs.existsSync(fileOf(dir, "again")), how);
+
+            const next = session("again", { b1: original("b1") });
+            next.blockContents.clear();
+            await store.writeNow(next);
+            assert.ok(!fs.readFileSync(fileOf(dir, "again"), "utf8").includes("blockOriginals"), how);
         });
     }
 });
@@ -363,6 +457,144 @@ test("encrypted sessions keep their originals encrypted", async () => {
         });
     } finally {
         delete process.env.TRILLION_ENCRYPTION_KEY;
+    }
+});
+
+test("once a key is set the next save encrypts the originals already on disk", async () => {
+    for (const zstd of ["0", "1"]) {
+        for (const mode of ["legacy", "full"]) {
+            await withDir(mode, async (dir, open) => {
+                await withEnv({ TRILLION_PERSIST_ZSTD: zstd }, () => open().writeNow(session("later", { b1: original("b1") })));
+                assert.ok(!allEncrypted(blocksOf(dir, "later")));
+                await withKey(async () => {
+                    const store = open();
+                    const s = store.loadSync("later", META)!;
+                    s.stats.requests++;
+                    await store.writeNow(s);
+                    const first = fs.readFileSync(blocksOf(dir, "later"));
+                    assert.ok(allEncrypted(blocksOf(dir, "later")), `zstd ${zstd}, ${mode}`);
+                    s.stats.requests++;
+                    await store.writeNow(s);
+                    assert.deepEqual(fs.readFileSync(blocksOf(dir, "later")), first, "and only that one save");
+                    assert.deepEqual(contentsOf(open().loadSync("later", META)), { b1: original("b1") });
+                });
+            });
+        }
+    }
+});
+
+test("originals that cannot be encrypted where they are go into the session file, which is", async () => {
+    await withDir("legacy", async (dir, open) => {
+        await open().writeNow(session("stuck", { b1: original("b1") }));
+        const inTheWay = path.join(path.dirname(blocksOf(dir, "stuck")), `.tmp-${path.basename(blocksOf(dir, "stuck"))}-${process.pid}`);
+        fs.mkdirSync(inTheWay);
+        await withKey(async () => {
+            const logs: string[] = [];
+            const store = open(logs);
+            const s = store.loadSync("stuck", META)!;
+            s.stats.requests++;
+            await store.writeNow(s);
+            assert.ok(logs.some((l) => l.includes("keeping the originals of folded blocks inside the session file")), logs.join("\n"));
+            assert.ok(fs.statSync(fileOf(dir, "stuck")).size > 40_000);
+            assert.deepEqual(contentsOf(open().loadSync("stuck", META)), { b1: original("b1") });
+
+            fs.rmdirSync(inTheWay);
+            s.stats.requests++;
+            await store.writeNow(s);
+            assert.ok(allEncrypted(blocksOf(dir, "stuck")));
+            assert.ok(fs.statSync(fileOf(dir, "stuck")).size < 5_000);
+            assert.deepEqual(contentsOf(open().loadSync("stuck", META)), { b1: original("b1") });
+        });
+    });
+});
+
+test("rewriting a companion carries over the lines it cannot read", () => {
+    const payload = (text: string): Map<string, string> => new Map([[createHash("sha256").update(text, "utf8").digest("hex"), text]]);
+    const keyed = (byte: number): MediaCompanion => {
+        const codec = createStorageCodec({ key: Buffer.alloc(32, byte) })!;
+        return new MediaCompanion(codec, codec);
+    };
+    const texts = (c: MediaCompanion, file: string): string[] => [...c.read(file).values()].map((t) => t.slice(0, 20)).sort();
+    const dir = fs.mkdtempSync(path.join(tmpdir(), "trillion-blocks-"));
+    try {
+        const file = path.join(dir, `s${BLOCK_COMPANION_SUFFIX}`);
+        keyed(1).store(file, payload("under the first key"));
+        new MediaCompanion(undefined, createStorageCodec({ compress: true })!).store(file, payload("under no key"));
+        const torn = `{"h":"0","b":"cut off in the mid`;
+        fs.appendFileSync(file, torn);
+
+        const now = keyed(2);
+        now.store(file, payload("under the second key"));
+        assert.ok(allEncrypted(file), "nothing readable is left, not even the torn line");
+        assert.deepEqual(texts(now, file), ["under no key", "under the second key"]);
+        assert.deepEqual(texts(keyed(1), file), ["under the first key"]);
+        const second = createStorageCodec({ key: Buffer.alloc(32, 2) })!;
+        const lines = fs.readFileSync(file, "utf8").split("\n").filter(Boolean).map((line) => {
+            try { return second.decode(Buffer.from(line, "base64")); } catch { return ""; }
+        });
+        assert.ok(lines.includes(torn));
+        const settled = fs.readFileSync(file);
+        now.store(file, payload("under the second key"));
+        assert.deepEqual(fs.readFileSync(file), settled);
+
+        // The same when payloads nobody refers to are dropped.
+        now.store(file, payload("x".repeat(9_000_000)));
+        for (let i = 0; i < 2; i++) now.store(file, payload("under the second key"));
+        now.compact(file);
+        assert.ok(fs.statSync(file).size < 10_000);
+        assert.deepEqual(texts(now, file), ["under the second key"]);
+        assert.deepEqual(texts(keyed(1), file), ["under the first key"]);
+    } finally {
+        rmrf(dir);
+    }
+});
+
+test("GC keeps the originals of a session file that was moved to the cold tree or set aside", async () => {
+    const cases: Record<string, (file: string, dir: string, store: SessionStore) => Promise<string>> = {
+        "cold tree": async (file, dir) => {
+            const to = path.join(`${dir}-cold`, path.relative(dir, file));
+            fs.mkdirSync(path.dirname(to), { recursive: true });
+            fs.renameSync(file, to);
+            return to;
+        },
+        "cold tree, no folder of its own": async (file, dir) => {
+            const to = path.join(`${dir}-cold`, path.basename(file));
+            fs.mkdirSync(path.dirname(to), { recursive: true });
+            fs.renameSync(file, to);
+            return to;
+        },
+        "set aside": async (file) => {
+            fs.renameSync(file, `${file}.corrupt-1`);
+            return `${file}.corrupt-1`;
+        },
+        "set aside, then started over": async (file, _dir, store) => {
+            fs.renameSync(file, `${file}.corrupt-1`);
+            await store.writeNow(session("apart", {}));
+            age(file);
+            return `${file}.corrupt-1`;
+        },
+    };
+    for (const [name, move] of Object.entries(cases)) {
+        await withDir("legacy", async (dir, open) => {
+            try {
+                const store = open();
+                await store.writeNow(session("apart", { b1: original("b1") }));
+                const file = fileOf(dir, "apart");
+                const moved = await move(file, dir, store);
+                age(blocksOf(dir, "apart"));
+                await sweep(dir, store);
+                assert.ok(!fs.existsSync(file), name);
+                fs.copyFileSync(moved, file);
+                assert.deepEqual(contentsOf(open().loadSync("apart", META)), { b1: original("b1") }, name);
+
+                fs.rmSync(file);
+                fs.rmSync(moved);
+                await sweep(dir, store);
+                assert.ok(!fs.existsSync(blocksOf(dir, "apart")), `${name}: swept once that file is gone too`);
+            } finally {
+                rmrf(`${dir}-cold`);
+            }
+        });
     }
 });
 

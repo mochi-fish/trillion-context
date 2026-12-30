@@ -508,6 +508,17 @@ for (const wire of ["anthropic", "openai", "responses", "google"] as const) {
                 await fold(h, steps, "ask8x", "result12x", "SUMMARY-TWO of the later work");
                 steps.push(...work(24, 27));
                 await probe("two folds with messages between them", steps);
+                for (const own of ["SUMMARY-ONE", "SUMMARY-TWO"]) {
+                    // Whatever carries it: a message, or the compress call and its answer.
+                    fault = (exit) => {
+                        const calls = new Set(exit.filter((m) => m.toolCallId && m.text?.includes(own)).map((m) => m.toolCallId));
+                        return exit.filter((m) => !m.text?.includes(own) && !(m.toolCallId && calls.has(m.toolCallId)));
+                    };
+                    const { violations } = await judged(steps);
+                    assert.deepEqual(violations.map((v) => v.kind), ["mid-history-drop"], `${own} lost`);
+                    assert.match(violations[0]!.detail, /no summary stands in/);
+                }
+                fault = undefined;
                 const { json: plan } = await h.post("archive", {});
                 assert.equal(plan.ok, true, JSON.stringify(plan));
                 const after = [...applyPlan(steps, plan), ...work(27, 30)];

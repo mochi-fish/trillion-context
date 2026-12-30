@@ -13,8 +13,9 @@
  * failure):
  *  - The references sit in `metadata` because an older build copies metadata
  *    through its own saves untouched, while it drops fields it does not know.
- *    With `legacy` / `shadow` storage such a build loads the session without
- *    the originals; the next start of this version finds them again.
+ *    Where it has no index to read (`legacy` / `shadow` storage, or an
+ *    encryption key) such a build loads the session without the originals; the
+ *    next start of this version finds them again.
  *  - Reading is lazy. Most reads of an envelope want its counters or its
  *    metadata, and one of them happens on every save.
  *  - An original that cannot be found leaves its block without content, which
@@ -42,13 +43,25 @@ function hasOriginal(contents: Record<string, BlockContent>, block: { blockId: s
     return contents[block.blockId]?.full !== undefined && blockContentSnapshot({ get: (id) => contents[id] }, block) !== undefined;
 }
 
-/** What an envelope named, with the birth of each block: ids start over when a
- *  session is reset, and the new b1 must not get the old one's text. */
-export type NamedOriginals = ReadonlyMap<string, { ref: BlockRef; createdAt: number }>;
+/** What the envelopes of one session named, by block (`bornAs`). */
+export type NamedOriginals = Map<string, { ref: BlockRef; savedAt: number }>;
 
-export function nameOriginals(record: { state: CompressionState }, refs: ReadonlyMap<string, BlockRef>): NamedOriginals {
-    const born = new Map(record.state.blocks.map((b) => [b.blockId, b.createdAt]));
-    return new Map([...refs].flatMap(([id, ref]) => (born.has(id) ? [[id, { ref, createdAt: born.get(id)! }] as const] : [])));
+/** Ids start over when a session is reset, and the new b1 must not get the old
+ *  one's text. */
+function bornAs(block: { blockId: string; createdAt: number }): string {
+    return `${block.blockId}@${block.createdAt}`;
+}
+
+/** Add what one envelope names. Nothing is dropped: after a change of upstream
+ *  a session has an older file as well, and that one being read last must not
+ *  undo what the current one named. For a block both name, the later save
+ *  counts. */
+export function nameOriginals(named: NamedOriginals, record: { savedAt: number; state: CompressionState }, refs: ReadonlyMap<string, BlockRef>): void {
+    for (const block of record.state.blocks) {
+        const ref = refs.get(block.blockId);
+        const known = named.get(bornAs(block));
+        if (ref && !(known && known.savedAt > record.savedAt)) named.set(bornAs(block), { ref, savedAt: record.savedAt });
+    }
 }
 
 /** The references of blocks a session still has but whose text is not in
@@ -56,8 +69,8 @@ export function nameOriginals(record: { state: CompressionState }, refs: Readonl
 export function openBlockRefs(state: CompressionState, contents: Record<string, BlockContent>, named: NamedOriginals): Map<string, BlockRef> {
     const open = new Map<string, BlockRef>();
     for (const block of state.blocks) {
-        const known = named.get(block.blockId);
-        if (known && known.createdAt === block.createdAt && !hasOriginal(contents, block)) open.set(block.blockId, known.ref);
+        const known = named.get(bornAs(block));
+        if (known && !hasOriginal(contents, block)) open.set(block.blockId, known.ref);
     }
     return open;
 }

@@ -214,6 +214,50 @@ test("encrypted sessions keep their images encrypted", async () => {
     }
 });
 
+test("once a key is set the next save encrypts the images already on disk, shown or not", async () => {
+    await withDir(async (dir, open) => {
+        const media = mediaCompanionFor(fileOf(dir, "later"));
+        for (const after of [[image("a", bytes("a"))], [{ id: "t", role: "user", text: "hello" } as CoreMessage]]) {
+            fs.rmSync(media, { force: true });
+            const s = session("later", [image("a", bytes("a"))]);
+            await open().writeNow(s);
+            assert.ok(fs.readFileSync(media, "utf8").includes(bytes("a")));
+            process.env.TRILLION_ENCRYPTION_KEY = "ab".repeat(32);
+            try {
+                s.stats.requests++;
+                s.lastMessages = after;
+                await open().writeNow(s);
+                const raw = fs.readFileSync(media, "utf8");
+                assert.ok(raw.length > 40_000 && !raw.includes(bytes("a").slice(0, 64)) && !raw.includes('"h"'));
+                assert.deepEqual(open().loadSync("later", META)?.lastMessages, after);
+            } finally {
+                delete process.env.TRILLION_ENCRYPTION_KEY;
+            }
+            fs.rmSync(fileOf(dir, "later"));
+        }
+    });
+});
+
+test("GC keeps the images of a session file that was set aside", async () => {
+    await withDir(async (dir, open) => {
+        const msgs = [image("a", bytes("a"))];
+        const store = open();
+        await store.writeNow(session("aside", msgs));
+        const file = fileOf(dir, "aside");
+        fs.renameSync(file, `${file}.corrupt-1`);
+        const old = new Date(Date.now() - 90 * 86_400_000);
+        fs.utimesSync(mediaCompanionFor(file), old, old);
+        process.env.TRILLION_SESSION_GC = "1";
+        try {
+            await gcSessionFiles({ dir, store, imgRoot: path.join(dir, "img") });
+        } finally {
+            delete process.env.TRILLION_SESSION_GC;
+        }
+        fs.renameSync(`${file}.corrupt-1`, file);
+        assert.deepEqual(open().loadSync("aside", META)?.lastMessages, msgs);
+    });
+});
+
 test("removing a session removes its images; GC sweeps orphans but not live ones", async () => {
     await withDir(async (dir, open) => {
         const store = open();

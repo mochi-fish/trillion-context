@@ -494,8 +494,8 @@ export class SessionStore {
     private readonly codec?: StateStoreCodec;
     private readonly readCodec: StateStoreCodec;
     private readonly companions: MediaCompanion;
-    /** The originals each session's envelope named when it was last read, so a
-     *  save can keep naming the ones it did not find (openBlockRefs). */
+    /** The originals each session's envelopes have named, so a save can keep
+     *  naming the ones it did not find (openBlockRefs). */
     private readonly namedOriginals = new Map<string, NamedOriginals>();
     private readonly reportedMissing = new Map<string, string>();
     private boundedReads = false;
@@ -764,12 +764,12 @@ export class SessionStore {
             const record = build();
             const file = this.canonicalFileOf(record);
             const aside = (from: PersistedSession, slim: PersistedSession, payloads: Map<string, string>, target: string, what: string, alsoNamed: string[] = []): PersistedSession => {
-                if (payloads.size === 0) return from;
                 try {
+                    // Without payloads too: older ones may still need encrypting.
                     this.companions.store(target, payloads, alsoNamed);
                     return slim;
                 } catch (err) {
-                    this.log("warn", `[persist] ${path.basename(target)} for ${record.id} not written, keeping the ${what} inside the session file: ${errText(err)}`);
+                    this.log("warn", `[persist] ${path.basename(target)} for ${record.id} not written, ${payloads.size === 0 ? "leaving it as it is" : `keeping the ${what} inside the session file`}: ${errText(err)}`);
                     return from;
                 }
             };
@@ -789,10 +789,19 @@ export class SessionStore {
     private joinCompanions(record: PersistedSession, file?: string): number {
         let chars = this.joinMedia(record, file);
         const refs = joinRecordBlocks(record, (wanted) => this.readBlockOriginals(record, wanted, file));
-        if (refs.size > 0) this.namedOriginals.set(record.id, nameOriginals(record, refs));
-        else this.namedOriginals.delete(record.id);
+        if (refs.size > 0) {
+            const named: NamedOriginals = this.namedOriginals.get(record.id) ?? new Map();
+            nameOriginals(named, record, refs);
+            this.namedOriginals.set(record.id, named);
+        }
         for (const { n } of refs.values()) chars += n;
         return chars;
+    }
+
+    /** For a session whose files are deleted. */
+    forgetOriginals(id: string): void {
+        this.namedOriginals.delete(id);
+        this.reportedMissing.delete(id);
     }
 
     private openOriginals(record: PersistedSession, contents: Record<string, BlockContent>): Map<string, BlockRef> {
@@ -1676,8 +1685,7 @@ export class SessionStore {
     }
 
     private async removeSessionFiles(id: string, meta?: { protocol?: string; upstreamOrigin?: string }): Promise<void> {
-        this.namedOriginals.delete(id);
-        this.reportedMissing.delete(id);
+        this.forgetOriginals(id);
         for (const rel of await this.findSessionFiles(id, meta)) {
             await rm(path.join(this.sessionsDir, rel), { force: true }).catch(() => {});
             if (rel.endsWith(".json") && !rel.endsWith(".fb.json")) {

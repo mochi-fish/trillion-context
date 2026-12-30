@@ -171,9 +171,32 @@ async function walkPayloadCompanions(dir: string): Promise<string[]> {
     return walkFiles(dir, (name) => PAYLOAD_SUFFIXES.some((suffix) => name.endsWith(suffix)));
 }
 
-function hasSessionFile(companion: string): boolean {
-    const base = companion.slice(0, -PAYLOAD_SUFFIXES.find((suffix) => companion.endsWith(suffix))!.length);
-    return existsSync(`${base}.json`) || existsSync(`${base}.fb.json`);
+/** Names of the session files in the cold tree, wherever they sit in it: they
+ *  are found by name (persist.ts). Undefined when the tree cannot be read. */
+async function coldSessionNames(dir: string): Promise<ReadonlySet<string> | undefined> {
+    const cold = `${dir}-cold`;
+    if (!existsSync(cold)) return new Set();
+    try {
+        return new Set((await walkSessionFiles(cold)).map((file) => path.basename(file)));
+    } catch {
+        return undefined;
+    }
+}
+
+/** Is there still a session file that may refer to this companion? Besides the
+ *  one next to it that is one moved to the cold tree on its own, which reads
+ *  the companion from here, and one set aside as `.corrupt-*` (persist.ts),
+ *  which is good again once it is renamed back. Yes when it cannot be told: the
+ *  next sweep looks again. */
+async function hasSessionFile(companion: string, cold: ReadonlySet<string> | undefined): Promise<boolean> {
+    const base = path.basename(companion).slice(0, -PAYLOAD_SUFFIXES.find((suffix) => companion.endsWith(suffix))!.length);
+    const home = path.dirname(companion);
+    if (cold === undefined || [`${base}.json`, `${base}.fb.json`].some((name) => cold.has(name) || existsSync(path.join(home, name)))) return true;
+    try {
+        return (await readdir(home)).some((name) => name.startsWith(`${base}.`) && name.includes(".corrupt-"));
+    } catch {
+        return true;
+    }
 }
 
 async function removePayloadCompanion(dir: string, companion: string, result: GcResult): Promise<void> {
@@ -237,6 +260,7 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         if (f.endsWith(companionSuffix)) companions.push(f);
         else sessionFiles.push(f);
     }
+    const cold = await coldSessionNames(dir);
     const deletedSessions = new Set<string>();
     const coDeleted = new Set<string>();
     for (const file of sessionFiles) {
@@ -307,11 +331,12 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
         result.removed++;
         result.bytesFreed += st.size;
         deletedSessions.add(file);
-        // Images and originals go with the session file, unless its
-        // canonical/spill sibling (they share the companions) is still there.
+        if (view.id !== null) store.forgetOriginals(view.id);
+        // Images and originals go with the session file, unless another one
+        // (e.g. its canonical/spill sibling) still shares them.
         for (const suffix of PAYLOAD_SUFFIXES) {
             const companion = companionFor(file, suffix);
-            if (!hasSessionFile(companion)) await removePayloadCompanion(dir, companion, result);
+            if (!(await hasSessionFile(companion, cold))) await removePayloadCompanion(dir, companion, result);
         }
         // #1995 review ②: the image-restore spill tree
         // (<state>/retrieve/img/<sessionId>/) shares this session's lifecycle —
@@ -426,7 +451,7 @@ export async function gcSessionFiles(opts?: { dir?: string; store?: SessionStore
     // Payload companions whose session file is gone (an older build deleted
     // the session without knowing about them). Same age gate.
     for (const companion of await walkPayloadCompanions(dir).catch(() => [])) {
-        if (hasSessionFile(companion)) continue;
+        if (await hasSessionFile(companion, cold)) continue;
         const st = await stat(companion).catch(() => null);
         if (!st || now - st.mtimeMs < cfg.maxAgeMs) continue;
         await removePayloadCompanion(dir, companion, result);
