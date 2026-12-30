@@ -352,6 +352,14 @@ jobs:
           # Every other PR leaves the field alone.
           if [[ "$BRANCH" == release/* ]]; then
             echo "✓ release branch ($BRANCH) — version changes allowed"
+            # The notes become the GitHub release (release-npm-trillion.yml), which
+            # refuses to publish without them; say so here, before the tag exists.
+            NOTES="docs/releases/v$(node -p "require('./package.json').version").md"
+            if ! grep -q '[^[:space:]]' "$NOTES" 2>/dev/null; then
+              echo "::error::$NOTES is missing or empty. Write what this release changes there."
+              exit 1
+            fi
+            echo "✓ $NOTES"
             exit 0
           fi
           if git diff origin/fish/main...HEAD -- package.json | grep -Eq '^[+-][[:space:]]*"version"[[:space:]]*:'; then
