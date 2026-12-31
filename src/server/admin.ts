@@ -14,7 +14,7 @@ import { detectCostAdvisories } from "../plugin-advisory.js";
 import { fetchWithTimeout } from "../fetch-util.js";
 import { log as loggerLog, getLogPath } from "../logger.js";
 import { getBlindTunnelStats } from "../mitm.js";
-import { handlePluginArchive, handlePluginAttribution, handlePluginCompact, handlePluginFork, handlePluginManifest, handlePluginRegister, handlePluginRuntimeInfo, handlePluginSessionName, handlePluginSnapshot, handlePluginStatus, handlePluginTool, peekPluginConversation } from "../plugin.js";
+import { dshHandoffPolicy, handlePluginArchive, handlePluginAttribution, handlePluginCompact, handlePluginFork, handlePluginManifest, handlePluginRegister, handlePluginRuntimeInfo, handlePluginSessionName, handlePluginSnapshot, handlePluginStatus, handlePluginTool, peekPluginConversation } from "../plugin.js";
 import { parseAgentProviderReport, recordAgentProviders, agentProviderRecipes, sanitizeAgentProviderField } from "../agent-providers.js";
 import { configDir, defaultLogFile, logFileCandidates, sessionsDir } from "../paths.js";
 import { getUpdateVisibility, updateBannerPayload } from "../update-notes.js";
@@ -562,6 +562,13 @@ export async function handleAdminRoute(req: http.IncomingMessage, res: http.Serv
             res.end(JSON.stringify({ ok: false, code: "INVALID_REQUEST", error: String(err) }));
             return;
         }
+    }
+    if (req.method === "GET" && req.url?.startsWith("/__bili/plugin/dsh-handoff?")) {
+        const id = new URL(req.url, "http://localhost").searchParams.get("conversationId");
+        const policy = id ? await dshHandoffPolicy(id, config, opts) : { error: "missing conversationId" };
+        res.writeHead(id ? 200 : 400, { "content-type": "application/json", "cache-control": "no-store" });
+        res.end(JSON.stringify(policy));
+        return;
     }
     if (req.method === "GET" && req.url?.startsWith("/__bili/plugin/status")) {
         const query = req.url.slice(req.url.indexOf("?") + 1);

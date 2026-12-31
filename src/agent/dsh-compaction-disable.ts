@@ -2,8 +2,7 @@
 // deshark42/dsh-compaction-basic-disable v0.1.1 (MIT © 2026 deshark42,
 // https://github.com/deshark42/dsh-compaction-basic-disable), ported into
 // bili's own bundle layer at the author's suggestion (their repo issue #1).
-// The overlay marks the preset rows disabled instead of copying or overwriting
-// the official preset configs, so upstream preset updates keep working without
+// The overlay disarms the preset triggers in memory, so upstream preset updates keep working without
 // re-copying a frozen snapshot — the #2474 full-snapshot recipe stays as the
 // fallback for dsh builds whose internal 'internal/config' hook moved.
 //
@@ -23,7 +22,7 @@
 // never ran and every row passes through stock.
 // #4147: the transform matches STRUCTURALLY — any entry whose resolved config
 // nests compaction-basic/command-compact rows in a plugins tree gets them
-// disabled, not just the factory @deepseek-ai/dsh-agent-preset entry. Custom
+// disarmed, including the factory @deepseek-ai/dsh-agent-preset entry. Custom
 // presets (preset-general, profile-local rosters, …) run their compaction
 // inside their own nested rows no patch layer can address by id (#1772), so
 // the row-name match is the only coverage that does not rot when a profile
@@ -39,7 +38,7 @@
 // loader runs, and no boot-time file can name a row that does not exist yet.
 // The register() wrap extends the SAME disable verdict to that birth point —
 // definition.plugins rows carrying compaction packages are rewritten to
-// disabled:true before the registry mounts them. Without it the preset's
+// auto:false (session handoff) or disabled:true before the registry mounts them. Without it the preset's
 // compaction engine is fully armed (per-step pressure + model-switch
 // pre-compaction + overflow recovery) while bili's wire guard refuses every
 // call: the #7062 refusal storm, the #7178 model-switch dead-end, and the
@@ -47,7 +46,7 @@
 
 import { DSH_HOST_COMPACTION_AUTO_EXPR } from "./native-bootstrap.js";
 
-/** The two dsh packages whose backends must not instantiate while bili owns the lane. */
+/** Packages whose native triggers must not run while trillion owns a session. */
 const DSH_COMPACTION_BASIC_PACKAGE = "@deepseek-ai/dsh-compaction-basic";
 const DSH_COMMAND_COMPACT_PACKAGE = "@deepseek-ai/dsh-command-compact";
 /** The agent-preset entry whose resolved config carries the plugin rows. */
@@ -62,7 +61,7 @@ const DSH_AGENT_PRESET_PACKAGE = "@deepseek-ai/dsh-agent-preset";
  *  presets fall back to stock instead of pending forever; only disabling the
  *  gate entry itself leaves them pending (see the bundle patch header).
  *  Coexistence with the upstream plugin is safe: its service name differs and
- *  both overlays are idempotent (disabled:true twice = disabled:true). */
+ *  an already-disabled row remains disabled. */
 export const TRILLION_COMPACTION_DISABLE_SERVICE = "trillionBasicCompactionPolicy";
 /** Web presets with their own compaction groups. Older Web bundles
  *  without preset-chat ignore its id-only patch. */
@@ -88,10 +87,13 @@ export function compactionDisablePatchRows(): string {
 // trillion-context hands the lane back to stock dsh compaction, with the wire-level
 // refusal guard (#1729) as backstop.
 const DSH_COMPACTION_VERDICT_KEY = "__TRILLION_DSH_COMPACTION_VERDICT__";
+// 旧版 gate 仍须读到 "active" 并完整禁用，不能把新模式误读为整个插件已停用。
+const DSH_SESSION_HANDOFF_KEY = "__TRILLION_DSH_SESSION_HANDOFF__";
 
 /** trillion-context calls this from apply() when its plan keeps the lane owned. */
-export function declareDshCompactionActive(): void {
+export function declareDshCompactionActive(sessionHandoff = false): void {
     (globalThis as Record<string, unknown>)[DSH_COMPACTION_VERDICT_KEY] = "active";
+    (globalThis as Record<string, unknown>)[DSH_SESSION_HANDOFF_KEY] = sessionHandoff;
 }
 
 export function isDshCompactionActive(): boolean {
@@ -101,6 +103,7 @@ export function isDshCompactionActive(): boolean {
 /** Test hook: forget any declaration (back to "trillion-context never ran"). */
 export function _resetDshCompactionVerdictForTest(): void {
     delete (globalThis as Record<string, unknown>)[DSH_COMPACTION_VERDICT_KEY];
+    delete (globalThis as Record<string, unknown>)[DSH_SESSION_HANDOFF_KEY];
 }
 
 // #3962: the gate entry and trillion-context are SEPARATE bundles (module state
@@ -191,18 +194,30 @@ function countCompactionRows(rows: readonly unknown[]): number {
     return n;
 }
 
-/** Mark every compaction row of a preset plugins tree disabled. Pure: returns
- *  detached copies and never mutates the input rows (the resolved config may
- *  be shared with other consumers). */
-export function disableBasicCompaction(rows: readonly unknown[]): unknown[] {
+// 声明式预设先走 internal/config，再交给 register()。只认本次写的 auto:false，
+// 不把用户自己关掉的原生压缩当作可接管的引擎。
+const passiveRows = new WeakSet<object>();
+
+/** Suppress automatic and manual compaction without mutating the preset.
+ *  With session handoff the passive engine stays available to the host hooks. */
+export function disableBasicCompaction(rows: readonly unknown[], handoff = (globalThis as Record<string, unknown>)[DSH_SESSION_HANDOFF_KEY] === true): unknown[] {
     return rows.map((row) => {
         if (row === null || typeof row !== "object") return row;
         const r = row as PresetRow & Record<string, unknown>;
+        if (handoff && r.name === DSH_COMPACTION_BASIC_PACKAGE && !r.disabled) {
+            if (passiveRows.has(row)) return row;
+            const config = r.config as { auto?: unknown } | undefined;
+            if (config?.auto === undefined || config.auto === true) {
+                const passive = { ...r, config: { ...config, auto: false } };
+                passiveRows.add(passive);
+                return passive;
+            }
+        }
         if (r.name === DSH_COMPACTION_BASIC_PACKAGE || r.name === DSH_COMMAND_COMPACT_PACKAGE) {
             return { ...r, disabled: true };
         }
         if (r.group && Array.isArray(r.config)) {
-            return { ...r, config: disableBasicCompaction(r.config) };
+            return { ...r, config: disableBasicCompaction(r.config, handoff) };
         }
         return row;
     });
@@ -243,7 +258,7 @@ export function disableRuntimePresetCompaction(definition: unknown): unknown {
 
 /**
  * #7190: wrap agentPresets.register() so a preset definition born AFTER boot
- * (the only path a runtime preset takes) carries the same disabled compaction
+ * (the only path a runtime preset takes) carries the same disarmed compaction
  * rows the load-time overlay writes for stock presets. Idempotent per instance
  * (Symbol-for mark); degrades silently when the host exposes no registry —
  * a host without it cannot runtime-register presets, so nothing is uncovered.

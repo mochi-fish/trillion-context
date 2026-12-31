@@ -136,7 +136,7 @@ export function destinationRoutedThroughProxy(baseUrl: string | undefined): bool
     return false;
 }
 
-async function fetchJson(url: string, init: RequestInit | undefined, timeoutMs: number, externalSignal?: AbortSignal): Promise<{ ok: boolean; status: number; json: unknown }> {
+export async function fetchJson(url: string, init: RequestInit | undefined, timeoutMs: number, externalSignal?: AbortSignal): Promise<{ ok: boolean; status: number; json: unknown }> {
     const ac = new AbortController();
     // An already-aborted external signal never fires its "abort" event, so
     // forward the state directly — otherwise only the timeout could stop

@@ -410,7 +410,8 @@ export function installNativeWebSocketIntercept(initialState: NativeInterceptSta
             // plugin → pass through direct, never hit a disposed context.
             const state = (globalThis as GlobalRecord)[ACTIVE_STATE] as NativeInterceptState | undefined;
             if (target === undefined || state === undefined) return new RoutedWebSocket(url, ...rest);
-            if (state.takeoverGate !== undefined && state.takeoverGate(target) === false) {
+            const verdict = state.takeoverGate?.(target);
+            if (verdict === false || verdict === "dsh-compaction") {
                 state.onDispatch?.(target, "refused");
                 return new RoutedWebSocket(url, ...rest);
             }

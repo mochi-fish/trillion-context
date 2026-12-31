@@ -1836,7 +1836,7 @@ test("composer switch follows the current session and only reflects confirmed ch
             if (init?.method === "POST") {
                 assert.equal((init.headers as Record<string, string>)["x-trillion-action"], "compression");
                 if (busy) return { ok: false, status: 409 };
-                return { ok: true, json: async () => ({ enabled: url.endsWith("&enabled=1") }) };
+                return { ok: true, json: async () => ({ enabled: url.endsWith("&enabled=1"), native: true }) };
             }
             return { ok: true, json: async () => ({ enabled: true }) };
         },
@@ -1852,6 +1852,7 @@ test("composer switch follows the current session and only reflects confirmed ch
     busy = false;
     await (button().onClick as () => Promise<void>)();
     assert.equal(button()["aria-checked"], false);
+    assert.match(String(button().title), /DSH.*自动压缩/);
     props.sessionId = "room-b";
     assert.equal(button().disabled, true);
     await tick();
@@ -1863,6 +1864,101 @@ test("composer switch follows the current session and only reflects confirmed ch
         "/bili/compression?sessionId=room-b",
     ]);
     m.runCleanups();
+});
+
+test("composer waits for explicit confirmation, tying the revision to this session and this decision", async () => {
+    const props = { sessionId: "room-a" };
+    const writes: string[] = [];
+    let confirm = "history";
+    const m = await mountClient({
+        fetch: async (url: string, init?: RequestInit) => {
+            if (!init) return { ok: true, json: async () => ({ enabled: true }) };
+            const revision = (init.headers as Record<string, string>)["x-trillion-confirm"];
+            writes.push(url + "#" + (revision ?? ""));
+            if (!revision) return { status: 412, json: async () => ({ confirm, revision: "rev-" + confirm }) };
+            return { ok: true, json: async () => ({ enabled: false, native: confirm === "history" }) };
+        },
+    }, "conversation.input.right", props);
+    const click = (button: ElementNode) => (button.props!.onClick as () => Promise<void>)();
+    const toggle = () => findButton(m.component())!;
+    const ask = async () => {
+        await click(toggle());
+        const dialog = findTag(m.component(), "dialog");
+        assert.ok(dialog);
+        const [cancel, proceed] = collectButtons(dialog);
+        assert.equal(cancel.props!.autoFocus, true);
+        const text: string[] = [];
+        collectText(dialog, text);
+        return { cancel, proceed, text: text.join(" ") };
+    };
+    m.component();
+    await tick();
+    const first = await ask();
+    assert.match(first.text, /恢复副本.*引用/);
+    await click(first.cancel);
+    assert.equal(findTag(m.component(), "dialog"), undefined);
+    assert.equal(toggle().props!["aria-checked"], true);
+    assert.equal(writes.length, 1);
+    await click((await ask()).proceed);
+    assert.match(String(toggle().props!.title), /DSH.*自动压缩/);
+    assert.equal(writes[2], "/bili/compression?sessionId=room-a&enabled=0#rev-history");
+
+    props.sessionId = "room-b";
+    m.component();
+    await tick();
+    confirm = "protected";
+    const protectedRoom = await ask();
+    assert.match(protectedRoom.text, /长期陪伴.*不会.*模型.*窗口/);
+    assert.match(protectedRoom.text, /仅停用/);
+    await click(protectedRoom.proceed);
+    assert.equal(writes[4], "/bili/compression?sessionId=room-b&enabled=0#rev-protected");
+    assert.match(String(toggle().props!.title), /不会自动接管/);
+    m.runCleanups();
+});
+
+test("a late confirmation request cannot follow the user into another conversation", async () => {
+    const props = { sessionId: "room-a" };
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let writes = 0;
+    const m = await mountClient({
+        fetch: async (_url: string, init?: RequestInit) => {
+            if (!init) return { ok: true, json: async () => ({ enabled: true }) };
+            writes++;
+            await gate;
+            return { status: 412, json: async () => ({ confirm: "history", revision: "rev-a" }) };
+        },
+    }, "conversation.input.right", props);
+    m.component();
+    await tick();
+    const late = (findButton(m.component())!.props!.onClick as () => Promise<void>)();
+    props.sessionId = "room-b";
+    m.component();
+    await tick();
+    release();
+    await late;
+    assert.equal(findTag(m.component(), "dialog"), undefined);
+    assert.equal(findButton(m.component())!.props!["aria-checked"], true);
+    assert.equal(writes, 1);
+    m.runCleanups();
+});
+
+test("failed handoff explains why the switch did not move", async () => {
+    for (const [error, reason] of [["backup", "恢复副本"], ["engine", "DSH"], ["unavailable", "核验"]]) {
+        const m = await mountClient({
+            fetch: async (_url: string, init?: RequestInit) => init
+                ? { status: 503, json: async () => ({ error }) }
+                : { ok: true, json: async () => ({ enabled: true }) },
+        }, "conversation.input.right", { sessionId: "sample" });
+        m.component();
+        await tick();
+        await (findButton(m.component())!.props!.onClick as () => Promise<void>)();
+        assert.equal(findButton(m.component())!.props!["aria-checked"], true);
+        const text: string[] = [];
+        collectText(findTag(m.component(), "dialog"), text);
+        assert.match(text.join(" "), new RegExp(reason + ".*未切换"));
+        m.runCleanups();
+    }
 });
 
 // #3862: the per-session Context tab (conversation.view slot). The tab does

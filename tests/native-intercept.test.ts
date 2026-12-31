@@ -1853,6 +1853,18 @@ test("#2592/#2709: unattributed raw-URL compaction POST diverts into the passthr
     assert.deepEqual(dispatches, ["rewrite"]);
 });
 
+test("only a delegated DSH summary can leave the active Trillion route directly", async () => {
+    const origin = "http://127.0.0.1:40001";
+    const model = "https://api.deepseek.com/v1/chat/completions";
+    const other = "http://127.0.0.1:40002/bili/" + model;
+    const { sink } = await withPatch({ origin, ready: Promise.resolve(origin), takeoverGate: () => "dsh-compaction" }, async (fetch) => {
+        for (const url of [model, origin + "/bili/" + model, other]) {
+            await fetch(url, { method: "POST", body: dshCompactionEnvelope() });
+        }
+    });
+    assert.deepEqual(sink, [model, model, other]);
+});
+
 test("#2592/#2709: diverted compaction POST carries the x-bili-passthrough marker", async () => {
     const state: NativeInterceptState = { origin: "http://127.0.0.1:40001", ready: Promise.resolve("http://127.0.0.1:40001"), takeoverGate: () => false };
     const { sink } = await withPatchRecording(state, async (fetch) => {

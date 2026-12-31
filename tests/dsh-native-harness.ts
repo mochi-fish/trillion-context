@@ -1,7 +1,7 @@
 // dsh-native 的测试夹具：假的 cordis 上下文 + 假的代理（只答工具清单），跑一遍真的
 // apply()。node:test 下 apply() 不起代理、不换 fetch。
 import { mkdtempSync, writeFileSync } from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type RequestListener } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { apply, _registerStateForTest, _resetRegisterForTest, _settleNativeForTest, type PluginContext } from "../src/agent/dsh-native.ts";
@@ -73,9 +73,10 @@ export async function withDshEnv<T>(env: Record<string, string | undefined>, fn:
 const TOOLS = ["compress", "decompress", "search_context", "acp_status"];
 
 /** 代理在、工具登记好了的插件。host 是宿主另外给的东西（条目表、已启动列表）。 */
-export async function withDshPlugin(fn: (plugin: DshPlugin, origin: string) => Promise<void>, toolNames: readonly string[] = TOOLS, host: Partial<PluginContext> = {}): Promise<void> {
+export async function withDshPlugin(fn: (plugin: DshPlugin, origin: string) => Promise<void>, toolNames: readonly string[] = TOOLS, host: Partial<PluginContext> = {}, extra?: RequestListener): Promise<void> {
     const server = createServer((req, res) => {
         const ok = (req.url ?? "").startsWith("/__bili/plugin/manifest");
+        if (!ok && extra) return extra(req, res);
         res.writeHead(ok ? 200 : 404, { "content-type": "application/json" });
         res.end(JSON.stringify(ok ? { version: "1.0.0", tools: { anthropic: toolNames.map((name) => ({ name, description: name, input_schema: { type: "object" } })) } } : {}));
     });

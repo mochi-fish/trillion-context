@@ -26,7 +26,7 @@ import type { ProxyOptions } from "../src/config.ts";
 import { SessionStore, _setStoreForTest } from "../src/persist.ts";
 import { _setForTest as setRegistryForTest } from "../src/registry.ts";
 import { getSession, _resetSessionsForTest } from "../src/session.ts";
-import { _resetPluginStateForTest } from "../src/plugin.ts";
+import { dshHandoffPolicy, _resetPluginStateForTest } from "../src/plugin.ts";
 import { conflictEventsOf } from "../src/conflict-watch.ts";
 import { carriesDshLocalCompactionSummary, DSH_CHECKPOINT_OPEN_TAG, DSH_CHECKPOINT_PREAMBLE_PREFIX } from "../src/server/dsh-compaction-guard.ts";
 
@@ -216,11 +216,33 @@ test("unit: carriesDshLocalCompactionSummary novelty gate — old ids never matc
         true, "no knownIds set → novelty gate skipped, carrier gate decides");
 });
 
+test("DSH handoff respects noGhostwrite before the first request and after a model change", async () => {
+    const rig = await startRig({ injectTool: true, injectNudge: false });
+    try {
+        const config = defaultConfig(30_000);
+        const compress = { injectTool: true, injectNudge: false, sessions: { companion: { noGhostwrite: true } } };
+        assert.equal((await dshHandoffPolicy("companion", config, { compress, routes: {} })).state, "protected");
+        assert.equal((await dshHandoffPolicy("work", config, { compress, routes: {} })).state, "clear");
+        const routes = { local: { models: { test: { compress: { noGhostwrite: true } } } } };
+        assert.equal((await dshHandoffPolicy("unknown", config, { compress, routes })).state, "protected");
+        await seedAndFold(rig, "work");
+        assert.equal((await dshHandoffPolicy("work", config, { compress, routes })).state, "protected",
+            "the last model seen by Trillion does not determine the next DSH model");
+    } finally {
+        await rig.close();
+    }
+});
+
 test("e2e #2432: dsh replaying [checkpoint, retained tail] rebases the ACP state instead of drifting forever", async () => {
     const rig = await startRig({ injectTool: true, injectNudge: false });
     const conv = "dshc-openai-main";
     try {
+        const policy = async () => (await fetch(`http://127.0.0.1:${rig.proxyPort}/__bili/plugin/dsh-handoff?conversationId=${conv}`)).json() as Promise<Awaited<ReturnType<typeof dshHandoffPolicy>>>;
+        assert.deepEqual(await policy(), { state: "clear" });
         await seedAndFold(rig, conv);
+        const prior = await policy();
+        assert.equal(prior.state, "history");
+        assert.equal(prior.sessionId, conv);
         const s0 = getSession(conv)!;
         const coveredBefore = new Set(s0.state.blocks.flatMap((b) => (b.active ? b.effectiveMessageIds : [])));
         assert.ok(coveredBefore.size >= 8, "precondition: live fold covering >=8 ids");
@@ -239,6 +261,9 @@ test("e2e #2432: dsh replaying [checkpoint, retained tail] rebases the ACP state
         assert.ok(boundary, "native-compaction boundary recorded");
         assert.equal(boundary?.pendingRebase, false, "rebase consumed within the same request");
         assert.ok(s.metadata.nativeCompactionAt, "nativeCompactionAt recorded by the reset");
+        const after = await policy();
+        assert.equal(after.state, "history", "rebase must not erase the need for confirmation");
+        assert.notEqual(after.revision, prior.revision);
         // #2592/F5: 3 re-seeded entries + the pinned ref floor.
         assert.equal(Object.keys(s.state.messageRefs.byRaw).length, 4, "refs re-seeded onto exactly the compacted view (checkpoint + 2 retained + ref-floor)");
 

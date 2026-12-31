@@ -16,20 +16,39 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
     const a = "session-foo";
     const b = "foo";
     let hidden: string[] = [];
-    const agent = { session: { id: a }, status: "idle", ctx: { tools: {
+    let policy: object = { state: "clear" };
+    let companion: boolean | undefined = false;
+    let backupOk = false;
+    let backups = 0;
+    let engineAvailable = true;
+    let nativeSteps = 0;
+    let maintenance = false;
+    const engine = {
+        config: { auto: false },
+        ctx: { extend: (o: object) => o, on: (_: string, _listener: unknown) => {} },
+        _registerAutomaticCompaction() {
+            this.ctx.on("agent/pre-step", (_: unknown, next: () => void) => { nativeSteps++; next(); });
+            for (const name of ["agent/request-finish", "agent/status", "session/event"]) this.ctx.on(name, () => {});
+        },
+    };
+    let events: Array<{type: string; seq: number}> = [];
+    const agent = { session: { id: a, readEvents: async () => events }, status: "idle", ctx: { tools: {
         restrict: ({ deny }: { deny: string[] }) => {
             hidden = deny;
             return () => { hidden = []; };
         },
-    } } };
+    } }, runMaintenance: (job: (signal: AbortSignal) => Promise<void>) => {
+        if (maintenance) throw new Error("busy");
+        return job(new AbortController().signal);
+    } };
     type Route = Parameters<NonNullable<DshPlugin["ctx"]["webServer"]>["register"]>[0];
     const routes = new Map<string, Route>();
-    const request = async (method: string, query: string, expected: number, action = "compression", principal: string | null = "owner") => {
+    const request = async (method: string, query: string, expected: number, action = "compression", principal: string | null = "owner", confirm?: string) => {
         let status = 0;
         let body = "";
         const route = routes.get("/bili/compression");
         assert.ok(route);
-        await route.handler({ method, url: route.path + "?" + query, headers: { "x-trillion-action": action } },
+        await route.handler({ method, url: route.path + "?" + query, headers: { "x-trillion-action": action, "x-trillion-confirm": confirm } },
             { writeHead: code => { status = code; }, end: s => { body = String(s ?? ""); } },
             principal === null ? undefined : { principal: { kind: principal } });
         assert.equal(status, expected);
@@ -45,8 +64,8 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
         await request("GET", "sessionId=unknown", 404);
         await request("POST", "sessionId=unknown&enabled=0", 404);
         assert.equal(await gate("unknown"), true, "拒绝的请求不能留下停用标记");
-        assert.deepEqual(await request("POST", "sessionId=cold&enabled=0", 200), { enabled: false });
-        assert.deepEqual(await request("GET", "sessionId=cold", 200), { enabled: false });
+        assert.deepEqual(await request("POST", "sessionId=cold&enabled=0", 200), { enabled: false, native: true });
+        assert.deepEqual(await request("GET", "sessionId=cold", 200), { enabled: false, native: true });
         await request("POST", "sessionId=cold&enabled=1", 200);
         assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: true });
         await request("POST", off, 403, "");
@@ -56,20 +75,79 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
         await request("POST", off, 409);
         assert.equal(await gate(a), true);
         agent.status = "idle";
-        assert.deepEqual(await request("POST", off, 200), { enabled: false });
+        maintenance = true;
+        await request("POST", off, 409);
+        maintenance = false;
+        engineAvailable = false;
+        assert.equal((await request("POST", off, 503)).error, "engine");
+        engineAvailable = true;
+        assert.deepEqual(await request("POST", off, 200), { enabled: false, native: true });
         assert.deepEqual(hidden.sort(), [...plugin.tools].sort());
         assert.deepEqual(await Promise.all([gate(a), gate(b)]), [false, true]);
         assert.deepEqual(await request("GET", "sessionId=" + b, 200), { enabled: true });
         assert.match((await plugin.commands.get("acp")!()).text, /已停用/);
+        const step = async () => { await plugin.events.get("agent/pre-step")![0]({ agent }, () => {}); };
+        const summary = () => runScoped(plugin, { sessionId: a, purpose: "compaction" }, () => _stateTakeoverGateForTest()!(MODEL_URL));
+        assert.equal(await summary(), false, "仅有停用标记不授予原生摘要权限");
+        await step();
+        assert.equal(nativeSteps, 1);
+        assert.equal(await summary(), "dsh-compaction");
+        assert.equal(await gate(a), false, "本步的普通请求仍直接透传");
+        companion = true;
+        assert.equal(await summary(), false);
+        await step();
+        assert.equal(nativeSteps, 1, "会话被陪伴插件认领后不再交给原生压缩");
+        companion = false;
         await apply(plugin.ctx);
-        assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: false });
+        assert.deepEqual(await request("GET", "sessionId=" + a, 200), { enabled: false, native: true });
         assert.deepEqual(await request("POST", "sessionId=" + a + "&enabled=1", 200), { enabled: true });
         assert.equal(await gate(a), true);
         assert.deepEqual(hidden, []);
+        events = [{ type: "compaction/summary", seq: 2 }];
+        const nativeHistory = await request("POST", off, 412);
+        assert.equal(nativeHistory.confirm, "history");
+        assert.deepEqual(await request("POST", off, 200, "compression", "owner", nativeHistory.revision), { enabled: false, native: true });
+        assert.equal(backups, 0, "DSH 已有摘要但 Trillion 没有压缩记录时不创建空备份");
+        await request("POST", "sessionId=" + a + "&enabled=1", 200);
+        events = [];
+        policy = { state: "history", revision: "new", sessionId: a };
+        const confirm = (revision: string, expected: number) => request("POST", off, expected, "compression", "owner", revision);
+        assert.equal((await request("POST", off, 412)).confirm, "history");
+        assert.equal((await confirm("stale", 412)).revision, "new");
+        assert.equal(backups, 0);
+        assert.equal((await confirm("new", 503)).error, "backup");
+        assert.equal(await gate(a), true);
+        backupOk = true;
+        assert.deepEqual(await confirm("new", 200), { enabled: false, native: true });
+        assert.equal(backups, 2);
+        await step();
+        assert.equal(nativeSteps, 2);
+        await request("POST", "sessionId=" + a + "&enabled=1", 200);
+        for (companion of [true, undefined]) {
+            assert.equal((await confirm("new", 412)).confirm, "protected");
+            assert.equal(await gate(a), true);
+        }
+        companion = false;
+        policy = { state: "protected" };
+        const paused = await request("POST", off, 412);
+        assert.equal(paused.confirm, "protected");
+        policy = { state: "clear" };
+        await confirm(paused.revision, 409);
+        assert.equal(await gate(a), true, "不能把仅停用的确认用作 DSH 接管授权");
+        policy = { state: "protected" };
+        assert.deepEqual(await confirm(paused.revision, 200), { enabled: false });
+        policy = { state: "clear" };
+        await step();
+        assert.equal(nativeSteps, 2, "仅暂停不能在重启或身份变化后意外授权");
     }, undefined, {
         get: name => {
-            if (name === "sessions") return { get: (id: string) => id === a || id === b ? { id } : undefined };
-            if (name === "sessionPersistence") return { stat: async (id: string) => id === "cold" ? { header: { id } } : undefined };
+            if (name === "agentPresets") return { serviceFor: () => engineAvailable ? engine : undefined };
+            if (name === "fishSessionIdentity") return { isCompanionSession: () => companion };
+            if (name === "sessions") return { get: (id: string) => id === a ? agent.session : id === b ? { id } : undefined };
+            if (name === "sessionPersistence") return {
+                stat: async (id: string) => id === "cold" ? { header: { id } } : undefined,
+                open: async () => ({ read: async () => ({ events }), close: async () => {} }),
+            };
         },
         agents: { currentInitiator: () => agent, get: id => id === a ? agent : undefined },
         inject: (deps, fn) => {
@@ -78,6 +156,18 @@ test("对话框只切换指定会话，运行中不切，恢复后只撤自己�
             } });
             if (deps.includes("llm")) fn(makeDshPlugin().ctx);
         },
+    }, (req, res) => {
+        if (req.url === "/__bili/replicas") {
+            backups++;
+            res.writeHead(backupOk ? 201 : 501);
+            return res.end(JSON.stringify({ ok: backupOk }));
+        }
+        if (!req.url?.startsWith("/__bili/plugin/dsh-handoff?")) {
+            res.writeHead(404);
+            return res.end("{}");
+        }
+        res.writeHead(200);
+        res.end(JSON.stringify(policy));
     });
 });
 

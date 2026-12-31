@@ -502,8 +502,18 @@ const zh: Dict = {
     "tab_blog": "博客",
     "tab_ctx": "上下文",
     "compression": "本会话的 Trillion Context 压缩",
-    "compression_on": "已启用 Trillion Context。关闭后会保留历史，DSH 不会自动接管压缩。",
-    "compression_off": "本会话已停用 Trillion Context，点击重新启用。",
+    "compression_on": "本会话由 Trillion Context 压缩。点击可停用。",
+    "compression_native": "本会话由 DSH 自动压缩。点击可重新启用 Trillion Context。",
+    "compression_off": "本会话已停用 Trillion Context，DSH 不会自动接管。点击可重新启用。",
+    "compression_history": "本会话已有压缩记录。若有 Trillion 压缩记录，会先保存恢复副本。DSH 生成摘要后，即使重新启用 Trillion，也不保证能还原原来的消息引用。",
+    "compression_protected": "长期陪伴、归属不明或受禁止代写设置保护的会话不会交给 DSH 自动压缩。仅停用 Trillion 后，长对话可能超出模型的上下文窗口。",
+    "compression_history_confirm": "切换到 DSH",
+    "compression_protected_confirm": "仅停用 Trillion",
+    "compression_backup": "无法创建 Trillion 恢复副本，未切换压缩方式。",
+    "compression_engine": "DSH 原生压缩引擎不可用，未切换压缩方式。",
+    "compression_unavailable": "无法核验本会话的压缩记录，未切换压缩方式。",
+    "compression_cancel": "取消",
+    "compression_ok": "知道了",
     "compression_busy": "本会话正在处理消息，请等会话空闲后再切换。",
     "compression_error": "无法确认压缩状态，点击重新读取。",
     "ctx_waiting": "等待首个模型请求…",
@@ -539,8 +549,18 @@ const en: Dict = {
     "tab_blog": "Blog",
     "tab_ctx": "Context",
     "compression": "Trillion Context compression for this conversation",
-    "compression_on": "Trillion Context is on. Turning it off keeps history and does not enable DSH compaction.",
-    "compression_off": "Trillion Context is off for this conversation. Click to enable it.",
+    "compression_on": "Trillion Context is on for this conversation. Click to turn it off.",
+    "compression_native": "DSH automatically compacts this conversation. Click to turn Trillion Context back on.",
+    "compression_off": "Trillion Context is off and DSH will not take over automatically. Click to turn Trillion Context back on.",
+    "compression_history": "This conversation was compressed before. Any Trillion compression records will be backed up first. Once DSH summarizes the conversation, turning Trillion back on may not restore previous message references.",
+    "compression_protected": "DSH auto-compaction stays off for long-term companion conversations, conversations of uncertain ownership, and those protected by noGhostwrite. If you turn off Trillion, long conversations may exceed the model’s context window.",
+    "compression_history_confirm": "Switch to DSH",
+    "compression_protected_confirm": "Turn off Trillion only",
+    "compression_backup": "Trillion could not save a recovery copy. Compression settings are unchanged.",
+    "compression_engine": "The DSH compaction engine is unavailable. Compression settings are unchanged.",
+    "compression_unavailable": "Compression records could not be verified. Compression settings are unchanged.",
+    "compression_cancel": "Cancel",
+    "compression_ok": "OK",
     "compression_busy": "Wait until this conversation is idle before switching.",
     "compression_error": "Compression status unavailable. Click to refresh.",
     "ctx_waiting": "Waiting for the first model request…",
@@ -1197,27 +1217,40 @@ export function apply(ctx: ClientContext): void {
     // panel's latest-session fallback to change a conversation's compression.
     if (readStandDown()) return;
     const compressionSwitch = ({ sessionId }: Record<string, unknown>) => {
-        type State = { id: string; enabled?: boolean; pending?: boolean; denied?: boolean; error?: string };
+        type State = {
+            id: string; enabled?: boolean; native?: boolean; pending?: boolean; denied?: boolean; error?: string;
+            dialog?: "history" | "protected" | "backup" | "unavailable" | "engine"; revision?: string;
+        };
         const id = typeof sessionId === "string" ? sessionId : "";
         const [state, setState] = useState<State>({ id, pending: true });
         const current = state.id === id ? state : { id, pending: true };
-        const request = async (enabled?: boolean) => {
-            const pending = { id, enabled, pending: true };
+        const request = async (enabled?: boolean, revision?: string) => {
+            const prior = { id, enabled, native: current.native };
+            const pending = { ...prior, pending: true };
             setState(pending);
             const path = probeForms().at(-1)!.replace(/origin$/, "compression") + "?sessionId=" + encodeURIComponent(id);
             let next: State;
             try {
+                const headers: Record<string, string> = { "x-trillion-action": "compression" };
+                if (revision) headers["x-trillion-confirm"] = revision;
                 const response = enabled === undefined
                     ? await fetch(path)
-                    : await fetch(path + "&enabled=" + (enabled ? "0" : "1"), { method: "POST", headers: { "x-trillion-action": "compression" } });
+                    : await fetch(path + "&enabled=" + (enabled ? "0" : "1"), { method: "POST", headers });
                 if (response.status === 403) {
                     next = { id, denied: true };
                 } else if (response.status === 409) {
-                    next = { id, enabled, error: "compression_busy" };
+                    next = { ...prior, error: "compression_busy" };
+                } else if (response.status === 412 && enabled === true) {
+                    const { confirm, revision } = await response.json() as { confirm: unknown; revision: unknown };
+                    if ((confirm !== "history" && confirm !== "protected") || typeof revision !== "string" || !revision) throw new Error("Invalid confirmation");
+                    next = { ...prior, dialog: confirm, revision };
+                } else if (response.status === 503) {
+                    const { error } = await response.json() as { error: unknown };
+                    next = { ...prior, dialog: error === "backup" || error === "engine" ? error : "unavailable" };
                 } else {
-                    const data = response.ok ? await response.json() as { enabled?: unknown } : null;
+                    const data = response.ok ? await response.json() as { enabled?: unknown; native?: unknown } : null;
                     if (typeof data?.enabled !== "boolean") throw new Error("Missing compression status");
-                    next = { id, enabled: data.enabled };
+                    next = { id, enabled: data.enabled, native: data.native === true };
                 }
             } catch {
                 next = { id, error: "compression_error" };
@@ -1227,9 +1260,9 @@ export function apply(ctx: ClientContext): void {
         };
         useEffect(() => { if (id) void request(); }, [id]);
         if (!id || current.denied) return null;
-        const { enabled, pending, error } = current;
-        const title = t(error ?? (enabled === undefined ? "compression" : enabled ? "compression_on" : "compression_off"));
-        return createElement("button", {
+        const { enabled, pending, native, error, dialog, revision } = current;
+        const title = t(error ?? (enabled === undefined ? "compression" : enabled ? "compression_on" : native ? "compression_native" : "compression_off"));
+        const button = createElement("button", {
             type: "button", role: enabled === undefined ? "button" : "switch", title,
             "aria-label": error ? title : t("compression"), "aria-checked": enabled,
             "aria-busy": !!pending, disabled: !!pending, onClick: () => request(enabled),
@@ -1242,6 +1275,23 @@ export function apply(ctx: ClientContext): void {
                 background: enabled ? "var(--dsw-alias-brand-primary, #3967d6)" : "#858995", opacity: pending ? 0.55 : 1 },
         }, createElement("span", { style: { width: 10, height: 10, borderRadius: "50%", background: "white" } })),
         error ? createElement("span", { role: "status", "aria-label": title }, "!") : null);
+        if (!dialog) return button;
+        const dismiss = () => setState({ id, enabled, native });
+        return createElement("div", { style: { display: "contents" } }, button, createElement("dialog", {
+            ref: (node: { open: boolean; showModal(): void } | null) => { if (node && !node.open) node.showModal(); },
+            onCancel: dismiss, "aria-label": t("compression"),
+            style: { margin: "auto", boxSizing: "border-box", width: "min(420px, 92vw)", padding: 22, border: 0, borderRadius: 16,
+                background: "var(--dsw-alias-bg-base, Canvas)", color: "var(--dsw-alias-label-primary, CanvasText)",
+                boxShadow: "0 14px 48px #0003", textAlign: "left", whiteSpace: "normal" },
+        },
+        createElement("strong", { style: { fontSize: 16 } }, t("compression")),
+        createElement("p", { style: { margin: "10px 0 20px", fontSize: 14, lineHeight: 1.6 } }, t("compression_" + dialog)),
+        createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "flex-end" } },
+            createElement("button", { type: "button", autoFocus: true, onClick: dismiss, style: ACTION_BTN_STYLE }, t(revision ? "compression_cancel" : "compression_ok")),
+            revision ? createElement("button", {
+                type: "button", onClick: () => request(enabled, revision),
+                style: { ...ACTION_BTN_STYLE, background: "var(--dsw-alias-label-primary, #24272b)", color: "var(--dsw-alias-bg-base, white)" },
+            }, t("compression_" + dialog + "_confirm")) : null)));
     };
     ctx.slots.inject("conversation.input.right", () => ctx.slots.register({
         name: "conversation.input.right", id: "trillion-compression", order: 100, label: () => t("compression"), locale: NS,

@@ -80,7 +80,9 @@ import { BUILD_COMMIT } from "./version.js";
 import { FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER } from "./fish-request.js";
 import { PROMPT_LEDGER_CAPABILITY } from "./prompt-ledger.js";
 import { effectiveFishRuntime, wireRequestHasCompletedToolInTurn } from "./fish/runtime-state.js";
-import type { EmptyTurnPolicy } from "./config.js";
+import type { EmptyTurnPolicy, ProxyOptions } from "./config.js";
+import { resolveSessionCompressOverride } from "./compress-settings.js";
+import { noGhostwriteOn } from "./no-ghostwrite.js";
 import { withDecompressPaginationParams } from "./compress-tool.js";
 import { isExternalSummaryBlock } from "./external-summary-marker.js";
 
@@ -1455,6 +1457,24 @@ async function resolveForkConversation(id: string): Promise<Session | undefined>
     const persistedId = entry?.sessionId ?? id;
     if (!(await getStore().loadAsync(persistedId))) return undefined;
     return getSessionAsync(persistedId);
+}
+
+// 仅供 DSH 主人切换与每步准入。查询指定会话（含冷会话），不能回退到最近会话。
+export async function dshHandoffPolicy(id: string, config: Config, { compress, routes }: Pick<ProxyOptions, "compress" | "routes">) {
+    const session = await resolveForkConversation(id);
+    const override = resolveSessionCompressOverride(compress, [session?.id, id])?.override;
+    // 停用后换模型不再经过代理，不能用上次的型号和域名排除禁止代写的路由。
+    if (override?.noGhostwrite ?? (compress.noGhostwrite || noGhostwriteOn(effectiveConfig(session, config)) ||
+        Object.values(routes).some(r => r.compress?.noGhostwrite || Object.values(r.models ?? {}).some(m => m.compress?.noGhostwrite)))) {
+        return { state: "protected" };
+    }
+    if (!session) return { state: "clear" };
+    const { state, stats, metadata } = session;
+    if (!state.blocks.length && state.nextBlockId <= 1 && !session.blockContents.size && !stats.tokensSaved &&
+        !metadata.preCompactionArchive && !metadata.nativeCompactionAt && !session.lastCompress) return { state: "clear" };
+    // 不要求保留整段纯文本，带图片或已归档的历史也能确认和备份。
+    const revision = forkHash([id, session.id, state.nextBlockId, state.blocks.map(b => b.blockId), stats.requests, metadata.nativeCompactionAt]);
+    return { state: "history", sessionId: session.id, revision };
 }
 
 /** #2601 freshness window for persona-lineage following — same family as

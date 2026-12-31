@@ -53,6 +53,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createDshArchiver } from "./dsh-archive.js";
+import { dshHandoffAvailable, dshOwnsStep, registerDshSessionHandoff } from "./dsh-session-handoff.js";
 import { logHostEvent } from "./host-log.js";
 import * as pfChannel from "./pf-channel.js";
 import { DSH_BUILD_CHECK, emitNewerClientBuildNote, walkUpNodeModuleVersion } from "./client-build-note.js";
@@ -67,7 +68,7 @@ import { hashId, MIN_ASSUMED_WINDOW_TOKENS } from "../util.js";
 import { dshKillSwitched, markNativeHost, nativeAttachOrigin, nativeBootstrapGate, nativeProxyScriptPath, proxyEnvOrigin, singleFlight } from "./native-bootstrap.js";
 import { bodyOverWindowDetail as sharedBodyOverWindowDetail, boundedToolsReady, installNativeFetchIntercept, liveStateSlotEffect, noteRoutedOrigin, observeRoutedOrigin, routedTrillionModelUrl, type GateVerdict, type NativeInterceptState } from "./native-intercept.js";
 import { runOutsideFetchChain } from "./fetch-chain/index.js";
-import { asciiHeaderValue, fetchHealthAnswer, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
+import { asciiHeaderValue, fetchHealthAnswer, fetchJson, fetchManifest, fetchProxyVersion, fetchStatus, fetchStatusLatest, forwardTool, manifestCapabilitiesFor, reportAttributionHealth, reportRuntimeInfo, waitForProxyVersion, type ManifestTool } from "./shared.js";
 import { bumpFishClientStat, FISH_REQUEST_CAPABILITY, FISH_REQUEST_HEADER, fishRequestIdForRequest } from "../fish-request.js";
 import { PROMPT_LEDGER_CAPABILITY, PROMPT_LEDGER_HEADER, promptLedgerHeaderOf } from "../prompt-ledger.js";
 import { createForkAdopter, sideShapedBody } from "./fork-adopt.js";
@@ -113,6 +114,7 @@ function regBackoffMs(failStreak: number): number {
 
 type AgentLike = {
     status?: string;
+    runMaintenance?: (job: (signal: AbortSignal) => Promise<void>) => Promise<void>;
     ctx?: { tools?: { restrict: (filter: { deny: string[] }) => () => void } };
     session?: {
         id?: unknown;
@@ -191,7 +193,7 @@ export type PluginContext = {
     // snapshot seeds labels for sessions whose `session/title` events all
     // predate this process (resumes); the store lookup re-labels sids with
     // live traffic after a proxy respawn (fresh dedup key, nothing armed).
-    sessions?: { get?: (id: string) => { id?: unknown } | undefined; list?: () => Array<{ id?: unknown }>; flush?: (session: object) => unknown };
+    sessions?: { get?: (id: string) => { id?: unknown; readEvents?: () => Promise<readonly HostEvent[]> } | undefined; list?: () => Array<{ id?: unknown }>; flush?: (session: object) => unknown };
     get?: (name: string) => unknown;
     sessionTitle?: { get?: (session: unknown) => { title?: unknown } | undefined };
     // #1809: browser HTTP carrier (web/desktop profiles only) — hosts the live
@@ -286,6 +288,38 @@ function disabledMarker(sid: string): string {
 
 function compressionEnabled(sid: string): boolean {
     return !existsSync(disabledMarker(sid));
+}
+
+function companionSession(ctx: PluginContext, sid: string): boolean {
+    const identity = ctx.get?.("fishSessionIdentity") as { isCompanionSession: (id: string) => boolean | undefined } | undefined;
+    // 旧版 dsh-fish 没有会话归属接口，启动中也不能把未知身份当普通会话。
+    return identity ? identity.isCompanionSession(sid) !== false : !!ctx.get?.("fishAdapters");
+}
+
+type HandoffPolicy = { state: "protected" } | { state: "clear" } | { state: "history"; sessionId: string; revision: string };
+async function handoffPolicy(ctx: PluginContext, sid: string): Promise<HandoffPolicy | undefined> {
+    if (companionSession(ctx, sid)) return { state: "protected" };
+    const origin = currentOrigin();
+    if (!origin) return;
+    const response = await fetchJson(origin + "/__bili/plugin/dsh-handoff?conversationId=" + encodeURIComponent(sid), undefined, 3000);
+    const policy = response.json as HandoffPolicy | undefined;
+    if (!response.ok || !policy) return;
+    if (policy.state === "clear" || policy.state === "protected") return policy;
+    if (policy.state === "history" && policy.sessionId && policy.revision) return policy;
+}
+
+// 旧版空标记和仅暂停都不授权 DSH。接管后仍在每步前检查归属与压缩记录。
+async function nativeAllowed(ctx: PluginContext, sid: string): Promise<boolean> {
+    if (compressionEnabled(sid)) return false;
+    try {
+        const grant = readFileSync(disabledMarker(sid), "utf8");
+        if (!grant) return false;
+        const policy = await handoffPolicy(ctx, sid);
+        return policy?.state === "clear" ? grant === "clear" : policy?.state === "history" && grant === policy.revision;
+    } catch {
+        logHostEvent("warn", "[trillion-native]", "DSH compaction skipped: cannot verify session handoff");
+        return false;
+    }
 }
 
 const toolMasks = new WeakMap<PluginContext, WeakMap<AgentLike, () => void>>();
@@ -425,6 +459,12 @@ const RELAY_MAX_BODY_BYTES = 8 * 1024 * 1024;
 
 type RelayRes = { writeHead: (status: number, headers?: Record<string, string>) => void; write?: (chunk: string | Uint8Array) => boolean; end: (body?: string | Uint8Array) => void };
 
+type HostEvent = { type: string; seq: number };
+type SessionPersistence = {
+    stat: (id: string) => Promise<unknown>;
+    open: (id: string, access: "read") => Promise<{ read: () => Promise<{ events: readonly HostEvent[] }>; close: () => Promise<void> }>;
+};
+
 async function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRes, peer?: WebPeer): Promise<void> {
     const reply = (code: number, body: object): void => {
         res.writeHead(code, { "content-type": "application/json", "cache-control": "no-store" });
@@ -435,13 +475,17 @@ async function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRe
     const params = new URL(req.url, "http://localhost").searchParams;
     const sid = params.get("sessionId");
     if (!sid) return reply(400, { error: "missing sessionId" });
-    // 不启动 agent。刚建立的会话先看内存，未打开的旧会话只读持久化元数据。
+    // 不启动 agent。只有在请求切换且 Trillion 尚无记录时，才去查 DSH 已写的摘要。
     const sessions = ctx.get?.("sessions") as PluginContext["sessions"];
-    if (!sessions?.get?.(sid)) {
-        const storage = ctx.get?.("sessionPersistence") as { stat: (id: string) => Promise<unknown> } | undefined;
-        if (!await storage?.stat(sid)) return reply(404, { error: "unknown session" });
+    const loaded = sessions?.get?.(sid);
+    const storage = ctx.get?.("sessionPersistence") as SessionPersistence | undefined;
+    if (!loaded && !await storage?.stat(sid)) return reply(404, { error: "unknown session" });
+    if (req.method === "GET") {
+        if (compressionEnabled(sid)) return reply(200, { enabled: true });
+        const agent = ctx.agents.get?.(sid);
+        const native = (!agent || dshHandoffAvailable(ctx, agent)) && await nativeAllowed(ctx, sid);
+        return reply(200, native ? { enabled: false, native } : { enabled: false });
     }
-    if (req.method === "GET") return reply(200, { enabled: compressionEnabled(sid) });
     if (req.method !== "POST") return reply(405, { error: "expected GET or POST" });
     if (req.headers["x-trillion-action"] !== "compression") return reply(403, { error: "missing action header" });
     const value = params.get("enabled");
@@ -449,15 +493,62 @@ async function sessionCompression(ctx: PluginContext, raw: unknown, res: RelayRe
     const agent = ctx.agents.get?.(sid);
     if (agent?.status === "running") return reply(409, { error: "session busy" });
     const enabled = value === "1";
-    const marker = disabledMarker(sid);
-    if (enabled) rmSync(marker, { force: true });
-    else {
-        mkdirSync(path.dirname(marker), { recursive: true });
-        writeFileSync(marker, "");
+    const change = async (signal?: AbortSignal): Promise<void> => {
+        let grant = "";
+        const confirmation = req.headers["x-trillion-confirm"];
+        if (!enabled) {
+            const policy = await handoffPolicy(ctx, sid);
+            if (!policy) return reply(503, { error: "unavailable" });
+            if (confirmation === "protected" && policy.state !== "protected") return reply(409, { error: "session changed" });
+            const revision = policy.state === "history" ? policy.revision : policy.state;
+            if (policy.state !== "clear" && confirmation !== revision) {
+                return reply(412, { confirm: policy.state, revision });
+            }
+            if (policy.state !== "protected") {
+                if (agent && !dshHandoffAvailable(ctx, agent)) return reply(503, { error: "engine" });
+                if (policy.state === "clear") {
+                    let events = await loaded?.readEvents?.();
+                    if (!loaded && storage) {
+                        const reader = await storage.open(sid, "read");
+                        try { events = (await reader.read()).events; }
+                        finally { await reader.close(); }
+                    }
+                    if (!events) return reply(503, { error: "unavailable" });
+                    const summary = events.findLast(e => e.type === "compaction/summary");
+                    if (summary) {
+                        const token = hashId(sid + "/" + summary.seq);
+                        if (confirmation !== token) return reply(412, { confirm: "history", revision: token });
+                    }
+                } else {
+                    const saved = await fetchJson(currentOrigin() + "/__bili/replicas", {
+                        method: "POST", headers: { "content-type": "application/json" },
+                        body: JSON.stringify({ sessionId: policy.sessionId, pinned: true, label: "Trillion → DSH" }),
+                    }, 30000, signal);
+                    if (!saved.ok || !(saved.json as { ok?: boolean })?.ok) return reply(503, { error: "backup" });
+                }
+                if (companionSession(ctx, sid)) return reply(412, { confirm: "protected", revision: "protected" });
+                grant = revision;
+            }
+        }
+        // 冷会话在核验期间可能已被打开。只有原 agent 的维护锁覆盖这次写入。
+        if (signal?.aborted || ctx.agents.get?.(sid) !== agent) return reply(409, { error: "session busy" });
+        const marker = disabledMarker(sid);
+        if (enabled) rmSync(marker, { force: true });
+        else {
+            mkdirSync(path.dirname(marker), { recursive: true });
+            writeFileSync(marker, grant);
+        }
+        if (agent) syncCompressionTools(ctx, agent, enabled);
+        logHostEvent("info", "[trillion-native]", `session ${hashId(sid)}: compression ${enabled ? "trillion" : grant ? "dsh" : "paused"}`);
+        reply(200, grant ? { enabled, native: true } : { enabled });
+    };
+    let pending: Promise<void>;
+    try {
+        pending = agent?.runMaintenance ? agent.runMaintenance(change) : change();
+    } catch {
+        return reply(409, { error: "session busy" });
     }
-    if (agent) syncCompressionTools(ctx, agent, enabled);
-    logHostEvent("info", "[trillion-native]", `session ${hashId(sid)}: trillion compression ${enabled ? "on" : "off"}`);
-    reply(200, { enabled });
+    await pending.catch(() => reply(503, { error: "unavailable" }));
 }
 
 async function relayAdminRequest(req: unknown, res: RelayRes): Promise<void> {
@@ -1346,6 +1437,7 @@ type GateAttribution =
 // field simply stays off that turn — degradation, never a guess.
 interface LlmDispatchScope {
     sid: string;
+    compaction?: boolean;
     msgIds: string[] | undefined;
     /** fish-ledger P0: the host-side ledger's request id for this dispatch. */
     fishReq?: string;
@@ -1894,7 +1986,8 @@ async function statusOutcome(ctx: PluginContext, invocation?: CommandInvocation)
     // show ANOTHER (most-recently-active) session's panel. Prefer the invocation's
     // agent session id; fall back to ALS attribution, then the latest-session fallback.
     const sid = invocationSidOf(invocation) ?? sessionIdOf(ctx);
-    if (sid !== undefined && !compressionEnabled(sid)) return { kind: "success", text: "这条会话已停用 trillion-context。DSH 自带的自动压缩仍按整个 profile 关闭。" };
+    if (sid !== undefined && !compressionEnabled(sid)) return { kind: "success", text: await nativeAllowed(ctx, sid)
+        ? "这条会话已停用 trillion-context，自动压缩交给 DSH。" : "这条会话已停用 trillion-context，DSH 没有自动接管。" };
     let fellBackToLatest = false;
     let status: Record<string, unknown> | undefined = sid !== undefined ? await fetchStatus(base, sid) : undefined;
     if (status === undefined) {
@@ -2203,7 +2296,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
     // kill-switched or disabled trillion-context never declares, and the gate then
     // leaves every row stock while its service still lets the presets boot
     // (disabling the plugin must not brick session creation, #3662).
-    declareDshCompactionActive();
+    declareDshCompactionActive(true);
 
     // #2082: a fresh activation invalidates the "host tearing down" verdict.
     // Without this reset, ONE registerTools rejection carrying "inactive
@@ -2239,6 +2332,7 @@ export async function apply(ctx: PluginContext): Promise<void> {
 
     // 限制挂在 agent.ctx 上，agent 可以比这次插件激活活得久。只撤本次的限制。
     if (!toolMasks.has(ctx)) {
+        registerDshSessionHandoff(ctx, sid => nativeAllowed(ctx, sid));
         const masks = new WeakMap<AgentLike, () => void>();
         toolMasks.set(ctx, masks);
         const agents = ctx.agents;
@@ -2389,13 +2483,14 @@ export async function apply(ctx: PluginContext): Promise<void> {
     if (typeof ctx.inject === "function" && typeof ctx.on === "function") {
         const onEvent = ctx.on.bind(ctx);
         ctx.inject(["llm"], () => {
-            onEvent("llm/stream", (options: { sessionId?: unknown; messages?: unknown; provider?: unknown; model?: unknown }, next: () => AsyncIterable<unknown>) => {
+            onEvent("llm/stream", (options: { sessionId?: unknown; messages?: unknown; provider?: unknown; model?: unknown; purpose?: unknown }, next: () => AsyncIterable<unknown>) => {
                 const sid = typeof options?.sessionId === "string" && options.sessionId.length > 0 ? options.sessionId : undefined;
                 if (sid === undefined) return next();
                 // #4491: capture the host message ids riding the same options
                 // — undefined (all-or-nothing) when any message lacks a usable
                 // id, so sidecar shapes degrade to id-less turns.
                 const scope: LlmDispatchScope = { sid, msgIds: hostMsgIdsOf(options?.messages) };
+                if (options.purpose === "compaction") scope.compaction = true;
                 // fish-ledger P0: the host-side ledger tagged THIS request
                 // object (WeakMap, never a body field); carry it in the scope
                 // so headersFor can stamp the loopback hop. A malformed value
@@ -2713,7 +2808,10 @@ export async function apply(ctx: PluginContext): Promise<void> {
         noteModelFetch();
         const attr = attributionOf(ctx);
         if (attr.state === "ok") {
-            if (!compressionEnabled(attr.sid)) return false;
+            if (!compressionEnabled(attr.sid)) {
+                if (dispatchScope.getStore()?.compaction && dshOwnsStep(ctx, attr.sid) && !companionSession(ctx, attr.sid)) return "dsh-compaction";
+                return false;
+            }
             threwStreak = 0;
             threwGiveUpNoticed = false;
             noteAttrRecovery();

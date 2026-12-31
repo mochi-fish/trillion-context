@@ -25,7 +25,7 @@ import { containsOwnAdminPath, isOwnTunnelSegment } from "../own-route.js";
  *  (protocol-shaped 422, the #2709 precedent) because forwarding it
  *  uncompressed cannot succeed — the body provably exceeds the model's
  *  context window. */
-export type GateVerdict = boolean | "refuse-oversized" | "refuse-oversized-unattributed";
+export type GateVerdict = boolean | "dsh-compaction" | "refuse-oversized" | "refuse-oversized-unattributed";
 
 /** #3304: prepareDirectSend's verdict for one fall-back send to the real
  *  upstream (see the state field). */
@@ -1580,6 +1580,9 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // carries unattributed riders along (still passthrough-marked).
             if (state.takeoverGate !== undefined) {
                 const verdict = await state.takeoverGate(routedTarget, bodyByteSizeOf(init), init);
+                if (verdict === "dsh-compaction" && new URL(url).origin === state.origin) {
+                    return directSendOrRefuse(routedTarget, makeTarget(routedTarget), init);
+                }
                 if (verdict === "refuse-oversized" || verdict === "refuse-oversized-unattributed") {
                     // #2924 direction 1 (routed lane): an already-routed body
                     // the gate could not claim and that provably cannot fit
@@ -1765,6 +1768,7 @@ export function installNativeFetchIntercept(initialState: NativeInterceptState):
             // attribution, and may answer `"refuse-oversized"` — both await
             // fine; a plain sync boolean (every other host) is unchanged.
             const verdict = await state.takeoverGate(url, bodyByteSizeOf(init), init);
+            if (verdict === "dsh-compaction") return directSendOrRefuse(url, input, init);
             if (verdict !== true) {
                 // #2592/#2709 residual leak: an agentless dsh compaction call on a
                 // RAW provider URL (no settings overlay → nothing routed it) rode
